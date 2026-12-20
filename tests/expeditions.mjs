@@ -68,7 +68,7 @@ try{
   assert.ok(await p.locator('[data-act=choose-peaks]').evaluate(e=>e.getBoundingClientRect().bottom<=innerHeight))
   await tap('choose-classic')
   await tap('start')
-  for(const d of [391,461,489,508,528,562,643,747,821,947,996,1001,1020,1057,1098,1170]){
+  for(const d of [192,212,239,258,276,302,312,346,363,391,434,461,473,489,508,528,562,576,643,747,821,947,996,1001,1020,1057,1098,1170]){
     const state=await run(d,'classic'+d)
     assert.equal(state.chase,d===508||d===528)
   }

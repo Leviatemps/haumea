@@ -275,7 +275,7 @@ export class Engine{
     const framing=vehicle?1-smoothstep(Math.min(Math.abs(vehicle.d),Math.abs(vehicle.d-vehicle.length)),1,10):0
     this.transit=damp(this.transit,framing,8,dt)
     const narrow=clamp((.64-c.aspect)*5,0,1)
-    this.gorge=damp(this.gorge,sim.crossing?1:0,4,dt)
+    this.gorge=damp(this.gorge,sim.crossing||sim.biome(sim.s)==='descent'?.92:0,4,dt)
     const rush=clamp(-grade*2.9+danger*.45+(sim.buffs.boost>0?.6:0),0,1.3)
     this.acceleration=damp(this.acceleration,rush*thrill,4.2,dt)
     const fov=lerp(56+sprint*(settings.motion?10:4)+this.acceleration*5+portrait*11+narrow*6+this.gorge*5+this.transit*3,52+portrait*12,k)
@@ -303,8 +303,8 @@ export class Engine{
     const fire=sim.arena?.boss===2||zone==='volcano'||zone==='eruption',mine=zone==='mine'||zone==='crystal'
     const shade=zone==='cave'||mine
     const style=sim.place(sim.s)?.style
-    const warm=zone==='quarry'||zone==='temple'||zone==='stairs'||style==='Arcades'||style==='Terrasses'
-    const cool=zone==='reef'||style==='Gorges'||style==='Sources'||zone==='fork'||zone==='swing'||zone==='falls'||zone==='bridge'||zone==='lake'||zone==='ridge'
+    const warm=zone==='divide'&&sim.branch!==1||zone==='quarry'||zone==='temple'||zone==='stairs'||style==='Arcades'||style==='Terrasses'
+    const cool=zone==='descent'||zone==='divide'&&sim.branch===1||zone==='reef'||style==='Gorges'||style==='Sources'||zone==='fork'||zone==='swing'||zone==='falls'||zone==='bridge'||zone==='lake'||zone==='ridge'
     const blend=1-Math.exp(-dt*2.35)
     const rain=menu?0:sim.weather
     const lightning=settings.fx&&settings.motion?rain*Math.pow(Math.max(0,Math.sin(this.time*1.37)),70):0

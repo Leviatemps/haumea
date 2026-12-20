@@ -18,7 +18,7 @@ test('tapered spans align with the marked lane on both sides and in the middle',
       const start=passageStart(marker.s)
       seen.add(marker.passage!)
       const sections:string[]=[]
-      populate(start,{seed,items:c.items,place:x=>c.place(x),biome:s=>c.biome(s),height:s=>c.height(s)},track,{
+      populate(start,{seed,divideStart:c.divideStart,items:c.items,place:x=>c.place(x),biome:s=>c.biome(s),height:s=>c.height(s)},track,{
         begin(){},end(){},slope(){},
         put(id,s,x=0){
           if(s<start||s>=start+27||!(id.startsWith('taper')||id==='ledge'))return

@@ -70,7 +70,7 @@ export class Canopy{
   }
   update(sim:Sim,time:number){
     const biome=sim.biome(sim.s)
-    const clear=(b:string)=>!['cave','bridge','mine','crystal','volcano','eruption','rapids','torrent','vault'].includes(b)
+    const clear=(b:string)=>!['divide','descent','cave','bridge','mine','crystal','volcano','eruption','rapids','torrent','vault'].includes(b)
     const phase=(sim.s%48+48)%48
     const fade=Math.min(clear(sim.biome(sim.s-phase-1))?1:T.MathUtils.smoothstep(phase,0,9),
       clear(sim.biome(sim.s-phase+48))?1:T.MathUtils.smoothstep(48-phase,0,9))

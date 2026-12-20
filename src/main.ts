@@ -1,6 +1,6 @@
 import {codes} from './sim/duels'
 import {transfer} from './sim/transfer'
-import {selectedMode,paths,type ModeName} from './sim/expedition'
+import {variedSeed,selectedMode,paths,type ModeName} from './sim/expedition'
 import {Engine} from './render/engine'
 import {Sim, type Action} from './sim'
 import {Sound} from './audio'
@@ -36,8 +36,11 @@ async function boot(){
     previous=0
     sound.update(mode,sim.speed,sim.biome(sim.s),false)
  }
+ let lastRun:number|undefined
  function reset(menu:boolean,transition=false){
-    sim.reset(fixedSeed?seed:crypto.getRandomValues(new Uint32Array(1))[0]);ended=false;deathTime=0
+    const next=fixedSeed?seed:variedSeed(crypto.getRandomValues(new Uint32Array(1))[0],lastRun,sim.expedition)
+    if(!menu&&sim.practice<0)lastRun=next
+    sim.reset(next);ended=false;deathTime=0
     engine.reset(menu||transition)
     display(menu?'menu':'running')
     if(!menu){sound.play('start');sound.play('roar',.36)}
@@ -55,7 +58,7 @@ async function boot(){
       if(boss<0)return
       sim.select(false,null,boss)
       const url=new URL(location.href)
-      url.search='?v=14.1&gardien='+codes[sim.practice]
+      url.search='?v=15&gardien='+codes[sim.practice]
       history.replaceState(null,'',url)
       ui.refreshBest()
       reset(false,true)
@@ -209,7 +212,7 @@ ${x.heap!==null?'Tas JS ≈ '+x.heap+' Mio  ·  ':''}Graine ${sim.seed}`
  if(qa){
     // Diagnostic mode advances the same fixed-step game with legal inputs.
     // Screenshots use the actual render pass. No canned frames or test scene.
-    const state=()=>({mode,page:ui.page,metres:sim.metres,s:sim.s,x:sim.x,y:sim.y,pose:sim.pose,hearts:sim.hearts,dead:sim.dead,ended,reason:sim.reason,score:sim.score,best:ui.best,buffs:sim.buffs,coins:sim.coins,turn:sim.nextTurn,biome:sim.biome(sim.s),world:sim.world,chase:sim.chase,pressure:sim.pressure,bank:sim.bank,height:sim.height(sim.s),treasure:sim.treasure,crystals:sim.crystals,vault:sim.vault,path:sim.path,grabbed:sim.grabbed,ride:sim.onRope,speed:sim.speed,settings:{...settings},stats:engine.stats()})
+    const state=()=>({mode,page:ui.page,metres:sim.metres,s:sim.s,x:sim.x,y:sim.y,pose:sim.pose,hearts:sim.hearts,dead:sim.dead,ended,reason:sim.reason,score:sim.score,best:ui.best,buffs:sim.buffs,coins:sim.coins,turn:sim.nextTurn,biome:sim.biome(sim.s),world:sim.world,chase:sim.chase,pressure:sim.pressure,bank:sim.bank,height:sim.height(sim.s),treasure:sim.treasure,crystals:sim.crystals,vault:sim.vault,branch:sim.branch,choosing:sim.choosing,path:sim.path,grabbed:sim.grabbed,ride:sim.onRope,speed:sim.speed,settings:{...settings},stats:engine.stats()})
     const advance=(seconds:number,auto=false,render=true)=>{
       let remaining=seconds
       while(remaining>1e-8){

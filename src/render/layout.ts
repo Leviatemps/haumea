@@ -1,3 +1,4 @@
+import {spanRig,splitRoad,splitScenery} from './divide'
 import type {Sim} from '../sim'
 import type {Batch,Track} from './track'
 import {random} from './terrain'
@@ -9,7 +10,7 @@ const pi=Math.PI
 
 // This spatial pass is independent of the WebGPU device and can be verified in Node.
 export function populate(
-   anchor:number,sim:Pick<Sim,'items'|'biome'|'height'|'seed'|'place'>,track:Track,
+   anchor:number,sim:Pick<Sim,'items'|'biome'|'height'|'seed'|'place'|'divideStart'>,track:Track,
    b:Pick<Batch,'put'|'begin'|'end'|'slope'>,
    profile:number,fires:{s:number,x:number}[]
 ){
@@ -24,6 +25,7 @@ export function populate(
       const zone=sim.biome(start)
       if((zone==='fork'||zone==='swing')&&sim.biome(start-1)!==zone)crossingScenery(b,start,zone==='fork')
     }
+    spanRig(sim,track,b,anchor,far)
     const turn=track.turn
     if(turn&&turn.s+12>anchor-6&&turn.s-12<anchor+far+3)b.put('curve'+turn.dir,turn.s)
     const nearTurn=(s:number)=>turn&&Math.abs(turn.s-s)<12
@@ -31,6 +33,10 @@ export function populate(
       const s=i+1.5
       if(terrainSegment(sim,b,s,gaps.has(s))||gaps.has(s))continue
       const type=sim.biome(s),curve=nearTurn(s)
+      if(type==='divide'||type==='descent'){
+        splitRoad(sim,track,b,i)
+        continue
+      }
       const d=sectionOffset(sim,i)
       if(type==='fork'&&d>=12&&d<87){
         if(d===12)b.put('ledge',s,1.95)
@@ -91,6 +97,10 @@ export function populate(
       if(i+12<anchor-6)continue
       segments++
       const s=i+6,t=sim.biome(s),dist=s-anchor
+      if(t==='divide'||t==='descent'){
+        splitScenery(sim,track,b,s,low,fires)
+        continue
+      }
       if(landscape(sim,b,s,low))continue
       const seed=(i*1778189)^(i<144?12345:sim.seed),near=dist<(low?22:39),rich=dist<(low?14:26)
       // Leave the central silhouette clear for the guardian and its attack cues.

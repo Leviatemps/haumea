@@ -1,3 +1,4 @@
+import {breakWidth,decisionEnd,downhillEnd,jumpArc,sideOffset,splitEnd} from './sim/divide'
 import {PracticeDuel,duelSpeed,dodgeDuration,actionCue} from './sim/duels'
 import {bank,winding} from './sim/relief'
 import {approach,landing as boardEnd,takeoff as boardStart} from './sim/transfer'
@@ -125,13 +126,26 @@ export class Sim {
   treasure=0
   crystals=0
   private ramp=false
+  private longJump?:ReturnType<typeof jumpArc>
+  get divideStart(){return this.practice>=0?Infinity:this.course.divideStart}
+  get branch(){return this.course.route}
+  get choosing(){const d=this.s-this.divideStart;return d>=0&&d<decisionEnd}
+  get nextTrap(){
+    const d=this.s-this.divideStart
+    if(d<48||d>downhillEnd)return
+    return this.items.find(o=>o.s>=this.s&&o.s<this.divideStart+downhillEnd&&!o.taken&&hazard(o.kind))
+  }
   get zone(){return region(this.biome(this.s))}
   departX=0
   get lead(){return this.expedition==='mine'||this.expedition==='rapids'?approach:0}
   get metres(){return this.s+this.lead}
   pressure=0
   get danger(){return this.dead?0:Math.max(this.arena||this.chase?1:0,Math.min(1,this.pressure/2))}
-  winding(s:number){return this.peaks||this.expedition?0:winding(s,this.seed)}
+  winding(s:number){
+    const d=s-this.divideStart
+    if(d>=0&&d<splitEnd)return sideOffset(d,this.branch||-1)
+    return this.peaks||this.expedition?0:winding(s,this.seed)
+  }
   heading(s:number){return Math.atan((this.winding(s+1)-this.winding(s-1))*.5)}
   get bank(){
     for(const t of this.turns)if(Math.abs(t.s-this.s)<12)return bank(t.dir,this.s-t.s)
@@ -204,6 +218,7 @@ export class Sim {
     this.vault=-100
     this.treasure=this.crystals=0
     this.ramp=false
+    this.longJump=undefined
     this.course.reset(this.seed)
     this.path=null
     this.grabbed=false
@@ -251,6 +266,15 @@ export class Sim {
 
   input(action: Action) {
     if (this.dead) return
+    const d=this.s-this.divideStart
+    if((action==='left'||action==='right')&&d>=0&&d<210){
+      if(this.choosing){
+        this.course.choosePath(action==='left'?-1:1)
+        this.emit('lane')
+        return
+      }
+      if(d<63||d>=177)return
+    }
     const area=this.crossing
     if(area){
       const p=this.progress
@@ -311,6 +335,9 @@ export class Sim {
     if(from===null)this.spinAt=-Infinity
     this.secondFrom=from
     this.elapsed=0
+    const next=this.nextTrap
+    this.longJump=from===null&&next?.kind==='breach'&&(next.s-this.s)/this.speed<1.17?
+      jumpArc(breakWidth(next.s-this.divideStart)):undefined
     this.ramp=this.zone==='rapids' && this.s%48>=21 && this.s%48<35
     this.duck = this.buffer = this.unsupported = 0
     this.air = Number.EPSILON
@@ -431,6 +458,12 @@ export class Sim {
         this.emit('bonus')
       }
     }
+    const d=this.s-this.divideStart
+    if(d>=0&&d<splitEnd){
+      if(d>=decisionEnd&&!this.branch)this.course.choosePath(-1)
+      if(d<63||d>=177&&d<210)this.lane=0
+      if(this.branch===1&&d>=72&&d<168&&Math.floor(from/10)!==Math.floor(this.s/10))this.emit('crack')
+    }
     this.motion()
     this.platform(from)
     this.traverse(from)
@@ -524,19 +557,19 @@ export class Sim {
     const temp = (this.laneVelocity + omega * delta) * step
     this.x = goal + (delta + temp) * decay
     this.laneVelocity = (this.laneVelocity - omega * temp) * decay
-    const steer=this.s<136?(this.heading(this.s+4)-this.heading(this.s-4))*1.65:0
+    const steer=this.s<136||this.biome(this.s)==='divide'?(this.heading(this.s+4)-this.heading(this.s-4))*1.65:0
     this.lean = clamp(this.laneVelocity / 19+steer)
     for (const t of this.turns) {
       const d = Math.abs(t.s - this.s)
       if (d < 12) this.lean = clamp(this.lean + .62 * t.dir * Math.cos(d * Math.PI / 24))
     }
     if (this.air > 0) {
-      const duration=this.arena?dodgeDuration:RULES.jumpTime
+      const duration=this.longJump?.seconds??(this.arena?dodgeDuration:RULES.jumpTime)
       if (this.diving && this.secondFrom===null) this.air = Math.max(this.air, duration - this.air)
       this.air += step * (this.diving ? 2.15 : 1)
       const phase = this.air / duration
       // Start the second arc at the current altitude and land on the road.
-      const rise=this.secondFrom===null?(this.ramp?2.16:RULES.jumpHeight):1.88
+      const rise=this.longJump?.rise??(this.secondFrom===null?(this.ramp?2.16:RULES.jumpHeight):1.88)
       this.y=Math.max(0,((this.secondFrom??0)+4*rise*phase)*(1-phase))
       if (phase >= 1) {
         this.secondFrom=null
@@ -580,7 +613,7 @@ export class Sim {
       this.lane = this.x = this.laneVelocity = 0
     }
     for (const item of this.items) {
-      if (item.taken || item.s < from - 2) continue
+      if (item.taken || item.s < from - (item.kind==='breach'?6:2)) continue
       if (item.s > this.s + 12) break
       const dx = Math.abs(item.x - this.x)
       const d = item.s - this.s
@@ -594,7 +627,17 @@ export class Sim {
       }
 
       if (this.grace > 0) continue
-      if (item.kind === 'gap') {
+      if(item.kind==='breach'){
+        if(!this.air&&Math.abs(d)<breakWidth(item.s-this.divideStart)/2-.22){
+          unsupported=true
+          this.unsupported+=step
+          if(this.unsupported>=RULES.coyoteTime){
+            item.taken=true
+            this.impact('gap')
+            if(!this.dead)this.jump()
+          }
+        }
+      } else if (item.kind === 'gap') {
         if(item.s===106.5&&this.world==='classic'&&from<item.s&&d<=0&&this.y>=1.48){
           this.secret=true
           this.vault=144
@@ -608,14 +651,14 @@ export class Sim {
           this.unsupported += step
           if (this.unsupported >= RULES.coyoteTime) this.impact('gap')
         }
-      } else if (item.kind === 'rock' || item.kind === 'pillar') {
+      } else if (item.kind === 'rock' || item.kind === 'pillar' || item.kind==='pendulum') {
         if(item.kind==='rock'&&item.id>=0&&!this.zone&&this.secondFrom!==null&&this.y>2.1)continue
         if (d <= .91 && item.s >= from - .91 && dx < 1.06) {
           this.impact('hit')
           // A collision at the mouth should not charge a second heart at the edge.
           if(!this.dead && span?.s===item.s)this.lane=span.passage!
         }
-      } else if (item.kind === 'log' || item.kind === 'root') {
+      } else if (item.kind === 'log' || item.kind === 'root'||item.kind==='roller') {
         if (d <= .54 && item.s >= from - .54 && this.y < .74) this.impact('hit')
       } else if (d <= .49 && item.s >= from - .49 && !this.duck) this.impact('hit')
       if (this.dead) break
@@ -676,6 +719,10 @@ export class Sim {
     if (turn && !turn.accepted && turn.s - this.s < this.turnWindow * .65) {
       this.input(turn.dir === 1 ? 'right' : 'left')
     }
+    if(this.choosing){
+      if(!this.branch)this.input(this.seed&1?'right':'left')
+      return
+    }
     const area=this.crossing
     if(area && this.progress<89){
       if(area==='fork' && !this.path && this.progress<chooseUntil)this.input(this.seed&1?'right':'left')
@@ -696,10 +743,11 @@ export class Sim {
       const remaining = (obstacle.s - this.s) / this.speed
       const hint = this.items.find(i => Math.abs(i.s - obstacle!.s) < 3.3 && !hazard(i.kind))
       if (hint && !guide?.shard) target = hint.x
-      if (remaining > .08 && remaining <= .46 && this.air === 0 && this.duck === 0) {
+      const timing=obstacle.kind==='breach'?jumpArc(breakWidth(obstacle.s-this.divideStart)).seconds/2:.46
+      if (remaining > .08 && remaining <= timing && this.air === 0 && this.duck === 0) {
         switch (obstacle.kind) {
-          case 'root': case 'log': case 'gap': this.input('up'); break
-          case 'branch': case 'gate': this.input('down'); break
+          case 'roller': case 'breach': case 'root': case 'log': case 'gap': this.input('up'); break
+          case 'grate': case 'branch': case 'gate': this.input('down'); break
         }
       }
     }

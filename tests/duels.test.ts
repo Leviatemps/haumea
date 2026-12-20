@@ -34,7 +34,7 @@ test('each optional duel ends without scheduling another guardian, even after re
   assert.equal(s.practice,-1)
   assert.equal(s.s,0)
   assert.equal(s.arena,undefined)
-  assert.equal(s.biome(1248),'rapids')
+  assert.equal(s.biome(1680),'rapids')
  }
 })
 import {Group,Mesh,BoxGeometry,MeshBasicMaterial,InstancedMesh} from 'three/webgpu'

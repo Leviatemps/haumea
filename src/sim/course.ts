@@ -1,5 +1,6 @@
+import {breaks,breakWidth,downhillEnd,jumpArc,pathHeight,plunge,splitEnd,type Path} from './divide'
 import {valley} from './relief'
-import {sectors,expeditionLength,drop,type Expedition,type Region} from './expedition'
+import {itinerary,sectors,expeditionLength,drop,type Expedition,type Region} from './expedition'
 import {bridgeBreak,rideHeight,type Crossing} from './crossing'
 
 /** Distances are arc length along the road, in metres. Lane x is positive right. */
@@ -21,9 +22,9 @@ export const RULES = {
 
 export type Bonus = keyof typeof RULES.duration
 export type Prize = 'coin' | 'gem' | Bonus
-export type Hazard = 'rock' | 'pillar' | 'log' | 'root' | 'branch' | 'gate' | 'gap'
+export type Hazard = 'rock' | 'pillar' | 'log' | 'root' | 'branch' | 'gate' | 'gap' | 'grate' | 'pendulum' | 'roller' | 'breach'
 export type Kind = Prize | Hazard
-export type Biome = 'jungle' | 'temple' | 'bridge' | 'falls' | 'cliff' | 'cave' | 'stairs' | 'hill' | 'ridge' | 'lake' | Crossing | Region | 'vault' | 'junction' | 'wild' | 'grove' | 'quarry' | 'caldera' | 'reef'
+export type Biome = 'jungle' | 'temple' | 'bridge' | 'falls' | 'cliff' | 'cave' | 'stairs' | 'hill' | 'ridge' | 'lake' | Crossing | Region | 'vault' | 'junction' | 'wild' | 'grove' | 'quarry' | 'caldera' | 'reef' | 'divide' | 'descent'
 export interface Item {
   id: number
   kind: Kind
@@ -43,7 +44,7 @@ export interface Turn {
 
 export function hazard(kind: Kind): kind is Hazard {
   return kind === 'rock' || kind === 'pillar' || kind === 'log' || kind === 'root'
-    || kind === 'branch' || kind === 'gate' || kind === 'gap'
+    || kind === 'branch' || kind === 'gate' || kind === 'gap' || kind === 'grate' || kind === 'pendulum' || kind === 'roller' || kind === 'breach'
 }
 
 export function pace(s: number) {
@@ -97,6 +98,8 @@ export class Course {
   private legs:Leg[]=[]
   private riverStart=Infinity
   private ridgeAt=0
+  divideStart=0
+  route:Path|0=0
   frontier=0
   get escape(){return this.riverStart+expeditionLength}
   private serial = 0
@@ -146,12 +149,17 @@ export class Course {
       this.legs.push({start,tiles,expedition})
       start+=tiles.length*district
     }
+    this.route=0
+    this.divideStart=start+district
+    this.legs.push({start,tiles:['junction','divide','divide','divide','divide','divide','descent','descent','descent']})
+    start=this.divideStart+downhillEnd
     this.ridgeAt=start+144
     const ascent:Biome[]=['stairs','stairs','ridge','ridge','lake','lake']
     if(!this.peaks)ascent.push('fork','fork')
-    leg(ascent,'mine')
-    leg(this.peaks?scenic():['swing','swing'],'volcano')
-    leg(scenic(),'rapids')
+    const [firstTrip,secondTrip,lastTrip]=itinerary(this.seed)
+    leg(ascent,firstTrip)
+    leg(this.peaks?scenic():['swing','swing'],secondTrip)
+    leg(scenic(),lastTrip)
     this.frontier=start
   }
 
@@ -196,7 +204,9 @@ export class Course {
 
   height(s:number){
     if(s<144&&!this.expedition&&!this.peaks)return valley(s)
-    const level=0-drop(s-this.riverStart)
+    const along=s-this.divideStart
+    const level=0-drop(s-this.riverStart)-plunge(along,this.seed)
+    if(along>=0&&along<splitEnd)return level+pathHeight(along,this.route||-1)
     const d=s-this.ridgeAt
     if(d>=-96&&d<0)return level+(d+96)*.1
     if(d>=0&&d<96)return level+9.6
@@ -247,8 +257,8 @@ export class Course {
   // The arc is sampled in seconds, so collecting a trail demonstrates jump timing
   // both at the slow starting pace and when the speed has reached its limit.
   private trail(s: number, lane: number, kind: Hazard|null, prize: Prize = 'coin') {
-    const leap = kind === 'log' || kind === 'root' || kind === 'gap'
-    const duck = kind === 'branch' || kind === 'gate'
+    const leap = kind === 'roller' || kind === 'log' || kind === 'root' || kind === 'gap'
+    const duck = kind === 'grate' || kind === 'branch' || kind === 'gate'
     const spacing = Math.max(2.15, pace(s) * .165)
     for (let t = -3; t <= 3; t++) {
       const dt = t * spacing / pace(s)
@@ -412,6 +422,67 @@ export class Course {
     this.previous = last
   }
 
+  // The choice is made before the first route-specific pickup comes into
+  // range. Replace only this stretch, leaving the seeded route ahead intact.
+  choosePath(side:Path){
+    if(this.route===side)return
+    if((this.route||-1)!==side){
+      for(let i=this.items.length-1;i>=0;i--){
+        const d=this.items[i].s-this.divideStart
+        if(d>60&&d<180)this.pool.push(...this.items.splice(i,1))
+      }
+      this.pathItems(side)
+      this.items.sort((a,b)=>a.s-b.s)
+    }
+    this.route=side
+  }
+
+  private leapTrail(at:number,lane:number,prize:Prize){
+    const {seconds,rise}=jumpArc(breakWidth(at))
+    for(let i=-4;i<=4;i++){
+      const d=i*2.7
+      const arc=Math.max(0,1-(2*d/(seconds*pace(this.divideStart+at)))**2)
+      this.put(i===0?prize:'coin',this.divideStart+at+d,lane,.88+rise*arc)
+    }
+  }
+
+  private pathItems(side:Path){
+    const begin=this.divideStart
+    const lane=this.seed&32?1:-1
+    const line=(d:number,x:number,kind:Hazard)=>{
+      this.put(kind,begin+d)
+      this.trail(begin+d,x,kind,'gem')
+    }
+    if(side<0){
+      const first=this.seed&16?'roller':'grate'
+      line(87,0,first)
+      line(120,lane,'pendulum')
+      line(153,0,first==='grate'?'roller':'grate')
+      this.put('shield',begin+167,0,.92)
+    }else{
+      for(const {at} of breaks.slice(0,2)){
+        this.put('breach',begin+at)
+        this.leapTrail(at,0,'gem')
+      }
+      line(120,0,'roller')
+      for(const d of [103,108,132,137])this.put('gem',begin+d,0,.94)
+    }
+  }
+
+  private divide(){
+    const begin=this.divideStart
+    this.pathItems(-1)
+    for(const [from,to] of [[3,60],[180,264],[296,327],[357,377]]){
+      for(let d=from;d<=to;d+=3)this.put('coin',begin+d,0,.88)
+    }
+    for(const {at} of breaks.slice(2)){
+      this.put('breach',begin+at)
+      this.leapTrail(at,0,'gem')
+    }
+    this.previous='breach'
+    this.items.sort((a,b)=>a.s-b.s)
+  }
+
   private straight(k: number) {
     const start=this.start(k)
     const destination=this.legs[k]?.expedition
@@ -420,6 +491,7 @@ export class Course {
     this.turns.push({ s: start + 24, dir: k % 2 ? (sign === 1 ? -1 : 1) : sign, accepted: false })
     for (let offset = 6; offset < 44; offset += 3) this.put('coin', start + offset, 0, .88)
 
+    if(k===0){this.divide();return}
     let state = hash(this.seed ^ k ^ 0x98e7)
     const rand = () => (state = hash(state + 1)) / 0x100000000
     const choose = <T>(list: T[]) => list[Math.floor(rand() * list.length)]

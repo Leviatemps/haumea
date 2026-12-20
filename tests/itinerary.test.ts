@@ -22,6 +22,8 @@ for(const start of starts){
         for(let i=1;i<tiles.length;i++)assert.equal(tiles[i],tiles[i-1]+district,kind)
       }
       for(const kind of ['grove','quarry','caldera','reef'])assert.equal(legs.has(kind),false)
+      assert.equal(legs.get('divide')?.length,5)
+      assert.equal(legs.get('descent')?.length,3)
       for(const kind of ['stairs','ridge','lake','fork','swing',...expeditions]){
         assert.equal(legs.get(kind)?.length,region(kind)?4:2,kind)
       }
@@ -68,15 +70,15 @@ test('the long spans have no duplicate arch, ramp, dock or missing paving at the
     },3,[])
     return (id:string)=>ids.filter(item=>item===id).length
   }
-  assert.equal(pieces(288)('ledge'),26)
-  const lake=pieces(384)
+  assert.equal(pieces(720)('ledge'),26)
+  const lake=pieces(816)
   assert.equal(lake('spillway'),16)
   assert.equal(lake('chute'),8)
   assert.equal(lake('quay'),1)
-  assert.equal(pieces(480)('rail'),1)
-  assert.equal(pieces(816)('bough'),1)
-  assert.equal(pieces(1248)('launch'),2)
-  assert.equal(pieces(1344)('launch'),2)
+  assert.equal(pieces(912)('rail'),1)
+  assert.equal(pieces(1248)('bough'),1)
+  assert.equal(pieces(1680)('launch'),2)
+  assert.equal(pieces(1776)('launch'),2)
 })
 
 test('all starts cross five full kilometres without ambushes, roars or guardian attacks',()=>{

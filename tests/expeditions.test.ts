@@ -31,8 +31,8 @@ test('direct launches, mode changes and ordinary runs keep distinct routes',()=>
   assert.equal(game.biome(48),'fork')
   game.select(false,null)
   assert.equal(game.world,'classic')
-  assert.equal(game.biome(480),'fork')
-  assert.equal(game.biome(576),'mine')
+  assert.equal(game.biome(912),'fork')
+  assert.equal(game.biome(1008),'mine')
   assert.equal(selectedMode(new URLSearchParams('univers=absent')),'classic')
 })
 

@@ -1,8 +1,8 @@
 # Hauméa
 
-[Jouer en ligne](https://echoes-iskar-kingdom.bakerondo.chatgpt.site/?v=14.1) · **Version 14.1** · Clavier et écran tactile
+[Jouer en ligne](https://echoes-iskar-kingdom.bakerondo.chatgpt.site/?v=15) · **Version 15** · Clavier et écran tactile
 
-Une course traverse une seule fois les Rapides, la Mine de cristal et le Volcan. Si vous choisissez un départ direct, la suite de l’itinéraire tient compte du lieu déjà traversé. Chaque grande traversée, y compris le pont ou la tyrolienne, la liane, la corniche et le lac, apparaît une seule fois.
+Une course traverse une seule fois les Rapides, la Mine de cristal et le Volcan. L’ordre des expéditions change entre deux parties, sauf si vous fixez la graine avec le paramètre `seed`. Si vous choisissez un départ direct, la suite de l’itinéraire tient compte du lieu déjà traversé. Chaque grande traversée, y compris le pont ou la tyrolienne, la liane, la corniche et le lac, apparaît une seule fois.
 
 Sur le parcours classique, la première passerelle se resserre de 78 à 105 m. Les passages étroits mesurent 27 m, dont 15 m sur une seule voie. Suivez les pièces entre les bordures dorées et attendez que la chaussée s’élargisse avant de changer de voie.
 
@@ -41,6 +41,7 @@ Cliquez sur **Jouer** ou appuyez sur **Entrée**. Le personnage court seul. Suiv
 | Action | Clavier | Écran tactile |
 |---|---|---|
 | Aller à gauche ou à droite | ← ou Q ou A, → ou D | Balayer vers le côté voulu |
+| Choisir un chemin | ← ou → à la bifurcation | Toucher le chemin ou balayer dans sa direction |
 | Prendre un virage | ← ou → dans la direction affichée | Balayer dans le sens indiqué |
 | Sauter | ↑, Z, W ou Espace | Balayer vers le haut |
 | Double saut | Appuyer à nouveau sur ↑ ou Espace en vol | Balayer vers le haut une deuxième fois |
@@ -54,19 +55,32 @@ Cliquez sur **Jouer** ou appuyez sur **Entrée**. Le personnage court seul. Suiv
 
 Les 144 premiers mètres enseignent les gestes. L’ordre des sauts et glissades varie selon la partie. À 130 m, choisissez entre un bouclier et le doublement du score. Suivez la flèche pour prendre la première courbe à 168 m.
 
-À 192 m, montez les marches sur 96 m. À 288 m, restez au centre de la corniche et sautez par-dessus les deux obstacles. À 384 m, la glissade commence automatiquement. Dévalez la pente pendant 48 m puis glissez encore 48 m sur le lac. Suivez les pièces et revenez au centre avant la sortie.
+### Les deux chemins du ravin
 
-À 480 m, choisissez votre trajectoire. À gauche, sautez au signal pour franchir les planches qui s’effondrent. À droite, appuyez sur ↑ ou balayez vers le haut pour attraper la tyrolienne et récolter trois gemmes. Le pont est choisi par défaut. Plus loin, le même geste permet de saisir la liane. Le lâcher est automatique. Le bouton Commandes donne accès au défi des cimes (`?cimes=1`), dont le record est indépendant. Ce départ place la bifurcation à 48 m et la liane à 144 m.
+En mode **Classique**, la bifurcation apparaît à 192 m. Vous avez 30 m pour faire votre choix ou changer d’avis. Sans commande, le personnage prend à gauche.
+
+| Direction | Chemin | Gestes et récompenses |
+|---|---|---|
+| ← | Ruines du soleil | Glissez sous la herse, changez de voie pour éviter le balancier et sautez par-dessus le rouleau. Revenez au centre pour récupérer le bouclier. |
+| → | Pont des nuages | Les planches cèdent derrière vous. Sautez les deux brèches de 6 m et le rouleau entre elles. Suivez la ligne de sept gemmes. |
+
+Après la jonction, la **Descente du vertige** commence à 432 m. Les chevrons dorés indiquent les bords des deux ravins de 9 et 12 m. Sautez au signal. Le personnage allonge automatiquement son saut. Un saut raté coûte un seul cœur si vous êtes sans protection.
+
+### De la corniche à la tyrolienne
+
+À 624 m, montez les marches sur 96 m. À 720 m, restez au centre de la corniche et sautez par-dessus les deux obstacles. À 816 m, la glissade commence automatiquement. Dévalez la pente pendant 48 m puis glissez encore 48 m sur le lac. Suivez les pièces et revenez au centre avant la sortie.
+
+À 912 m, choisissez votre trajectoire. À gauche, sautez au signal pour franchir les planches qui s’effondrent. À droite, appuyez sur ↑ ou balayez vers le haut pour attraper la tyrolienne et récolter trois gemmes. Le pont est choisi par défaut. Plus loin, le même geste permet de saisir la liane. Le lâcher est automatique. Le bouton Commandes donne accès au défi des cimes (`?cimes=1`), dont le record est indépendant. Ce départ place la bifurcation à 48 m et la liane à 144 m.
 
 ### Les trois expéditions
 
-Depuis le menu **Univers**, choisissez un départ puis touchez le grand bouton doré. Dans **Classique**, la mine commence à 576 m, le volcan à 912 m et les rapides à 1 248 m. Chaque expédition dure 192 m. Les départs directs permettent de la découvrir dès le début de la course. Chaque mode possède son propre record local.
+Depuis le menu **Univers**, choisissez un départ puis touchez le grand bouton doré. Dans **Classique**, les expéditions commencent à 1 008 m, 1 344 m et 1 680 m. Par exemple, avec `?seed=1403`, vous parcourez la mine, le volcan puis les rapides. Chaque expédition dure 192 m. Les départs directs permettent de la découvrir dès le début de la course. Chaque mode possède son propre record local.
 
 | Univers | Lien direct | Gestes |
 |---|---|---|
-| Mine de cristal | `?v=14.1&univers=mine` | Changez de rail devant les barrières. Sautez les rails brisés et baissez-vous sous les poutres. |
-| Volcan | `?v=14.1&univers=volcan` | Sautez quand la dalle s’effondre et changez de voie pour éviter les rochers en fusion. |
-| Rapides | `?v=14.1&univers=rapides` | Sautez sur les quatre tremplins pour survoler les cascades et les troncs. |
+| Mine de cristal | `?v=15&univers=mine` | Changez de rail devant les barrières. Sautez les rails brisés et baissez-vous sous les poutres. |
+| Volcan | `?v=15&univers=volcan` | Sautez quand la dalle s’effondre et changez de voie pour éviter les rochers en fusion. |
+| Rapides | `?v=15&univers=rapides` | Sautez sur les quatre tremplins pour survoler les cascades et les troncs. |
 
 Les départs **Mine de cristal** et **Rapides** commencent par 18 m de course à pied. Le personnage saute à bord automatiquement, puis quitte le véhicule au quai suivant. Vous pouvez continuer à le diriger pendant les sauts. La caméra accompagne le mouvement. Les roues du wagonnet marquent les joints des rails et le radeau soulève des embruns.
 
@@ -127,7 +141,7 @@ La sauvegarde locale utilise `echo_best`, `echo_best_peaks`, `echo_best_mine`, `
 | `scripts/` et `credits/` | Fabrication des ressources et provenance des fichiers |
 | `tests/`, `reports/` et `screenshots/` | Tests, résultats mesurés et vues du jeu |
 
-Chaque tronçon de 12 m repose sur des sections de chaussée de 3 m. Les virages décrivent des quarts de cercle de 24 m. La géométrie est construite autour d’une origine locale qui avance tous les 3 m, avec un paramétrage commun pour le placement, la caméra et les déplacements. La simulation mesure les distances le long de la piste, examine l’intervalle balayé à chaque pas et recycle les objets passés. Les douze familles de terrain associent jungle, allées de temple, ponts, cascades, falaises, grottes, escaliers, pentes, corniches, lacs, bifurcations et traversées en liane.
+Chaque tronçon de 12 m repose sur des sections de chaussée de 3 m. Les virages décrivent des quarts de cercle de 24 m. La géométrie est construite autour d’une origine locale qui avance tous les 3 m, avec un paramétrage commun pour le placement, la caméra et les déplacements. La simulation mesure les distances le long de la piste, examine l’intervalle balayé à chaque pas et recycle les objets passés. Les terrains associent jungle, allées de temple, ponts, cascades, falaises, grottes, escaliers, pentes, corniches, lacs, bifurcations, ravins et traversées en liane.
 
 ## Vérifier et reproduire les résultats
 

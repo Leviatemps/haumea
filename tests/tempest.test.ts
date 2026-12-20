@@ -42,9 +42,9 @@ test('warnings precede both hazards, and the storm clears before the turn',()=>{
 })
 test('temple escape is aligned with the hall after the rapids',()=>{
   const s=new Sim()
-  run(s,1442,true)
+  run(s,1874,true)
   assert.ok(s.escapeTemple)
   assert.equal(s.zone,null)
-  run(s,1489,true)
+  run(s,1921,true)
   assert.ok(!s.escapeTemple)
 })

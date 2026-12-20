@@ -160,7 +160,7 @@ export class Sound {
     const running = this.mode === 'running'
     const paused = this.mode === 'pause'
     const enclosed = ['mine','crystal','vault'].includes(this.area) || this.area === 'cave' || this.area === 'temple'
-    const wet = this.area==='rapids'||this.area==='torrent'?.72:this.area === 'fork'||this.area === 'swing' ? .35 : this.area === 'lake' ? .61 : this.area === 'falls' || this.area === 'reef' ? .49 : this.area === 'bridge' ? .23 : .027
+    const wet = this.area==='rapids'||this.area==='torrent'?.72:this.area === 'fork'||this.area === 'swing' ? .35 : this.area === 'lake' ? .61 : this.area === 'falls' || this.area === 'reef' || this.area==='descent' ? .49 : this.area === 'bridge' ? .23 : .027
     const levels = {
       monume: paused ? .14 : this.mode === 'dead' ? .24 : running ? .52 : .38,
       canopee: paused ? .14 : enclosed ? .12 : running ? .24 : .37,

@@ -1,3 +1,5 @@
+import {installDivide,flyingBoards,trap} from './divide'
+import {breakWidth,sideOffset,pathHeight} from '../sim/divide'
 import {Wake,whitewater} from './water'
 import * as T from 'three/webgpu'
 import type {Transfer} from '../sim/transfer'
@@ -25,6 +27,7 @@ export class World {
   segments=0
   private last=Infinity
   private vault=-100
+  private branch=0
   private fires:{s:number,x:number}[]=[]
   private wake=new Wake()
   private guardians:Guardians
@@ -73,6 +76,7 @@ export class World {
     for(const dir of [-1,1])b.add('curve'+dir,bankedCurve(assets,dir),1,false)
     installGuardians(dynamic)
     installCrossings(b,dynamic,assets)
+    installDivide(b,dynamic,assets)
     installExpeditions(b,dynamic,assets)
     const bridge=causeway(assets,0,7979,'bridge')
     b.add('bridge',bridge,40,false)
@@ -121,7 +125,8 @@ export class World {
   update(time:number,menu:boolean,vehicle:Transfer,feet:T.Object3D[]){
     const {sim,actors:d,root,track}=this
     const anchor=Math.floor(sim.s/3)*3
-    if(anchor!==this.last||sim.vault!==this.vault){
+    if(anchor!==this.last||sim.vault!==this.vault||this.branch!==sim.branch){
+      this.branch=sim.branch
       this.vault=sim.vault
       this.fixed.farCutoff=[23,31,53,Infinity][settings.profile]
       this.segments=populate(anchor,sim,track,this.fixed,settings.profile,this.fires)
@@ -193,10 +198,14 @@ export class World {
         d.put('glow_shield',sim.s-sim.section+48+f*3,Math.sin(i*12.23)*3,.1+f*(1-f)*3,0,.54*(1-f))
       }
     }
-    if(!menu)movingCrossings(sim,d,quality[settings.profile].far)
+    if(!menu){
+      movingCrossings(sim,d,quality[settings.profile].far)
+      flyingBoards(sim,d,quality[settings.profile].far)
+    }
     if(!menu)for(const o of sim.items){
       const z=o.s-sim.s,k=o.kind
-      if(z>Math.min(quality[settings.profile].far,50)||z<-.68||o.taken||k==='gap')continue
+      if(z>Math.min(quality[settings.profile].far,50)||z<-.68||o.taken||k==='gap'||k==='breach')continue
+      if(trap(sim,d,o))continue
       if(o.id<0&&hazard(k)){attack(d,sim,o);continue}
       if(specialObject(sim,d,o,time,fx))continue
       if(hazard(k)){
@@ -231,6 +240,11 @@ export class World {
       }else{
         const y=o.y+.063*Math.sin(3.7*time-o.s*.66)
         const move=k==='coin'?.91:.58
+        // At the fork show both trails until the runner commits.
+        const along=o.s-sim.divideStart
+        if(!sim.branch&&along>30&&along<=60&&k==='coin'){
+          d.put('item_coin',o.s,sideOffset(along,1)-track.offset(o.s),y-pathHeight(along,-1),move*Math.sin(time*2.7-o.s*.46))
+        }
         d.put('item_'+k,o.s,o.x,y,move*Math.sin(time*2.7-o.s*.46),1,1,1,0,.07*Math.sin(time*3+o.s))
         if(fx)d.put('glow_'+k,o.s+.15,o.x,y,0,k==='coin'?1.43:2.1)
       }
@@ -277,7 +291,7 @@ export class World {
     const flat=sim.pose==='slide'||sim.pose==='roll'
     this.contact.position.set(sim.x,.056+sim.bank*sim.x,0)
     this.contact.rotation.set(-pi/2+Math.atan(slope),0,Math.atan(sim.bank),'ZXY')
-    this.contact.visible=!vehicle?.flight&&!vehicle?.onboard&&sim.zone!=='rapids'&&!sim.onRope&&!sim.gliding&&sim.y>-.11&&!sim.items.some(o=>o.kind==='gap'&&Math.abs(o.s-sim.s)<1.53)
+    this.contact.visible=!vehicle?.flight&&!vehicle?.onboard&&sim.zone!=='rapids'&&!sim.onRope&&!sim.gliding&&sim.y>-.11&&!sim.items.some(o=>o.kind==='gap'&&Math.abs(o.s-sim.s)<1.53||o.kind==='breach'&&Math.abs(o.s-sim.s)<breakWidth(o.s-sim.divideStart)/2)
     this.contact.scale.set(.74+height*.19,flat?1.26:.81+height*.16,1)
     this.contact.material.opacity=(flat?.85:.66)/(1+height*1.67)
     // Project the individual ankle joints onto the banked track.

@@ -199,11 +199,12 @@ test('large-scale procedural generation, seam continuity and stable object reuse
     let previousKind: Kind | undefined
     for (let d = 0; d < 24000; d += 96) {
       course.extend(d)
-      assert.ok(course.items.length <= 288 && course.turns.length <= 3)
+      assert.ok(course.items.length <= 304 && course.turns.length <= 3)
       for (let s = d; s < d + 96; s += 12) {
         count++
         // The smooth 2.4 m waterfall over 9 m has a maximum gradient of 0.4.
         const gradient = ['rapids','torrent'].includes(course.biome(s)) ? .4 :
+          course.biome(s)==='descent'?.36:course.biome(s)==='divide'?.22:
           course.biome(s)==='hill'?.34:s<144||['cliff','falls'].includes(course.biome(s))?.30:.2
         approx(course.height(s - .0001), course.height(s + .0001), .0002*gradient + 1e-6)
         // A crossing replaces a conventional obstacle with a ravine. Its
@@ -234,6 +235,9 @@ test('large-scale procedural generation, seam continuity and stable object reuse
             assert.equal(previousKind, 'log')
             assert.equal(obj.s - previousHazard, 48)
           }
+        } else if(obj.kind==='breach'&&previousKind==='breach'){
+          assert.equal(course.biome(obj.s),'descent')
+          assert.equal(obj.s-previousHazard,61.5)
         } else assert.notEqual(obj.kind, previousKind)
         const blockers = course.items.filter(i => i.s === obj.s && hazard(i.kind))
         assert.ok(blockers.length <= 2)
@@ -248,9 +252,9 @@ test('large-scale procedural generation, seam continuity and stable object reuse
     }
   }
   assert.equal(count, 32000)
-  assert.ok(turns > 1000 && obstacles > 7000 && crossings === 4*16 && obstacles + crossings > 12000)
-  assert.ok(seen.size <= 288, `pool grew to ${seen.size}`)
-  assert.equal(all.size, 20)
+  assert.ok(turns > 1000 && obstacles > 11800 && crossings === 4*16)
+  assert.ok(seen.size <= 304, `pool grew to ${seen.size}`)
+  assert.equal(all.size, 22)
 })
 
 test('legal input pilot survives 30 km without protective bonuses at 15 Hz', () => {
@@ -276,8 +280,8 @@ test('moving gate and falling boulders are settled or passable before impact', (
   door.update(.3)
   assert.notEqual(height, door.items[0].y)
   assert.ok(door.items[0].y >= 0 && door.items[0].y <= .27)
-  const sim = new Sim(11)
-  go(sim, 1090)
+  const sim = new Sim(4)
+  go(sim, 1608)
   const rock = sim.items.find(i => i.kind === 'rock' && i.s >= 300 && sim.biome(i.s) === 'falls')!
   assert.ok(rock && rock.y > 2)
   go(sim, rock.s - 6)

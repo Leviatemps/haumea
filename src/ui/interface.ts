@@ -1,3 +1,4 @@
+import {breakWidth,jumpArc} from '../sim/divide'
 import {bridgeBreak,launch} from '../sim/crossing'
 import {titles,codes,duelSpeed,telegraph,actionCue} from '../sim/duels'
 import {names,type ModeName,region} from '../sim/expedition'
@@ -118,14 +119,15 @@ function instructions(peaks:boolean){
     ['Son · Plein écran','M · F',''],
     ['Diagnostic','F3','']
   ]
-  const terrain=`<a class="text" href="${peaks?'./?v=14.1':'./?v=14.1&cimes=1'}">${icon('path')}${peaks?'Parcours classique':'Essayer le défi des cimes'}</a>
+  const terrain=`<a class="text" href="${peaks?'./?v=15':'./?v=15&cimes=1'}">${icon('path')}${peaks?'Parcours classique':'Essayer le défi des cimes'}</a>
   <p class="lead">360° · Sautez et appuyez en même temps sur ← ou → pour tourner sur vous-même en changeant de voie.</p>
   <p class="lead">Double saut · En plein vol, sautez à nouveau avec ↑, Espace ou un second balayage vers le haut. Vous pouvez franchir les rochers bas.</p>
   <p class="lead">Les duels sont facultatifs. Pour affronter un gardien, choisissez-le dans le menu Univers. Évitez les voies rouges, sautez les attaques basses et glissez sous les attaques hautes. Survivez aux dix attaques pour gagner 3 000 points.</p>
   <p class="lead">Chaque course commence avec trois cœurs. Un choc, une chute ou un virage manqué coûte un cœur. Le troisième impact sans protection termine la partie. Le bouclier absorbe un impact sans perte de cœur.</p>
   <p class="lead">Chaque expédition dure 192 m. Le saut à bord et la descente sont automatiques. Mine · Changez de rail devant les barrières, sautez au-dessus du vide et baissez-vous sous les poutres. Volcan · Évitez les rochers et sautez les dalles qui cèdent. Rapides · Sautez sur les tremplins pour franchir les troncs.</p>
   <p class="lead">Dans la galerie bleue, récupérez les trois cristaux pour gagner 500 points. Une clé dorée ouvre une salle au trésor. Échappez au gardien à mi-chemin de chaque kilomètre pour gagner 500 points, ou 1 500 pendant la chasse dorée.</p>
-  <p class="lead">À la bifurcation, choisissez le pont à gauche ou la tyrolienne à droite. Sur le pont, sautez au signal. Pour saisir la poignée de la tyrolienne ou la liane, appuyez sur ↑ ou balayez vers le haut. Le personnage se lâche tout seul.</p>
+  <p class="lead">Au premier embranchement, allez à gauche vers les ruines ou à droite vers le pont suspendu. Glissez sous les herses, évitez le balancier et sautez les rouleaux. Les flèches dorées annoncent les grands sauts au-dessus des ravins.</p>
+  <p class="lead">Au défi des cimes, choisissez le pont à gauche ou la tyrolienne à droite. Sur le pont, sautez au signal. Pour saisir la poignée de la tyrolienne ou la liane, appuyez sur ↑ ou balayez vers le haut. Le personnage se lâche tout seul.</p>
   <p class="lead">Sur les passerelles étroites, suivez les pièces entre les bordures dorées. Sur la corniche, restez au centre et sautez par-dessus les deux obstacles. La glissade sur le lac est automatique. Dirigez-vous à gauche ou à droite pour suivre les pièces.</p>`
   if(touch){
     return `${label('Commandes')}
@@ -234,15 +236,19 @@ export class UI{
    const warning=s.warning
    const duel=s.arena
    const place=s.place(s.s)
+   const along=s.s-s.divideStart
    const message=s.dead?'':duel?titles[duel.boss]+' · '+Math.ceil((duel.end-s.s)/duelSpeed(duel.boss))+' s':
       s.victory>0?'Gardien vaincu · +3 000 pts':warning?(warning.kind==='rock'?'Éboulement · Évitez les blocs':(warning.s-s.s)/s.speed>.61?'Arbre en chute':'Sautez le tronc'):
       s.world==='classic'&&s.s>86&&s.s<106.5?'Saut parfait · Passage secret':
       s.secret&&s.s>=106.5&&s.s<119?'Passage secret · +750 pts':
+      s.choosing&&!s.branch?'Choisissez votre chemin':
+      along>=0&&along<180?(s.branch===1?'Pont des nuages':'Ruines du soleil'):
       s.gliding&&s.section<48?'Chute des brumes':
       s.escapeTemple?'Fuite du temple · '+Math.ceil(s.escapeStart+48-s.s)+' m':
       s.chase?(s.unusual?'Chasse dorée':'Poursuite')+' · '+Math.ceil(58-distance)+' m':
       s.pressure>0?'Gardien tout proche · '+Math.ceil(s.pressure)+' s':
       distance>=58&&distance<78?(s.unusual?'+1 500':'+500')+' pts · Évasion':
+      along>=225&&along<378?'Descente du vertige':
       s.biome(s.s)==='vault'?(s.secret&&s.s<192?'Sanctuaire secret · ':'Trésor · ')+s.treasure+' ◆':
       s.zone==='volcano'?(s.biome(s.s)==='eruption'?'Éruption':'Flanc du volcan'):s.zone==='mine'?(s.biome(s.s)==='crystal'?(s.crystals===3?'3 cristaux · +500 pts':'Mine de cristal · '+s.crystals+'/3'):'Galerie des rails'):s.zone==='rapids'?(s.biome(s.s)==='torrent'?'Grand torrent':'Rapides'):
       place&&place.offset<56?place.title:
@@ -250,8 +256,17 @@ export class UI{
    banner.hidden=!message
    bindStats('event',message)
    banner.classList.toggle('danger',!!warning||s.danger>0||s.zone==='volcano')
-   const choose=crossing==='fork'&&!s.path&&!s.dead
-   EL('routes').hidden=!choose
+   const routes=EL('routes')
+   routes.hidden=s.dead||!(s.choosing&&!s.branch||crossing==='fork'&&!s.path)
+   if(!routes.hidden){
+     const key=s.choosing?'divide':'cimes'
+     if(routes.dataset.choice!==key){
+       const [left,right]=routes.querySelectorAll('span')
+       left.innerHTML=s.choosing?'Ruines<small>Pièges · Bouclier</small>':'Pont<small>Saut · Bouclier 8 s</small>'
+       right.innerHTML=s.choosing?'Pont suspendu<small>Sauts · 7 gemmes</small>':'Tyrolienne<small>Risque · 3 gemmes</small>'
+       routes.dataset.choice=key
+     }
+   }
    if(s.dead){EL('cue').hidden=true;return}
    const turn=s.nextTurn
    let dir:Action|undefined,word='',turning=false
@@ -273,6 +288,25 @@ export class UI{
    }else if(s.tutorial){
      dir=s.tutorial
      word=dir==='up'?'Sautez':dir==='down'?'Glissez':'Changez de voie'
+   }
+   const trap=s.nextTrap
+   if(trap&&!word&&s.pose==='run'){
+     const eta=(trap.s-s.s)/s.speed
+     if(trap.kind==='breach'){
+       const width=breakWidth(trap.s-s.divideStart)
+       if(eta<=jumpArc(width).signal){dir='up';word='Sautez'}
+       else if(eta<1.84)word=width>6?'Ravin · '+width+' m':'Planches fragiles'
+     }else if(trap.kind==='pendulum'&&eta<1.45){
+       if(!s.lane){
+         const gem=s.items.find(o=>o.s===trap.s&&o.kind==='gem')
+         dir=gem&&gem.x<0?'left':'right'
+       }
+       word=dir?'Évitez le balancier':'Gardez le cap'
+     }else if(trap.kind==='grate'&&eta<1.52){
+       if(eta<.69){dir='down';word='Glissez'}else word='Herse en chute'
+     }else if(trap.kind==='roller'&&eta<1.52){
+       if(eta<.61){dir='up';word='Sautez'}else word='Rouleau en approche'
+     }
    }
    const passage=s.passage
    if(passage&&!turning&&!crossing&&!s.zone){

@@ -29,3 +29,19 @@ export function descent(d:number){
 }
 export function drop(d:number){return descent(d)+descent(d-48)+descent(d-96)+descent(d-144)}
 export function waterline(d:number){return descent(d)-(d>=33?2.4:0)}
+
+// All six permutations, with a reproducible order for seeded replays.
+export function itinerary(seed:number):Expedition[]{
+  const n=(seed+1)%6
+  const rest:Expedition[]=[...expeditions]
+  const [first]=rest.splice(Math.floor(n/2),1)
+  if(n%2)rest.reverse()
+  return [first,...rest]
+}
+export function variedSeed(seed:number,last:number|undefined,direct:Expedition|null){
+  if(last===undefined)return seed
+  const order=(n:number)=>itinerary(n).filter(x=>x!==direct).join()
+  const previous=order(last)
+  while(order(seed)===previous)seed=(seed+1)>>>0
+  return seed
+}
