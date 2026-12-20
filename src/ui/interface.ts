@@ -117,7 +117,7 @@ function instructions(peaks:boolean){
     ['Son · Plein écran','M · F',''],
     ['Diagnostic','F3','']
   ]
-  const terrain=`<a class="text" href="${peaks?'./?v=13.2':'./?v=13.2&cimes=1'}">${icon('path')}${peaks?'Parcours classique':'Essayer le défi des cimes'}</a>
+  const terrain=`<a class="text" href="${peaks?'./?v=13.3':'./?v=13.3&cimes=1'}">${icon('path')}${peaks?'Parcours classique':'Essayer le défi des cimes'}</a>
   <p class="lead">360° · Sautez et appuyez en même temps sur ← ou → pour tourner sur vous-même en changeant de voie.</p>
   <p class="lead">Double saut · En plein vol, sautez à nouveau avec ↑, Espace ou un second balayage vers le haut. Vous pouvez franchir les rochers bas.</p>
   <p class="lead">À chaque kilomètre, affrontez un gardien. Évitez les voies rouges, sautez les attaques basses et glissez sous les attaques hautes. Survivez aux dix attaques pour gagner 3 000 points.</p>
@@ -125,7 +125,7 @@ function instructions(peaks:boolean){
   <p class="lead">Le saut à bord et la descente sont automatiques. Mine · Changez de rail devant les barrières, sautez au-dessus du vide et baissez-vous sous les poutres. Volcan · Évitez les rochers et sautez les dalles qui cèdent. Rapides · Sautez sur les tremplins pour franchir les troncs.</p>
   <p class="lead">Dans la galerie bleue, récupérez les trois cristaux pour gagner 500 points. Une clé dorée ouvre une salle au trésor. Échappez au gardien tous les 500 m pour gagner 500 points, ou 1 500 pendant la chasse dorée.</p>
   <p class="lead">À la bifurcation, choisissez le pont à gauche ou la tyrolienne à droite. Sur le pont, sautez au signal. Pour saisir la poignée de la tyrolienne ou la liane, appuyez sur ↑ ou balayez vers le haut. Le personnage se lâche tout seul.</p>
-  <p class="lead">Sur la corniche, restez au centre et sautez par-dessus le tronc. La glissade sur le lac est automatique. Dirigez-vous à gauche ou à droite pour suivre les pièces.</p>`
+  <p class="lead">Sur les passerelles étroites, suivez les pièces entre les bordures dorées. Sur la corniche, restez au centre et sautez par-dessus le tronc. La glissade sur le lac est automatique. Dirigez-vous à gauche ou à droite pour suivre les pièces.</p>`
   if(touch){
     return `${label('Commandes')}
     <p class="lead">Balayez le chemin ou utilisez les flèches en bas de l’écran. Vous pouvez masquer les boutons dans les paramètres.</p>${terrain}
@@ -270,6 +270,22 @@ export class UI{
    }else if(s.tutorial){
      dir=s.tutorial
      word=dir==='up'?'Sautez':dir==='down'?'Glissez':'Changez de voie'
+   }
+   const passage=s.passage
+   if(passage&&!turning&&!crossing&&!s.zone){
+     const lane=passage.passage!
+     const lateral=passage.kind==='rock'||passage.kind==='pillar'
+     if(!word||lateral){
+       const delta=lane-s.lane
+       dir=delta>0?'right':delta<0?'left':undefined
+       word=delta===0?'Passage étroit · Gardez le cap':lane===0?'Revenez au centre':lane<0?'Passage à gauche':'Passage à droite'
+       const eta=(passage.s-s.s)/s.speed
+       if(!lateral&&eta>0&&eta<.6&&s.pose==='run'){
+         const jump=passage.kind==='root'||passage.kind==='log'
+         dir=jump?'up':'down'
+         word=jump?'Sautez':'Glissez'
+       }
+     }
    }
    const approach=s.zone??region(s.biome(s.s+9))
    if(!word && approach){

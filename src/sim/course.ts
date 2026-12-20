@@ -33,6 +33,7 @@ export interface Item {
   taken: boolean
   key?:boolean
   shard?:boolean
+  passage?:number // safe lane, including zero, on the entrance obstacle
 }
 export interface Turn {
   s: number
@@ -62,6 +63,11 @@ function hash(x: number) {
 }
 
 export const district = 48
+export const passageStart=(s:number)=>Math.floor(s/3)*3
+// Six metres of approach, six of single file, six of recovery.
+export function constriction(d:number){
+  return Math.max(0,Math.min(1,d/6,(18-d)/6))
+}
 export const ridgeStart = 9, ridgeEnd = 39
 export function onLedge(s:number) {
   const offset=s%district
@@ -207,6 +213,7 @@ export class Course {
       obj.s = s
       obj.taken = false
       obj.key = obj.shard = false
+      obj.passage=undefined
       this.items.push(obj)
     } else this.items.push({ id, kind, s, x, y, taken: false })
   }
@@ -303,6 +310,7 @@ export class Course {
     this.put(high, 57)
     this.trail(57, 0, high)
     this.put('rock', 79)
+    this.items[this.items.length-1].passage=this.guideLane
     this.trail(79, this.guideLane, 'rock', 'gem')
     this.put('gap', 106.5)
     this.trail(106.5, 0, 'gap')
@@ -421,13 +429,23 @@ export class Course {
       if(kind===this.previous)kind=randomKind
       this.previous = kind
       const s = kind === 'gap' ? 3 * Math.floor(center / 3) + 1.5 : center
-      const lane = slalom ? mirror * (i%4-1) : pattern===1 ? mirror * [0,1,0,-1][i%4] : choose(lanes)
+      let lane = slalom ? mirror * (i%4-1) : pattern===1 ? mirror * [0,1,0,-1][i%4] : choose(lanes)
       if (kind === 'rock' || kind === 'pillar') {
         const free = lanes.filter(x => x !== lane)
         const blocked = choose(free)
         this.put(kind, s, blocked)
+        // Keep the entire span on one straight stretch of ordinary paving.
+        if (['falls','cliff','cave','temple','jungle','stairs','hill'].includes(area) && passageStart(s)%48<=30)
+          this.items[this.items.length-1].passage=lane
         if (slalom || rand() < .18 + .52 * Math.min(1, s / 1300)) this.put(kind, s, free.find(x => x !== blocked)!)
-      } else this.put(kind, s)
+      } else {
+        this.put(kind,s)
+        // The jump/slide is already cued at the entrance. Keep the line straight.
+        if (kind!=='gap' && ['falls','cliff','temple','cave'].includes(area) && passageStart(s)%48<=30){
+          lane=0
+          this.items[this.items.length-1].passage=lane
+        }
+      }
       let prize: Prize = rand() < .24 ? 'gem' : 'coin'
       if (i === giftSlot || (slots >= 8 && i === (giftSlot + 4) % slots)) {
         prize = this.previousBonus = choose(bonuses.filter(v => v !== this.previousBonus))

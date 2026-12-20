@@ -4,7 +4,7 @@ import {approach,landing as boardEnd,takeoff as boardStart} from './sim/transfer
 import {collapse,remaining,storm} from './sim/tempest'
 import {region,type Expedition} from './sim/expedition'
 import {catchUntil,chooseUntil,landing,latch,launch,rideHeight,spanEnd,type Ride} from './sim/crossing'
-import { Course, RULES, hazard, pace, onLedge, district, type Bonus, type Item, type Turn } from './sim/course'
+import { Course, RULES, hazard, pace, onLedge, passageStart, constriction, district, type Bonus, type Item, type Turn } from './sim/course'
 export { RULES, hazard, type Biome, type Bonus, type Hazard, type Item, type Kind, type Prize, type Turn } from './sim/course'
 
 export type Action = 'left' | 'right' | 'up' | 'down'
@@ -172,6 +172,15 @@ export class Sim {
     if (this.s < slide && to(slide) < .76 && !this.duck) return 'down'
     if (this.s < 79 && to(79) < 1.24 && this.lane === 0) return this.course.guideLane===1?'right':'left'
     if (this.s < 106.5 && to(106.5) < .66 && !this.air) return 'up'
+  }
+  // Once a previous obstacle is clear, guide the runner until the road widens.
+  get passage(){
+    for(const o of this.items){
+      if(o.s<this.s-18)continue
+      if(o.s>this.s+this.speed*1.35)break
+      if(o.passage!==undefined && this.s<passageStart(o.s)+15)return o
+      if(hazard(o.kind)&&o.s>=this.s-1)return
+    }
   }
   get gliding() { return this.biome(this.s)==='lake' && !this.dead }
   get nextTurn() { return this.turns.find(t => t.s >= this.s - 2) }
@@ -545,6 +554,18 @@ export class Sim {
    */
   private collide(from: number) {
     let unsupported = false
+    const span=this.passage
+    if(span && !this.air){
+      const lane=span.passage!,fraction=constriction(this.s-passageStart(span.s))
+      const halfWidth=3.12-2.07*fraction
+      if(Math.abs(this.x-lane*RULES.lane*fraction)>halfWidth){
+        this.impact('gap')
+        if(this.dead)return
+        this.lane=lane
+        this.x=lane*RULES.lane
+        this.laneVelocity=0
+      }
+    }
     if (onLedge(this.s) && this.biome(this.s)==='ridge' && Math.abs(this.x)>1.05 && !this.air) {
       this.impact('gap')
       if (this.dead) return
@@ -584,6 +605,8 @@ export class Sim {
         if(item.kind==='rock'&&item.id>=0&&!this.zone&&this.secondFrom!==null&&this.y>2.1)continue
         if (d <= .91 && item.s >= from - .91 && dx < 1.06) {
           this.impact('hit')
+          // A collision at the mouth should not charge a second heart at the edge.
+          if(!this.dead && span?.s===item.s)this.lane=span.passage!
         }
       } else if (item.kind === 'log' || item.kind === 'root') {
         if (d <= .54 && item.s >= from - .54 && this.y < .74) this.impact('hit')
@@ -673,6 +696,8 @@ export class Sim {
         }
       }
     }
+    const span=this.passage
+    if(span)target=span.passage!*RULES.lane
     if (this.biome(this.s)==='ridge' && this.s%district < 39) target = 0
     if (target !== undefined) {
       const dx = target - this.lane * RULES.lane

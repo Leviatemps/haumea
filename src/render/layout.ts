@@ -1,7 +1,7 @@
 import type {Sim} from '../sim'
 import type {Batch,Track} from './track'
 import {random} from './terrain'
-import {onLedge} from '../sim/course'
+import {onLedge,passageStart,constriction,RULES} from '../sim/course'
 import {crossingScenery} from './crossings'
 import {landscape,terrainSegment} from './expeditions'
 import {quality} from '../config'
@@ -18,6 +18,7 @@ export function populate(
     const low=profile===0
     track.set(anchor)
     fires.length=0;b.begin()
+    const passes=sim.items.filter(o=>o.passage!==undefined)
     const gaps=new Set(sim.items.filter(x=>x.kind==='gap').map(x=>x.s))
     for(let start=Math.floor((anchor-12)/48)*48;start<anchor+far+3;start+=48){
       const zone=sim.biome(start)
@@ -48,6 +49,16 @@ export function populate(
       }
       if(curve)continue
       if(type==='bridge'&&i<anchor)continue
+      const pass=passes.find(o=>i>=passageStart(o.s)&&i<passageStart(o.s)+18)
+      if(pass){
+        const d=i-passageStart(pass.s),x=pass.passage!*RULES.lane
+        const id=d===6||d===9?'ledge':'taper'+d/3
+        const x0=track.offset(i)+x*constriction(d),x1=track.offset(i+3)+x*constriction(d+3)
+        const y0=sim.height(i),y1=sim.height(i+3)
+        b.put(id,s,(x0+x1)/2-track.offset(s),(y0+y1)/2-sim.height(s))
+        b.slope(id,(y1-y0)/3,(x1-x0)/3)
+        continue
+      }
       const id=type==='bridge'?'bridge':type==='stairs'?'steps':'road'+Math.abs(i/3)%3
       const left=sim.height(i),right=sim.height(i+3)
       const grade=(right-left)/3

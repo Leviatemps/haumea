@@ -153,7 +153,7 @@ export function lamp(a:Assets){
 
 // A single course of exposed stones over the gorge. The narrow gilded inlay
 // marks the limit of safe footing even with shadows disabled.
-export function ledge(a:Assets){
+export function ledge(a:Assets,entry=1,exit=1){
   const g=new Surface(),rnd=random(32711)
   g.block(0,0,2.14,3,-.08,-1.2,[.58,.65,.64],rnd)
   for(let i=0;i<3;i++){
@@ -162,6 +162,13 @@ export function ledge(a:Assets){
     for(const d of [-1,1]){
       g.block(d*1.03,z,.14,.98,.038,-.16,[3.2,1.76,.25],rnd,.018)
       g.block(d*.88,z,.04,.98,.024,-.12,[1.65,1.35,.42],rnd,.007)
+    }
+  }
+  // Deform each stone and its inlay together; local -Z points down the track.
+  if(entry!==1||exit!==1){
+    for(let i=0;i<g.p.length;i+=3){
+      const taper=entry+(exit-entry)*(.5-g.p[i+2]/3)
+      g.p[i]*=1+(1-taper)*(3.29/1.155-1)
     }
   }
   return g.mesh(a.surface.slate)

@@ -1,6 +1,8 @@
 # Hauméa
 
-[Jouer en ligne](https://echoes-iskar-kingdom.bakerondo.chatgpt.site/?v=13.2) · **Version 13.2** · Clavier et écran tactile
+[Jouer en ligne](https://echoes-iskar-kingdom.bakerondo.chatgpt.site/?v=13.3) · **Version 13.3** · Clavier et écran tactile
+
+Sur le parcours classique, la première passerelle se resserre à 78 m. Suivez les pièces entre les bordures dorées et attendez que la chaussée s’élargisse avant de changer de voie.
 
 Chaque course commence avec trois cœurs. Survivez aux tempêtes, sautez au-dessus de la brèche à 106 m pour ouvrir le sanctuaire secret et affrontez un gardien environ tous les kilomètres. Dans **Univers**, choisissez directement le Serpent ancestral, le Golem de pierre, le Dragon volcanique ou le Léviathan pour vous entraîner. Dix attaques esquivées rapportent 3 000 points.
 
@@ -62,7 +64,7 @@ Depuis le menu **Univers**, choisissez un départ puis touchez le grand bouton d
 |---|---|---|
 | Mine de cristal | `?v=11.8&univers=mine` | Changez de rail devant les barrières. Sautez les rails brisés et baissez-vous sous les poutres. |
 | Volcan | `?v=11.8&univers=volcan` | Sautez quand la dalle s’effondre et changez de voie pour éviter les rochers en fusion. |
-| Rapides | `?v=13.2&univers=rapides` | Sautez sur les deux tremplins pour survoler les cascades et les troncs. |
+| Rapides | `?v=13.3&univers=rapides` | Sautez sur les deux tremplins pour survoler les cascades et les troncs. |
 
 Les départs **Mine de cristal** et **Rapides** commencent par 18 m de course à pied. Le personnage saute à bord automatiquement, puis quitte le véhicule au quai suivant. Vous pouvez continuer à le diriger pendant les sauts. La caméra accompagne le mouvement. Les roues du wagonnet marquent les joints des rails et le radeau soulève des embruns.
 

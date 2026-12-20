@@ -54,7 +54,7 @@ async function boot(){
       sim.practice=codes.indexOf(id.slice(5))
       sim.select(false,null)
       const url=new URL(location.href)
-      url.search='?v=13.2&gardien='+codes[sim.practice]
+      url.search='?v=13.3&gardien='+codes[sim.practice]
       history.replaceState(null,'',url)
       ui.refreshBest()
       reset(false,true)
