@@ -1,0 +1,13 @@
+
+> echoes-of-the-lost-kingdom@1.0.0 build
+> tsc --noEmit && vite build
+
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 36 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                     1.15 kB │ gzip:   0.63 kB
+dist/assets/index-DLOerGTs.css     14.31 kB │ gzip:   4.87 kB
+dist/assets/index-DJKf172C.js   1,015.77 kB │ gzip: 297.61 kB
+✓ built in 9.04s

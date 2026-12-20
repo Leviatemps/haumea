@@ -1,0 +1,12 @@
+{
+  backend: 'WebGPU',
+  triangles: 942207,
+  draws: 131,
+  instances: 361,
+  segments: 10,
+  resolution: '768 × 448',
+  profile: 'Ultra',
+  textures: 85,
+  geometries: 104,
+  heap: 55
+} []

@@ -1,0 +1,97 @@
+import * as T from 'three/webgpu'
+import type {Sim,Turn} from '../sim'
+import {bank} from '../sim/relief'
+import {radius} from './terrain'
+
+const clamp=T.MathUtils.clamp
+/** Integrate the centre line in double precision, then use a moving local origin.
+ * A 24 m quarter circle is flanked by tangential straights. Only one turn can
+ * intersect the visible interval, including the space behind the camera. */
+export class Track {
+  turn?:Turn
+  anchor=0
+  constructor(readonly sim:Pick<Sim,'turns'|'height'>&Partial<Pick<Sim,'winding'>>){}
+  set(s:number){
+    this.anchor=s
+    this.turn=this.sim.turns.find(t=>t.s>s-28&&t.s<s+138)
+  }
+  angle(s:number){
+    const t=this.turn
+    return t?clamp(s-t.s+12,0,24)*t.dir/radius:0
+  }
+  offset(s:number){return this.sim.winding?.(s)??0}
+  at(s:number,x=0,y=0,out=new T.Vector3()){
+    const t=this.turn
+    const h=this.sim.height(s)+y+(t&&Math.abs(x)<4.4?bank(t.dir,s-t.s)*x:0)
+    x+=this.offset(s)
+    if(!t)return out.set(x,h,this.anchor-s)
+    const a=this.angle(s),start=t.s-12,after=Math.max(0,s-start-24),R=radius*t.dir
+    return out.set(R-(R-x)*Math.cos(a)+after*Math.sin(a),h,this.anchor-Math.min(s,start)-(R-x)*Math.sin(a)-after*Math.cos(a))
+  }
+}
+
+type Part={obj:T.InstancedMesh,relative:T.Matrix4}
+const scale=new T.Vector3(),position=new T.Vector3(),rot=new T.Quaternion(),angles=new T.Euler(),mx=new T.Matrix4(),local=new T.Matrix4()
+export class Batch {
+  farCutoff=Infinity
+  private models=new Map<string,Part[]>()
+  count=0
+  constructor(readonly root:T.Object3D,readonly track:Track){}
+  add(id:string,model:T.Object3D,limit:number,shadow:boolean,receive=true){
+    const parts:Part[]=[]
+    model.updateWorldMatrix(true,true)
+    model.traverse(o=>{
+      const m=o as T.Mesh
+      if(!m.isMesh)return
+      const obj=new T.InstancedMesh(m.geometry,m.material,limit)
+      obj.count=0;obj.name=id;obj.castShadow=shadow;obj.receiveShadow=receive
+      obj.instanceMatrix.setUsage(T.DynamicDrawUsage)
+      // A batch is recycled every 3 m. Don't use a stale first-frame sphere.
+      obj.frustumCulled=true
+      obj.visible=false
+      this.root.add(obj);parts.push({obj,relative:o.matrixWorld.clone()})
+    })
+    if(!parts.length)throw Error('Modèle vide '+id)
+    this.models.set(id,parts)
+  }
+  private parts(id:string){
+    const parts=this.models.get(id)
+    if(!parts)throw Error("Modèle absent du lot " + id)
+    return parts
+  }
+  begin(){
+    this.count=0
+    for(const parts of this.models.values())for(const p of parts)p.obj.count=0
+  }
+  put(id:string,s:number,x=0,y=0,yaw=0,w=1,h=w,d=w,pitch=0,roll=0){
+    if(this.farCutoff<Infinity&&(id==='gate'||id==='idol'||id==='temple'||id==='pillar')
+       &&(s-this.track.anchor)**2+x*x>this.farCutoff**2&&this.models.has(id+'Far'))id+='Far'
+    this.track.at(s,x,y,position)
+    angles.set(pitch,yaw-this.track.angle(s),roll,'YXZ')
+    mx.compose(position,rot.setFromEuler(angles),scale.set(w,h,d))
+    this.count++
+    for(const {obj,relative} of this.parts(id)){
+      if(obj.count>=obj.instanceMatrix.count)continue
+      obj.setMatrixAt(obj.count++,local.multiplyMatrices(mx,relative))
+    }
+  }
+  slope(id:string,grade:number,cross=0){
+    for(const {obj} of this.parts(id)){
+      obj.getMatrixAt(obj.count-1,local)
+      local.elements[9]-=grade
+      local.elements[8]-=cross
+      obj.setMatrixAt(obj.count-1,local)
+    }
+  }
+  end(){
+    for(const parts of this.models.values())for(const {obj} of parts){
+      obj.visible=obj.count>0
+      if(obj.visible){
+        obj.instanceMatrix.clearUpdateRanges()
+        obj.instanceMatrix.addUpdateRange(0,obj.count*16)
+        obj.instanceMatrix.needsUpdate=true
+        obj.computeBoundingSphere()
+      }
+    }
+  }
+}

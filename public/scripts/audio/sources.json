@@ -1,0 +1,122 @@
+{
+  "strings.wav": {
+    "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Strings/Cello%20Section/susvib/susvib_D2_v1_1.wav",
+    "sha256": "e8640dec9febc6e39fcf06b19d2c95a85d5ff8c38f13c9879e69f551eaf38ab8"
+  },
+  "bass.wav": {
+    "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Strings/Cello%20Section/susvib/susvib_E1_v3_1.wav",
+    "sha256": "ee190b95be4f2416b9f41d248d255a4d7067b722f9b21482b30bc9872a9bb0d1"
+  },
+  "high.wav": {
+    "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Strings/Violin%20Section/susVib/VlnEns_susVib_D3_v1.wav",
+    "sha256": "583e660bc5daa4e094aef5fc014fbb92751040be8741ed7a16847306a1fe0a99"
+  },
+  "spic1.wav": {
+    "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Strings/Cello%20Section/spic/spic_E1_v2_RR1.wav",
+    "sha256": "c7fec3551d21e326c2478ce9073cf8239485de835042c01e34c85fd692bf1ff4"
+  },
+  "spic2.wav": {
+    "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Strings/Cello%20Section/spic/spic_E1_v2_RR2.wav",
+    "sha256": "3ef89c9e64a719046cc77dd06af6cda941d0dace8556e24d6bf3ae12fc00a735"
+  },
+  "spic3.wav": {
+    "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Strings/Cello%20Section/spic/spic_D2_v2_RR1.wav",
+    "sha256": "c647723304b5f4b2d3af02739017e38bc4e85244c15355ebd6f8443c1445b5ab"
+  },
+  "spic4.wav": {
+    "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Strings/Cello%20Section/spic/spic_D2_v2_RR2.wav",
+    "sha256": "798af63a9273d686805c94427fe977c13362ba3263357ba5f1ec7db38efc628e"
+  },
+  "flute.wav": {
+    "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Woodwinds/Flute/susvib/LDFlute_susvib_A3_v1_1.wav",
+    "sha256": "4ea04a7a2ba152752e1b475798619a62f2546f54972caa6ddcd88f29a2046c81"
+  },
+  "pipe.wav": {
+    "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Woodwinds/Flute/susvib/LDFlute_susvib_E4_v1_1.wav",
+    "sha256": "83d4eed0c54ebfe25fe9dfb0475fb90a88a43d11777bc2afac879b8b695e494c"
+  },
+  "horn.wav": {
+    "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Brass/F%20Horn/sus/MOHorn_sus_F2_v2_1.wav",
+    "sha256": "2e487a49c834ff2d76aff1c9755875fc03013bf202b949a5c5fe354d0c2123c2"
+  },
+  "brass.wav": {
+    "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Brass/F%20Horn/sus/MOHorn_sus_C3_v3_1.wav",
+    "sha256": "75156ce041d9c60e4de0099b4c6d81cafffd34f45be7bca3e6fa7ebff0eadb80"
+  },
+  "harp.wav": {
+    "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Strings/Harp/KSHarp_D4_mf.wav",
+    "sha256": "ebfde8aab4411019e37e3426f4dd88d6a52a38c2d0261d7f10ec63d8ff584dc7"
+  },
+  "marimba.wav": {
+    "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Percussion/Marimba/Marimba_hit_Outrigger_F3_loud_01.wav",
+    "sha256": "379e749add43b12959fae06cc272f1871899cc05460faf41ead77b93e5d01843"
+  },
+  "rim.wav": {
+    "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/VSCO%201%20Percussion/drums/other/ethnic/giant/EthnicLargeStick_rimshot_1.wav",
+    "sha256": "f9a07c67191675015ec385ca29a5b44c8ddd6466599968aa152cffc2c6e94f6e"
+  },
+  "drum1.wav": {
+    "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/VSCO%201%20Percussion/drums/other/ethnic/giant/hand/EthnicLargeHand_hit_ff_1.wav",
+    "sha256": "4428a3e4796e973da29d90119702446ca897a236267d78b01edb45a21ff26375"
+  },
+  "drum2.wav": {
+    "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/VSCO%201%20Percussion/drums/other/ethnic/giant/hand/EthnicLargeHand_hit_f_1.wav",
+    "sha256": "aeb5e4e7c58d3728c833034772b983b22c20a429b5672ec60031b659a3319530"
+  },
+  "congo1.wav": {
+    "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/VSCO%201%20Percussion/drums/other/ethnic/congo/open/ethnicHighOpen_hit_f_2.wav",
+    "sha256": "9c842010dd99e9dee6e141fca76bbb0f53963068c0199c1e8cab47bb797550c6"
+  },
+  "congo2.wav": {
+    "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/VSCO%201%20Percussion/drums/other/ethnic/congo/open/ethnicLowOpen_hit_f_1.wav",
+    "sha256": "3a86e5c0c53bf60f3a47d2e35d5f3dea84456247261187974b0c170ab981c2b4"
+  },
+  "shake1.wav": {
+    "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/VSCO%201%20Percussion/varWood/Camo%27s%20Shaker/shake1.wav",
+    "sha256": "025ee4e9e80349cf1d593b02c39e14f17f643fd7f078da49e9b33989c53c0878"
+  },
+  "shake2.wav": {
+    "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/VSCO%201%20Percussion/varWood/Camo%27s%20Shaker/shake2.wav",
+    "sha256": "cf6d10905a343c3c5229e0f82a8a3312af7636bb271b792d5ae272b248719af4"
+  },
+  "wood.wav": {
+    "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/VSCO%201%20Percussion/varWood/log_drum/slitdrum0_ff_1.wav",
+    "sha256": "24cc04c7875f3012ac015ce21bdc7d85a2d1f67c86df2d0b517f9982a23585c0"
+  },
+  "boom.wav": {
+    "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/VSCO%201%20Percussion/drums/bass/bdrum_fff_1.wav",
+    "sha256": "b4b563c46d784d5a136db30d0ecd7d70dbb977f3cd80ad0eb72414afbf481095"
+  },
+  "gong.wav": {
+    "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/VSCO%201%20Percussion/varMetal/Gong/gong_hit_mf.wav",
+    "sha256": "a34011bd6323a43d9b9a245f75c533c6ec0c68a38cd3e7ce998e52d3a4fcb4c7"
+  },
+  "bell.wav": {
+    "url": "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/Miscellania%20Raw/Misc%202/NepaleseBells/fx2_short_r01_main.wav",
+    "sha256": "3f4d3f8f115199bdd132f6bd147b9e3aea5c719749dea55313047b6fa3d6ee41"
+  },
+  "canopy.mp3": {
+    "url": "https://cdn.freesound.org/previews/333/333225_2364707-hq.mp3",
+    "sha256": "669b5cc511cf9136daa6c18a45fbaffa47c77f09bb89a07e67c8744d3f5d7f07"
+  },
+  "stone.mp3": {
+    "url": "https://cdn.freesound.org/previews/813/813622_16752880-hq.mp3",
+    "sha256": "096ad8bc9a4cd8b7f1cdd2526f5dc6aa49a90d996f3332a43ae58219cc5f3b30"
+  },
+  "bridge.mp3": {
+    "url": "https://cdn.freesound.org/previews/235/235718_3865966-hq.mp3",
+    "sha256": "59737d04c7c9f504b79169711bc2b5e9e3bfc2d83803f388c92973c57ffef928"
+  },
+  "dirt.mp3": {
+    "url": "https://cdn.freesound.org/previews/218/218305_1480854-hq.mp3",
+    "sha256": "6661221b41a42a2cf61cb153e1fd1a255e6ccc82d872e0da3eec4911ec17ea0c"
+  },
+  "whitewater.mp3": {
+    "url": "https://cdn.freesound.org/previews/632/632107_11993891-hq.mp3",
+    "sha256": "5aa44a4a1acd1889b4f865ebf6a66f8b9416b9427ebab6776a2a3b1abf22f847"
+  },
+  "creature.mp3": {
+    "url": "https://cdn.freesound.org/previews/204/204912_3048844-hq.mp3",
+    "sha256": "c14b3a676c21735311d7bfbe3b1cb5c349beb6d2a84a4eaa3ba75c7d60c59867"
+  }
+}

@@ -1,0 +1,56 @@
+import type {Action} from './sim'
+import {settings} from './config'
+const moves:Record<string,Action>={
+  arrowleft:'left',a:'left',q:'left',arrowright:'right',d:'right',
+  arrowup:'up',' ':'up',w:'up',z:'up',arrowdown:'down',s:'down'
+}
+const actions:Record<string,string>={escape:'escape',r:'restart',m:'sound',f:'full',f3:'info',enter:'enter'}
+export function controls(canvas:HTMLCanvasElement,command:(id:string)=>void,move:(a:Action)=>void){
+  document.addEventListener('keydown',e=>{
+    if(e.ctrlKey||e.altKey||e.metaKey)return
+    const k=e.key.toLowerCase()
+    const control=e.target instanceof HTMLElement&&e.target.matches('button,input,select,a')
+    if(control&&(k===' '||k==='enter'||(e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement)&&k.startsWith('arrow')))return
+    if(!actions[k]&&!moves[k])return
+    e.preventDefault()
+    if(e.repeat)return
+    if(actions[k])command(actions[k])
+    else move(moves[k])
+  })
+  document.addEventListener('click',e=>{
+    const button=(e.target as HTMLElement).closest<HTMLElement>('[data-act]')
+    if(button?.dataset.act){button.blur();command(button.dataset.act)}
+  })
+  // React on contact so either thumb can act while the other is down.
+  const padKey=(e:Event)=>(e.target as Element).closest<HTMLElement>('[data-move]')?.dataset.move as Action|undefined
+  document.addEventListener('pointerdown',e=>{
+    const action=padKey(e)
+    if(action&&e.button===0){e.preventDefault();move(action)}
+  })
+  document.addEventListener('click',e=>{
+    const action=padKey(e)
+    if(action&&e.detail===0)move(action)
+  })
+  let start:{x:number,y:number,t:number,id:number}|undefined
+  canvas.addEventListener('pointerdown',e=>{
+    if(start||e.button!==0)return
+    start={x:e.clientX,y:e.clientY,t:e.timeStamp,id:e.pointerId}
+    canvas.setPointerCapture(e.pointerId)
+  })
+  const swipe=(e:PointerEvent)=>{
+    if(!start||start.id!==e.pointerId||e.timeStamp-start.t>700)return
+    const dx=e.clientX-start.x,dy=e.clientY-start.y
+    const threshold=Math.min(innerWidth,innerHeight,500)*.001*(100-.8*settings.sensitivity)
+    const major=Math.max(Math.abs(dx),Math.abs(dy))
+    const diagonal=Math.min(Math.abs(dx),Math.abs(dy))>.82*major
+    if(major>=Math.max(13,threshold)*(diagonal&&e.type!=='pointerup'?1.32:1)){
+      start=undefined
+      move(Math.abs(dx)>Math.abs(dy)?dx>0?'right':'left':dy>0?'down':'up')
+    }
+  }
+  canvas.addEventListener('pointermove',swipe)
+  canvas.addEventListener('pointerup',e=>{swipe(e);if(start?.id===e.pointerId)start=undefined})
+  canvas.addEventListener('pointercancel',e=>{if(start?.id===e.pointerId)start=undefined})
+  canvas.addEventListener('lostpointercapture',e=>{if(start?.id===e.pointerId)start=undefined})
+  canvas.addEventListener('contextmenu',e=>e.preventDefault())
+}

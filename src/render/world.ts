@@ -1,0 +1,264 @@
+import * as T from 'three/webgpu'
+import type {Transfer} from '../sim/transfer'
+import {horizon,frondShade,rosette,swifts} from './valley'
+import {guardian,attack,installGuardians} from './guardians'
+import {collapse,remaining} from '../sim/tempest'
+import {hazard,type Sim} from '../sim'
+import {installExpeditions,animatedTerrain,specialObject} from './expeditions'
+import {installCrossings,movingCrossings} from './crossings'
+import {settings,quality,touch} from '../config'
+import type {Assets} from './assets'
+import {Canopy} from './canopy'
+import {Batch,Track} from './track'
+import {mask,water,haze,lagoon,ripples} from './light'
+import {populate} from './layout'
+import {bankedCurve,causeway,escarpment,lamp,ledge,spillway} from './terrain'
+
+const pi=Math.PI
+const colors={coin:0xffae29,shield:0x28ddff,magnet:0xff5e37,double:0xd08bff,boost:0xff660f,star:0xf9cd3a,gem:0x25ffcf}
+export class World {
+  readonly root=new T.Group()
+  readonly track:Track
+  readonly fixed:Batch
+  readonly actors:Batch
+  segments=0
+  private last=Infinity
+  private vault=-100
+  private fires:{s:number,x:number}[]=[]
+  private canopy:Canopy
+  private panorama=horizon()
+  private rays=new T.Group()
+  private dust:T.InstancedMesh
+  private axis=new T.Vector3()
+  private centre=new T.Vector3()
+  private sprite=new T.Object3D()
+  readonly contact:T.Mesh
+  private orbs=new T.Group()
+  constructor(scene:T.Scene,readonly assets:Assets,readonly sim:Sim){
+    this.canopy=new Canopy(assets,scene)
+    this.track=new Track(sim)
+    const b=this.fixed=new Batch(this.root,this.track),dynamic=this.actors=new Batch(this.root,this.track)
+    const gl=assets.gltf
+    scene.add(this.root,this.rays,this.orbs,this.panorama)
+    b.add('bloom',rosette(),36,false)
+    b.add('shade',frondShade(),24,false,false)
+    dynamic.add('swifts',swifts(),14,false,false)
+    const soft=mask('disc'),flame=mask('fire'),shaft=mask('ray')
+    this.contact=new T.Mesh(new T.PlaneGeometry(1.8,2.1),new T.MeshBasicMaterial({map:mask('contact'),color:0x0b1612,transparent:true,opacity:.85,depthWrite:false}))
+    this.contact.rotation.x=-pi/2;scene.add(this.contact)
+    for(const name of ['gate','idol','temple','pillar','palm','tree','fern','plant','vine','flowers']){
+      b.add(name,gl[name].scene,name==='fern'?140:78,!['temple','tree','vine','flowers','fern','plant'].includes(name))
+    }
+    for(const [name,group] of Object.entries(assets.distant))b.add(name+'Far',group,24,false,false)
+    for(const name of ['tree','palm','plant','fern']){
+      const low=gl.flora_lod.scene.getObjectByName(name)!
+      low.children.forEach((m,i)=>{(m as T.Mesh).material=(gl[name].scene.children[i] as T.Mesh).material})
+      b.add(name+'LOD',low,120,false,false)
+    }
+    for(const group of ['obstacles','pickups'])for(const o of gl[group].scene.children){
+      dynamic.add('item_'+o.name,o,o.name==='coin'?64:16,group==='obstacles')
+    }
+    for(const [name,col] of Object.entries(colors))dynamic.add('glow_'+name,haze(soft,col,name==='coin'?.56:.7),64,false,false)
+    for(let i=0;i<3;i++)b.add('road'+i,causeway(assets,0,9+i*147,'flat'),20,false)
+    for(const dir of [-1,1])b.add('curve'+dir,bankedCurve(assets,dir),1,false)
+    installGuardians(dynamic)
+    installCrossings(b,dynamic,assets)
+    installExpeditions(b,dynamic,assets)
+    const bridge=causeway(assets,0,7979,'bridge')
+    b.add('bridge',bridge,26,false)
+    dynamic.add('column',gl.pillar.scene,12,false)
+    dynamic.add('breaking',bridge,4,false)
+    dynamic.add('rain',new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({color:0xc2edff,opacity:.36,transparent:true,depthWrite:false,side:T.DoubleSide})),320,false,false)
+    dynamic.add('debris',new T.Mesh(new T.DodecahedronGeometry(1),new T.MeshLambertMaterial({color:0x92745b})),52,false)
+    dynamic.add('warning',haze(soft,0xff4816,.86),12,false,false)
+    b.add('ledge',ledge(assets),14,false)
+    b.add('spillway',spillway(assets),12,false)
+    b.add('chute',lagoon(assets,true),6,false,false)
+    b.add('ripples',ripples(),16,false,false)
+    dynamic.add('ripples',ripples(),12,false,false)
+    b.add('lake',lagoon(assets,false),6,false,false)
+    b.add('steps',causeway(assets,0,311,'stairs'),24,false)
+    const light=touch&&settings.auto&&settings.profile<2
+    b.add('rock',escarpment(assets,714,light?16:32),90,false)
+    b.add('bank',escarpment(assets,437,light?18:32),84,false)
+    b.add('river',water(assets,false),16,false,false)
+    b.add('fall',water(assets,true),15,false,false)
+    b.add('mist',haze(soft,0xace9ef,.5),32,false,false)
+    b.add('lamp',lamp(assets),24,true)
+    dynamic.add('ember',haze(soft,0xff8829,.97),120,false,false)
+    dynamic.add('fire',haze(flame,0xff8821,1),44,false,false)
+    dynamic.add('core',haze(flame,0xffef84,1),44,false,false)
+    dynamic.add('aura',haze(soft,0xff952d,.96),44,false,false)
+    for(let i=0;i<8;i++){
+      const ray=haze(shaft,0xffdf8c,.115)
+      ray.scale.set(i%2?1.8:4.7,30,1)
+      ray.rotation.z=-.57;this.rays.add(ray)
+    }
+    const motes=haze(soft,0xffdf76,.87)
+    this.dust=new T.InstancedMesh(motes.geometry,motes.material,195);this.dust.frustumCulled=false
+    scene.add(this.dust)
+    for(let i=0;i<2;i++){
+      const l=new T.PointLight(0xff8727,6,6)
+      this.orbs.add(l)
+    }
+  }
+  invalidate(){this.last=Infinity}
+  update(time:number,menu:boolean,vehicle:Transfer){
+    const {sim,actors:d,root,track}=this
+    const anchor=Math.floor(sim.s/3)*3
+    if(anchor!==this.last||sim.vault!==this.vault){
+      this.vault=sim.vault
+      this.fixed.farCutoff=[23,31,53,Infinity][settings.profile]
+      this.segments=populate(anchor,sim,track,this.fixed,settings.profile,this.fires)
+      this.last=anchor
+    }
+    const a=track.angle(sim.s)+sim.heading(sim.s),p=track.at(sim.s,0,0,this.centre)
+    root.rotation.y=a;root.position.copy(p).applyAxisAngle(this.axis.set(0,1,0),a).negate()
+    const fx=settings.fx
+    const zone=sim.biome(sim.s)
+    const weather=menu?0:sim.weather
+    this.panorama.rotation.y=a
+    this.panorama.material.color.setRGB(1-.55*weather,1-.42*weather,1-.33*weather)
+    if(sim.zone==='volcano'||sim.arena?.boss===2)this.panorama.material.color.setRGB(1,.41,.19)
+    if(zone==='cave'||sim.zone==='mine')this.panorama.material.color.setRGB(.14,.2,.34)
+    this.canopy.update(sim,time)
+    this.orbs.visible=fx&&settings.profile>0
+    this.rays.visible=fx&&!sim.zone&&zone!=='cave'&&weather<.45
+    if(this.rays.visible)this.rays.children.forEach((r,i)=>{
+      const depth=(i*13+9612-sim.s%36)%36
+      r.visible=(settings.profile>0||i<3)&&depth>6
+      r.position.set((i*113%19)-6+Math.sin(time*.15+i)*.37,7,4-depth)
+      ;((r as T.Mesh).material as T.Material).opacity=.135*Math.min(1,Math.max(0,(depth-6)/7),(36-depth)/6)*(1-weather*2)
+    })
+    d.begin()
+    if(fx&&weather<.5&&!sim.zone&&zone!=='cave'&&!sim.arena){
+      const x=(time*4.2+20)%86-43
+      for(let i=0;i<6;i++){
+        const flap=.16+.5*Math.sin(time*5.2+i*11)*Math.max(0,Math.sin(time*1.6+i))
+        const size=.49+.16*Math.cos(i)
+        for(const side of [-1,1])d.put('swifts',sim.s+26+i*1.2,x-i*1.6,8.5+Math.cos(i*5)+Math.sin(time*1.42+i)*.34,1.26,size,size,size,0,side>0?flap:Math.PI-flap)
+      }
+    }
+    if(!menu)guardian(d,sim)
+    animatedTerrain(sim,d,time,quality[settings.profile].far,menu,fx,vehicle)
+    if(!menu){
+      for(let s=anchor-1.5;s>anchor-11;s-=3){
+        if(sim.biome(s)!=='bridge'||sim.items.some(o=>o.kind==='gap'&&o.s===s))continue
+        const age=Math.max(0,sim.s-s-1.65)/sim.speed
+        const spin=s%6>3?1:-1
+        d.put('breaking',s,0,-age*(3+11*age),0,1,1,1,-age*1.6,spin*age*.9)
+        d.slope('breaking',(sim.height(s+1.5)-sim.height(s-1.5))/3,(track.offset(s+1.5)-track.offset(s-1.5))/3)
+      }
+      // A crumbling colonnade beyond the rapids. The stone falls outwards.
+      const temple=sim.s-sim.local+144+864*Math.floor((sim.local+32-144)/864)
+      if(!sim.arena&&temple>=1008&&sim.s<temple+58){
+        for(let i=4;i<48;i+=8){
+          const at=temple+i,age=(sim.s-at)/sim.speed
+          if(age>.8||age< -2)continue
+          for(const side of [-1,1]){
+            const a=Math.max(0,age+.23)*1.6
+            d.put('column',at,side*4.25,-a*a*2,0,.8,1.3,.8,0,-side*a)
+            if(fx&&a>0)for(let j=0;j<4;j++){
+              d.put('debris',at+j*.58,side*(3.7+a*j),5+j*.7-9*a*a,j,.35,.42,.43,a*5)
+            }
+          }
+        }
+      }
+      const rain=sim.weather
+      if(fx&&rain>0){
+        const count=Math.floor((touch?145:310)*rain)
+        for(let i=0;i<count;i++){
+          const y=(i*17.27+time*(13+i%6))%10
+          d.put('rain',sim.s-3+(i*7.31+20000-sim.s%20)%20,(i*5.73)%16-8+.21*y,9.5-y,0,.014,.36+i%5*.05,1,0,.21)
+        }
+      }
+      if(sim.gliding&&fx)for(let i=0;i<20;i++){
+        const f=(time*1.8+i*.27)%1
+        d.put('glow_shield',sim.s-sim.s%48+24+f*3,Math.sin(i*12.23)*3,.1+f*(1-f)*3,0,.54*(1-f))
+      }
+    }
+    if(!menu)movingCrossings(sim,d,quality[settings.profile].far)
+    if(!menu)for(const o of sim.items){
+      const z=o.s-sim.s,k=o.kind
+      if(z>Math.min(quality[settings.profile].far,50)||z<-.68||o.taken||k==='gap')continue
+      if(o.id<0&&hazard(k)){attack(d,sim,o);continue}
+      if(specialObject(sim,d,o,time,fx))continue
+      if(hazard(k)){
+        const across=sim.biome(o.s)==='ridge'?.36:1
+        const falling=collapse(sim,o)
+        if(falling){
+          const t=remaining(sim,o.s)
+          const u=T.MathUtils.clamp((t-1)/1.12,0,1)
+          const side=o.x<0?-1:o.x>0?1:(sim.seed+o.id)%2?1:-1
+          if(t>0&&t<2.8){
+            const width=falling==='tree'?7:2.6
+            d.put('warning',o.s,o.x,.07,0,width,2.1,1,-pi/2)
+          }
+          if(falling==='tree'){
+            const angle=1.48*(2*u-u*u)
+            d.put('item_'+k,o.s,side*3*(1-Math.cos(angle)),3*Math.sin(angle),0,1,1,1,0,-side*angle)
+          }else{
+            d.put('item_rock',o.s,o.x+side*u*6,Math.max(o.y,6*u*u+1.3*u),-.66,1,1,1,0,side*u*6)
+          }
+          const age=1-t
+          if(fx&&age>0&&age<.78)for(let i=0;i<11;i++){
+            const size=(.78-age)*(.09+i%4*.04)
+            d.put('debris',o.s+age*Math.cos(i*13)*2,o.x+(falling==='tree'?2.9:1)*Math.sin(i*11.3)*(age+.6),age*(3+i%5-9*age),i,size,size,size,age*9)
+          }
+        }else d.put('item_'+k,o.s,o.x,o.y,k==='rock'?-.66+o.y*.14:0,across,1,1)
+        if(k==='gate'){
+          for(let index=-1;index<=1;index++){
+            d.put('item_wheel',o.s-.5,index*1.05,1.81+o.y,0,1,1,1,0,
+              index===0?time*1.75:-time*1.75+.26)
+          }
+        }
+      }else{
+        const y=o.y+.063*Math.sin(3.7*time-o.s*.66)
+        const move=k==='coin'?.91:.58
+        d.put('item_'+k,o.s,o.x,y,move*Math.sin(time*2.7-o.s*.46),1,1,1,0,.07*Math.sin(time*3+o.s))
+        if(fx)d.put('glow_'+k,o.s+.15,o.x,y,0,k==='coin'?1.43:2.1)
+      }
+    }
+    let lights=0
+    for(const {s,x} of this.fires){
+      const diff=s-sim.s
+      if(diff<-6||diff>49)continue
+      const f=1+.09*Math.sin(time*16+x)+.11*Math.sin(time*24+s)
+      const yaw=-Math.sign(x)*.55
+      d.put('fire',s,x,1.97,yaw,.89,1.56*f,1)
+      d.put('core',s-.06,x,1.84,yaw,.57,.97*f,1)
+      if(fx)d.put('aura',s,x,1.92,yaw,4*f,4*f,1)
+      if(diff<23&&fx&&settings.profile>0){
+        for(let i=0;i<8;i++){
+          const a=(i*.373+time*(.57+i*.025)+s*.82)%1
+          const ember=.105*(1-a)
+          d.put('ember',s-.06+Math.cos(i*811+time)*a*.31,
+            x+Math.sin(i*17+time*3)*a*.4,2+1.6*a,yaw,ember,ember*1.6,ember)
+        }
+      }
+      if(lights<2){
+        const l=this.orbs.children[lights++] as T.PointLight
+        track.at(s,x,2.13,l.position).applyAxisAngle(this.axis,a).add(root.position)
+        l.intensity=diff<21&&fx?9*f:0
+      }
+    }
+    for(;lights<2;lights++)(this.orbs.children[lights] as T.PointLight).intensity=0
+    d.end()
+    this.dust.visible=fx
+    if(fx){
+      ;(this.dust.material as T.MeshBasicMaterial).color.setHex(zone==='crystal'?0x71fdff:sim.zone==='volcano'?0xff8234:0xffe6a8)
+      this.dust.count=[36,80,132,195][settings.profile]
+      for(let i=0;i<this.dust.count;i++){
+        const m=this.sprite
+        m.position.set(Math.sin(216.49*i)*8+Math.sin(time*.76+i)*.53,(i*17.03%9)+.55*Math.cos(time*.7+i),3-(1932+i*7.93-sim.s%28-time*.34%28)%28)
+        m.scale.setScalar(.044+.165*(.5+.5*Math.sin(i+time*2.3)))
+        m.updateMatrix();this.dust.setMatrixAt(i,m.matrix)
+      }
+      this.dust.instanceMatrix.needsUpdate=true
+    }
+    this.contact.position.set(sim.x,.056+sim.bank*sim.x,0)
+    this.contact.rotation.set(-pi/2,0,Math.atan(sim.bank),'ZXY')
+    this.contact.visible=!(vehicle?.flight)&&sim.zone!=='rapids'&&!sim.onRope&&!sim.gliding&&sim.y>-.11&&!sim.items.some(o=>o.kind==='gap'&&Math.abs(o.s-sim.s)<1.53)
+    ;(this.contact.material as T.Material).opacity=.9/(1+Math.max(0,sim.y)*1.67)
+  }
+}

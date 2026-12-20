@@ -1,0 +1,26 @@
+<svg viewBox="0 0 320 116" xmlns="http://www.w3.org/2000/svg">
+<defs>
+ <linearGradient id="a" x1="0" x2="0" y1="0" y2="1">
+ <stop stop-color="#fff5c3"/><stop offset=".3" stop-color="#ffdf84"/><stop offset=".52" stop-color="#dda03d"/><stop offset=".73" stop-color="#ffe18b"/><stop offset="1" stop-color="#925421"/>
+ </linearGradient>
+ <g id="wing">
+ <path d="M1 27L113 41L111 51L25 39ZM30 44L110 55L111 64L52 55ZM59 61L112 68L118 77L75 71ZM86 77L120 81L129 90L100 86Z"/>
+ <path d="M11 23L119 36M81 88L112 95M15 43L46 58" stroke="#ffe096" stroke-width="1" fill="none"/>
+ <path d="M69 30L80 25L91 33L80 39Z" fill="#0c251b" stroke="#ffe096" stroke-width="1.5"/>
+ <path d="M75 31L80 28L85 32L80 35Z"/>
+ </g>
+ <path id="ray" d="M159 18L160 6L163 18Z"/>
+ <path id="tooth" d="M156 23L160 35L164 23Z"/>
+ <g id="quarter"><use href="#tooth"/><use href="#tooth" transform="rotate(15 160 56)"/><use href="#tooth" transform="rotate(30 160 56)"/><use href="#tooth" transform="rotate(45 160 56)"/><use href="#tooth" transform="rotate(60 160 56)"/><use href="#tooth" transform="rotate(75 160 56)"/></g>
+</defs>
+<g fill="url(#a)"><use href="#wing"/><use href="#wing" transform="translate(320 0) scale(-1 1)"/>
+<circle cx="160" cy="56" r="44" stroke="#ffde88" stroke-width="1.2" fill="#0a251e" fill-opacity=".72"/>
+<path d="M160 0L175 31L160 47L145 31ZM160 114L175 81L160 65L145 81ZM96 56L125 47L141 56L125 65ZM224 56L195 47L179 56L195 65Z"/>
+<circle cx="160" cy="56" r="36" fill="#0f2920" stroke="url(#a)" stroke-width="4"/>
+<g fill="#eab951"><use href="#quarter"/><use href="#quarter" transform="rotate(90 160 56)"/><use href="#quarter" transform="rotate(180 160 56)"/><use href="#quarter" transform="rotate(270 160 56)"/></g>
+<circle cx="160" cy="56" r="19" fill="#122017" stroke="url(#a)" stroke-width="2"/>
+<path d="M160 39L173 56L160 73L147 56Z" stroke="#fdd57d" stroke-width="1.8" fill="#008c79"/>
+<path d="M160 41L159 57L149 56Z" fill="#89ffdc"/><path d="M160 41L171 56L159 57Z" fill="#24d8b4"/>
+<path d="M160 71L159 57L171 56Z" fill="#085046"/>
+<path d="M159 49L164 56L159 63L155 56Z" fill="#fff5b9"/>
+</g></svg>

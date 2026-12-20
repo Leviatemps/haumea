@@ -1,0 +1,131 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {Sim, hazard, RULES} from '../src/sim'
+import {pace} from '../src/sim/course'
+import {expeditions, paths, selectedMode, waterline} from '../src/sim/expedition'
+
+function advance(game:Sim,to:number,pilot=true,hz=60){
+  while(game.s<to&&!game.dead){
+    if(pilot)game.autoplay()
+    game.update(1/hz)
+  }
+}
+
+test('direct launches, mode changes and ordinary runs keep distinct routes',()=>{
+  const game=new Sim()
+  for(const w of expeditions){
+    assert.equal(selectedMode(new URLSearchParams(paths[w])),w)
+    game.select(false,w)
+    assert.equal(game.metres,0)
+    if(w!=='volcano')assert.equal(game.zone,null)
+    advance(game,0)
+    assert.equal(game.zone,w)
+    assert.equal(game.world,w)
+    advance(game,144)
+    assert.equal(game.dead,false)
+    assert.equal(game.zone,null)
+    assert.equal(game.nextTurn?.s,168)
+  }
+  game.select(true,null)
+  assert.equal(game.world,'peaks')
+  assert.equal(game.biome(48),'fork')
+  game.select(false,null)
+  assert.equal(game.world,'classic')
+  assert.equal(game.biome(336),'fork')
+  assert.equal(game.biome(384),'mine')
+  assert.equal(selectedMode(new URLSearchParams('univers=absent')),'classic')
+})
+
+test('barricades, broken rails, low beams and drifting logs require their own inputs',()=>{
+  for(const [world,start,reason] of [['mine',0,'hit'],['mine',27,'gap'],['mine',50,'hit'],['rapids',20,'hit'],['volcano',0,'hit'],['volcano',27,'gap']] as const){
+    const game=new Sim(1403,false,world)
+    if(start>0)advance(game,start)
+    assert.ok(!game.dead)
+    game.hearts=1
+    advance(game,start+17,false)
+    assert.equal(game.reason,reason)
+  }
+})
+
+test('the raft drifts, launches higher and lands downstream of two 2.4 m drops',()=>{
+  const game=new Sim(1403,false,'rapids')
+  advance(game,14)
+  assert.ok(game.current>.34)
+  assert.ok(game.x>RULES.lane+.3)
+  advance(game,31)
+  game.input('up')
+  game.update(.43)
+  assert.ok(game.y>2.14)
+  for(const start of [0,48]){
+    for(const z of [0,18,30,31.5,32.99,33,34.5,36,39,45]){
+      const water=game.height(start+z)+waterline(z)
+      assert.ok(Math.abs(water-game.height(start)+(z>=33?2.4:0))<1e-8)
+    }
+  }
+  advance(game,146)
+  assert.ok(!game.dead)
+  assert.equal(game.height(146),-4.8)
+  assert.equal(game.current,0)
+})
+
+test('volcanic rocks settle before contact and the two rockfall orders both occur',()=>{
+  const openings=new Set<string>()
+  for(let seed=0;seed<30;seed++){
+    const game=new Sim(seed,false,'volcano')
+    openings.add(game.items.find(o=>hazard(o.kind))!.kind)
+    const rock=game.items.find(o=>o.kind==='rock')!
+    advance(game,rock.s-11.9)
+    assert.ok(rock.y>0)
+    advance(game,rock.s-1.6)
+    assert.equal(rock.y,0)
+    advance(game,97)
+    assert.ok(!game.dead)
+  }
+  assert.ok(openings.has('rock')&&openings.has('gap'))
+})
+
+test('a key converts only the following hall to treasure and resets cleanly',()=>{
+  const game=new Sim(1403,false,'mine')
+  advance(game,86)
+  assert.equal(game.biome(103),'temple')
+  advance(game,103,false)
+  assert.equal(game.biome(103),'temple')
+  assert.equal(game.treasure,0)
+  game.reset()
+  advance(game,143)
+  assert.equal(game.vault,96)
+  assert.equal(game.biome(95),'crystal')
+  assert.equal(game.biome(96),'vault')
+  assert.equal(game.biome(144),'jungle')
+  assert.equal(game.treasure,15)
+  game.reset()
+  assert.equal(game.treasure,0)
+  assert.equal(game.biome(103),'temple')
+})
+
+test('pursuit every 500 m accelerates and pays a single standard or rare reward',()=>{
+  const amounts=new Set<number>()
+  for(const seed of [1403,14,2]){
+    const game=new Sim(seed)
+    for(let start=500;start<=2000;start+=500){
+      advance(game,start-1)
+      assert.ok(!game.dead&&!game.chase)
+      game.drain()
+      advance(game,start+1)
+      assert.ok(game.chase)
+      assert.equal(game.drain().filter(o=>o.type==='roar').length,1)
+      advance(game,start+29)
+      assert.ok(game.speed>=pace(game.s)*1.07)
+      advance(game,start+57)
+      game.drain()
+      const amount=game.unusual?1500:500
+      amounts.add(amount)
+      const score=game.score
+      advance(game,start+59)
+      assert.ok(!game.chase&&!game.dead)
+      assert.ok(game.score-score>=amount && game.score-score<amount+500)
+      assert.equal(game.drain().filter(o=>o.type==='bonus').length,1)
+    }
+  }
+  assert.equal(amounts.size,2)
+})

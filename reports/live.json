@@ -1,0 +1,87 @@
+{
+  "browser": "Chromium 156.0.8078.79",
+  "viewport": {
+    "width": 800,
+    "height": 500
+  },
+  "menuMs": 17630,
+  "errors": [],
+  "fps": 1.64,
+  "meanMs": 609.6,
+  "record": [
+    {
+      "ms": 733.6,
+      "width": 338,
+      "height": 211,
+      "distance": 17
+    },
+    {
+      "ms": 985.1,
+      "width": 338,
+      "height": 211,
+      "distance": 18
+    },
+    {
+      "ms": 713.4,
+      "width": 338,
+      "height": 211,
+      "distance": 19
+    },
+    {
+      "ms": 490.7,
+      "width": 338,
+      "height": 211,
+      "distance": 20
+    },
+    {
+      "ms": 513.2,
+      "width": 338,
+      "height": 211,
+      "distance": 21
+    },
+    {
+      "ms": 800.3,
+      "width": 338,
+      "height": 211,
+      "distance": 22
+    },
+    {
+      "ms": 599,
+      "width": 338,
+      "height": 211,
+      "distance": 24
+    },
+    {
+      "ms": 604.1,
+      "width": 338,
+      "height": 211,
+      "distance": 25
+    },
+    {
+      "ms": 467.2,
+      "width": 338,
+      "height": 211,
+      "distance": 26
+    },
+    {
+      "ms": 493,
+      "width": 338,
+      "height": 211,
+      "distance": 27
+    },
+    {
+      "ms": 513.7,
+      "width": 338,
+      "height": 211,
+      "distance": 28
+    },
+    {
+      "ms": 401.9,
+      "width": 338,
+      "height": 211,
+      "distance": 30
+    }
+  ],
+  "info": "WebGL 2  ·  Basse  ·  338 × 211\n2.0 FPS  ·  508.3 ms/image\n217 378 triangles  ·  63 appels\n162 instances  ·  5 segments\n68 géométries  ·  42 textures\nTas JS ≈ 52 Mio  ·  Graine 2980399735",
+  "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+}

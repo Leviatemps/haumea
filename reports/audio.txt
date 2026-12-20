@@ -1,0 +1,8 @@
+{
+  durations: { chutes: 9, canopee: 28, aurore: 48, fuite: 48, echos: 18.2 },
+  sampleRate: 32000,
+  mixed: 0.36369454860687256,
+  muted: 0,
+  score: 0.06143546849489212,
+  fx: 0.3024134337902069
+}

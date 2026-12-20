@@ -1,0 +1,644 @@
+import {Duels,duelSpeed,dodgeDuration,actionCue} from './sim/duels'
+import {bank,winding} from './sim/relief'
+import {approach,landing as boardEnd,takeoff as boardStart} from './sim/transfer'
+import {collapse,remaining,storm} from './sim/tempest'
+import {region,type Expedition} from './sim/expedition'
+import {catchUntil,chooseUntil,landing,latch,launch,rideHeight,spanEnd,type Ride} from './sim/crossing'
+import { Course, RULES, hazard, pace, onLedge, district, type Bonus, type Item, type Turn } from './sim/course'
+export { RULES, hazard, type Biome, type Bonus, type Hazard, type Item, type Kind, type Prize, type Turn } from './sim/course'
+
+export type Action = 'left' | 'right' | 'up' | 'down'
+export type Pose = 'run' | 'jump' | 'fall' | 'slide' | 'roll' | 'hit' | 'death' | Ride
+export type Reason = 'miss' | 'gap' | 'hit'
+export interface SimEvent {
+  type: 'jump' | 'slide' | 'roll' | 'land' | 'lane' | 'turn' | 'save' | 'hurt' | 'death' | 'crack' | 'roar' | 'bonus' | 'pickup' | 'pursuit' | 'escape'
+  item?: Item
+}
+
+const step = RULES.step
+const bonusKeys = Object.keys(RULES.duration) as Bonus[]
+const clamp = (x: number) => Math.max(-1, Math.min(1, x))
+const invulnerability = .48
+
+/**
+ * Deterministic gameplay kernel, independent of the renderer's frame rate.
+ * Input, movement and collisions all use the same local track coordinates.
+ */
+export class Sim {
+  private course: Course
+  duels?:Duels
+  practice=-1
+  get arena(){return this.duels?.arena(this.s)}
+  get strike(){return this.arena?.attacks.find(o=>hazard(o.kind)&&o.s>=this.s)}
+  victory=0
+  get local(){return this.duels?.local(this.s)??this.s}
+  path: 'bridge'|'zip'|null = null
+  grabbed=false
+  private takeoff=launch
+  private crossingStart=-1
+  // A fork can be selected on the approach. A neutral runner follows the
+  // wooden bridge. Once on a crossing, lateral input cannot walk on air.
+  get crossing(){
+    const area=this.biome(this.s)
+    if(area==='fork'||area==='swing')return area
+    if(this.s%district>=40 && this.biome(this.s+8)==='fork')return 'fork'
+    return null
+  }
+  get progress(){
+    const d=this.s%district
+    return this.crossing==='fork'&&this.biome(this.s)!=='fork'?d-48:d
+  }
+  get ride():Ride|null{
+    if(this.crossing==='swing')return 'vine'
+    return this.crossing==='fork'&&this.path==='zip'?'zip':null
+  }
+  get onRope(){
+    const ride=this.ride
+    return ride && this.grabbed && !this.dead && this.progress>=latch && this.progress<=spanEnd(ride)?ride:null
+  }
+  private events: SimEvent[] = []
+  private fraction = 0
+  private points = 0
+  private laneVelocity = 0
+  private air = 0
+  private duck = 0
+  private diving = false
+  private buffer = 0
+  private streakTime = 0
+  private grace = 0
+  private unsupported = 0
+  private lastTurn: Turn | undefined
+  private fallTime = 0
+
+  seed: number
+  time = 0
+  s = 0
+  x = 0
+  y = 0
+  lean = 0
+  lane = 0
+  speed: number = RULES.startSpeed
+  elapsed = 0
+  pose: Pose = 'run'
+  hearts=3
+  dead = false
+  reason: Reason | null = null
+  combo = 0
+  coins = 0
+  buffs: Record<Bonus, number> = { magnet: 0, shield: 0, boost: 0, double: 0, star: 0 }
+
+  private bridgeClean=true
+  secret=false
+  get escapeTemple(){return !this.arena&&this.local>=1008&&this.local%864>=144&&this.local%864<192}
+  get weather(){return this.arena?0:storm(this)}
+  get warning(){
+    if(this.arena)return
+    for(const o of this.items){
+      const t=remaining(this,o.s)
+      if(t>2.65)break
+      if(t>.12&&hazard(o.kind)&&collapse(this,o))return o
+    }
+  }
+  vault=-100
+  treasure=0
+  crystals=0
+  private ramp=false
+  get zone(){return region(this.biome(this.s))}
+  departX=0
+  get lead(){return this.expedition==='mine'||this.expedition==='rapids'?approach:0}
+  get metres(){return this.s+this.lead}
+  pressure=0
+  get danger(){return this.dead?0:Math.max(this.arena||this.chase?1:0,Math.min(1,this.pressure/2))}
+  winding(s:number){return this.peaks||this.expedition?0:winding(s,this.seed)}
+  heading(s:number){return Math.atan((this.winding(s+1)-this.winding(s-1))*.5)}
+  get bank(){
+    for(const t of this.turns)if(Math.abs(t.s-this.s)<12)return bank(t.dir,this.s-t.s)
+    return 0
+  }
+  get chase(){return !this.arena&&this.metres>=500 && this.metres%500<58 && !this.dead}
+  get unusual(){return (Math.imul(Math.floor(this.metres/500)^this.seed,0x4f2398df)>>>0)%5===0}
+  get current(){
+    if(this.zone!=='rapids')return 0
+    const d=this.s%48
+    return .52*Math.sin(Math.PI*d/24)*Math.sin(Math.PI*d/48)
+  }
+  get world(){return this.expedition??(this.peaks?'peaks':'classic')}
+  constructor(seed = 1403,public peaks=false,public expedition:Expedition|null=null,public battles=false) {
+    this.course=new Course(peaks,expedition)
+    this.seed = seed
+    this.reset(seed)
+  }
+
+  select(peaks:boolean,expedition:Expedition|null){
+    this.peaks=peaks
+    this.expedition=expedition
+    this.course=new Course(peaks,expedition)
+    this.reset()
+  }
+
+  get items() { return this.duels?.items??this.course.items }
+  get turns() { return this.duels?.turns??this.course.turns }
+  get score() { return Math.floor(this.points) }
+  get multiplier() { return (1 + Math.min(4, Math.floor(this.combo / 15))) * (this.buffs.double > 0 ? 2 : 1) }
+  get turnWindow() { return Math.max(18, this.speed * 1.25) }
+  // The prompt should work even if followed as soon as it appears.
+  // Leave the entire swept collision interval inside the motion.
+  get tutorial(): Action | undefined {
+    if (this.peaks || this.expedition || this.dead || this.s > 107) return
+    const to = (metres:number) => (metres - this.s) / this.speed
+    const jump = this.course.slideFirst ? 57 : 33
+    const slide = this.course.slideFirst ? 33 : 57
+    if (this.s < jump && to(jump) < .665 && !this.air) return 'up'
+    if (this.s < slide && to(slide) < .76 && !this.duck) return 'down'
+    if (this.s < 79 && to(79) < 1.24 && this.lane === 0) return this.course.guideLane===1?'right':'left'
+    if (this.s < 106.5 && to(106.5) < .66 && !this.air) return 'up'
+  }
+  get gliding() { return this.biome(this.s)==='lake' && !this.dead }
+  get nextTurn() { return this.turns.find(t => t.s >= this.s - 2) }
+  biome(s: number) { return s>=this.vault && s<this.vault+48?'vault' as const:this.duels?.biome(s)??this.course.biome(s) }
+  height(s: number) { return this.course.height(this.duels?.local(s)??s) }
+
+  reset(seed = this.seed) {
+    this.seed = seed >>> 0
+    this.pressure=0
+    this.bridgeClean=true
+    this.secret=false
+    this.vault=-100
+    this.treasure=this.crystals=0
+    this.ramp=false
+    this.course.reset(this.seed)
+    this.path=null
+    this.grabbed=false
+    this.crossingStart=-1
+    this.takeoff=launch
+    this.events.length = 0
+    this.time = this.fraction = this.departX = this.x = this.y = this.lean = 0
+    this.s=this.lead?-this.lead:0
+    this.victory=0
+    if(this.battles){
+      this.duels=new Duels(this.course,this.seed)
+      if(this.practice>=0){
+        this.duels.plan(this.practice+1)
+        this.s=this.duels.arenas[this.practice].start
+      }
+      this.duels.extend(this.s)
+    }
+    this.points = this.combo = this.streakTime = this.coins = 0
+    this.lane = this.laneVelocity = this.air = this.duck = this.elapsed = 0
+    this.buffer = this.grace = this.unsupported = this.fallTime = 0
+    this.diving = this.dead = false
+    this.pose = 'run'
+    this.hearts=3
+    this.reason = null
+    this.speed = RULES.startSpeed
+    this.lastTurn = undefined
+    for (const k of bonusKeys) this.buffs[k] = 0
+  }
+
+  drain(): SimEvent[] {
+    return this.events.length ? this.events.splice(0) : []
+  }
+
+  private emit(type: SimEvent['type'], item?: Item) {
+    // A snapshot survives even a long catch-up frame that recycles the item.
+    if (this.events.length >= 128) this.events.shift()
+    this.events.push(item ? { type, item: { ...item } } : { type })
+  }
+
+  private change(pose: Pose) {
+    if (pose !== this.pose) {
+      this.pose = pose
+      this.elapsed = 0
+    }
+  }
+
+  input(action: Action) {
+    if (this.dead) return
+    const area=this.crossing
+    if(area){
+      const p=this.progress
+      if(area==='fork' && p<chooseUntil && (action==='left'||action==='right')){
+        if(this.path===(action==='left'?'bridge':'zip'))return
+        this.path=action==='left'?'bridge':'zip'
+        this.lane=this.path==='bridge'?-1:1
+        this.grabbed=false
+        this.emit('lane')
+        return
+      }
+      const ride=this.ride
+      if(ride && p<landing(ride)){
+        if(action==='up' && !this.grabbed && p<=catchUntil){
+          this.grabbed=true
+          this.takeoff=Math.max(p,launch)
+          this.emit('turn')
+        }
+        return
+      }
+      if(area==='fork' && p<39 && (action==='left'||action==='right'))return
+    }
+    if (action === 'left' || action === 'right') {
+      const dir = action === 'right' ? 1 : -1
+      const turn = this.nextTurn
+      if (turn && !turn.accepted && turn.s - this.s <= this.turnWindow && turn.dir === dir) {
+        if(turn.s-this.s<this.speed*.23)this.alert()
+        turn.accepted = true
+        this.emit('turn')
+        return
+      }
+      const target = clamp(this.lane + dir)
+      if (target !== this.lane) {
+        this.lane = target
+        this.emit('lane')
+      }
+    } else if (this.gliding) {
+      return
+    } else if (action === 'up') {
+      if (this.air > 0 || (this.duck > 0 && this.elapsed < .18)) this.buffer = RULES.inputGrace
+      else this.jump()
+    } else {
+      this.buffer = 0
+      if (this.air > 0) this.diving = true
+      else if (this.duck <= 0) this.slide(false)
+      else if (this.pose === 'slide' && this.elapsed > .16) this.slide(true)
+    }
+  }
+
+  private jump() {
+    this.ramp=this.zone==='rapids' && this.s%48>=21 && this.s%48<35
+    this.duck = this.buffer = this.unsupported = 0
+    this.air = Number.EPSILON
+    this.diving = false
+    this.change('jump')
+    this.emit('jump')
+  }
+
+  private slide(roll: boolean) {
+    this.duck = roll ? RULES.rollTime : this.arena ? dodgeDuration : RULES.slideTime
+    const pose = roll ? 'roll' : 'slide'
+    this.change(pose)
+    this.emit(pose)
+  }
+
+  update(dt: number) {
+    if (!(dt > 0) || !Number.isFinite(dt)) return
+    this.fraction += dt
+    while (this.fraction + 1e-10 >= step) {
+      this.fraction -= step
+      this.elapsed += step
+      if (this.dead) {
+        this.fallTime += step
+        if (this.reason === 'hit') {
+          if (this.elapsed >= .18) this.change('death')
+          this.y = Math.max(0, this.y - 7 * step)
+        } else this.y = Math.max(-30, this.y - (3 + 22 * this.fallTime) * step)
+      } else this.tick()
+    }
+    this.animateHazards()
+  }
+
+  private animateHazards() {
+    for (const item of this.items) {
+      if(this.duels&&item.id<0)continue
+      if (item.kind === 'gate') {
+        item.y = .135 + .135 * Math.sin(this.time * 3.4 + item.id)
+      } else if ((item.kind === 'rock'||item.kind==='pillar') && (item.s>300 || region(this.biome(item.s))==='volcano')) {
+        const area = this.biome(item.s)
+        if (region(area)!=='volcano' && (item.kind!=='rock'||(area!=='falls' && area!=='cliff' && area!=='hill'))) continue
+        // Parameterize the last section of free fall by distance so a dropped
+        // frame or a new speed bonus cannot delay landing until impact.
+        // Each boulder is settled well before the swept collision interval.
+        const remaining = (item.s - this.s) / pace(item.s) - 1.08 - .08 * item.x
+        const t = Math.min(remaining, 2.2)
+        item.y = t > 0 ? t * (24 - 4.905 * t) + 10 * (remaining - t)
+          : t > -.24 ? -.17 * Math.sin(Math.PI * t / .24) : 0
+      }
+    }
+  }
+
+  private tick() {
+    const from = this.s
+    this.time += step
+    if(this.pressure>0){
+      this.pressure=Math.max(0,this.pressure-step)
+      if(!this.pressure)this.emit('escape')
+    }
+    for (const k of bonusKeys) this.buffs[k] = Math.max(0, this.buffs[k] - step)
+    this.grace = Math.max(0, this.grace - step)
+    this.streakTime -= step
+    if (this.streakTime < 0) this.combo = 0
+    const arena=this.arena
+    const wet = this.gliding
+    const current = wet ? 1 + .14 * Math.sin(Math.PI * (this.s % district) / district) : 1
+    // Alternate steep runs with a short recovery in each clear hall.
+    const sector=this.biome(this.s)
+    const phase=this.s%48
+    const down=sector==='hill'||sector==='falls'||sector==='cliff'
+    const wave=down?Math.max(0,Math.sin(phase*Math.PI/(sector==='hill'?48:24))):
+      this.s>190&&(sector==='jungle'||sector==='vault')?-.68*Math.sin(phase*Math.PI/48)**2:0
+    const rush=this.chase ? 1+.08*Math.sin(Math.PI*(this.metres%500)/58):1
+    this.speed = pace(Math.max(0,this.s)) * current * (this.chase?1:1+.105*wave) * rush * (this.buffs.boost > 0 ? 1.18 : 1)
+    if (this.buffs.boost > 0 || this.buffs.star > 0) this.grace = invulnerability
+    if(arena)this.speed=duelSpeed(arena.boss)
+    this.s += this.speed * step
+    this.victory=Math.max(0,this.victory-step)
+    if(arena&&this.s>=arena.end){
+      this.points+=3000
+      this.victory=2.2
+      this.emit('bonus')
+    }else if(!arena&&this.arena)this.emit('roar')
+    if(arena){
+      const at=this.strike
+      if(at&&from<at.s-this.speed*actionCue&&this.s>=at.s-this.speed*actionCue)this.emit('crack')
+    }
+    this.points += (this.s - from) * 5 * this.multiplier
+    const previous=from+this.lead
+    if(!arena&&Math.floor(this.metres/500)>Math.floor(previous/500))this.emit('roar')
+    if(!arena&&previous>=500 && previous%500<58 && this.metres%500>=58){
+      this.points+=this.unusual?1500:500
+      this.emit('bonus')
+    }
+    if (Math.floor(this.s) !== Math.floor(from)) (this.duels??this.course).extend(this.s)
+
+    if (this.gliding) {
+      if (!wet) {
+        this.air = this.y = this.buffer = 0
+        this.diving = false
+        this.slide(false)
+      }
+      this.duck = .09
+      this.change('slide')
+    } else if (wet) {
+      this.duck = 0
+      this.change('run')
+    }
+    if(!this.dead){
+      if(!arena&&sector==='bridge'&&Math.floor(from/9)!==Math.floor(this.s/9))this.emit('crack')
+      if(this.escapeTemple&&Math.floor(from/8)!==Math.floor(this.s/8))this.emit('crack')
+      const warn=this.warning
+      if(warn&&from<warn.s-this.speed && this.s>=warn.s-this.speed)this.emit('crack')
+      if(this.bridgeClean&&this.path==='bridge'&&from<this.crossingStart+38&&this.s>=this.crossingStart+38){
+        this.buffs.shield=Math.max(8,this.buffs.shield)
+        this.emit('bonus')
+      }
+    }
+    this.motion()
+    this.platform(from)
+    this.traverse(from)
+    if(this.dead)return
+    this.collide(from)
+    if (this.dead) return
+    for (const turn of this.turns) {
+      if (turn.s > this.s) break
+      if (turn !== this.lastTurn && turn.s + 2 < this.s && turn.s + 2 >= from) {
+        this.lastTurn = turn
+        if (!turn.accepted) {
+          this.impact('miss')
+          turn.accepted = !this.dead
+        }
+      }
+    }
+  }
+
+  // The launch and touchdown cues are emitted just once, even on a slow frame.
+  private platform(from:number){
+    const edge=Math.round(this.s/48)*48
+    const past=(offset:number)=>from<edge+offset&&this.s>=edge+offset
+    if(!past(-boardStart)&&!past(boardEnd)&&!past(-boardEnd)&&!past(boardStart))return
+    const before=region(this.biome(edge-1)),after=region(this.biome(edge))
+    if(before===after)return
+    if(after==='mine'||after==='rapids'){
+      if(past(-boardStart)){this.crystals=0;this.emit('jump')}
+      if(past(boardEnd))this.emit('land')
+    }else if(before==='mine'||before==='rapids'){
+      if(past(-boardEnd)){this.departX=this.x;this.emit('jump')}
+      if(past(boardStart))this.emit('land')
+    }
+  }
+
+  private traverse(from:number){
+    const area=this.crossing
+    if(!area){
+      this.crossingStart=-1
+      this.path=null
+      this.grabbed=false
+      return
+    }
+    const p=this.progress
+    const start=Math.round(this.s-p)
+    if(start!==this.crossingStart){
+      this.bridgeClean=true
+      this.crossingStart=start
+      this.path=null
+      this.grabbed=false
+      this.takeoff=launch
+    }
+    if(area==='fork' && p>=chooseUntil && !this.path){
+      this.path='bridge'
+      this.lane=-1
+    }
+    if(area==='swing' && p<=launch)this.lane=0
+    if(area==='fork'&&this.path==='bridge'){
+      if(from<start+13 && p>=13)this.emit('crack')
+      if(p>=24.2 && p<=26.8 && !this.air){this.bridgeClean=false;this.impact('gap')}
+      return
+    }
+    const ride=this.ride
+    if(!ride)return
+    if(p>=catchUntil && !this.grabbed){
+      this.impact('gap')
+      if(this.dead)return
+      this.grabbed=true
+      this.takeoff=catchUntil
+    }
+    if(!this.grabbed||p<this.takeoff)return
+    if(p<landing(ride)){
+      if(from<start+this.takeoff)this.emit('jump')
+      this.duck=this.air=this.buffer=0
+      this.diving=false
+      this.y=rideHeight(ride,p,this.takeoff)
+      this.change(p<latch?'jump':p<=spanEnd(ride)?ride:'fall')
+    }else if(from<start+landing(ride)){
+      this.y=0
+      this.change('run')
+      this.emit('land')
+    }
+  }
+
+  private motion() {
+    // Exact integration of a critically damped spring, preserving velocity on reversals.
+    const goal=this.lane*RULES.lane+this.current
+    const delta = this.x - goal
+    const omega = 29 + Math.min(3, (this.speed-9)*.25)
+    const decay = Math.exp(-omega * step)
+    const temp = (this.laneVelocity + omega * delta) * step
+    this.x = goal + (delta + temp) * decay
+    this.laneVelocity = (this.laneVelocity - omega * temp) * decay
+    const steer=this.s<136?(this.heading(this.s+4)-this.heading(this.s-4))*1.65:0
+    this.lean = clamp(this.laneVelocity / 19+steer)
+    for (const t of this.turns) {
+      const d = Math.abs(t.s - this.s)
+      if (d < 12) this.lean = clamp(this.lean + .62 * t.dir * Math.cos(d * Math.PI / 24))
+    }
+    if (this.air > 0) {
+      const duration=this.arena?dodgeDuration:RULES.jumpTime
+      if (this.diving) this.air = Math.max(this.air, duration - this.air)
+      this.air += step * (this.diving ? 2.15 : 1)
+      const phase = this.air / duration
+      this.y = Math.max(0, 4 * (this.ramp?2.16:RULES.jumpHeight) * phase * (1 - phase))
+      if (phase >= 1) {
+        this.air = 0
+        this.emit('land')
+        if (this.diving) this.slide(true)
+        else this.change('run')
+        this.diving = false
+      } else if (phase > .54) this.change('fall')
+    } else if (this.duck > 0) {
+      this.duck = Math.max(0, this.duck - step)
+      if (this.duck === 0) this.change('run')
+    } else if (this.pose === 'hit' && this.elapsed >= .18) this.change('run')
+    if (this.buffer > 0) {
+      if (!this.air && (!this.duck || this.elapsed >= .18)) this.jump()
+      else this.buffer -= step
+    }
+  }
+
+  /** Swept longitudinal interval against each obstacle. At the maximum boosted
+   * speed a substep is <26 cm, including through a dropped rendering frame.
+   */
+  private collide(from: number) {
+    let unsupported = false
+    if (onLedge(this.s) && this.biome(this.s)==='ridge' && Math.abs(this.x)>1.05 && !this.air) {
+      this.impact('gap')
+      if (this.dead) return
+      // A shield or a speed bonus rescues the runner onto solid ground.
+      this.lane = this.x = this.laneVelocity = 0
+    }
+    for (const item of this.items) {
+      if (item.taken || item.s < from - 2) continue
+      if (item.s > this.s + 12) break
+      const dx = Math.abs(item.x - this.x)
+      const d = item.s - this.s
+      if (!hazard(item.kind)) {
+        const reach = this.duck ? 1.25 : 1.96
+        const direct = d <= .62 && item.s >= from - .62 && dx <= .86
+          && item.y >= this.y - .22 && item.y <= this.y + reach
+        const attracted = this.buffs.magnet > 0 && item.kind === 'coin' && d < 3.2
+        if (direct || attracted) this.pickup(item)
+        continue
+      }
+
+      if (this.grace > 0) continue
+      if (item.kind === 'gap') {
+        if(item.s===106.5&&this.world==='classic'&&from<item.s&&d<=0&&this.y>=1.48){
+          this.secret=true
+          this.vault=144
+          for(const coin of this.items)if(coin.kind==='coin'&&coin.s>=144&&coin.s<192)coin.kind='gem'
+          this.points+=750
+          this.emit('bonus')
+        }
+        // Feet can still push off for a short time after the last stone.
+        if (Math.abs(d) < 1.28 && !this.air) {
+          unsupported = true
+          this.unsupported += step
+          if (this.unsupported >= RULES.coyoteTime) this.impact('gap')
+        }
+      } else if (item.kind === 'rock' || item.kind === 'pillar') {
+        if (d <= .91 && item.s >= from - .91 && dx < 1.06) {
+          this.impact('hit')
+        }
+      } else if (item.kind === 'log' || item.kind === 'root') {
+        if (d <= .54 && item.s >= from - .54 && this.y < .74) this.impact('hit')
+      } else if (d <= .49 && item.s >= from - .49 && !this.duck) this.impact('hit')
+      if (this.dead) break
+    }
+    if (!unsupported) this.unsupported = 0
+  }
+
+  private pickup(item: Item) {
+    item.taken = true
+    if(item.shard&&++this.crystals===3)this.points+=500
+    if(item.key){
+      this.vault=item.s+3
+      for(const o of this.items)if(o.kind==='coin'&&o.s>=this.vault&&o.s<this.vault+48)o.kind='gem'
+      this.emit('bonus')
+    }
+    if(item.kind==='gem' && item.s>=this.vault && item.s<this.vault+48)this.treasure++
+    this.combo++
+    this.streakTime = 2.35
+    if (item.kind === 'coin') this.coins++
+    else if (!hazard(item.kind) && item.kind !== 'gem') {
+      this.buffs[item.kind] = RULES.duration[item.kind]
+    }
+    this.points += (item.kind === 'gem' ? 100 : item.kind === 'coin' ? 10 : 30) * this.multiplier
+    this.emit('pickup', item)
+  }
+
+  private alert(){
+    if(!this.pressure)this.emit('pursuit')
+    this.pressure=5
+  }
+
+  private impact(reason: Reason) {
+    if(this.dead || this.grace>0)return
+    const shield=this.buffs.shield>0
+    if(shield)this.buffs.shield=0
+    else this.hearts--
+    if(this.hearts>0){
+      // Stay protected long enough to clear the entire collision volume.
+      this.grace=shield?.85:.55
+      this.combo=0
+      this.alert()
+      if(!this.air&&!this.duck)this.change('hit')
+      this.emit(shield?'save':'hurt')
+      return
+    }
+    this.dead = true
+    this.reason = reason
+    this.change(reason === 'hit' ? 'hit' : 'fall')
+    this.emit('death')
+  }
+
+  /**
+   * Deterministic QA pilot. Only emits legal inputs; it cannot bypass a collision,
+   * change the course, or grant an item. Call before update() in a test harness.
+   */
+  autoplay() {
+    if (this.dead) return
+    const turn = this.nextTurn
+    if (turn && !turn.accepted && turn.s - this.s < this.turnWindow * .65) {
+      this.input(turn.dir === 1 ? 'right' : 'left')
+    }
+    const area=this.crossing
+    if(area && this.progress<40){
+      if(area==='fork' && !this.path && this.progress<chooseUntil)this.input(this.seed&1?'right':'left')
+      if(this.ride && !this.grabbed)this.input('up')
+      if(this.path==='bridge' && this.progress<25.5 && (25.5-this.progress)/this.speed<.46 && !this.air)this.input('up')
+      return
+    }
+    let obstacle: Item | undefined
+    let guide: Item | undefined
+    for (const item of this.items) {
+      if (item.s < this.s - 1.8) continue
+      if (item.s > this.s + this.speed * 1.02) break
+      if (hazard(item.kind)) obstacle ??= item
+      else if (item.s >= this.s && !item.taken) guide ??= item
+    }
+    let target = guide?.x
+    if (obstacle) {
+      const remaining = (obstacle.s - this.s) / this.speed
+      const hint = this.items.find(i => Math.abs(i.s - obstacle!.s) < 3.3 && !hazard(i.kind))
+      if (hint && !guide?.shard) target = hint.x
+      if (remaining > .08 && remaining <= .46 && this.air === 0 && this.duck === 0) {
+        switch (obstacle.kind) {
+          case 'root': case 'log': case 'gap': this.input('up'); break
+          case 'branch': case 'gate': this.input('down'); break
+        }
+      }
+    }
+    if (this.biome(this.s)==='ridge' && this.s%district < 39) target = 0
+    if (target !== undefined) {
+      const dx = target - this.lane * RULES.lane
+      if (Math.abs(dx) > .5) this.input(dx > 0 ? 'right' : 'left')
+    }
+  }
+}

@@ -1,0 +1,25 @@
+
+> echoes-of-the-lost-kingdom@1.0.0 test
+> tsx --test tests/*.test.ts
+
+✔ centre line and shoulders meet at both ends of each curved slab (5.985942ms)
+✔ camera envelope stays outside cliff walls in the actual placement pass (588.194451ms)
+✔ simulation is invariant to rendering frame rate and irregular catch-up frames (42.785631ms)
+✔ lane locks, fast reversals, jump buffer and dive roll (3.435101ms)
+✔ idle player collides, freezes distance, enters defeat, resets without any previous state (72.594525ms)
+✔ correct hazard responses, no tunnelling through short collision volumes on stalled frames (8.806538ms)
+✔ bonus effects, score growth, shield consumption and off-lane attraction (69.144329ms)
+✔ turn input window and missed corner (26.791324ms)
+✔ course reseeding is reproducible and independent of terrain queries (20.799556ms)
+✔ large-scale procedural generation, seam continuity and stable object reuse (379.847948ms)
+✔ legal input pilot survives 30 km without protective bonuses at 15 Hz (484.54838ms)
+✔ moving gate and falling boulders are settled or passable before impact (6.895207ms)
+✔ a player reacting to each tutorial cue passes the first 144 metres (86.247771ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4108.154639

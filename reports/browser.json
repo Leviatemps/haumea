@@ -1,0 +1,100 @@
+{
+  "browser": "Chromium 156.0.8078.79",
+  "bootMs": 11898,
+  "menu": {
+    "backend": "WebGL 2",
+    "triangles": 183053,
+    "draws": 56,
+    "instances": 123,
+    "segments": 5,
+    "resolution": "503 × 315",
+    "profile": "Basse",
+    "textures": 39,
+    "geometries": 56,
+    "heap": 47
+  },
+  "checks": [
+    "Menu et modèles 3D chargés",
+    "Aide, crédits, réglages, profils, son et diagnostic",
+    "Clavier, déplacement, saut, glissade, roulade, pause, pièces, aimant et score",
+    "Collision, fin, record local, 15 redémarrages et virage à droite au clavier",
+    "Événements tactiles Chromium, quatre directions, pause, reprise, virage et rotation",
+    "Cinq minutes simulées, accélération et mémoire JavaScript après collecte",
+    "Chronométrage de la scène WebGL 2 après préchauffage"
+  ],
+  "files": 56,
+  "errors": [],
+  "record": 322,
+  "bench": {
+    "durationMs": [
+      697.3,
+      623.1,
+      791.2,
+      761.1,
+      1007.2,
+      630.7,
+      657.3,
+      822.2,
+      675,
+      625.3
+    ],
+    "meanMs": 729.04,
+    "framesPerSecond": 1.372,
+    "stats": {
+      "backend": "WebGL 2",
+      "triangles": 330025,
+      "draws": 83,
+      "instances": 182,
+      "segments": 5,
+      "resolution": "384 × 240",
+      "profile": "Basse",
+      "textures": 48,
+      "geometries": 72,
+      "heap": 50
+    }
+  },
+  "long": [
+    {
+      "seconds": 50,
+      "metres": 620,
+      "instances": 151,
+      "segments": 5,
+      "heapMiB": 10.85
+    },
+    {
+      "seconds": 100,
+      "metres": 1494,
+      "instances": 137,
+      "segments": 5,
+      "heapMiB": 10.82
+    },
+    {
+      "seconds": 150,
+      "metres": 2420,
+      "instances": 177,
+      "segments": 5,
+      "heapMiB": 10.81
+    },
+    {
+      "seconds": 200,
+      "metres": 3379,
+      "instances": 168,
+      "segments": 5,
+      "heapMiB": 10.83
+    },
+    {
+      "seconds": 250,
+      "metres": 4341,
+      "instances": 161,
+      "segments": 5,
+      "heapMiB": 10.85
+    },
+    {
+      "seconds": 300,
+      "metres": 5305,
+      "instances": 204,
+      "segments": 5,
+      "heapMiB": 11.12
+    }
+  ]
+}

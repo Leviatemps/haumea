@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#061811">
+  <meta name="description" content="Une course sans fin au cœur des temples engloutis de la forêt d’Iskar.">
+  <link rel="icon" type="image/svg+xml" href="./assets/ui/jade.svg">
+  <link rel="stylesheet" href="/src/ui/style.css">
+  <title>Echoes of the Lost Kingdom</title>
+</head>
+<body>
+  <canvas id="scene" aria-label="Course en trois dimensions dans le royaume perdu"></canvas>
+  <div id="vignette"></div>
+  <main id="ui"></main>
+  <pre id="info" hidden></pre>
+  <div id="loader">
+    <img class="crest" src="./assets/ui/sun.svg" alt="">
+    <div class="brand"><h1>Echoes</h1><p>of the Lost Kingdom</p></div>
+    <div class="loadtrack"><div id="progress"></div></div>
+    <span id="status">Entrée dans le royaume…</span>
+    <p id="tip">Suivez les pièces d’or pour repérer les sauts.</p>
+  </div>
+  <script type="module" src="/src/main.ts"></script>
+</body></html>
