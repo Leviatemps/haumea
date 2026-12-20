@@ -1,8 +1,11 @@
 export const expeditions=['mine','volcano','rapids'] as const
 export type Expedition=typeof expeditions[number]
 export type Region=Expedition|'crystal'|'eruption'|'torrent'
-export const sectors:Record<Expedition,[Region,Region]>={
-  mine:['mine','crystal'],volcano:['volcano','eruption'],rapids:['rapids','torrent']
+export const expeditionLength=192
+export const sectors:Record<Expedition,Region[]>={
+  mine:['mine','mine','crystal','crystal'],
+  volcano:['volcano','volcano','eruption','eruption'],
+  rapids:['rapids','rapids','torrent','torrent']
 }
 export function region(b:string):Expedition|null{
   if(b==='mine'||b==='crystal')return 'mine'
@@ -24,5 +27,5 @@ export function descent(d:number){
   const u=Math.max(0,Math.min(1,(d-30)/9))
   return 2.4*u*u*(3-2*u)
 }
-export function drop(d:number){return descent(d)+descent(d-48)}
+export function drop(d:number){return descent(d)+descent(d-48)+descent(d-96)+descent(d-144)}
 export function waterline(d:number){return descent(d)-(d>=33?2.4:0)}

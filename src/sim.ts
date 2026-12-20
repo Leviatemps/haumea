@@ -3,8 +3,8 @@ import {bank,winding} from './sim/relief'
 import {approach,landing as boardEnd,takeoff as boardStart} from './sim/transfer'
 import {collapse,remaining,storm} from './sim/tempest'
 import {region,type Expedition} from './sim/expedition'
-import {catchUntil,chooseUntil,landing,latch,launch,rideHeight,spanEnd,type Ride} from './sim/crossing'
-import { Course, RULES, hazard, pace, onLedge, passageStart, constriction, district, type Bonus, type Item, type Turn } from './sim/course'
+import {bridgeBreak,catchUntil,chooseUntil,landing,latch,launch,rideHeight,spanEnd,type Ride} from './sim/crossing'
+import { Course, RULES, hazard, pace, onLedge, sectionOffset, spanLength, passageStart, constriction, district, type Bonus, type Item, type Turn } from './sim/course'
 export { RULES, hazard, type Biome, type Bonus, type Hazard, type Item, type Kind, type Prize, type Turn } from './sim/course'
 
 export type Action = 'left' | 'right' | 'up' | 'down'
@@ -34,7 +34,7 @@ export class Sim {
   get local(){return this.duels?.local(this.s)??this.s}
   path: 'bridge'|'zip'|null = null
   grabbed=false
-  private takeoff=launch
+  private takeoff=0
   private crossingStart=-1
   // A fork can be selected on the approach. A neutral runner follows the
   // wooden bridge. Once on a crossing, lateral input cannot walk on air.
@@ -44,9 +44,10 @@ export class Sim {
     if(this.s%district>=40 && this.biome(this.s+8)==='fork')return 'fork'
     return null
   }
+  get section(){return sectionOffset(this,this.s)}
   get progress(){
     const d=this.s%district
-    return this.crossing==='fork'&&this.biome(this.s)!=='fork'?d-48:d
+    return this.crossing==='fork'&&this.biome(this.s)!=='fork'?d-48:this.section
   }
   get ride():Ride|null{
     if(this.crossing==='swing')return 'vine'
@@ -54,7 +55,7 @@ export class Sim {
   }
   get onRope(){
     const ride=this.ride
-    return ride && this.grabbed && !this.dead && this.progress>=latch && this.progress<=spanEnd(ride)?ride:null
+    return ride && this.grabbed && !this.dead && this.progress>=latch(ride) && this.progress<=spanEnd(ride)?ride:null
   }
   private events: SimEvent[] = []
   private fraction = 0
@@ -109,7 +110,8 @@ export class Sim {
 
   private bridgeClean=true
   secret=false
-  get escapeTemple(){return !this.arena&&this.local>=1008&&this.local%864>=144&&this.local%864<192}
+  get escapeStart(){return this.course.escape+this.s-this.local}
+  get escapeTemple(){return !this.arena&&this.local>=this.course.escape&&this.local<this.course.escape+48}
   get weather(){return this.arena?0:storm(this)}
   get warning(){
     if(this.arena)return
@@ -176,15 +178,19 @@ export class Sim {
   // Once a previous obstacle is clear, guide the runner until the road widens.
   get passage(){
     for(const o of this.items){
-      if(o.s<this.s-18)continue
+      if(o.s<this.s-spanLength)continue
       if(o.s>this.s+this.speed*1.35)break
-      if(o.passage!==undefined && this.s<passageStart(o.s)+15)return o
+      if(o.passage!==undefined && this.s<passageStart(o.s)+spanLength)return o
       if(hazard(o.kind)&&o.s>=this.s-1)return
     }
   }
   get gliding() { return this.biome(this.s)==='lake' && !this.dead }
   get nextTurn() { return this.turns.find(t => t.s >= this.s - 2) }
   biome(s: number) { return s>=this.vault && s<this.vault+48?'vault' as const:this.duels?.biome(s)??this.course.biome(s) }
+  place(s:number){
+    if(this.duels?.arena(s))return
+    return this.course.place(this.duels?.local(s)??s)
+  }
   height(s: number) { return this.course.height(this.duels?.local(s)??s) }
 
   reset(seed = this.seed) {
@@ -199,7 +205,7 @@ export class Sim {
     this.path=null
     this.grabbed=false
     this.crossingStart=-1
-    this.takeoff=launch
+    this.takeoff=0
     this.events.length = 0
     this.sideAt=this.spinAt=-Infinity
     this.time = this.fraction = this.departX = this.x = this.y = this.lean = 0
@@ -258,14 +264,14 @@ export class Sim {
       }
       const ride=this.ride
       if(ride && p<landing(ride)){
-        if(action==='up' && !this.grabbed && p<=catchUntil){
+        if(action==='up' && !this.grabbed && p<=catchUntil(ride)){
           this.grabbed=true
-          this.takeoff=Math.max(p,launch)
+          this.takeoff=Math.max(p,launch(ride))
           this.emit('turn')
         }
         return
       }
-      if(area==='fork' && p<39 && (action==='left'||action==='right'))return
+      if(area==='fork' && p<87 && (action==='left'||action==='right'))return
     }
     if (action === 'left' || action === 'right') {
       const dir = action === 'right' ? 1 : -1
@@ -419,7 +425,7 @@ export class Sim {
       if(this.escapeTemple&&Math.floor(from/8)!==Math.floor(this.s/8))this.emit('crack')
       const warn=this.warning
       if(warn&&from<warn.s-this.speed && this.s>=warn.s-this.speed)this.emit('crack')
-      if(this.bridgeClean&&this.path==='bridge'&&from<this.crossingStart+38&&this.s>=this.crossingStart+38){
+      if(this.bridgeClean&&this.path==='bridge'&&from<this.crossingStart+86&&this.s>=this.crossingStart+86){
         this.buffs.shield=Math.max(8,this.buffs.shield)
         this.emit('bonus')
       }
@@ -473,25 +479,25 @@ export class Sim {
       this.crossingStart=start
       this.path=null
       this.grabbed=false
-      this.takeoff=launch
+      this.takeoff=0
     }
     if(area==='fork' && p>=chooseUntil && !this.path){
       this.path='bridge'
       this.lane=-1
     }
-    if(area==='swing' && p<=launch)this.lane=0
+    if(area==='swing' && p<=launch('vine'))this.lane=0
     if(area==='fork'&&this.path==='bridge'){
       if(from<start+13 && p>=13)this.emit('crack')
-      if(p>=24.2 && p<=26.8 && !this.air){this.bridgeClean=false;this.impact('gap')}
+      if(Math.abs(p-bridgeBreak)<=1.3 && !this.air){this.bridgeClean=false;this.impact('gap')}
       return
     }
     const ride=this.ride
     if(!ride)return
-    if(p>=catchUntil && !this.grabbed){
+    if(p>=catchUntil(ride) && !this.grabbed){
       this.impact('gap')
       if(this.dead)return
       this.grabbed=true
-      this.takeoff=catchUntil
+      this.takeoff=catchUntil(ride)
     }
     if(!this.grabbed||p<this.takeoff)return
     if(p<landing(ride)){
@@ -500,7 +506,7 @@ export class Sim {
       this.duck=this.air=this.buffer=0
       this.diving=false
       this.y=rideHeight(ride,p,this.takeoff)
-      this.change(p<latch?'jump':p<=spanEnd(ride)?ride:'fall')
+      this.change(p<latch(ride)?'jump':p<=spanEnd(ride)?ride:'fall')
     }else if(from<start+landing(ride)){
       this.y=0
       this.change('run')
@@ -566,7 +572,7 @@ export class Sim {
         this.laneVelocity=0
       }
     }
-    if (onLedge(this.s) && this.biome(this.s)==='ridge' && Math.abs(this.x)>1.05 && !this.air) {
+    if (this.biome(this.s)==='ridge' && onLedge(this.section) && Math.abs(this.x)>1.05 && !this.air) {
       this.impact('gap')
       if (this.dead) return
       // A shield or a speed bonus rescues the runner onto solid ground.
@@ -670,10 +676,10 @@ export class Sim {
       this.input(turn.dir === 1 ? 'right' : 'left')
     }
     const area=this.crossing
-    if(area && this.progress<40){
+    if(area && this.progress<89){
       if(area==='fork' && !this.path && this.progress<chooseUntil)this.input(this.seed&1?'right':'left')
       if(this.ride && !this.grabbed)this.input('up')
-      if(this.path==='bridge' && this.progress<25.5 && (25.5-this.progress)/this.speed<.46 && !this.air)this.input('up')
+      if(this.path==='bridge' && this.progress<bridgeBreak && (bridgeBreak-this.progress)/this.speed<.46 && !this.air)this.input('up')
       return
     }
     let obstacle: Item | undefined
@@ -698,7 +704,7 @@ export class Sim {
     }
     const span=this.passage
     if(span)target=span.passage!*RULES.lane
-    if (this.biome(this.s)==='ridge' && this.s%district < 39) target = 0
+    if (this.biome(this.s)==='ridge' && this.section < 87) target = 0
     if (target !== undefined) {
       const dx = target - this.lane * RULES.lane
       if (Math.abs(dx) > .5) this.input(dx > 0 ? 'right' : 'left')

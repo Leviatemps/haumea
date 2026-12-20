@@ -1,6 +1,7 @@
 import {Course,RULES,type Item,type Turn,type Biome} from './course'
 export const titles=['Serpent ancestral','Golem de pierre','Dragon volcanique','Léviathan']
 export const codes=['serpent','golem','dragon','leviathan']
+const arenas:Biome[]=['grove','quarry','caldera','reef']
 export const length=432
 export const duelSpeed=(boss:number)=>12+boss*.5
 export const telegraph=2.35
@@ -29,12 +30,11 @@ export class Duels{
     return d
   }
   plan(n:number){
-    while(this.arenas.length<n){
+    while(this.arenas.length<Math.min(n,codes.length)){
       const i=this.arenas.length
-      let start=i===0?1056:Math.ceil((i+1)*1000/48)*48
-      // Never interrupt a vehicle, a key hall or a paired ascent/descent.
-      while(['mine','crystal','rapids','torrent','volcano','eruption','stairs','ridge'].includes(this.route.biome(start-i*length-1)))start+=48
-      const boss=i%4,attacks:Item[]=[]
+      const source=this.route.duelBoundary((i+1)*1000-i*length)
+      const start=source+i*length
+      const boss=i,attacks:Item[]=[]
       let id=-1000*(i+1)
       const add=(kind:Item['kind'],s:number,lane:number,y=0)=>attacks.push({id:id--,kind,s,x:lane*RULES.lane,y,taken:false})
       const sign=(this.seed^i)&1?1:-1
@@ -50,7 +50,7 @@ export class Duels{
         }else add(move==='J'?'log':'branch',s,0)
         for(let k=-3;k<=2;k++)add(k===0?'gem':'coin',s+k*3,safe,move==='J'? .88+Math.max(0,1.66-.36*k*k):move==='D'?.44:.88)
       }
-      this.arenas.push({start,end:start+length,boss,source:start-i*length,attacks})
+      this.arenas.push({start,end:start+length,boss,source,attacks})
     }
   }
   extend(s:number){
@@ -77,7 +77,7 @@ export class Duels{
   }
   biome(s:number):Biome{
     const a=this.arena(s)
-    if(a)return a.boss===3?'falls':a.boss===1?'cliff':'jungle'
+    if(a)return arenas[a.boss]
     return this.route.biome(this.local(s))
   }
 }

@@ -1,3 +1,4 @@
+import {latch,spanEnd} from '../sim/crossing'
 import * as T from 'three/webgpu'
 import {transfer} from '../sim/transfer'
 import {Sim} from '../sim'
@@ -228,7 +229,7 @@ export class Engine{
     const pose=menu?'idle':flight?(vehicle.p<.52?'jump':'fall'):riding?'idle':sim.pose
     // Stand back up on the apron at the far end of the lake. Use seconds
     // to the shoreline so the last blend is independent of running speed.
-    const shore=glide?(48-sim.s%48)/sim.speed:Infinity
+    const shore=glide?(96-sim.section)/sim.speed:Infinity
     const elapsed=flight?vehicle.p*.78:glide?(shore<.19?.8:Math.min(.5,sim.elapsed)):sim.elapsed
     const spin=menu||riding||flight?0:sim.spinYaw
     this.hero.root.rotation.y=spin
@@ -246,8 +247,8 @@ export class Engine{
     const feet=altitude+(vehicle?.seat??0)+sim.x*bank
     this.hero.root.position.set(sim.x,feet+.018-this.crouch*.51,0)
     if(sim.onRope){
-      const release=sim.onRope==='zip'?37:30
-      this.hero.grip(smoothstep(sim.progress,18,19.5)*(1-smoothstep(sim.progress,release-1.6,release)))
+      const release=spanEnd(sim.onRope),attach=latch(sim.onRope)
+      this.hero.grip(smoothstep(sim.progress,attach,attach+1.5)*(1-smoothstep(sim.progress,release-1.6,release)))
     }
     if(sim.reason==='miss'){
       const dir=world.track.turn?.dir??1
@@ -271,7 +272,7 @@ export class Engine{
     this.aim=damp(this.aim,curvature,10,dt)
     this.slope=damp(this.slope,(sim.height(sim.s+6)-sim.height(sim.s))/6,9,dt)
     const grade=this.slope
-    const framing=vehicle?1-smoothstep(Math.min(Math.abs(vehicle.d),Math.abs(vehicle.d-96)),1,10):0
+    const framing=vehicle?1-smoothstep(Math.min(Math.abs(vehicle.d),Math.abs(vehicle.d-vehicle.length)),1,10):0
     this.transit=damp(this.transit,framing,8,dt)
     const narrow=clamp((.64-c.aspect)*5,0,1)
     this.gorge=damp(this.gorge,sim.crossing?1:0,4,dt)
@@ -282,7 +283,7 @@ export class Engine{
     const posY=lerp(2.94-.24*this.acceleration+this.y*(.29+this.gorge*.52)-this.duck*.38+thrill*(Math.sin(sim.time*18)*.019+this.impact*Math.cos(58*t))-grade*3,1.26+.039*Math.sin(t*.396)+portrait*.075+(riding?.34:0),k)
     const posZ=lerp(5.04-.34*this.acceleration+.48*portrait+1.15*narrow+this.duck*.25+this.transit*.62,3.74+.12*Math.cos(t*.32)+.38*portrait,k)
     const side=sim.path==='zip'&&sim.grabbed?
-      smoothstep(sim.progress,13,22)*(1-smoothstep(sim.progress,33,41))*2.4:0
+      smoothstep(sim.progress,13,22)*(1-smoothstep(sim.progress,81,89))*2.4:0
     const dolly=side+thrill*(.89*this.transit*(1-this.gorge)+this.aim*.59)
     c.position.set(posX-dolly,posY+this.transit*.2,posZ)
     c.fov=fov
@@ -301,8 +302,9 @@ export class Engine{
     const zone=sim.biome(sim.s+Math.min(7,sim.speed*.37))
     const fire=sim.arena?.boss===2||zone==='volcano'||zone==='eruption',mine=zone==='mine'||zone==='crystal'
     const shade=zone==='cave'||mine
-    const warm=zone==='temple'||zone==='stairs'
-    const cool=zone==='fork'||zone==='swing'||zone==='falls'||zone==='bridge'||zone==='lake'||zone==='ridge'
+    const style=sim.place(sim.s)?.style
+    const warm=zone==='quarry'||zone==='temple'||zone==='stairs'||style==='Arcades'||style==='Terrasses'
+    const cool=zone==='reef'||style==='Gorges'||style==='Sources'||zone==='fork'||zone==='swing'||zone==='falls'||zone==='bridge'||zone==='lake'||zone==='ridge'
     const blend=1-Math.exp(-dt*2.35)
     const rain=menu?0:sim.weather
     const lightning=settings.fx&&settings.motion?rain*Math.pow(Math.max(0,Math.sin(this.time*1.37)),70):0

@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {RULES,type Sim} from '../sim'
-import {handHeight,spanEnd,latch,suspension,vinePivot} from '../sim/crossing'
+import {handHeight,vineRadius,bridgeBreak,spanEnd,latch,suspension,vinePivot} from '../sim/crossing'
 import type {Batch} from './track'
 import type {Assets} from './assets'
 
@@ -53,29 +53,29 @@ export function installCrossings(b:Batch,d:Batch,a:Assets){
     plank.box([sign*.96,.005,0],[.085,.019,.448],0xffc749)
     plank.box([sign*1.14,.015,0],[.077,.046,.084],0x725743)
   }
-  d.add('board',plank.build(a.surface.planks),60,false)
+  d.add('board',plank.build(a.surface.planks),154,false)
   const rails=new Fittings()
   for(const sign of [-1,1]){
     const x=sign*1.23
-    for(let j=0;j<=9;j++){
-      const z=12-j*3
+    for(let j=0;j<=25;j++){
+      const z=36-j*3
       rails.rod([x,-.4,z],[x,1.04,z],.085,bark)
-      rails.rod([x,.81,z],[x,1.08,z],.097,j<4||j>5?rope:0xe94321)
-      if(j===9)break
+      rails.rod([x,.81,z],[x,1.08,z],.097,j<11||j>13?rope:0xe94321)
+      if(j===25)break
       for(const h of [-.21,.95])rails.cord([[x,h,z],[x,h-.13,z-1.5],[x,h,z-3]],h<0?.069:.042,rope)
-      if(j===4||j===5)rails.box([x,.57,z],[.06,.5,.24],0xff5726)
+      if(j>=11&&j<=13)rails.box([x,.57,z],[.06,.5,.24],0xff5726)
     }
   }
   b.add('rail',rails.build(mat),2,false)
 
   const cable=new Fittings(),line:Point[]=[]
-  for(let p=12;p<=42;p+=3)line.push([0,suspension('zip',p)+handHeight+.41,24-p])
+  for(let p=12;p<=90;p+=3)line.push([0,suspension('zip',p)+handHeight+.41,48-p])
   cable.cord(line,.031,ink)
   cable.cord(line.map(([x,y,z])=>[x,y+.074,z] as Point),.017,rope)
   d.add('wire',cable.build(mat),2,false)
-  for(const p of [12,42]){
+  for(const p of [12,90]){
     const cable=new Fittings()
-    const h=suspension('zip',p)+handHeight+.41,z=24-p
+    const h=suspension('zip',p)+handHeight+.41,z=48-p
     for(const sign of [-1,1]){
       const x=sign*1.17
       cable.rod([x,-1.2,z],[x,h+.55,z],.14,bark,.105)
@@ -105,77 +105,78 @@ export function installCrossings(b:Batch,d:Batch,a:Assets){
   b.add('buttress',cliff.build(a.surface.wall),4,false)
   const arch=new Fittings()
   for(const side of [-1,1]){
-    arch.rod([side*6.8,-13,0],[side*6.25,8,0],1.27,bark,.67)
-    arch.rod([side*6.25,7.68,0],[side*4,11.86,0],.71,bark,.51)
-    arch.rod([side*4,11.86,0],[0,vinePivot,0],.53,bark,.32)
-    arch.rod([side*5,10,0],[side*8.6,14,1.5],.53,bark,.14)
-    arch.cord([[side*6,7,0],[side*5.7,10,.5],[side*4,12.3,.28],[0,vinePivot+.19,.2]],.14,0x43732e)
+    arch.rod([side*6.8,-13,0],[side*6.25,vinePivot-4.32,0],1.27,bark,.67)
+    arch.rod([side*6.25,vinePivot-4.64,0],[side*4,vinePivot-.46,0],.71,bark,.51)
+    arch.rod([side*4,vinePivot-.46,0],[0,vinePivot,0],.53,bark,.32)
+    arch.rod([side*5,vinePivot-2.32,0],[side*8.6,vinePivot+1.68,1.5],.53,bark,.14)
+    arch.cord([[side*6,vinePivot-5.32,0],[side*5.7,vinePivot-2.32,.5],[side*4,vinePivot-.02,.28],[0,vinePivot+.19,.2]],.14,0x43732e)
     for(let j=0;j<3;j++)arch.rod([side*(.06+j*.21),vinePivot-.5,0],[side*(.06+j*.21),vinePivot+.54,0],.108,rope)
   }
   b.add('bough',arch.build(mat),2,false)
   const vine=new Fittings()
-  vine.rod([0,0,0],[0,-9.77,0],.078,0x506423,.054)
+  vine.rod([0,0,0],[0,.23-vineRadius,0],.078,0x506423,.054)
   const twist:Point[]=[]
-  for(let n=0;n<48;n++)twist.push([.078*Math.sin(n),-.205*n,.078*Math.cos(n)])
+  for(let n=0;n<(vineRadius-.23)/.205;n++)twist.push([.078*Math.sin(n),-.205*n,.078*Math.cos(n)])
   vine.cord(twist,.026,0x92752e)
-  for(let n=0;n<12;n++){
+  for(let n=0;n<(vineRadius-1)/.77;n++){
     const y=-n*.77-.39,side=n%2?1:-1
     vine.rod([0,y,0],[0,y-.12,0],.093,0x80952e)
     const hue=n%3?0x579d28:0xd9d84a
     vine.rod([0,y,0],[side*.14,y-.12,.06],.025,hue,.108)
     vine.rod([side*.14,y-.12,.06],[side*.28,y-.29,.12],.108,hue,.002)
   }
-  grip(vine,-10)
+  grip(vine,-vineRadius)
   d.add('swingRope',vine.build(mat),2,false)
 }
 
 export function crossingScenery(b:Pick<Batch,'put'>,start:number,fork:boolean){
-  b.put('buttress',start+(fork?10:13))
-  b.put('buttress',start+(fork?41:38))
+  b.put('buttress',start+(fork?10:31))
+  b.put('buttress',start+(fork?89:68))
   for(const side of [-1,1]){
-    b.put('bank',start+(fork?42:39),side*2.7,-9.6,.24*side,3.1,7.3,4.6)
-    b.put('plantLOD',start+(fork?39.1:36.1),side*2.94,-.66,side*1.1,1.08)
-    b.put('vine',start+(fork?38.65:35.65),side*1.6,-.13,side*.4,.65)
+    b.put('bank',start+(fork?90:69),side*2.7,-9.6,.24*side,3.1,7.3,4.6)
+    b.put('plantLOD',start+(fork?87.1:66.1),side*2.94,-.66,side*1.1,1.08)
+    b.put('vine',start+(fork?86.65:65.65),side*1.6,-.13,side*.4,.65)
   }
   if(fork){
-    b.put('rail',start+24,-lane)
+    b.put('rail',start+48,-lane)
   }else{
-    b.put('bough',start+24)
+    b.put('bough',start+48)
     for(const side of [-1,1]){
-      b.put('treeLOD',start+24,side*7.7,6,0,1.45)
-      for(let j=0;j<3;j++)b.put('vine',start+24+j*.16,side*(3.25+j*1.2),11.5,.4*side,1.22)
+      b.put('treeLOD',start+48,side*7.7,vinePivot-6,0,1.45)
+      for(let j=0;j<3;j++)b.put('vine',start+48+j*.16,side*(3.25+j*1.2),vinePivot-.82,.4*side,1.22)
     }
   }
 }
 
 export function movingCrossings(sim:Sim,b:Batch,far:number){
   const range=far
-  for(let start=Math.floor((sim.s-10)/48)*48;start<=sim.s+range;start+=48){
+  for(let start=Math.floor((sim.s-102)/48)*48;start<=sim.s+range;start+=48){
     const kind=sim.biome(start),p=sim.s-start
+    if(p>102||sim.biome(start-1)===kind)continue
     if(kind==='fork'){
       // Keep posts out of the follow camera once the runner clears them.
-      if(p<43)b.put('wire',start+24,lane)
-      if(p<13)b.put('tower12',start+24,lane)
-      if(p<43)b.put('tower42',start+24,lane)
+      if(p<91)b.put('wire',start+48,lane)
+      if(p<13)b.put('tower12',start+48,lane)
+      if(p<91)b.put('tower90',start+48,lane)
       // Start the central break ahead of the runner. Every other board
       // breaks away only after both feet have cleared it.
-      for(let n=0;n<54;n++){
+      for(let n=0;n<150;n++){
         const at=12.25+n*.5
         if(at-p>range||at-p< -9)continue
-        const weak=at>24&&at<27
-        const age=weak?(p-13-(at-24)*1.5)/sim.speed:(p-at-.45)/sim.speed
+        const weak=Math.abs(at-bridgeBreak)<1.5
+        const age=weak?(p-13-(at-bridgeBreak+1.5)*1.5)/sim.speed:(p-at-.45)/sim.speed
         const t=Math.max(0,age)
         if(t>1.15)continue
         const spin=n%2?1:-1
         const tilt=weak&&age<0?.092*spin:0
         b.put('board',start+at,-lane+t*spin*.61,-t*(3.1+9*t),spin*(.023+t*.37),1,1,1,spin*t*4.2,tilt+spin*t*2)
       }
-      const pos=sim.path==='zip'&&sim.grabbed?Math.min(spanEnd('zip'),Math.max(latch,p)):latch
-      if(p<39)b.put('trolley',start+pos,lane,suspension('zip',pos)+handHeight)
+      const pos=sim.path==='zip'&&sim.grabbed?Math.min(spanEnd('zip'),Math.max(latch('zip'),p)):latch('zip')
+      if(p<87)b.put('trolley',start+pos,lane,suspension('zip',pos)+handHeight)
     }else if(kind==='swing'){
-      const at=Math.min(30,Math.max(18,p))
-      const angle=Math.asin((at-24)/10)
-      b.put('swingRope',start+24,0,vinePivot,0,1,1,1,angle)
+      const at=Math.min(spanEnd('vine'),Math.max(latch('vine'),p))
+      const angle=Math.asin((at-48)/vineRadius)
+      b.put('swingRope',start+48,0,vinePivot,0,1,1,1,angle)
     }
   }
 }

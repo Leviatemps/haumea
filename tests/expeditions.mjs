@@ -53,8 +53,8 @@ try{
     await at(59,world!=='mine')
     await at(72,true)
     await at(89,true)
-    assert.equal((await at(97,true)).biome,'vault')
-    assert.ok((await at(110,true)).treasure>=3)
+    assert.equal((await at(193,true)).biome,'vault')
+    assert.ok((await at(206,true)).treasure>=3)
     await tap('pause')
     await tap('menu')
   }

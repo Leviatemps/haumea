@@ -1,6 +1,6 @@
 import {valley} from './relief'
-import {sectors,expeditions,drop,type Expedition,type Region} from './expedition'
-import {rideHeight,type Crossing} from './crossing'
+import {sectors,expeditionLength,drop,type Expedition,type Region} from './expedition'
+import {bridgeBreak,rideHeight,type Crossing} from './crossing'
 
 /** Distances are arc length along the road, in metres. Lane x is positive right. */
 export const RULES = {
@@ -23,7 +23,7 @@ export type Bonus = keyof typeof RULES.duration
 export type Prize = 'coin' | 'gem' | Bonus
 export type Hazard = 'rock' | 'pillar' | 'log' | 'root' | 'branch' | 'gate' | 'gap'
 export type Kind = Prize | Hazard
-export type Biome = 'jungle' | 'temple' | 'bridge' | 'falls' | 'cliff' | 'cave' | 'stairs' | 'hill' | 'ridge' | 'lake' | Crossing | Region | 'vault'
+export type Biome = 'jungle' | 'temple' | 'bridge' | 'falls' | 'cliff' | 'cave' | 'stairs' | 'hill' | 'ridge' | 'lake' | Crossing | Region | 'vault' | 'junction' | 'wild' | 'grove' | 'quarry' | 'caldera' | 'reef'
 export interface Item {
   id: number
   kind: Kind
@@ -64,20 +64,26 @@ function hash(x: number) {
 
 export const district = 48
 export const passageStart=(s:number)=>Math.floor(s/3)*3
-// Six metres of approach, six of single file, six of recovery.
+export const spanLength=27
 export function constriction(d:number){
-  return Math.max(0,Math.min(1,d/6,(18-d)/6))
+  return Math.max(0,Math.min(1,d/6,(spanLength-d)/6))
 }
-export const ridgeStart = 9, ridgeEnd = 39
-export function onLedge(s:number) {
-  const offset=s%district
-  return offset>=ridgeStart && offset<ridgeEnd
+// The two halves of a long crossing share one uninterrupted clock.
+export function sectionOffset(route:{biome(s:number):Biome},s:number) {
+  const phase=s%district
+  return phase+(route.biome(s-phase-1)===route.biome(s)?district:0)
 }
-const openings: Biome[][] = [
-  ['jungle','temple','bridge'], ['jungle','falls','cliff'],
-  ['jungle','cave','bridge'], ['jungle','cliff','falls'],
-  ['jungle','temple','cave'], ['jungle','falls','bridge']
-]
+export function onLedge(offset:number) {
+  return offset>=9 && offset<87
+}
+const landmarks:Biome[]=['bridge','cliff','falls','cave','temple','hill']
+const openings:Biome[]=['temple','falls','cliff','cave']
+type Leg={start:number,tiles:Biome[],expedition?:Expedition}
+export const frontierLength=288
+// A chapter uses each combination once. Only the current stretch needs to
+// be described, so a long run does not accumulate a list of visited places.
+const landscapes=['Gorges','Arcades','Jardins','Sources','Terrasses'] as const
+const names=['de jade','des aigles','du couchant','des brumes','de la lune','des songes','du soleil','du silence','du levant','des étoiles','du vent','des géants','des esprits','du faucon','des rois','des lucioles','du lotus']
 const lanes = [-1, 0, 1]
 const bonuses = Object.keys(RULES.duration) as Bonus[]
 
@@ -88,13 +94,17 @@ export class Course {
   readonly items: Item[] = []
   readonly turns: Turn[] = []
   private pool: Item[] = []
-  private districts = new Map<number, Biome[]>()
+  private legs:Leg[]=[]
+  private riverStart=Infinity
+  private ridgeAt=0
+  frontier=0
+  get escape(){return this.riverStart+expeditionLength}
   private serial = 0
   private next = 0
   private previous: Hazard = 'gap'
   private previousBonus: Bonus = 'double'
   private seed = 0
-  private opening = openings[0]
+  private opening:Biome[]=[]
   get slideFirst() { return Boolean(this.seed & 128) }
   get guideLane() { return this.seed & 2 ? 1 : -1 }
 
@@ -102,101 +112,117 @@ export class Course {
 
   reset(seed: number) {
     this.seed = seed >>> 0
-    this.opening = this.expedition ? [...sectors[this.expedition],'temple'] : this.peaks ? ['jungle','fork','swing'] : openings[hash(this.seed ^ 917) % openings.length]
+    this.plan()
     this.next = this.serial = 0
     this.previous = 'gap'
     this.previousBonus = 'double'
     this.pool.push(...this.items)
     this.items.length = this.turns.length = 0
-    this.districts.clear()
     this.prologue()
     this.extend(0)
   }
 
-  private start(k: number) {
-    // Keep room for the four legacy sections around the lake and two new ones.
-    return 3 + 6*k + (k%3===0?0:k%3===1?1:hash(this.seed^k)%2)
-  }
-
-  private districtList(k: number) {
-    const cached = this.districts.get(k)
-    if (cached) return cached
-    const n = this.start(k + 1) - this.start(k) - 2
-    const result: Biome[] = ['jungle']
-    const set: Biome[] = ['temple', 'falls', 'cliff', 'cave', 'bridge']
-    let r = hash(0x9e3779b9 ^ this.seed ^ k)
-    // Keep an ascent and descent paired. All turns then sit on the same datum.
-    const lake = k % 3 === 0
-    const ridge = k === 0 || k % 3 === 2
-    const climbing = lake || (n>=4 && r % 5 < 2)
-    if (climbing) result.push('stairs')
-    if (ridge) result.push('ridge')
-    // An early first descent, then different approaches to the lake.
-    if (k === 0) result.push('lake','fork')
-    else if(k%3===1) result.push('swing')
-    else if(lake) result.push('fork')
-    while (result.length < n - Number(climbing && k !== 0)) {
-      r = hash(r + 1)
-      result.push(set.splice(r % set.length, 1)[0])
+  // Each expedition and traversal is scheduled exactly once. A direct start
+  // consumes its destination before the rest of the itinerary is assembled.
+  private plan(){
+    const first=openings[hash(this.seed ^ 917)%openings.length]
+    this.opening=this.expedition?[...sectors[this.expedition],'temple']:
+      this.peaks?['jungle','fork','fork','swing','swing']:['jungle',first,first]
+    const remaining=landmarks.filter(x=>!this.opening.includes(x))
+    const scenic=():Biome[]=>{
+      const [area]=remaining.splice(hash(this.seed^remaining.length)%remaining.length,1)
+      return [area,area]
     }
-    if (climbing && k !== 0) result.push(lake ? 'lake' : 'hill')
-    result.push(...sectors[expeditions[k%3]])
-    if (this.districts.size >= 8) this.districts.delete(this.districts.keys().next().value!)
-    this.districts.set(k, result)
-    return result
-  }
-
-  private districtAt(j: number) {
-    let k = Math.floor((j - 3) / 6)
-    if (j < this.start(k)) k--
-    return k
-  }
-
-  biome(s: number): Biome {
-    if(s<0 && (this.expedition==='mine'||this.expedition==='rapids'))return 'jungle'
-    const j = Math.floor(s / district)
-    if (j < 3) return this.opening[Math.max(0, j)]
-    const k = this.districtAt(j)
-    return this.districtList(k)[j - this.start(k)]
-  }
-
-  height(s:number):number{
-    // Each river loses 4.8 m. Subsequent ground retains that offset.
-    const j=Math.floor(s/district)
-    const k=j<3?0:this.districtAt(j)
-    const intro=this.expedition==='rapids'?drop(s):0
-    const river=k%3===2?drop(s-(this.start(k+1)-2)*district):0
-    return this.ground(s)-intro-4.8*Math.floor(k/3)-river
-  }
-
-  private ground(s: number): number {
-    const j = Math.floor(s / district)
-    if(j<3&&!this.expedition&&!this.peaks)return valley(s)
-    if (j < 2) return 0
-    const t = s / district - j
-    const kind = this.biome(s)
-    if (kind === 'stairs') return 4.8 * t
-    if (kind === 'hill') return 4.8 * (1 - t)+1.8*Math.sin(2*Math.PI*t)
-    if (kind === 'lake') {
-      const d=t*48
-      return d<12?4.8-.2*d:d<18?2.4-.06*(d-12):Math.max(0,(24-d)*.34)
+    let start=this.opening.length*district
+    this.riverStart=this.expedition==='rapids'?0:Infinity
+    this.legs=[]
+    const leg=(path:Biome[],destination:Expedition)=>{
+      const expedition=destination===this.expedition?undefined:destination
+      const tiles:Biome[]=['junction',...path]
+      if(expedition){
+        if(expedition==='rapids')this.riverStart=start+tiles.length*district
+        tiles.push(...sectors[expedition])
+      }else tiles.push(...scenic())
+      this.legs.push({start,tiles,expedition})
+      start+=tiles.length*district
     }
-    let level = 0
-    if (j >= 3 && kind !== 'jungle' && j<this.start(this.districtAt(j)+1)-2) {
-      const k = this.districtAt(j)
-      const districts = this.districtList(k)
-      const lake = districts.indexOf('lake')
-      if (districts[1] === 'stairs' && (lake < 0 || j - this.start(k) < lake)) level = 4.8
+    this.ridgeAt=start+144
+    const ascent:Biome[]=['stairs','stairs','ridge','ridge','lake','lake']
+    if(!this.peaks)ascent.push('fork','fork')
+    leg(ascent,'mine')
+    leg(this.peaks?scenic():['swing','swing'],'volcano')
+    leg(scenic(),'rapids')
+    this.frontier=start
+  }
+
+  private start(k:number){
+    return this.legs[k]?.start??this.frontier+(k-this.legs.length)*frontierLength
+  }
+
+  // Put duels at a junction exit so they never split a ride or a crossing.
+  duelBoundary(target:number){
+    let best=this.legs[0].start+district
+    for(let k=1;;k++){
+      const end=this.start(k)+district
+      if(Math.abs(target-end)<Math.abs(target-best))best=end
+      if(end>=target)return best
     }
-    if(kind==='cliff'||kind==='falls')return level-3.8*Math.sin(Math.PI*t)**2
-    return kind === 'bridge' ? level - 1.84 * t * (1 - t) : level
+  }
+
+  biome(s:number):Biome{
+    if(s<0)return 'jungle'
+    if(s>=this.frontier)return (s-this.frontier)%frontierLength<district?'junction':'wild'
+    for(let k=this.legs.length-1;k>=0;k--){
+      const leg=this.legs[k]
+      if(s>=leg.start)return leg.tiles[Math.floor((s-leg.start)/district)]
+    }
+    return this.opening[Math.floor(s/district)]
+  }
+
+  place(s:number){
+    const along=s-this.frontier
+    if(along<0||along%frontierLength<district)return
+    const index=Math.floor(along/frontierLength)
+    const group=Math.floor(index/landscapes.length)
+    const style=(this.seed+group+2*(index%landscapes.length))%landscapes.length
+    const name=names[(group+style*7+this.seed)%names.length]
+    const chapter=Math.floor(group/names.length)
+    const variant=hash(this.seed^index)
+    return {
+      index,offset:along%frontierLength-district,variant,style:landscapes[style],
+      title:landscapes[style]+' '+name+(chapter?' · '+(chapter+1):'')
+    }
+  }
+
+  height(s:number){
+    if(s<144&&!this.expedition&&!this.peaks)return valley(s)
+    const level=0-drop(s-this.riverStart)
+    const d=s-this.ridgeAt
+    if(d>=-96&&d<0)return level+(d+96)*.1
+    if(d>=0&&d<96)return level+9.6
+    if(d>=96&&d<144){
+      const p=d-96
+      return level+(p<24?9.6-.2*p:p<36?4.8-.06*(p-24):Math.max(0,(48-p)*.34))
+    }
+    const kind=this.biome(s)
+    if(kind==='hill')return level+5.4*Math.sin(Math.PI*sectionOffset(this,s)/96)**2
+    if(kind==='cliff'||kind==='falls'||kind==='bridge'){
+      const u=sectionOffset(this,s)/96
+      return level-(kind==='bridge'?1.25:4.2)*Math.sin(Math.PI*u)**2
+    }
+    if(kind==='wild'){
+      const u=((s-this.frontier)%frontierLength-district)/(frontierLength-district)
+      const r=hash(this.seed^Math.floor((s-this.frontier)/frontierLength))
+      return level+Math.sin(u*Math.PI)**2*(Math.sin(u*Math.PI*4+r)*2.7+((r%13)-6))
+    }
+    return level
   }
 
   extend(s: number) {
     const cutoff = s - RULES.trail
     while (this.items.length && this.items[0].s < cutoff) this.pool.push(this.items.shift()!)
     while (this.turns.length && this.turns[0].s < cutoff) this.turns.shift()
-    while (this.start(this.next) * district <= s + RULES.horizon) {
+    while (this.start(this.next) <= s + RULES.horizon) {
       this.straight(this.next++)
     }
   }
@@ -256,12 +282,16 @@ export class Course {
       block(12,side,true)
       jump(34.5,side,'gap')
       // Three crystals trace the line through the second gallery.
-      this.put('gem',start+50,side,1.44)
+      this.put('gem',start+98,side,1.44)
       this.items[this.items.length-1].shard=true
       jump(60,0,'branch')
-      block(82,-side,narrow)
+      block(84,side,narrow)
+      jump(108,0,'branch')
+      block(132,-side,true)
+      jump(154.5,-side,'gap')
+      block(180,0,narrow)
       for(const item of this.items){
-        if(item.kind==='gem' && item.s>start+60 && item.s<=start+82)item.shard=true
+        if(item.kind==='gem' && item.s>start+108 && item.s<=start+132)item.shard=true
       }
     }else if(zone==='volcano'){
       // An occasional rockfall reverses the order of the first two actions.
@@ -276,14 +306,29 @@ export class Course {
         jump(58.5,side,'gap')
         block(82,-side,true)
       }
+      if(this.previous==='gap'){
+        block(108,0,true)
+        jump(130.5,side,'gap')
+        block(156,side,true)
+        jump(178.5,0,'gap')
+      }else{
+        jump(106.5,-side,'gap')
+        block(132,0,true)
+        jump(154.5,side,'gap')
+        block(180,-side,true)
+      }
     }else{
       this.trail(start+12,side,null,'gem')
       jump(36,side,'log')
       this.trail(start+60,-side,null,'gem')
       jump(84,-side,'log')
+      this.trail(start+108,0,null,'gem')
+      jump(132,0,'log')
+      this.trail(start+156,side,null,'gem')
+      jump(180,side,'log')
     }
     // A lateral detour after the last obstacle unlocks the following hall.
-    this.put('gem',start+93,0,1.08)
+    this.put('gem',start+expeditionLength-3,0,1.08)
     this.items[this.items.length-1].key=true
   }
 
@@ -291,7 +336,7 @@ export class Course {
     if(this.expedition){
       if(this.expedition!=='volcano')for(let d=-15;d<=-6;d+=3)this.put('coin',d,0,.88)
       this.expeditionRun(0,this.expedition)
-      for(let d=99;d<144;d+=3)this.put('coin',d,0,.88)
+      for(let d=expeditionLength+3;d<expeditionLength+48;d+=3)this.put('coin',d,0,.88)
       this.items.sort((a,b)=>a.s-b.s)
       return
     }
@@ -299,7 +344,7 @@ export class Course {
     if(this.peaks){
       for(let s=28;s<44;s+=3)this.put('coin',s,0,.88)
       this.crossing(48,'fork')
-      this.crossing(96,'swing')
+      this.crossing(144,'swing')
       this.items.sort((a,b)=>a.s-b.s)
       return
     }
@@ -312,8 +357,9 @@ export class Course {
     this.put('rock', 79)
     this.items[this.items.length-1].passage=this.guideLane
     this.trail(79, this.guideLane, 'rock', 'gem')
+    for(let d=88;d<100;d+=3)this.put('coin',d,this.guideLane,.88)
     this.put('gap', 106.5)
-    this.trail(106.5, 0, 'gap')
+    this.trail(106.5, this.guideLane, 'gap')
     this.fork(130, this.guideLane)
     this.items.sort((a, b) => a.s - b.s)
   }
@@ -332,15 +378,15 @@ export class Course {
     if(kind==='fork'){
       // The wooden route and the cable are spatially separate. Only the
       // rider can reach the three gems, including with a coin magnet.
-      for(const d of [9,13,17,21,25.5,30,34,38]){
-        const y=Math.abs(d-25.5)<1?2.36:.88
+      for(let d=8;d<=88;d+=4){
+        const y=d===bridgeBreak?2.36:.88
         this.put('coin',start+d,-1,y)
       }
-      for(const d of [10,15,19,23,27,31,35,39]){
-        this.put(d===19||d===27||d===35?'gem':'coin',start+d,1,.88+rideHeight('zip',d))
+      for(let d=10;d<=90;d+=4){
+        this.put(d===22||d===50||d===82?'gem':'coin',start+d,1,.88+rideHeight('zip',d))
       }
     }else{
-      for(let d=6;d<=42;d+=3)this.put(d===24?'gem':'coin',start+d,0,.88+rideHeight('vine',d))
+      for(let d=6;d<=90;d+=3)this.put(d===48?'gem':'coin',start+d,0,.88+rideHeight('vine',d))
     }
   }
 
@@ -367,8 +413,9 @@ export class Course {
   }
 
   private straight(k: number) {
-    const start = this.start(k) * district
-    const end = (this.start(k + 1)-2) * district
+    const start=this.start(k)
+    const destination=this.legs[k]?.expedition
+    const end=this.start(k+1)-(destination?expeditionLength:0)
     const sign = (k < 2 ? this.seed & 8 : hash((k >>> 1) ^ this.seed ^ 0x8333) % 2) ? 1 : -1
     this.turns.push({ s: start + 24, dir: k % 2 ? (sign === 1 ? -1 : 1) : sign, accepted: false })
     for (let offset = 6; offset < 44; offset += 3) this.put('coin', start + offset, 0, .88)
@@ -381,12 +428,12 @@ export class Course {
     // Slots are deliberately independent. Each includes its own departure and
     // recovery margin, even when two blockers require a full two-lane crossing.
     const spacing = 23 + 4 * Math.exp(-start / 450)
-    const route = this.districtList(k)
-    const special = route.some(z=>z==='ridge'||z==='lake'||z==='fork'||z==='swing')
+    const special=k<this.legs.length
     const slots = special ? available / 24 : Math.floor(available / spacing)
     const width = available / slots
     // Rotate four movement patterns. A separate stream keeps scenery stable.
-    const pattern = (hash(this.seed ^ 812) + k) % 4
+    const pattern = special ? (hash(this.seed ^ 812) + k) % 4 : hash(this.seed ^ k ^ 812) % 4
+    const narrowSlot=special?-1:2*(hash(this.seed ^ k ^ 319)%6)
     const mirror = hash(this.seed ^ k ^ 842) & 1 ? 1 : -1
     const regular = Array.from({length:slots},(_,i)=>i).filter(i=>{
       const zone=this.biome(first+(i+.5)*width)
@@ -399,14 +446,19 @@ export class Course {
       const center = first + (i + .5) * width + (i%2 ? -offset : offset)
       const area = this.biome(center)
       if(area==='fork'||area==='swing'){
-        if(i%2===0)this.crossing(first+i*width,area)
+        if(sectionOffset(this,center)<24)this.crossing(first+i*width,area)
         continue
       }
       if (area === 'ridge' || area === 'lake') {
         if (i%2 === 0) {
           if (area === 'ridge') this.ledge(first+i*width)
-          else this.chute(first+i*width,mirror)
+          else this.chute(first+i*width,sectionOffset(this,center)<48?mirror:-mirror)
         }
+        continue
+      }
+      const span=this.items.find(o=>o.passage!==undefined && center>o.s && center<passageStart(o.s)+spanLength+2)
+      if(span){
+        this.trail(center,span.passage!,null,i===giftSlot?choose(bonuses):'gem')
         continue
       }
       if(pattern===3 && i===Math.floor(slots/2) && i!==giftSlot){
@@ -435,13 +487,13 @@ export class Course {
         const blocked = choose(free)
         this.put(kind, s, blocked)
         // Keep the entire span on one straight stretch of ordinary paving.
-        if (['falls','cliff','cave','temple','jungle','stairs','hill'].includes(area) && passageStart(s)%48<=30)
+        if ((area==='wild'?i===narrowSlot:['falls','cliff','cave','temple','stairs'].includes(area)) && passageStart(s)%48<=18)
           this.items[this.items.length-1].passage=lane
         if (slalom || rand() < .18 + .52 * Math.min(1, s / 1300)) this.put(kind, s, free.find(x => x !== blocked)!)
       } else {
         this.put(kind,s)
         // The jump/slide is already cued at the entrance. Keep the line straight.
-        if (kind!=='gap' && ['falls','cliff','temple','cave'].includes(area) && passageStart(s)%48<=30){
+        if (kind!=='gap' && (area==='wild'?i===narrowSlot:['falls','cliff','temple','cave'].includes(area)) && passageStart(s)%48<=18){
           lane=0
           this.items[this.items.length-1].passage=lane
         }
@@ -452,7 +504,7 @@ export class Course {
       }
       this.trail(s, lane, kind, prize)
     }
-    this.expeditionRun(end,expeditions[k%3])
+    if(destination)this.expeditionRun(end,destination)
     this.items.sort((a, b) => a.s - b.s)
   }
 }

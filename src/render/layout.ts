@@ -1,7 +1,7 @@
 import type {Sim} from '../sim'
 import type {Batch,Track} from './track'
 import {random} from './terrain'
-import {onLedge,passageStart,constriction,RULES} from '../sim/course'
+import {onLedge,sectionOffset,spanLength,passageStart,constriction,RULES} from '../sim/course'
 import {crossingScenery} from './crossings'
 import {landscape,terrainSegment} from './expeditions'
 import {quality} from '../config'
@@ -9,7 +9,7 @@ const pi=Math.PI
 
 // This spatial pass is independent of the WebGPU device and can be verified in Node.
 export function populate(
-   anchor:number,sim:Pick<Sim,'items'|'biome'|'height'|'seed'>,track:Track,
+   anchor:number,sim:Pick<Sim,'items'|'biome'|'height'|'seed'|'place'>,track:Track,
    b:Pick<Batch,'put'|'begin'|'end'|'slope'>,
    profile:number,fires:{s:number,x:number}[]
 ){
@@ -20,9 +20,9 @@ export function populate(
     fires.length=0;b.begin()
     const passes=sim.items.filter(o=>o.passage!==undefined)
     const gaps=new Set(sim.items.filter(x=>x.kind==='gap').map(x=>x.s))
-    for(let start=Math.floor((anchor-12)/48)*48;start<anchor+far+3;start+=48){
+    for(let start=Math.floor((anchor-102)/48)*48;start<anchor+far+3;start+=48){
       const zone=sim.biome(start)
-      if(zone==='fork'||zone==='swing')crossingScenery(b,start,zone==='fork')
+      if((zone==='fork'||zone==='swing')&&sim.biome(start-1)!==zone)crossingScenery(b,start,zone==='fork')
     }
     const turn=track.turn
     if(turn&&turn.s+12>anchor-6&&turn.s-12<anchor+far+3)b.put('curve'+turn.dir,turn.s)
@@ -31,28 +31,29 @@ export function populate(
       const s=i+1.5
       if(terrainSegment(sim,b,s,gaps.has(s))||gaps.has(s))continue
       const type=sim.biome(s),curve=nearTurn(s)
-      if(type==='fork'&&i%48>=12&&i%48<39){
-        if(i%48===12)b.put('ledge',s,1.95)
+      const d=sectionOffset(sim,i)
+      if(type==='fork'&&d>=12&&d<87){
+        if(d===12)b.put('ledge',s,1.95)
         continue
       }
-      if(type==='swing'&&i%48>=15&&i%48<36)continue
+      if(type==='swing'&&d>=33&&d<66)continue
       if(type==='lake'){
-        if(i%48<24){
+        if(d<48){
           b.put('spillway',s)
           b.slope('spillway',(sim.height(i+3)-sim.height(i))/3)
         }
         continue
       }
-      if(type==='ridge'&&onLedge(s)){
+      if(type==='ridge'&&onLedge(d+1.5)){
         b.put('ledge',s)
         continue
       }
       if(curve)continue
       if(type==='bridge'&&i<anchor)continue
-      const pass=passes.find(o=>i>=passageStart(o.s)&&i<passageStart(o.s)+18)
+      const pass=passes.find(o=>i>=passageStart(o.s)&&i<passageStart(o.s)+spanLength)
       if(pass){
         const d=i-passageStart(pass.s),x=pass.passage!*RULES.lane
-        const id=d===6||d===9?'ledge':'taper'+d/3
+        const id=d<6?'taper'+d/3:d<spanLength-6?'ledge':'taper'+(4+(d-spanLength+6)/3)
         const x0=track.offset(i)+x*constriction(d),x1=track.offset(i+3)+x*constriction(d+3)
         const y0=sim.height(i),y1=sim.height(i+3)
         b.put(id,s,(x0+x1)/2-track.offset(s),(y0+y1)/2-sim.height(s))
@@ -92,11 +93,75 @@ export function populate(
       const s=i+6,t=sim.biome(s),dist=s-anchor
       if(landscape(sim,b,s,low))continue
       const seed=(i*1778189)^(i<144?12345:sim.seed),near=dist<(low?22:39),rich=dist<(low?14:26)
-      const bridge=t==='bridge',cave=t==='cave',temple=t==='temple'||t==='stairs',falls=t==='falls',cliff=t==='cliff'
+      // Leave the central silhouette clear for the guardian and its attack cues.
+      if(t==='caldera'||t==='reef'||t==='quarry'||t==='grove'){
+        const lava=t==='caldera',sea=t==='reef'
+        if(lava||sea)b.put(lava?'magma':'river',s,0,lava?-2.4:-1.64,0,66,12.02,1,-pi/2)
+        for(const sign of [-1,1]){
+          const rand=random(seed^sign*831)
+          const h=12+12*rand()
+          const near=4.8+1.6*rand()
+          b.put('rock',s,sign*(18+5*rand()),-6,sign*.15,8,h,12)
+          if(lava){
+            b.put('rock',s,sign*(9+rand()*2),-4,sign*.28,3,h*.47,5)
+            b.put('fissure',s,sign*8,h*.14,0,9,13)
+            if(rand()<.38)b.put('magma',s,sign*11,2,-sign*1.41,3,14,1,-.15)
+          }else if(sea){
+            b.put('pillar',s,sign*near,-4,sign*.2,.78,.9+rand(),.78)
+            b.put('whitewater',s,sign*near,-1.58,0,4,5,1,-pi/2)
+            if(rand()<.47){
+              b.put('fall',s,sign*12,4,-sign*1.34,10,17,1,-.12)
+              b.put('mist',s,sign*10,0,0,11,6)
+            }
+          }else{
+            b.put('bank',s,sign*7,-4,0,4.5,4,9)
+            if(t==='grove'){
+              b.put('treeLOD',s,sign*9,-.51,rand()*6,1.3+rand()*.63)
+              b.put('palmLOD',s+4,sign*near,-.2,sign*rand(),1.1)
+              for(let j=0;j<3;j++)b.put('plantLOD',s+j*3-4,sign*4.5,-.28,rand()*6,1+rand())
+              if(rand()<.55)b.put('idol',s,sign*near,-.5,-sign*1.2,1.32)
+            }else{
+              b.put('rock',s,sign*13,-2,sign*.14,5,8+9*rand(),10)
+              b.put('pillar',s,sign*near,-2,sign*.15,1.15,1+rand()*1.5,1.15)
+              if(rand()<.49)torch(s-2,sign*3.92)
+            }
+          }
+        }
+        continue
+      }
+      const place=t==='wild'?sim.place(s):undefined
+      const style=place?.style
+      const bridge=t==='bridge',cave=t==='cave',temple=t==='temple'||t==='stairs'||style==='Arcades'
+      const falls=t==='falls'||style==='Sources',cliff=t==='cliff'||style==='Gorges'
+      if(place){
+        const {variant,offset}=place
+        const flank=(variant&1)?1:-1
+        const landmark=54+12*((variant>>>3)%12)
+        if(style==='Arcades'&&offset===landmark)gate(s)
+        if(style==='Terrasses'){
+          for(const sign of [-1,1]){
+            const h=3+2*Math.cos(offset/34+sign)
+            b.put('bank',s,sign*14,-2,0,6,h+2,9)
+            b.put('pillar',s,sign*10,h-2,-sign*.3,.9,1.3,.9)
+            if(Math.abs(landmark-offset)===24)b.put('temple',s,sign*14,h,-sign*1.35,.41)
+          }
+        }
+        if(style==='Jardins'){
+          for(const sign of [-1,1]){
+            if(!low||near&&sign===flank)b.put('bloom',s,sign*4.12,-.07,sign*offset,1.54)
+            b.put('treeLOD',s+3,sign*8,-.52,sign*offset,1.6)
+          }
+        }
+        if(offset===landmark){
+          b.put('idol',s,flank*5.7,-.5,-flank*1.19,1.88)
+          torch(s-1.6,flank*3.47)
+          torch(s+1.6,flank*3.47)
+        }
+      }
       if(t==='fork'||t==='swing'){
-        const local=i%48
+        const local=sectionOffset(sim,i)
         b.put('river',s,0,-13,0,78,12.02,1,-pi/2)
-        if(local===36){
+        if(local===84){
           b.put('mist',i,0,-9,0,26,10,1)
           b.put('river',s+12,0,-13-sim.height(s+12)+sim.height(s),0,78,12.02,1,-pi/2)
         }
@@ -107,13 +172,13 @@ export function populate(
           b.put('rock',s-1,d*11,-14,d*.24,5,10+rand()*4,7)
           b.put('treeLOD',s-2,d*10,-3.6,d*.3,1.22)
           b.put('palmLOD',s+2,d*11,-2.8,d*1.3,1.18)
-          if(local===0||local===36){
+          if(local===0||local===84){
             const edge=i+(local===0?9:5)
             b.put('pillar',edge,d*3.86,-2.6,.03,.87,1.1,.87)
             b.put('plantLOD',edge,d*3.39,-.27,.1,1.01)
             torch(edge-1,d*3.04)
           }
-          if(local===(d>0?24:12)){
+          if(local===(d>0?60:24)){
             b.put('fall',s,d*14,-4,-d*1.13,11,26,1,-.12)
             b.put('mist',s,d*11,-7,-d*.78,18,12,1)
           }
@@ -121,8 +186,8 @@ export function populate(
         continue
       }
       if(t==='ridge'||t==='lake'){
-        const local=i%48,high=t==='ridge',chute=!high&&local<24
-        if(!high&&local===36){
+        const local=sectionOffset(sim,i),high=t==='ridge',chute=!high&&local<48
+        if(!high&&local===84){
           b.put('quay',i+10.5)
           for(const side of [-1,1])b.put('ripples',i+9,side*2,.03,0,3.8,2.4,1,-pi/2)
         }
@@ -132,26 +197,26 @@ export function populate(
             const grade=(sim.height(j)-sim.height(j+6))/6
             b.put('chute',j+3,0,.001,0,6.42,6*Math.hypot(1,grade)+.012,1,-pi/2-Math.atan(grade))
           }
-          if(local===12)for(const side of [-1,1]){
+          if(local===36)for(const side of [-1,1]){
             b.put('fall',i+11,side*4.8,-1,-side*1.35,5,12,1,-.12)
             b.put('mist',i+12,side*3,.32,0,5,2)
           }
-          b.put('lake',s,0,.001-sim.height(s)+sim.height(i-local+24),0,76,12,1,-pi/2)
+          b.put('lake',s,0,.001-sim.height(s)+sim.height(i-local+48),0,76,12,1,-pi/2)
         }else b.put('lake',s,0,.001,0,76,12,1,-pi/2)
         for(const d of [-1,1]){
           const rand=random(seed^d*77)
-          const base=high?-15:sim.height(i-local+24)-sim.height(s)-.8
+          const base=high?-15:sim.height(i-local+48)-sim.height(s)-.8
           const tall=high?11+rand()*12:9+rand()*17
           b.put('rock',s,d*(22+rand()*6),base,.3*d,10,tall,12)
           b.put('rock',s+3,d*(high?13:16),base,d*rand(),5,high?7+rand()*7:3+rand()*3,7)
           b.put('palmLOD',s+3,d*15,base+(high?7:3),d*rand(),1.21)
           if(high){
-            if(local===0||local===36){
+            if(local===0||local===84){
               const lip=i+(local===0?8:4)
               b.put('pillar',lip,d*2.34,-2.14,0,.58,.68,.58)
               torch(lip-1.2,d*2.36)
             }
-            if(local===12||local===24){
+            if(local>0&&local<84){
               b.put('pillar',s,d*5.5,-8.7,.15*d,1.24,1.5,1.24)
               b.put('vine',s,d*5.6,-1,.3*d,1.3)
             }
@@ -163,9 +228,9 @@ export function populate(
               b.put('plantLOD',s+1,d*8.46,.02,.4*d,1.37)
               b.put('pillar',s,d*4.3,-2.32,0,.65,.83,.65)
               b.put('ripples',s,d*4.3,.025,0,2.95,3.35,1,-pi/2)
-              if(local===24)b.put('ripples',i+12,d*1.95,.025,0,3.35,3.8,1,-pi/2)
+              if(local===48)b.put('ripples',i+12,d*1.95,.025,0,3.35,3.8,1,-pi/2)
             }
-            if(local===(d>0?24:12)){
+            if(local===(d>0?60:24)){
               b.put('fall',s,d*14,base+6,-d*1.3,10,19,1,-.12)
               b.put('whitewater',s,d*13,base+.86,0,6,12,1,-pi/2)
               b.put('mist',s,d*13,base+1,-d*.7,15,9,1)
@@ -177,13 +242,15 @@ export function populate(
       }
       const opening=i===0||i===12
       if(i===12)gate(22)
-      if((temple||cave)&&i%48===0)gate(i+3)
+      if((temple||cave)&&i%48===0&&(!place||place.offset%96===6))gate(i+3)
       if(t==='temple'&&i%48===36)gate(i+7)
-      if(bridge||falls||cliff||i===0||i===12)b.put('river',s,0,bridge?-10:-4,0,68,12,1,-pi/2)
+      // Flat water remains below the rolling road, including at the lowest dip.
+      const riverY=place?sim.height(s-place.offset)-12-sim.height(s):bridge?-10:-4
+      if(bridge||falls||cliff||i===0||i===12)b.put('river',s,0,riverY,0,68,12.02,1,-pi/2)
       if(cave)b.put('rock',s,0,14,.4,14,7.3,14)
       for(const sign of [-1,1]){
         const rand=random(seed^(sign>0?0xfd6521:0))
-        const empty=bridge||cliff&&sign===1
+        const empty=bridge||cliff&&sign===(place&&place.variant%2?-1:1)
         if(!empty){
           for(let n=0;n<2;n++){
             const ds=i+3+n*6
@@ -199,12 +266,12 @@ export function populate(
             b.put('temple',s,sign*26,tall-10,-sign*.23,.49)
           }
           if(cave)b.put('rock',s,sign*12.3,0,(rand()-.5)*.18,7.1,15,14)
-          if(falls||(bridge&&(i%48===12&&sign===-1||i%48===24&&sign===1))||(i===12&&sign===1)){
+          if((falls&&(!place||Math.floor((place.offset+place.variant%60)/48)%2===(sign>0?1:0)))||(bridge&&(i%48===12&&sign===-1||i%48===24&&sign===1))||(i===12&&sign===1)){
             const x=sign*(bridge?12.4:10.4)
             b.put('rock',s,x+sign*6,-7,.14,6,24,10)
-            b.put('fall',s,x,-.1,-sign*1.16,9,25.9,1,-.11)
+            b.put('fall',s,x,place?riverY/2: -.1,-sign*1.16,9,place?26-riverY:25.9,1,-.11)
             b.put('fall',s+3.1,x*.97,-1.7,-sign*1.27,5.1,26,1,-.085)
-            b.put('whitewater',s,x,bridge?-9.95:-3.95,0,6,11,1,-pi/2)
+            b.put('whitewater',s,x,riverY+.05,0,6,11,1,-pi/2)
             b.put('mist',s,x,-3,-sign*1.1,21,14,1)
             b.put('mist',s-3,x,-2,-sign*.92,14,12,1)
           }

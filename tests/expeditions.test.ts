@@ -21,18 +21,18 @@ test('direct launches, mode changes and ordinary runs keep distinct routes',()=>
     advance(game,0)
     assert.equal(game.zone,w)
     assert.equal(game.world,w)
-    advance(game,144)
+    advance(game,240)
     assert.equal(game.dead,false)
     assert.equal(game.zone,null)
-    assert.equal(game.nextTurn?.s,168)
+    assert.equal(game.nextTurn?.s,264)
   }
   game.select(true,null)
   assert.equal(game.world,'peaks')
   assert.equal(game.biome(48),'fork')
   game.select(false,null)
   assert.equal(game.world,'classic')
-  assert.equal(game.biome(336),'fork')
-  assert.equal(game.biome(384),'mine')
+  assert.equal(game.biome(480),'fork')
+  assert.equal(game.biome(576),'mine')
   assert.equal(selectedMode(new URLSearchParams('univers=absent')),'classic')
 })
 
@@ -47,7 +47,7 @@ test('barricades, broken rails, low beams and drifting logs require their own in
   }
 })
 
-test('the raft drifts, launches higher and lands downstream of two 2.4 m drops',()=>{
+test('the raft drifts, launches higher and lands downstream of four 2.4 m drops',()=>{
   const game=new Sim(1403,false,'rapids')
   advance(game,14)
   assert.ok(game.current>.34)
@@ -56,15 +56,15 @@ test('the raft drifts, launches higher and lands downstream of two 2.4 m drops',
   game.input('up')
   game.update(.43)
   assert.ok(game.y>2.14)
-  for(const start of [0,48]){
+  for(const start of [0,48,96,144]){
     for(const z of [0,18,30,31.5,32.99,33,34.5,36,39,45]){
       const water=game.height(start+z)+waterline(z)
       assert.ok(Math.abs(water-game.height(start)+(z>=33?2.4:0))<1e-8)
     }
   }
-  advance(game,146)
+  advance(game,242)
   assert.ok(!game.dead)
-  assert.equal(game.height(146),-4.8)
+  assert.equal(game.height(242),-9.6)
   assert.equal(game.current,0)
 })
 
@@ -78,7 +78,7 @@ test('volcanic rocks settle before contact and the two rockfall orders both occu
     assert.ok(rock.y>0)
     advance(game,rock.s-1.6)
     assert.equal(rock.y,0)
-    advance(game,97)
+    advance(game,193)
     assert.ok(!game.dead)
   }
   assert.ok(openings.has('rock')&&openings.has('gap'))
@@ -86,21 +86,22 @@ test('volcanic rocks settle before contact and the two rockfall orders both occu
 
 test('a key converts only the following hall to treasure and resets cleanly',()=>{
   const game=new Sim(1403,false,'mine')
-  advance(game,86)
-  assert.equal(game.biome(103),'temple')
-  advance(game,103,false)
-  assert.equal(game.biome(103),'temple')
+  advance(game,183)
+  game.input('right')
+  assert.equal(game.biome(199),'temple')
+  advance(game,199,false)
+  assert.equal(game.biome(199),'temple')
   assert.equal(game.treasure,0)
   game.reset()
-  advance(game,143)
-  assert.equal(game.vault,96)
-  assert.equal(game.biome(95),'crystal')
-  assert.equal(game.biome(96),'vault')
-  assert.equal(game.biome(144),'jungle')
+  advance(game,239)
+  assert.equal(game.vault,192)
+  assert.equal(game.biome(191),'crystal')
+  assert.equal(game.biome(192),'vault')
+  assert.equal(game.biome(240),'junction')
   assert.equal(game.treasure,15)
   game.reset()
   assert.equal(game.treasure,0)
-  assert.equal(game.biome(103),'temple')
+  assert.equal(game.biome(199),'temple')
 })
 
 test('pursuit every 500 m accelerates and pays a single standard or rare reward',()=>{
@@ -130,11 +131,11 @@ test('pursuit every 500 m accelerates and pays a single standard or rare reward'
   assert.equal(amounts.size,2)
 })
 
-test('all raft lanes are clear except for the two jump logs',()=>{
+test('all raft lanes are clear except for the four jump logs',()=>{
   for(let seed=0;seed<12;seed++){
     const game=new Sim(seed,false,'rapids')
-    const obstacles=game.items.filter(o=>o.s>=0&&o.s<96&&hazard(o.kind))
-    assert.deepEqual(obstacles.map(o=>[o.kind,o.s]),[['log',36],['log',84]])
+    const obstacles=game.items.filter(o=>o.s>=0&&o.s<192&&hazard(o.kind))
+    assert.deepEqual(obstacles.map(o=>[o.kind,o.s]),[['log',36],['log',84],['log',132],['log',180]])
     advance(game,23,false)
     assert.equal(game.hearts,3)
   }

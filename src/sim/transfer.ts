@@ -1,4 +1,4 @@
-import {region,waterline} from './expedition'
+import {region,waterline,expeditionLength} from './expedition'
 import type {Sim} from '../sim'
 
 export const approach=18
@@ -12,7 +12,10 @@ export function transfer(sim:Pick<Sim,'biome'|'s'|'x'|'y'|'departX'|'time'>){
   const s=sim.s
   const here=sim.biome(s)
   let kind=region(here),start=Math.floor(s/48)*48
-  if(here==='crystal'||here==='torrent')start-=48
+  if(kind==='mine'||kind==='rapids'){
+    // A single vehicle spans all four sectors, including the gallery change.
+    while(s-start<expeditionLength-48 && region(sim.biome(start-1))===kind)start-=48
+  }
   if(!kind){
     const edge=start+48
     const next=region(sim.biome(edge))
@@ -21,19 +24,19 @@ export function transfer(sim:Pick<Sim,'biome'|'s'|'x'|'y'|'departX'|'time'>){
       start=edge
     }else if(s-start<10){
       kind=region(sim.biome(start-1))
-      start-=96
+      start-=expeditionLength
     }
   }
   if(kind!=='mine'&&kind!=='rapids')return null
   const d=s-start
-  const entering=d<48
-  const p=unit((entering?d+takeoff:d-96+landing)/(takeoff+landing))
+  const entering=d<expeditionLength/2
+  const p=unit((entering?d+takeoff:d-expeditionLength+landing)/(takeoff+landing))
   const moving=entering?p:1-p
   const onboard=ease(moving)
   const flight=p>0&&p<1
   const arc=4*p*(1-p)
   const jump=arc*(kind==='mine'?1.62:1.04)
-  const edge=start+(entering?0:96)
+  const edge=start+(entering?0:expeditionLength)
   const at=moving===1?s:edge+(entering?1:-1)*(1.3+1.7*moving**5)
   const x=entering?sim.x*ease(unit((d+10)/6)):sim.x*onboard+sim.departX*(1-onboard)
   const phase=d%48
@@ -42,6 +45,6 @@ export function transfer(sim:Pick<Sim,'biome'|'s'|'x'|'y'|'departX'|'time'>){
   const deck=kind==='mine'?.46:.24+bob
   const seat=onboard*deck
   const y=sim.y*onboard+bob
-  return {kind,at,x,y,seat,onboard,entering,p,flight,jump,arc,d}
+  return {length:expeditionLength,kind,at,x,y,seat,onboard,entering,p,flight,jump,arc,d}
 }
 export type Transfer=ReturnType<typeof transfer>

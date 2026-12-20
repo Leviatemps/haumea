@@ -7,24 +7,27 @@ import {populate} from '../src/render/layout'
 
 test('tapered spans align with the marked lane on both sides and in the middle',()=>{
   const c=new Course()
-  c.reset(1403)
-  const track=new Track(c),seen=new Set<number>()
-  for(let d=0;d<4500;d+=48){
-    c.extend(d)
-    const marker=c.items.find(o=>o.passage!==undefined&&o.s>=d&&o.s<d+48)
-    if(!marker)continue
-    const start=passageStart(marker.s)
-    seen.add(marker.passage!)
-    const sections:string[]=[]
-    populate(start,{seed:1403,items:c.items,biome:s=>c.biome(s),height:s=>c.height(s)},track,{
-      begin(){},end(){},slope(){},
-      put(id,s,x=0){
-        if(s<start||s>=start+18||!(id.startsWith('taper')||id==='ledge'))return
-        sections.push(id)
-        assert.ok(Math.abs(x-marker.passage!*RULES.lane*constriction(s-start))<1e-6)
-      }
-    },0,[])
-    assert.deepEqual(sections,['taper0','taper1','ledge','ledge','taper4','taper5'])
+  const seen=new Set<number>()
+  for(const seed of [0,1,2,3,4,1403]){
+    c.reset(seed)
+    const track=new Track(c)
+    for(let d=0;d<2100;d+=48){
+      c.extend(d)
+      const marker=c.items.find(o=>o.passage!==undefined&&o.s>=d&&o.s<d+48)
+      if(!marker)continue
+      const start=passageStart(marker.s)
+      seen.add(marker.passage!)
+      const sections:string[]=[]
+      populate(start,{seed,items:c.items,place:x=>c.place(x),biome:s=>c.biome(s),height:s=>c.height(s)},track,{
+        begin(){},end(){},slope(){},
+        put(id,s,x=0){
+          if(s<start||s>=start+27||!(id.startsWith('taper')||id==='ledge'))return
+          sections.push(id)
+          assert.ok(Math.abs(x-marker.passage!*RULES.lane*constriction(s-start))<1e-6)
+        }
+      },0,[])
+      assert.deepEqual(sections,['taper0','taper1','ledge','ledge','ledge','ledge','ledge','taper4','taper5'])
+    }
   }
   assert.equal(seen.size,3)
 })

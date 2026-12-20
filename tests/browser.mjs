@@ -146,17 +146,17 @@ try{
   await p.waitForTimeout(360)
   const long=[]
   for(let k=0;k<6;k++){
-    const s=await step(50,true, k===0||k===5)
-    assert.ok(s.speed>12&&!s.dead)
+    const s=await step(60,true, k===0||k===5)
+    assert.ok(s.speed>=12&&!s.dead)
     assert.ok(s.stats.instances<1000&&s.stats.segments<=14)
     await touch.send('HeapProfiler.collectGarbage')
     const usage=await touch.send('Runtime.getHeapUsage')
-    long.push({seconds:50*(k+1),metres:Math.floor(s.s),instances:s.stats.instances,
+    long.push({seconds:60*(k+1),metres:Math.floor(s.s),instances:s.stats.instances,
       segments:s.stats.segments,heapMiB:+(usage.usedSize/1048576).toFixed(2)})
   }
-  assert.ok(long.at(-1).metres>4800)
+  assert.ok(long.at(-1).metres>5400)
   assert.ok(long.at(-1).heapMiB<long[0].heapMiB+30)
-  log('Cinq minutes simulées, accélération et mémoire JavaScript après collecte')
+  log('Six minutes simulées, accélération et mémoire JavaScript après collecte')
   await press('r')
   const bench=await p.evaluate(async(count)=>{
     const a=window.echo

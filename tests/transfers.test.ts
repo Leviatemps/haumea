@@ -13,16 +13,16 @@ for(const kind of ['mine','rapids'] as const){
     assert.equal(parked.onboard,0)
     assert.equal(at(-takeoff).at,parked.at)
     assert.equal(at(landing).at,landing)
-    assert.equal(at(96-landing).at,96-landing)
-    assert.equal(at(96+takeoff).at,at(104).at)
-    for(const seam of [-takeoff,0,landing,48,96-landing,96,96+takeoff]){
+    assert.equal(at(192-landing).at,192-landing)
+    assert.equal(at(192+takeoff).at,at(200).at)
+    for(const seam of [-takeoff,0,landing,48,96,144,192-landing,192,192+takeoff]){
       const prev=at(seam-.0001),next=at(seam+.0001)
       for(const field of ['at','x','y','seat','jump','onboard'] as const){
         assert.ok(Math.abs(next[field]-prev[field])<.0003,field+' snaps at '+seam)
       }
     }
     for(const sign of [-1,1]){
-      const edge=sign===1?0:96
+      const edge=sign===1?0:192
       const dock=edge+sign*landing
       const speed=(at(dock+.001).at-at(dock-.001).at)/.002
       assert.ok(Math.abs(speed-1)<.001)
@@ -37,7 +37,7 @@ for(const kind of ['mine','rapids'] as const){
         game.autoplay()
         game.update(1/fps)
         for(const e of game.drain()){
-          if((game.s<6||game.s>91&&game.s<105)&&(e.type==='jump'||e.type==='land'))count++
+          if((game.s<6||game.s>187&&game.s<201)&&(e.type==='jump'||e.type==='land'))count++
         }
         assert.equal(game.chase,game.metres>=500)
       }
@@ -53,11 +53,11 @@ for(const kind of ['mine','rapids'] as const){
 test('all three mine crystals pay the 500 point reward once per gallery',()=>{
   const rich=new Sim(1403,false,'mine')
   const baseline=new Sim(1403,false,'mine')
-  const shards=baseline.items.filter(o=>o.shard&&o.s<96)
+  const shards=baseline.items.filter(o=>o.shard&&o.s<192)
   assert.equal(shards.length,3)
   for(const item of shards)item.shard=false
   for(const game of [rich,baseline]){
-    while(game.s<108&&!game.dead){game.autoplay();game.update(1/30)}
+    while(game.s<200&&!game.dead){game.autoplay();game.update(1/30)}
     assert.ok(!game.dead)
   }
   assert.equal(rich.crystals,3)
@@ -66,7 +66,7 @@ test('all three mine crystals pay the 500 point reward once per gallery',()=>{
   assert.equal(rich.crystals,0)
 })
 
-test('the approach and departure arcs remain traversable on fast late routes',()=>{
+test('the approach and departure arcs remain traversable exactly once per vehicle',()=>{
   const game=new Sim(1403)
   let crossings=0
   let flying=false
@@ -74,13 +74,13 @@ test('the approach and departure arcs remain traversable on fast late routes',()
     game.autoplay()
     game.update(1/15)
     const state=transfer(game)
-    if(state?.flight&&!flying&&game.speed>20)crossings++
+    if(state?.flight&&!flying)crossings++
     flying=!!state?.flight
     if(state?.onboard===1){
       assert.equal(state.at,game.s)
       assert.equal(state.x,game.x)
     }
   }
-  assert.ok(crossings>=10)
+  assert.equal(crossings,4)
   assert.ok(!game.dead)
 })

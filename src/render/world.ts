@@ -75,28 +75,28 @@ export class World {
     installCrossings(b,dynamic,assets)
     installExpeditions(b,dynamic,assets)
     const bridge=causeway(assets,0,7979,'bridge')
-    b.add('bridge',bridge,26,false)
+    b.add('bridge',bridge,40,false)
     dynamic.add('column',gl.pillar.scene,12,false)
     dynamic.add('breaking',bridge,4,false)
     dynamic.add('rain',new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({color:0xc2edff,opacity:.36,transparent:true,depthWrite:false,side:T.DoubleSide})),320,false,false)
     dynamic.add('debris',new T.Mesh(new T.DodecahedronGeometry(1),new T.MeshLambertMaterial({color:0x92745b})),52,false)
     dynamic.add('warning',haze(soft,0xff4816,.86),12,false,false)
-    b.add('ledge',ledge(assets),24,false)
+    b.add('ledge',ledge(assets),42,false)
     b.add('taper0',ledge(assets,0,.5),8,false)
     b.add('taper1',ledge(assets,.5,1),8,false)
     b.add('taper4',ledge(assets,1,.5),8,false)
     b.add('taper5',ledge(assets,.5,0),8,false)
-    b.add('spillway',spillway(assets),12,false)
-    b.add('chute',lagoon(assets,true),6,false,false)
-    b.add('ripples',ripples(),16,false,false)
+    b.add('spillway',spillway(assets),18,false)
+    b.add('chute',lagoon(assets,true),10,false,false)
+    b.add('ripples',ripples(),32,false,false)
     dynamic.add('ripples',ripples(),12,false,false)
-    b.add('lake',lagoon(assets,false),6,false,false)
-    b.add('steps',causeway(assets,0,311,'stairs'),24,false)
+    b.add('lake',lagoon(assets,false),10,false,false)
+    b.add('steps',causeway(assets,0,311,'stairs'),34,false)
     const light=touch&&settings.auto&&settings.profile<2
     b.add('rock',escarpment(assets,714,light?16:32),90,false)
     b.add('bank',escarpment(assets,437,light?18:32),84,false)
     b.add('river',water(assets,false),16,false,false)
-    b.add('fall',water(assets,true),15,false,false)
+    b.add('fall',water(assets,true),40,false,false)
     b.add('whitewater',whitewater(assets),24,false,false)
     b.add('mist',haze(soft,0xace9ef,.5),32,false,false)
     b.add('lamp',lamp(assets),24,true)
@@ -166,8 +166,8 @@ export class World {
         d.slope('breaking',(sim.height(s+1.5)-sim.height(s-1.5))/3,(track.offset(s+1.5)-track.offset(s-1.5))/3)
       }
       // A crumbling colonnade beyond the rapids. The stone falls outwards.
-      const temple=sim.s-sim.local+144+864*Math.floor((sim.local+32-144)/864)
-      if(!sim.arena&&temple>=1008&&sim.s<temple+58){
+      const temple=sim.escapeStart
+      if(!sim.arena&&sim.s>=temple-32&&sim.s<temple+58){
         for(let i=4;i<48;i+=8){
           const at=temple+i,age=(sim.s-at)/sim.speed
           if(age>.8||age< -2)continue
@@ -188,9 +188,9 @@ export class World {
           d.put('rain',sim.s-3+(i*7.31+20000-sim.s%20)%20,(i*5.73)%16-8+.21*y,9.5-y,0,.014,.36+i%5*.05,1,0,.21)
         }
       }
-      if(sim.gliding&&fx)for(let i=0;i<20;i++){
+      if(sim.gliding&&sim.section<60&&fx)for(let i=0;i<20;i++){
         const f=(time*1.8+i*.27)%1
-        d.put('glow_shield',sim.s-sim.s%48+24+f*3,Math.sin(i*12.23)*3,.1+f*(1-f)*3,0,.54*(1-f))
+        d.put('glow_shield',sim.s-sim.section+48+f*3,Math.sin(i*12.23)*3,.1+f*(1-f)*3,0,.54*(1-f))
       }
     }
     if(!menu)movingCrossings(sim,d,quality[settings.profile].far)

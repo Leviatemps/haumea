@@ -1,3 +1,4 @@
+import {bridgeBreak,launch} from '../sim/crossing'
 import {titles,codes,duelSpeed,telegraph,actionCue} from '../sim/duels'
 import {names,type ModeName,region} from '../sim/expedition'
 import {hazard} from '../sim'
@@ -117,15 +118,15 @@ function instructions(peaks:boolean){
     ['Son · Plein écran','M · F',''],
     ['Diagnostic','F3','']
   ]
-  const terrain=`<a class="text" href="${peaks?'./?v=13.3':'./?v=13.3&cimes=1'}">${icon('path')}${peaks?'Parcours classique':'Essayer le défi des cimes'}</a>
+  const terrain=`<a class="text" href="${peaks?'./?v=14':'./?v=14&cimes=1'}">${icon('path')}${peaks?'Parcours classique':'Essayer le défi des cimes'}</a>
   <p class="lead">360° · Sautez et appuyez en même temps sur ← ou → pour tourner sur vous-même en changeant de voie.</p>
   <p class="lead">Double saut · En plein vol, sautez à nouveau avec ↑, Espace ou un second balayage vers le haut. Vous pouvez franchir les rochers bas.</p>
-  <p class="lead">À chaque kilomètre, affrontez un gardien. Évitez les voies rouges, sautez les attaques basses et glissez sous les attaques hautes. Survivez aux dix attaques pour gagner 3 000 points.</p>
+  <p class="lead">Quatre gardiens se dressent sur votre route. Chacun ne vous affronte qu’une fois. Évitez les voies rouges, sautez les attaques basses et glissez sous les attaques hautes. Survivez aux dix attaques pour gagner 3 000 points.</p>
   <p class="lead">Chaque course commence avec trois cœurs. Un choc, une chute ou un virage manqué coûte un cœur. Le troisième impact sans protection termine la partie. Le bouclier absorbe un impact sans perte de cœur.</p>
-  <p class="lead">Le saut à bord et la descente sont automatiques. Mine · Changez de rail devant les barrières, sautez au-dessus du vide et baissez-vous sous les poutres. Volcan · Évitez les rochers et sautez les dalles qui cèdent. Rapides · Sautez sur les tremplins pour franchir les troncs.</p>
+  <p class="lead">Chaque expédition dure 192 m. Le saut à bord et la descente sont automatiques. Mine · Changez de rail devant les barrières, sautez au-dessus du vide et baissez-vous sous les poutres. Volcan · Évitez les rochers et sautez les dalles qui cèdent. Rapides · Sautez sur les tremplins pour franchir les troncs.</p>
   <p class="lead">Dans la galerie bleue, récupérez les trois cristaux pour gagner 500 points. Une clé dorée ouvre une salle au trésor. Échappez au gardien tous les 500 m pour gagner 500 points, ou 1 500 pendant la chasse dorée.</p>
   <p class="lead">À la bifurcation, choisissez le pont à gauche ou la tyrolienne à droite. Sur le pont, sautez au signal. Pour saisir la poignée de la tyrolienne ou la liane, appuyez sur ↑ ou balayez vers le haut. Le personnage se lâche tout seul.</p>
-  <p class="lead">Sur les passerelles étroites, suivez les pièces entre les bordures dorées. Sur la corniche, restez au centre et sautez par-dessus le tronc. La glissade sur le lac est automatique. Dirigez-vous à gauche ou à droite pour suivre les pièces.</p>`
+  <p class="lead">Sur les passerelles étroites, suivez les pièces entre les bordures dorées. Sur la corniche, restez au centre et sautez par-dessus les deux obstacles. La glissade sur le lac est automatique. Dirigez-vous à gauche ou à droite pour suivre les pièces.</p>`
   if(touch){
     return `${label('Commandes')}
     <p class="lead">Balayez le chemin ou utilisez les flèches en bas de l’écran. Vous pouvez masquer les boutons dans les paramètres.</p>${terrain}
@@ -232,17 +233,19 @@ export class UI{
    const approaching=region(s.biome(s.s+14))
    const warning=s.warning
    const duel=s.arena
+   const place=s.place(s.s)
    const message=s.dead?'':duel?titles[duel.boss]+' · '+Math.ceil((duel.end-s.s)/duelSpeed(duel.boss))+' s':
       s.victory>0?'Gardien vaincu · +3 000 pts':warning?(warning.kind==='rock'?'Éboulement · Évitez les blocs':(warning.s-s.s)/s.speed>.61?'Arbre en chute':'Sautez le tronc'):
       s.world==='classic'&&s.s>86&&s.s<106.5?'Saut parfait · Passage secret':
       s.secret&&s.s>=106.5&&s.s<119?'Passage secret · +750 pts':
-      s.gliding&&s.s%48<24?'Chute des brumes':
-      s.escapeTemple?'Fuite du temple · '+Math.ceil(192-s.s%864)+' m':
+      s.gliding&&s.section<48?'Chute des brumes':
+      s.escapeTemple?'Fuite du temple · '+Math.ceil(s.escapeStart+48-s.s)+' m':
       s.chase?(s.unusual?'Chasse dorée':'Poursuite')+' · '+Math.ceil(58-distance)+' m':
       s.pressure>0?'Gardien tout proche · '+Math.ceil(s.pressure)+' s':
       s.metres>=500&&distance<78?(s.unusual?'+1 500':'+500')+' pts · Évasion':
       s.biome(s.s)==='vault'?(s.secret&&s.s<192?'Sanctuaire secret · ':'Trésor · ')+s.treasure+' ◆':
-      s.zone==='volcano'?'Éruption':s.zone==='mine'?(s.biome(s.s)==='crystal'?(s.crystals===3?'3 cristaux · +500 pts':'Mine de cristal · '+s.crystals+'/3'):'Galerie des rails'):s.zone==='rapids'?'Rapides':
+      s.zone==='volcano'?(s.biome(s.s)==='eruption'?'Éruption':'Flanc du volcan'):s.zone==='mine'?(s.biome(s.s)==='crystal'?(s.crystals===3?'3 cristaux · +500 pts':'Mine de cristal · '+s.crystals+'/3'):'Galerie des rails'):s.zone==='rapids'?(s.biome(s.s)==='torrent'?'Grand torrent':'Rapides'):
+      place&&place.offset<56?place.title:
       approaching==='mine'?'Wagonnet · Saut automatique':approaching==='rapids'?'Radeau · Saut automatique':s.weather>.65?'Orage tropical':''
    banner.hidden=!message
    bindStats('event',message)
@@ -252,17 +255,17 @@ export class UI{
    if(s.dead){EL('cue').hidden=true;return}
    const turn=s.nextTurn
    let dir:Action|undefined,word='',turning=false
-   if(crossing && s.progress<39){
+   if(crossing && s.progress<89){
      const d=s.progress
      if(s.path==='bridge'){
-       if(d<25.5 && s.pose==='run'){
-         if((25.5-d)/s.speed<=.61){dir='up';word='Sautez'}
+       if(d<bridgeBreak && s.pose==='run'){
+         if((bridgeBreak-d)/s.speed<=.61){dir='up';word='Sautez'}
          else word='Pont fragile'
        }
      }else if(s.ride){
        if(!s.grabbed){
          dir='up';word=s.ride==='zip'?'Saisir la poignée':'Attraper la liane'
-       }else if(d<12)word='Prêt au saut'
+       }else if(d<launch(s.ride))word='Prêt au saut'
      }
    }else if(turn&&!turn.accepted&&turn.s-s.s<=s.turnWindow){
      turning=true
@@ -275,7 +278,7 @@ export class UI{
    if(passage&&!turning&&!crossing&&!s.zone){
      const lane=passage.passage!
      const lateral=passage.kind==='rock'||passage.kind==='pillar'
-     if(!word||lateral){
+     if(!word||lateral&&!s.tutorial){
        const delta=lane-s.lane
        dir=delta>0?'right':delta<0?'left':undefined
        word=delta===0?'Passage étroit · Gardez le cap':lane===0?'Revenez au centre':lane<0?'Passage à gauche':'Passage à droite'
@@ -325,7 +328,7 @@ export class UI{
    if(!word&&!crossing){
      const phase=s.s%48,zone=s.biome(s.s)
      const next=s.biome(s.s+48-phase)
-     if((zone==='ridge' && phase<13)||(next==='ridge'&&phase>41)){
+     if((zone==='ridge' && s.section<13)||(zone!=='ridge'&&next==='ridge'&&phase>41)){
        if(s.lane!==0)dir=s.lane>0?'left':'right'
        word=s.lane===0?'Corniche · Au centre':'Revenez au centre'
      }else if(zone==='ridge'&&phase<24&&(24-phase)/s.speed<.62&&s.pose==='run'){

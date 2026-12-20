@@ -45,7 +45,7 @@ export class Particles{
    const active=sim.buffs.star||sim.buffs.boost||sim.buffs.shield
    this.emit-=dt
    if(playing&&!sim.dead&&this.emit<=0){
-     const wet=(sim.gliding&&sim.s%48<45)||sim.zone==='rapids'
+     const wet=(sim.gliding&&sim.section<93)||sim.zone==='rapids'
      if(wet&&sim.y<.2){
        const jets=settings.profile===0?3:6
        for(const side of [-1,1])for(let n=0;n<jets;n++){

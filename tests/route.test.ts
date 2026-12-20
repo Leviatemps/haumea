@@ -31,7 +31,7 @@ test('camera envelope stays outside cliff walls in the actual placement pass',()
   let count=0
   for(const seed of [1403,24986,81319]){
     const course=new Course();course.reset(seed)
-    const source={seed,items:course.items,height:(s:number)=>course.height(s),biome:(s:number)=>course.biome(s)}
+    const source={seed,place:(s:number)=>course.place(s),items:course.items,height:(s:number)=>course.height(s),biome:(s:number)=>course.biome(s)}
     const track=new Track(course)
     for(let start=0;start<6048;start+=12){
       course.extend(start)

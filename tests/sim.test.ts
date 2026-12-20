@@ -199,14 +199,13 @@ test('large-scale procedural generation, seam continuity and stable object reuse
     let previousKind: Kind | undefined
     for (let d = 0; d < 24000; d += 96) {
       course.extend(d)
-      assert.ok(course.items.length <= 230 && course.turns.length <= 3)
+      assert.ok(course.items.length <= 288 && course.turns.length <= 3)
       for (let s = d; s < d + 96; s += 12) {
         count++
         // The smooth 2.4 m waterfall over 9 m has a maximum gradient of 0.4.
         const gradient = ['rapids','torrent'].includes(course.biome(s)) ? .4 :
           course.biome(s)==='hill'?.34:s<144||['cliff','falls'].includes(course.biome(s))?.30:.2
         approx(course.height(s - .0001), course.height(s + .0001), .0002*gradient + 1e-6)
-        if (s >= 48 && s % 48 === 0) assert.notEqual(course.biome(s - 1), course.biome(s))
         // A crossing replaces a conventional obstacle with a ravine. Its
         // collision volume belongs to the terrain, not the pickup list.
         if(s%48===0 && ['fork','swing'].includes(course.biome(s)))crossings++
@@ -228,7 +227,7 @@ test('large-scale procedural generation, seam continuity and stable object reuse
         if (previousHazard === obj.s) continue
         obstacles++
         assert.ok(obj.s - previousHazard >= 21)
-        // Both waterfall launches now have a log, with no lane blocker between them.
+        // All four waterfall launches now have a log, with no lane blocker between them.
         if (obj.kind === 'log' && ['rapids','torrent'].includes(course.biome(obj.s))) {
           assert.equal(obj.s % 48, 36)
           if (course.biome(obj.s) === 'torrent') {
@@ -249,9 +248,9 @@ test('large-scale procedural generation, seam continuity and stable object reuse
     }
   }
   assert.equal(count, 32000)
-  assert.ok(turns > 1000 && obstacles > 7000 && crossings > 750 && obstacles + crossings > 8000)
-  assert.ok(seen.size <= 230, `pool grew to ${seen.size}`)
-  assert.equal(all.size, 18)
+  assert.ok(turns > 1000 && obstacles > 7000 && crossings === 4*16 && obstacles + crossings > 12000)
+  assert.ok(seen.size <= 288, `pool grew to ${seen.size}`)
+  assert.equal(all.size, 20)
 })
 
 test('legal input pilot survives 30 km without protective bonuses at 15 Hz', () => {
@@ -277,8 +276,8 @@ test('moving gate and falling boulders are settled or passable before impact', (
   door.update(.3)
   assert.notEqual(height, door.items[0].y)
   assert.ok(door.items[0].y >= 0 && door.items[0].y <= .27)
-  const sim = new Sim(16)
-  go(sim, 510)
+  const sim = new Sim(11)
+  go(sim, 1090)
   const rock = sim.items.find(i => i.kind === 'rock' && i.s >= 300 && sim.biome(i.s) === 'falls')!
   assert.ok(rock && rock.y > 2)
   go(sim, rock.s - 6)
@@ -331,7 +330,7 @@ test('opening routes vary, teach both action orders and offer two reachable rewa
     }
     assert.ok(reward.taken&&!prizes[1-seed%2].taken)
   }
-  assert.equal(areas.size,6)
+  assert.equal(areas.size,4)
   assert.equal(orders.size,4)
   assert.equal(turns.size,2)
 })

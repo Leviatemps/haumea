@@ -7,7 +7,7 @@ import type {Sim} from '../src/sim'
 
 test('wake follows distance travelled and clears on restart',()=>{
   const trail=new Wake()
-  const state={s:24,x:0,speed:14,gliding:true} as Sim
+  const state={s:24,section:24,x:0,speed:14,gliding:true} as Sim
   trail.update(state,null,false)
   state.s+=1.5;state.x=1.95
   const path=trail.update(state,null,false)

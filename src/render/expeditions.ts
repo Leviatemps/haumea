@@ -103,8 +103,8 @@ export function installExpeditions(b:Batch,d:Batch,a:Assets){
     gem.rod([x,0,0],[x*1.6,y,.19],.18,n%2?0x258fef:0x794add,.26)
     gem.rod([x*1.6,y,.19],[x*2,y+.68,.26],.26,n%2?0x72fff4:0xd9a5ff,.006)
   }
-  b.add('seam',gem.build(shine),48,false)
-  b.add('glimmer',haze(mask('disc'),0x409aff,.86),60,false,false)
+  b.add('seam',gem.build(shine),96,false)
+  b.add('glimmer',haze(mask('disc'),0x409aff,.86),86,false,false)
   // Brass viaduct and quartz lintel at the mouth of the geode.
   const quay=new Fittings(),arch=new Fittings(),shard=new Fittings()
   for(let i=0;i<8;i++){
@@ -222,10 +222,12 @@ export function landscape(sim:Route,b:Layout,s:number,low:boolean){
   // Keep the entire hall visible before the key is collected. Only the
   // treasure itself appears on unlocking it, so walls never pop into view.
   const approach=sim.biome(s-phase-1)
-  const hall=kind==='vault'||approach==='crystal'||approach==='torrent'||approach==='eruption'
+  const second=kind===approach
+  const hall=kind==='vault'||(!area&&(approach==='crystal'||approach==='torrent'||approach==='eruption'))
   if(!area&&!hall)return false
   if(area==='mine'){
-    if(phase===6)b.put('gallery',s-5)
+    if(!second&&phase===6)b.put('gallery',s-5)
+    if(second&&phase===18)b.put('gallery',s,0,0,0,1.08,1.23,1.08)
     if(kind==='crystal'){
       b.put('seam',s+2,0,8.35,.2,1.78,1.5,1.82,0,pi)
       b.put('glimmer',s+2,0,5.8,0,7,5)
@@ -240,8 +242,10 @@ export function landscape(sim:Route,b:Layout,s:number,low:boolean){
   if(area==='volcano')b.put('magma',s,0,-1.62,0,66,12.02,1,-pi/2)
   if(area==='rapids'&&phase===30)b.put('launch',s+1.5,0,waterline(31.5))
   if(hall){
-    b.put('gate',s)
-    b.put('rock',s,0,13,.4,14,5,14)
+    if(phase===6||phase===42)b.put('gate',s)
+    if(approach==='torrent')b.put('river',s,0,-6,0,62,12.02,1,-pi/2)
+    else if(approach==='eruption')b.put('magma',s,0,-4,0,62,12.02,1,-pi/2)
+    else b.put('rock',s,0,13,.4,14,5,14)
   }
   for(const sign of [-1,1]){
     if(area==='mine'){
@@ -263,23 +267,43 @@ export function landscape(sim:Route,b:Layout,s:number,low:boolean){
       b.put('rock',s+2,sign*7,-4,0,2.5,h*.38,3)
       b.put('magma',s,sign*9,h*.25,-sign*1.36,2,h*.85+5,1,-.15)
       b.put('fissure',s,sign*6,.3,0,14,12)
-      if(phase===18){
+      if(kind==='eruption'&&second)b.put('fissure',s+4,sign*8,6,0,14,15)
+      if(phase===(second?30:18)&&sign===(kind==='eruption'?1:-1)){
         b.put('rock',s,sign*16,-3,sign*.15,9,h*.7+2,9)
         b.put('temple',s,sign*16,h*.64-3,-sign*.78,.37)
       }
     }else if(area==='rapids'){
+      // Four reaches: forest, carved banks, a gorge and a flooded colonnade.
+      const reach=(kind==='torrent'?2:0)+(second?1:0)
       b.put('bank',s,sign*8.15,-3,0,4.1,4,8.5)
-      b.put('rock',s,sign*18,-6,.24,10,15+4*Math.sin(s*.42),12)
-      b.put('palmLOD',s+1,sign*7,.04,sign*.75,1.23)
-      for(let j=0;j<3;j++)b.put('plantLOD',s-4+j*3,sign*5.49,-.13,sign*j,1.33)
-      if(phase===(sign>0?18:30)){
+      b.put('rock',s,sign*18,-6,.24,10,(reach===2?27:15)+4*Math.sin(s*.42),12)
+      if(reach<2){
+        b.put('palmLOD',s+1,sign*7,.04,sign*.75,1.23)
+        for(let j=0;j<3;j++)b.put('plantLOD',s-4+j*3,sign*5.49,-.13,sign*j,1.33)
+        if(reach===1&&phase===18)b.put('idol',s,sign*6.72,-.34,-sign*1.17,1.62)
+      }else if(reach===2){
+        b.put('rock',s,sign*11.8,-2,sign*.12,5.3,18,8)
+        b.put('vine',s,sign*6.3,8.5,.4*sign,1.55)
+      }else{
+        b.put('pillar',s,sign*5.54,-1,sign*.09,.95,1.45,.95)
+        b.put('vine',s,sign*5.32,6.6,sign*.42,1.27)
+        if(phase===6)b.put('temple',s,sign*15,6,-sign*1.4,.51)
+      }
+      if(phase===(sign>0?[18,42,6,30]:[30,6,42,18])[reach]){
         b.put('fall',s,sign*7.68,4,-sign*1.38,8,19,1,-.17)
         b.put('mist',s,sign*5,.43,-sign*.62,8,6,1)
       }
     }else{
       b.put('pillar',s+3,sign*4.6,-.16,sign*.14,1.09)
-      b.put('idol',s-3,sign*5.8,-1,-sign*1.32,1.34)
-      b.put('glimmer',s,sign*4,1,0,6,6)
+      if(approach==='torrent'){
+        b.put('fall',s,sign*8,1,-sign*1.35,8,17,1,-.12)
+        b.put('mist',s,sign*6,-1,0,9,6)
+      }else if(approach==='eruption')b.put('fissure',s,sign*6,1,0,11,11)
+      else{
+        if(approach==='crystal')b.put('seam',s-3,sign*5.2,-1,-sign*.32,1.74,2.52,1.85)
+        else b.put('idol',s-3,sign*5.8,-1,-sign*1.32,1.34)
+        b.put('glimmer',s,sign*4,1,0,6,6)
+      }
     }
   }
   return true
@@ -321,7 +345,7 @@ export function animatedTerrain(sim:Sim,b:Batch,t:number,range:number,menu:boole
   }
   if(fx&&area==='mine'&&!menu){
     const dist=vehicle?.d??0
-    const light=Math.max(0,Math.min(1,(dist-35)/17,(96-dist)/10))
+    const light=Math.max(0,Math.min(1,(dist-35)/17,(vehicle!.length-dist)/10))
     if(light)for(let i=0;i<20;i++){
       const f=(t*.35+i*.3819)%1
       const x=(i%2?1:-1)*(2.94+.72*Math.sin(t+i*4))
@@ -332,7 +356,7 @@ export function animatedTerrain(sim:Sim,b:Batch,t:number,range:number,menu:boole
   if(area==='volcano'&&!menu){
     const portrait=Math.min(1,Math.max(0,(1.22-innerWidth/innerHeight)*1.82))
     const z=4.14+1.59*portrait-(sim.biome(sim.s)==='eruption'?.39:0)+.1*Math.sin(t*4.4)
-    const edge=sim.biome(sim.s)==='volcano'?sim.s%48:48-sim.s%48
+    const edge=sim.biome(sim.s)==='volcano'?sim.section:96-sim.section
     const rise=Math.min(1,edge/9)
     if(!sim.dead)b.put('surge',sim.s-z,0,.1+.052*Math.sin(t*3)-1.4*(1-rise)**2,0,14,3.8,1,-1.36)
     if(fx)for(let j=0;j<42;j++){

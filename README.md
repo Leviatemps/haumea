@@ -1,14 +1,16 @@
 # Hauméa
 
-[Jouer en ligne](https://echoes-iskar-kingdom.bakerondo.chatgpt.site/?v=13.3) · **Version 13.3** · Clavier et écran tactile
+[Jouer en ligne](https://echoes-iskar-kingdom.bakerondo.chatgpt.site/?v=14) · **Version 14** · Clavier et écran tactile
 
-Sur le parcours classique, la première passerelle se resserre à 78 m. Suivez les pièces entre les bordures dorées et attendez que la chaussée s’élargisse avant de changer de voie.
+Une course traverse une seule fois les Rapides, la Mine de cristal et le Volcan. Si vous choisissez un départ direct, la suite de l’itinéraire tient compte du lieu déjà traversé. Chaque grande traversée, y compris le pont ou la tyrolienne, la liane, la corniche et le lac, apparaît une seule fois.
 
-Chaque course commence avec trois cœurs. Survivez aux tempêtes, sautez au-dessus de la brèche à 106 m pour ouvrir le sanctuaire secret et affrontez un gardien environ tous les kilomètres. Dans **Univers**, choisissez directement le Serpent ancestral, le Golem de pierre, le Dragon volcanique ou le Léviathan pour vous entraîner. Dix attaques esquivées rapportent 3 000 points.
+Sur le parcours classique, la première passerelle se resserre de 78 à 105 m. Les passages étroits mesurent 27 m, dont 15 m sur une seule voie. Suivez les pièces entre les bordures dorées et attendez que la chaussée s’élargisse avant de changer de voie.
+
+Chaque course commence avec trois cœurs. Survivez aux tempêtes, sautez au-dessus de la brèche à 106 m pour ouvrir le sanctuaire secret et affrontez les quatre gardiens dans leurs arènes respectives. Dans **Univers**, choisissez directement le Serpent ancestral, le Golem de pierre, le Dragon volcanique ou le Léviathan pour vous entraîner. Dix attaques esquivées rapportent 3 000 points.
 
 ![Iskar aux portes de la cité](screenshots/menu.jpg)
 
-Iskar emporte le cœur solaire de la cité. Le gardien à plumes se réveille. Suivez les pièces jusqu’au pont, sautez au-dessus du vide et prenez à droite à la première flèche de virage.
+Iskar emporte le cœur solaire de la cité. Le gardien à plumes se réveille. Suivez les pièces jusqu’au pont, sautez au-dessus du vide et suivez la flèche au premier virage.
 
 Le jeu est un endless runner 3D en français. Il fonctionne côté navigateur avec Three.js r180, WebGPU ou WebGL 2, TypeScript strict, Vite et Web Audio. Il n’exige ni compte, ni clé, ni abonnement. Les ressources et les polices sont locales. Privilégiez un navigateur récent avec l’accélération graphique activée.
 
@@ -52,31 +54,35 @@ Cliquez sur **Jouer** ou appuyez sur **Entrée**. Le personnage court seul. Suiv
 
 Les 144 premiers mètres enseignent les gestes. L’ordre des sauts et glissades varie selon la partie. À 130 m, choisissez entre un bouclier et le doublement du score. Suivez la flèche pour prendre la première courbe à 168 m.
 
-À 240 m, rejoignez le centre de la corniche, restez entre les bandes dorées et sautez par-dessus le tronc. À 288 m, la glissade commence automatiquement. Suivez les pièces sur le côté indiqué, puis revenez au centre pour éviter les obstacles du lac. Les commandes de saut et de glissade redeviennent disponibles à 336 m. Les deux terrains reviennent plus loin dans la course.
+À 192 m, montez les marches sur 96 m. À 288 m, restez au centre de la corniche et sautez par-dessus les deux obstacles. À 384 m, la glissade commence automatiquement. Dévalez la pente pendant 48 m puis glissez encore 48 m sur le lac. Suivez les pièces et revenez au centre avant la sortie.
 
-La V6 ajoute un choix à 336 m. À gauche, sautez au signal pour franchir les planches qui s’effondrent. À droite, appuyez sur ↑ ou balayez vers le haut pour attraper la tyrolienne et récolter trois gemmes. Le pont est choisi par défaut. Plus loin, le même geste permet de saisir la liane. Le lâcher est automatique. Le bouton Commandes donne accès au défi des cimes (`?cimes=1`), dont le record est indépendant. Ce départ place la bifurcation à 48 m et la liane à 96 m.
+À 480 m, choisissez votre trajectoire. À gauche, sautez au signal pour franchir les planches qui s’effondrent. À droite, appuyez sur ↑ ou balayez vers le haut pour attraper la tyrolienne et récolter trois gemmes. Le pont est choisi par défaut. Plus loin, le même geste permet de saisir la liane. Le lâcher est automatique. Le bouton Commandes donne accès au défi des cimes (`?cimes=1`), dont le record est indépendant. Ce départ place la bifurcation à 48 m et la liane à 144 m.
 
-### V8 · Les trois expéditions
+### Les trois expéditions
 
-Depuis le menu **Univers**, choisissez un départ puis touchez le grand bouton doré. Dans **Classique**, la première mine arrive à 384 m. Le volcan et les rapides suivent au fil des virages. Chaque départ spécial propose 96 m dans l’univers choisi avant de rejoindre la course classique. Chaque mode possède son propre record local.
+Depuis le menu **Univers**, choisissez un départ puis touchez le grand bouton doré. Dans **Classique**, la mine commence à 576 m, le volcan à 912 m et les rapides à 1 680 m. Chaque expédition dure 192 m. Les départs directs permettent de la découvrir dès le début de la course. Chaque mode possède son propre record local.
 
 | Univers | Lien direct | Gestes |
 |---|---|---|
-| Mine de cristal | `?v=11.8&univers=mine` | Changez de rail devant les barrières. Sautez les rails brisés et baissez-vous sous les poutres. |
-| Volcan | `?v=11.8&univers=volcan` | Sautez quand la dalle s’effondre et changez de voie pour éviter les rochers en fusion. |
-| Rapides | `?v=13.3&univers=rapides` | Sautez sur les deux tremplins pour survoler les cascades et les troncs. |
+| Mine de cristal | `?v=14&univers=mine` | Changez de rail devant les barrières. Sautez les rails brisés et baissez-vous sous les poutres. |
+| Volcan | `?v=14&univers=volcan` | Sautez quand la dalle s’effondre et changez de voie pour éviter les rochers en fusion. |
+| Rapides | `?v=14&univers=rapides` | Sautez sur les quatre tremplins pour survoler les cascades et les troncs. |
 
 Les départs **Mine de cristal** et **Rapides** commencent par 18 m de course à pied. Le personnage saute à bord automatiquement, puis quitte le véhicule au quai suivant. Vous pouvez continuer à le diriger pendant les sauts. La caméra accompagne le mouvement. Les roues du wagonnet marquent les joints des rails et le radeau soulève des embruns.
 
-Dans la seconde galerie de la mine, suivez les trois cristaux turquoise cerclés d’or. Restez sur la voie du premier cristal après le saut, passez au centre sous la poutre, puis changez de côté pour le troisième. La série complète rapporte 500 points supplémentaires.
+Dans la seconde galerie de la mine, suivez les trois cristaux turquoise cerclés d’or. Restez sur la voie du premier cristal après la barrière, passez au centre sous la poutre, puis changez de côté pour le troisième. La série complète rapporte 500 points supplémentaires.
 
 À la fin de chaque expédition, revenez au centre pour attraper la clé dorée. La salle suivante contient alors des gemmes sur 48 m. Sans clé, le parcours continue normalement.
 
 Le gardien vous poursuit tous les 500 m. La vitesse augmente temporairement de 8 % au maximum. Tenez 58 m pour obtenir 500 points, ou 1 500 points lors d’une chasse dorée. Après 600 m, davantage d’obstacles ferment deux voies à la fois.
 
-### V9 · Virages et poursuites
+### Au-delà des expéditions
 
-En mode Classique, les deux premières courbes sont automatiques. La piste descend de huit mètres entre 48 et 90 m. À 168 m, il faut tourner à droite. Une commande dès l’apparition de la flèche permet de garder de l’avance. Si vous attendez les 0,23 dernières secondes, le gardien se rapproche.
+La course se poursuit sur des tronçons de 288 m comprenant le virage d’entrée et 240 m de piste. Les gorges, les arcades, les jardins, les sources et les terrasses ont des reliefs et des obstacles générés à partir de la graine de la partie. Les décors peuvent partager des motifs. Le jeu ne relance jamais les expéditions ni un duel déjà terminé.
+
+### Virages et poursuites
+
+En mode Classique, les deux premières courbes sont automatiques. La piste descend de huit mètres entre 48 et 90 m. À 168 m, suivez la flèche de virage. Une commande dès l’apparition de la flèche permet de garder de l’avance. Si vous attendez les 0,23 dernières secondes, le gardien se rapproche.
 
 Un obstacle frôlé de justesse ou un choc absorbé par le bouclier peut aussi déclencher une poursuite. Tenez cinq secondes sans nouvelle erreur pour distancer le gardien. Chaque impact sans protection coûte un cœur. Le troisième met fin à la course.
 
@@ -149,7 +155,7 @@ npm run captures
 - `tests/rush.mjs` couvre les courbes, le dévers, une poursuite, la disposition des bonus et les appels simulés aux vibrations en mode tactile.
 - `tests/transfers.mjs` suit les embarquements et les sorties en portrait et en paysage, ainsi que la collecte des trois cristaux.
 - `tests/expeditions.mjs` vérifie le sélecteur, les commandes tactiles des trois univers, les trésors et la première poursuite. `SHOTS` indique le dossier des captures. Pour tester un départ avec WebGPU, utilisez `UNIVERSE=mine`, `UNIVERSE=volcan` ou `UNIVERSE=rapides` avec `npm run test:webgpu`.
-- `test:browser` utilise des événements clavier et tactiles Chromium et une horloge contrôlée. Il couvre aussi les redémarrages et cinq minutes de simulation. `REPORT` permet d’écrire le relevé JSON.
+- `test:browser` utilise des événements clavier et tactiles Chromium et une horloge contrôlée. Il couvre aussi les redémarrages et six minutes de simulation. `REPORT` permet d’écrire le relevé JSON.
 - `test:live` utilise l’URL de jeu ordinaire, le clavier et la cadence réelle de l’onglet avec les réglages automatiques. `SAMPLES` règle le nombre d’intervalles. Les performances sont propres à la machine.
 - `test:webgpu` cible le banc Chromium Linux avec Vulkan logiciel. Il lit la texture WebGPU avant présentation et vérifie qu’elle contient une image. Pour tester la voie de post-traitement sous Linux, utiliser `PROFILE=3 BLUR=1 OUTPUT=screenshots/webgpu-ultra.png npm run test:webgpu`. Ces options de test ne sont pas nécessaires pour jouer.
 - `captures` enregistre les vues WebGL 2 dans `screenshots/`. Définir `SHOTS` pour conserver les captures livrées. Le pilote choisit seulement des entrées autorisées. Le mode `?qa` avance l’horloge sur commande et dessine les images demandées. Il abrège les mises à jour visuelles entre deux points éloignés. `?qa=live` conserve la boucle réelle. L’interface de test n’est pas exposée dans une partie normale.

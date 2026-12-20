@@ -19,7 +19,7 @@ export class Wake {
     const x=raft?vehicle.x:sim.x
     const speed=sim.speed
     const strength=menu||sim.dead?0:raft?vehicle.onboard*(1-T.MathUtils.smoothstep(vehicle.y,.12,.48)):
-      sim.gliding?T.MathUtils.smoothstep(48-sim.s%48,0,3):0
+      sim.gliding?T.MathUtils.smoothstep(96-sim.section,0,3):0
     contact.value.set(raft?.74:.18,strength*T.MathUtils.clamp(speed/13,.55,1))
     const sample=Math.floor(sim.s*2)
     if(sample<this.last||sample-this.last>=this.samples.length||!strength){

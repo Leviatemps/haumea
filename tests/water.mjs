@@ -13,8 +13,8 @@ try{
   assert.equal(await p.locator('#issue').count(),0,errors.join())
   await p.waitForFunction(()=>!document.querySelector('#loader'))
   await p.locator('[data-act=start]').tap()
-  for (const distance of [239,254,265,284,294,304,316,329,339]){
-    if(distance===304 && !process.env.PORTRAIT){
+  for (const distance of [239,254,265,284,304,332,355,374,385,407,422,435,452,469,482]){
+    if(distance===355 && !process.env.PORTRAIT){
       await p.setViewportSize({width:844,height:390})
       await p.waitForTimeout(300)
     }
@@ -25,7 +25,7 @@ try{
       return a.advance(.02,true,true)
     },distance)
     assert.ok(!run.dead)
-    assert.equal(run.biome,distance<240?'stairs':distance<288?'ridge':distance<336?'lake':run.biome)
+    assert.equal(run.biome,distance<288?'stairs':distance<384?'ridge':distance<480?'lake':run.biome)
     if(run.biome==='lake')assert.equal(run.pose,'slide')
     const cue=p.locator('#cue')
     if(await cue.isVisible()){

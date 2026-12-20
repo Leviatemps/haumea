@@ -39,12 +39,12 @@ try{
     const start=await p.evaluate(()=>window.echo.state())
     assert.equal(start.metres,0)
     assert.equal(start.world,world)
-    const points=world==='classic'?[282,290,335,372,379,382,385,390,434,477,480,486,526,911,917]:
-      world==='mine'?[-10,-5,-3,-1,1,3,7,30,46,54,60,74,85,92,95,97,99,102,107]:
-      [-9,-3,-1,2,6,92,97,100,103]
+    const points=world==='classic'?[282,309,335,349,382,385,427,434,477,570,574,577,582,672,763,768,774,911,917,1676,1683,1871,1875]:
+      world==='mine'?[-10,-5,-3,-1,1,3,7,30,46,54,60,74,85,92,95,97,99,108,132,165,186,189,191,193,195,198,203]:
+      [-9,-3,-1,2,6,92,97,144,188,193,196,199]
     for(const [i,d] of points.entries()){
       const state=await run(d,world+String(i).padStart(2,'0'))
-      if(world==='mine'&&d===85)assert.equal(state.crystals,3)
+      if(world==='mine'&&d===165)assert.equal(state.crystals,3)
     }
     await tap('pause')
     await tap('menu')
