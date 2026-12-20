@@ -61,6 +61,24 @@ export class Sim {
   private points = 0
   private laneVelocity = 0
   private air = 0
+  private sideAt = -Infinity
+  private sideDir = 0
+  private spinAt = -Infinity
+  private spinDir = 0
+
+  // Accept either key order. A later dodge cannot reverse a turn in progress.
+  private trySpin() {
+    if (!this.air || this.diving || this.air > .18 || this.time-this.sideAt > .18) return
+    if (this.time-this.spinAt < .6) return
+    this.spinAt=this.time
+    this.spinDir=this.sideDir
+    this.sideAt=-Infinity
+  }
+  get spinYaw() {
+    const t=(this.time-this.spinAt)/.6
+    if (!this.air || this.dead || t>=1) return 0
+    return -this.spinDir*2*Math.PI*t*t*(3-2*t)
+  }
   private secondFrom: number | null = null
   private duck = 0
   private diving = false
@@ -173,6 +191,7 @@ export class Sim {
     this.crossingStart=-1
     this.takeoff=launch
     this.events.length = 0
+    this.sideAt=this.spinAt=-Infinity
     this.time = this.fraction = this.departX = this.x = this.y = this.lean = 0
     this.s=this.lead?-this.lead:0
     this.victory=0
@@ -247,6 +266,9 @@ export class Sim {
         this.emit('turn')
         return
       }
+      this.sideAt=this.time
+      this.sideDir=dir
+      this.trySpin()
       const target = clamp(this.lane + dir)
       if (target !== this.lane) {
         this.lane = target
@@ -270,12 +292,14 @@ export class Sim {
   }
 
   private jump(from:number|null=null) {
+    if(from===null)this.spinAt=-Infinity
     this.secondFrom=from
     this.elapsed=0
     this.ramp=this.zone==='rapids' && this.s%48>=21 && this.s%48<35
     this.duck = this.buffer = this.unsupported = 0
     this.air = Number.EPSILON
     this.diving = false
+    this.trySpin()
     this.change('jump')
     this.emit('jump')
   }

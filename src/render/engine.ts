@@ -233,6 +233,7 @@ export class Engine{
     const pitch=(sim.height(sim.s+1)-sim.height(sim.s-1))*.5
     this.pitch=damp(this.pitch,glide||riding?Math.atan(pitch):0,11,dt)
     this.hero.root.rotation.x=this.pitch
+    this.hero.root.rotation.y=menu||riding||flight?0:sim.spinYaw
     const brace=riding?Math.min(.33,sim.y*.14+.22*Math.max(0,1-(vehicle.d-3)/2.3)) : 0
     this.crouch=damp(this.crouch,riding&&crouch?1:brace,23,dt)
     if(this.crouch>.001)this.hero.tuck(this.crouch)
