@@ -47,6 +47,16 @@ export function populate(
       if(terrainSegment(sim,b,s,gaps.has(s))||gaps.has(s))continue
       const type=sim.biome(s),curve=nearTurn(s)
       if(i>=loop&&i<loop+loopLength)continue
+      const pass=passes.find(o=>i>=passageStart(o.s)&&i<passageStart(o.s)+spanLength)
+      if(pass){
+        const d=i-passageStart(pass.s),x=pass.passage!*RULES.lane
+        const id=d<6?'taper'+d/3:d<spanLength-6?'ledge':'taper'+(4+(d-spanLength+6)/3)
+        const x0=track.offset(i)+x*constriction(d),x1=track.offset(i+3)+x*constriction(d+3)
+        const y0=sim.height(i),y1=sim.height(i+3)
+        b.put(id,s,(x0+x1)/2-track.offset(s),(y0+y1)/2-sim.height(s))
+        b.slope(id,(y1-y0)/3,(x1-x0)/3)
+        continue
+      }
       if(type==='divide'||type==='descent'){
         splitRoad(sim,track,b,i)
         continue
@@ -70,16 +80,6 @@ export function populate(
       }
       if(curve)continue
       if(type==='bridge'&&i<anchor)continue
-      const pass=passes.find(o=>i>=passageStart(o.s)&&i<passageStart(o.s)+spanLength)
-      if(pass){
-        const d=i-passageStart(pass.s),x=pass.passage!*RULES.lane
-        const id=d<6?'taper'+d/3:d<spanLength-6?'ledge':'taper'+(4+(d-spanLength+6)/3)
-        const x0=track.offset(i)+x*constriction(d),x1=track.offset(i+3)+x*constriction(d+3)
-        const y0=sim.height(i),y1=sim.height(i+3)
-        b.put(id,s,(x0+x1)/2-track.offset(s),(y0+y1)/2-sim.height(s))
-        b.slope(id,(y1-y0)/3,(x1-x0)/3)
-        continue
-      }
       const id=type==='bridge'?'bridge':type==='stairs'?'steps':'road'+Math.abs(i/3)%3
       const left=sim.height(i),right=sim.height(i+3)
       const grade=(right-left)/3

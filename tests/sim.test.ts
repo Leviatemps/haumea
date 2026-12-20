@@ -191,7 +191,7 @@ test('large-scale procedural generation, seam continuity and stable object reuse
   const seen = new Set<Item>()
   let count = 0
   let turns = 0
-  let obstacles = 0, crossings = 0
+  let obstacles = 0, crossings = 0, spans = 0
   for (let seed = 0; seed < 16; seed++) {
     course.reset(seed)
     let previousTurn = -Infinity
@@ -227,6 +227,7 @@ test('large-scale procedural generation, seam continuity and stable object reuse
         if (obj.kind === 'gap') approx(obj.s % 3, 1.5)
         if (previousHazard === obj.s) continue
         obstacles++
+        if(obj.passage!==undefined)spans++
         assert.ok(obj.s - previousHazard >= 21)
         // All four waterfall launches now have a log, with no lane blocker between them.
         if (obj.kind === 'log' && ['rapids','torrent'].includes(course.biome(obj.s))) {
@@ -252,7 +253,7 @@ test('large-scale procedural generation, seam continuity and stable object reuse
     }
   }
   assert.equal(count, 32000)
-  assert.ok(turns > 1000 && obstacles > 11800 && crossings === 4*16)
+  assert.ok(turns > 1000 && obstacles > 9800 && spans >= 2400 && obstacles + spans > 11800 && crossings === 4*16)
   assert.ok(seen.size <= 304, `pool grew to ${seen.size}`)
   assert.equal(all.size, 22)
 })

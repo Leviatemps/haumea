@@ -495,7 +495,11 @@ export class Course {
     this.pathItems(-1)
     this.trails[-1]=snapshot()
     for(const [from,to] of [[3,60],[180,264],[296,327],[357,377]]){
-      for(let d=from;d<=to;d+=3)this.put('coin',begin+d,0,.88)
+      for(let d=from;d<=to;d+=3){
+        this.put('coin',begin+d,0,.88)
+        // Leave the jump approaches full-width, with no extra hurdle on the crest.
+        if(d===219||d===296)this.items[this.items.length-1].passage=0
+      }
     }
     for(const o of this.items){
       const d=o.s-begin
@@ -535,7 +539,9 @@ export class Course {
     const width = available / slots
     // Rotate four movement patterns. A separate stream keeps scenery stable.
     const pattern = special ? (hash(this.seed ^ 812) + k) % 4 : hash(this.seed ^ k ^ 812) % 4
-    const narrowSlot=special?-1:2*(hash(this.seed ^ k ^ 319)%6)
+    // Two separate 48 m windows, with at least one full window between them.
+    const windows=hash(this.seed ^ k ^ 319)
+    const early=2*(windows&1),late=6+2*((windows>>>1)&1)
     const mirror = hash(this.seed ^ k ^ 842) & 1 ? 1 : -1
     const regular = Array.from({length:slots},(_,i)=>i).filter(i=>{
       const zone=this.biome(first+(i+.5)*width)
@@ -567,6 +573,18 @@ export class Course {
         this.trail(center,span.passage!,null,i===giftSlot?choose(bonuses):'gem')
         continue
       }
+      if(area==='wild'&&(i===early||i===late)){
+        const lane=lanes[((windows>>>2)%3+(i===early?0:1+(windows>>>7)%2))%3]
+        const kind=this.previous==='rock'?'pillar':'rock'
+        const firstBlock=this.items.length
+        for(const x of lanes)if(x!==lane){
+          this.put(kind,center,x)
+        }
+        this.items[firstBlock].passage=lane
+        this.previous=kind
+        this.trail(center,lane,kind,i===giftSlot?choose(bonuses):'gem')
+        continue
+      }
       if(pattern===3 && i===Math.floor(slots/2) && i!==giftSlot){
         this.fork(center,mirror)
         continue
@@ -593,13 +611,13 @@ export class Course {
         const blocked = choose(free)
         this.put(kind, s, blocked)
         // Keep the entire span on one straight stretch of ordinary paving.
-        if ((area==='wild'?i===narrowSlot:['falls','cliff','cave','temple'].includes(area)) && passageStart(s)%48<=18)
+        if (['falls','cliff','cave','temple','hill'].includes(area) && passageStart(s)%48<=18)
           this.items[this.items.length-1].passage=lane
         if (slalom || rand() < .18 + .52 * Math.min(1, s / 1300)) this.put(kind, s, free.find(x => x !== blocked)!)
       } else {
         this.put(kind,s)
         // The jump/slide is already cued at the entrance. Keep the line straight.
-        if (kind!=='gap' && (area==='wild'?i===narrowSlot:['falls','cliff','temple','cave'].includes(area)) && passageStart(s)%48<=18){
+        if (kind!=='gap' && ['falls','cliff','temple','cave','hill'].includes(area) && passageStart(s)%48<=18){
           lane=0
           this.items[this.items.length-1].passage=lane
         }

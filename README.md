@@ -4,7 +4,7 @@
 
 Une course traverse une seule fois les Rapides, la Mine de cristal et le Volcan. L’ordre des expéditions change entre deux parties, sauf si vous fixez la graine avec le paramètre `seed`. Si vous choisissez un départ direct, la suite de l’itinéraire tient compte du lieu déjà traversé. Chaque grande traversée, y compris le pont ou la tyrolienne, la liane, la corniche et le lac, apparaît une seule fois.
 
-Sur le parcours classique, la première passerelle se resserre de 78 à 105 m. Les passages étroits mesurent 27 m, dont 15 m sur une seule voie. Suivez les pièces entre les bordures dorées et attendez que la chaussée s’élargisse avant de changer de voie.
+Sur le parcours classique, la première passerelle se resserre de 78 à 105 m. Deux autres passages commencent à 411 m et 486 m. Après les expéditions, chaque ligne droite de 240 m en comporte deux sur des voies différentes, espacés de 96 m au minimum. Les passages étroits mesurent 27 m, dont 15 m sur une seule voie. Suivez les pièces entre les bordures dorées et attendez que la chaussée s’élargisse avant de changer de voie.
 
 Chaque course commence avec trois cœurs. Sautez au-dessus de la brèche à 106 m pour ouvrir le sanctuaire secret. Les kilomètres entiers se franchissent sans combat ni poursuite automatique. Les duels sont facultatifs. Dans **Univers**, choisissez le Serpent ancestral, le Golem de pierre, le Dragon volcanique ou le Léviathan pour vous entraîner. Dix attaques esquivées rapportent 3 000 points.
 

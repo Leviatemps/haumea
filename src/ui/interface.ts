@@ -318,7 +318,7 @@ export class UI{
        dir=delta>0?'right':delta<0?'left':undefined
        word=delta===0?'Passage étroit · Gardez le cap':lane===0?'Revenez au centre':lane<0?'Passage à gauche':'Passage à droite'
        const eta=(passage.s-s.s)/s.speed
-       if(!lateral&&eta>0&&eta<.6&&s.pose==='run'){
+       if(hazard(passage.kind)&&!lateral&&eta>0&&eta<.6&&s.pose==='run'){
          const jump=passage.kind==='root'||passage.kind==='log'
          dir=jump?'up':'down'
          word=jump?'Sautez':'Glissez'
