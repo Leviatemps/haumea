@@ -1,6 +1,6 @@
 ## Architecture de la dynastie solaire
 
-Les quatre modèles sont des créations originales réalisées pour *Echoes of the Lost Kingdom*. Leurs sources sont les générateurs locaux dans `scripts/ruins`. Aucun modèle tiers ni aucune géométrie de Sketchfab ne sont inclus. La redistribution de la géométrie relève des conditions du projet, sans obligation d’attribution externe pour cette géométrie. Les licences des deux textures sources figurent ci-dessous.
+Les quatre modèles sont des créations originales réalisées pour *Hauméa*. Leurs sources sont les générateurs locaux dans `scripts/ruins`. Aucun modèle tiers ni aucune géométrie de Sketchfab ne sont inclus. La redistribution de la géométrie relève des conditions du projet, sans obligation d’attribution externe pour cette géométrie. Les licences des deux textures sources figurent ci-dessous.
 
 | Modèle | Fichier dans `public/assets/models/` | Triangles | Détails |
 |---|---|---:|---|

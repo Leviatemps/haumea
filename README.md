@@ -1,6 +1,6 @@
-# Echoes of the Lost Kingdom
+# Hauméa
 
-[Jouer en ligne](https://echoes-iskar-kingdom.bakerondo.chatgpt.site/?v=11.8) · **Version 11.8** · Clavier et écran tactile
+[Jouer en ligne](https://echoes-iskar-kingdom.bakerondo.chatgpt.site/?v=11.10) · **Version 11.10** · Clavier et écran tactile
 
 Chaque course commence avec trois cœurs. Survivez aux tempêtes, sautez au-dessus de la brèche à 106 m pour ouvrir le sanctuaire secret et affrontez un gardien environ tous les kilomètres. Dans **Univers**, choisissez directement le Serpent ancestral, le Golem de pierre, le Dragon volcanique ou le Léviathan pour vous entraîner. Dix attaques esquivées rapportent 3 000 points.
 

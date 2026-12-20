@@ -35,4 +35,4 @@ export function primary(action:string,label:string,shape:Glyph='play'){
 }
 export const crest='<img class="crest" src="./assets/ui/sun.svg" alt="">'
 export const line='<div class="rule" aria-hidden="true"><i></i></div>'
-export const brand='<div class="brand"><h1>Echoes</h1><p>of the Lost Kingdom</p></div>'
+export const brand='<div class="brand"><h1>HAUMÉA</h1></div>'

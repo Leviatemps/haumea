@@ -1,4 +1,4 @@
-# Echoes of the Lost Kingdom · Origine des ressources
+# Hauméa · Origine des ressources
 
 Les ressources du jeu sont stockées dans `public/assets/`. Après compilation, on les retrouve dans `dist/assets/`. Le chargement et le son ne font appel à aucun serveur tiers. Les références en ligne servent à vérifier les sources ou à reconstruire les éléments. Dans les tableaux, les chemins commençant par `models/`, `hdri/`, `textures/`, `ui/` ou `fonts/` partent de `public/assets/`.
 
@@ -53,7 +53,7 @@ Les éléments suivants ont été conçus pour le jeu. Leurs sources sont les fi
 
 ## Architecture de la dynastie solaire
 
-Les quatre modèles sont des créations originales réalisées pour *Echoes of the Lost Kingdom*. Leurs sources sont les générateurs locaux dans `scripts/ruins`. Aucun modèle tiers ni aucune géométrie de Sketchfab ne sont inclus. La redistribution de la géométrie relève des conditions du projet, sans obligation d’attribution externe pour cette géométrie. Les licences des deux textures sources figurent ci-dessous.
+Les quatre modèles sont des créations originales réalisées pour *Hauméa*. Leurs sources sont les générateurs locaux dans `scripts/ruins`. Aucun modèle tiers ni aucune géométrie de Sketchfab ne sont inclus. La redistribution de la géométrie relève des conditions du projet, sans obligation d’attribution externe pour cette géométrie. Les licences des deux textures sources figurent ci-dessous.
 
 | Modèle | Fichier dans `public/assets/models/` | Triangles | Détails |
 |---|---|---:|---|

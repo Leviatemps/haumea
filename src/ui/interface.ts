@@ -140,7 +140,7 @@ function credits(){
   return `${crest}${label('Crédits')}
   <div class="story">
     <p>Iskar a dérobé le cœur solaire. Un gardien ailé s’éveille, et les anciens chemins ne cessent de changer.</p>
-    <h3>Echoes of the Lost Kingdom</h3>
+    <h3>Hauméa</h3>
     <p>Personnage, décors, créature et musique adaptés ou créés pour ce jeu.</p>
     <h3>Ressources</h3>
     <p>Quaternius · Poly Haven · VSCO 2 CE<br>Enregistrements de terrain sous licence CC0<br>Cinzel et Montserrat sous licence SIL OFL</p>
