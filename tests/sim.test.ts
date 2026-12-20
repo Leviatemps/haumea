@@ -253,7 +253,8 @@ test('large-scale procedural generation, seam continuity and stable object reuse
     }
   }
   assert.equal(count, 32000)
-  assert.ok(turns > 1000 && obstacles > 9800 && spans >= 2400 && obstacles + spans > 11800 && crossings === 4*16)
+  // The slot following a narrow entrance is kept clear for the lane recovery.
+  assert.ok(turns > 1000 && obstacles > 9600 && spans >= 3000 && obstacles + spans > 12600 && crossings === 4*16)
   assert.ok(seen.size <= 304, `pool grew to ${seen.size}`)
   assert.equal(all.size, 22)
 })

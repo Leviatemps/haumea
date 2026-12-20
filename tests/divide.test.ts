@@ -95,9 +95,15 @@ test('one gesture per obstacle after a reaction delay clears both routes with no
             o.kind==='pendulum'?1.45:o.kind==='grate'?.69:.61
           if((o.s-game.s)/game.speed<=signal){
             game.update(latency)
-            game.input(o.kind==='pendulum'?'left':o.kind==='grate'?'down':'up')
+            game.input(o.kind==='pendulum'?(o.neck===1?'right':'left'):o.kind==='grate'?'down':'up')
             handled.add(o.s)
           }
+        }
+        // React to the route shown between the two jumps and on the landing.
+        const lane=game.passage?.passage??game.neck?.neck
+        if(lane!==undefined&&game.lane!==lane){
+          game.update(latency)
+          game.input(lane>game.lane?'right':'left')
         }
         game.update(1/fps)
         assert.equal(game.hearts,3,[side,game.s,seed,fps,latency].join(' '))
@@ -139,7 +145,7 @@ test('falling boards release in sequence and the downhill road has two physical 
 test('suspension, collapsing deck and all three traps have finite animated instance bounds',()=>{
   const game=new Sim(),track=new Track(game),root=new T.Group()
   const fixed=new Batch(root,track),moving=new Batch(root,track)
-  installDivide(fixed,moving,{surface:{planks:new T.MeshStandardMaterial()}} as unknown as Assets)
+  installDivide(fixed,moving,{surface:{planks:new T.MeshStandardMaterial(),wall:new T.MeshStandardMaterial()}} as unknown as Assets)
   moving.add('warning',new T.Mesh(new T.PlaneGeometry(1,1)),12,false)
   const seen=new Set<string>()
   for(const side of ['left','right'] as const){

@@ -1,3 +1,4 @@
+import {neckAt,neckStart,squeeze} from '../sim/narrow'
 import {loopLength} from './loop'
 import {spanRig,splitRoad,splitScenery} from './divide'
 import type {Sim} from '../sim'
@@ -20,6 +21,7 @@ export function populate(
     const low=profile===0
     track.set(anchor)
     fires.length=0;b.begin()
+    const necks=sim.items.filter(o=>o.neck!==undefined)
     const passes=sim.items.filter(o=>o.passage!==undefined)
     const gaps=new Set(sim.items.filter(x=>x.kind==='gap').map(x=>x.s))
     for(let start=Math.floor((anchor-102)/48)*48;start<anchor+far+3;start+=48){
@@ -33,8 +35,9 @@ export function populate(
       for(const sign of [-1,1]){
         const x=6+sign*21
         b.put('rock',loop,x,-12,0,6,20,10)
-        b.put('temple',loop,x,5,-sign*1.5,.65)
-        b.put('fall',loop,x-sign*5,-3,-sign*1.42,8,21,1)
+        b.put('temple',loop,x,4,-sign*1.5,.45)
+        b.put('pier',loop,x,4.55,0,1.42,.5,2.8)
+        b.put('fall',loop,x-sign*5,-4.5,-sign*1.42,8,17,1)
         b.put('mist',loop,x-sign*6,-10,0,14,7,1)
       }
     }
@@ -44,14 +47,17 @@ export function populate(
     const nearTurn=(s:number)=>turn&&Math.abs(turn.s-s)<12
     for(let i=anchor-6;i<anchor+far+3;i+=3){
       const s=i+1.5
-      if(terrainSegment(sim,b,s,gaps.has(s))||gaps.has(s))continue
+      const neck=neckAt(necks,s)
+      if(terrainSegment(sim,b,s,gaps.has(s),neck)||gaps.has(s))continue
       const type=sim.biome(s),curve=nearTurn(s)
       if(i>=loop&&i<loop+loopLength)continue
       const pass=passes.find(o=>i>=passageStart(o.s)&&i<passageStart(o.s)+spanLength)
-      if(pass){
-        const d=i-passageStart(pass.s),x=pass.passage!*RULES.lane
-        const id=d<6?'taper'+d/3:d<spanLength-6?'ledge':'taper'+(4+(d-spanLength+6)/3)
-        const x0=track.offset(i)+x*constriction(d),x1=track.offset(i+3)+x*constriction(d+3)
+      if(pass||(neck&&type!=='divide'&&type!=='lake')){
+        const d=i-(pass?passageStart(pass.s):neckStart(neck!.s))
+        const x=(pass?.passage??neck!.neck!)*RULES.lane
+        const fraction=pass?constriction:squeeze
+        const id=!pass?(d===0?'neckIn':d===12?'neckOut':'ledge'):d<6?'taper'+d/3:d<spanLength-6?'ledge':'taper'+(4+(d-spanLength+6)/3)
+        const x0=track.offset(i)+x*fraction(d),x1=track.offset(i+3)+x*fraction(d+3)
         const y0=sim.height(i),y1=sim.height(i+3)
         b.put(id,s,(x0+x1)/2-track.offset(s),(y0+y1)/2-sim.height(s))
         b.slope(id,(y1-y0)/3,(x1-x0)/3)
@@ -75,7 +81,7 @@ export function populate(
         continue
       }
       if(type==='ridge'&&onLedge(d+1.5)){
-        b.put('ledge',s)
+        b.put(d===9?'neckIn':d===84?'neckOut':'ledge',s)
         continue
       }
       if(curve)continue

@@ -34,6 +34,7 @@ export interface Item {
   taken: boolean
   key?:boolean
   shard?:boolean
+  neck?:number // lane on a short constriction
   passage?:number // safe lane, including zero, on the entrance obstacle
 }
 export interface Turn {
@@ -263,14 +264,14 @@ export class Course {
       obj.s = s
       obj.taken = false
       obj.key = obj.shard = false
-      obj.passage=undefined
+      obj.neck=obj.passage=undefined
       this.items.push(obj)
     } else this.items.push({ id, kind, s, x, y, taken: false })
   }
 
   // The arc is sampled in seconds, so collecting a trail demonstrates jump timing
   // both at the slow starting pace and when the speed has reached its limit.
-  private trail(s: number, lane: number, kind: Hazard|null, prize: Prize = 'coin') {
+  private trail(s: number, lane: number, kind: Hazard|null, prize: Prize = 'coin', channel=false) {
     const leap = kind === 'roller' || kind === 'log' || kind === 'root' || kind === 'gap'
     const duck = kind === 'grate' || kind === 'branch' || kind === 'gate'
     const spacing = Math.max(2.15, pace(s) * .165)
@@ -282,6 +283,7 @@ export class Course {
       // Keep the doorway clear and put its reward just beyond the lintel.
       if (duck && t === 0) continue
       this.put(t === (duck ? 2 : 0) ? prize : 'coin', s + t * spacing, lane, y)
+      if(channel&&t===0)this.items[this.items.length-1].neck=lane
     }
   }
 
@@ -294,6 +296,7 @@ export class Course {
       const kind=this.previous==='rock'?'pillar':'rock'
       this.previous=kind
       this.put(kind,start+at,free===0?side:0)
+      if(at<=156)this.items[this.items.length-1].neck=free
       if(extra)this.put(kind,start+at,free===0?-side:-free)
       this.trail(start+at,free,kind,'gem')
     }
@@ -342,13 +345,14 @@ export class Course {
         block(180,-side,true)
       }
     }else{
-      this.trail(start+12,side,null,'gem')
+      const channel=(at:number,lane:number)=>this.trail(start+at,lane,null,'gem',true)
+      channel(12,side)
       jump(36,side,'log')
-      this.trail(start+60,-side,null,'gem')
+      channel(60,-side)
       jump(84,-side,'log')
-      this.trail(start+108,0,null,'gem')
+      channel(108,0)
       jump(132,0,'log')
-      this.trail(start+156,side,null,'gem')
+      channel(156,side)
       jump(180,side,'log')
     }
     // A lateral detour after the last obstacle unlocks the following hall.
@@ -375,6 +379,7 @@ export class Course {
     const low = this.slideFirst ? 'branch' : 'log'
     const high = this.slideFirst ? 'root' : 'branch'
     this.put(low, 33)
+    this.items[this.items.length-1].neck=0
     this.trail(33, 0, low)
     this.put(high, 57)
     this.trail(57, 0, high)
@@ -410,7 +415,10 @@ export class Course {
         this.put(d===22||d===50||d===82?'gem':'coin',start+d,1,.88+rideHeight('zip',d))
       }
     }else{
-      for(let d=6;d<=90;d+=3)this.put(d===48?'gem':'coin',start+d,0,.88+rideHeight('vine',d))
+      for(let d=6;d<=90;d+=3){
+        this.put(d===48?'gem':'coin',start+d,0,.88+rideHeight('vine',d))
+        if(d===12||d===69)this.items[this.items.length-1].neck=0
+      }
     }
   }
 
@@ -427,10 +435,12 @@ export class Course {
     // First dodge outwards, then steer back to the middle on the open lake.
     const first = this.previous === 'rock' ? 'pillar' : 'rock'
     this.put(first, start+12)
+    if(this.biome(start-1)==='lake')this.items[this.items.length-1].neck=side
     this.put(first, start+12, -side)
     this.trail(start+12, side, first, 'gem')
     const last = first === 'rock' ? 'pillar' : 'rock'
     this.put(last, start+36, side)
+    if(this.biome(start-1)!=='lake')this.items[this.items.length-1].neck=0
     this.put(last, start+36, -side)
     this.trail(start+36, 0, last, 'gem')
     this.previous = last
@@ -465,6 +475,7 @@ export class Course {
     const lane=this.seed&32?1:-1
     const line=(d:number,x:number,kind:Hazard)=>{
       this.put(kind,begin+d)
+      if(d===120)this.items[this.items.length-1].neck=x
       this.trail(begin+d,x,kind,'gem')
     }
     if(side<0){
@@ -496,9 +507,10 @@ export class Course {
     this.trails[-1]=snapshot()
     for(const [from,to] of [[3,60],[180,264],[296,327],[357,377]]){
       for(let d=from;d<=to;d+=3){
-        this.put('coin',begin+d,0,.88)
-        // Leave the jump approaches full-width, with no extra hurdle on the crest.
-        if(d===219||d===296)this.items[this.items.length-1].passage=0
+        const lane=d>=296&&d<=320?(this.seed&4?1:-1):0
+        this.put('coin',begin+d,lane,.88)
+        if(d===219||d===296)this.items[this.items.length-1].passage=lane
+        if(d===54||d===357)this.items[this.items.length-1].neck=0
       }
     }
     for(const o of this.items){
@@ -539,9 +551,10 @@ export class Course {
     const width = available / slots
     // Rotate four movement patterns. A separate stream keeps scenery stable.
     const pattern = special ? (hash(this.seed ^ 812) + k) % 4 : hash(this.seed ^ k ^ 812) % 4
-    // Two separate 48 m windows, with at least one full window between them.
+    // Alternate two and three constrictions, always at least 96 m apart.
     const windows=hash(this.seed ^ k ^ 319)
-    const early=2*(windows&1),late=6+2*((windows>>>1)&1)
+    const triple=!special&&(k-this.legs.length)%2===1
+    const early=triple?0:2*(windows&1),late=triple?8:6+2*((windows>>>1)&1)
     const mirror = hash(this.seed ^ k ^ 842) & 1 ? 1 : -1
     const regular = Array.from({length:slots},(_,i)=>i).filter(i=>{
       const zone=this.biome(first+(i+.5)*width)
@@ -573,8 +586,10 @@ export class Course {
         this.trail(center,span.passage!,null,i===giftSlot?choose(bonuses):'gem')
         continue
       }
-      if(area==='wild'&&(i===early||i===late)){
-        const lane=lanes[((windows>>>2)%3+(i===early?0:1+(windows>>>7)%2))%3]
+      if((area==='wild'&&(i===early||i===late||triple&&i===4))
+        ||(area==='bridge'&&sectionOffset(this,center)<24)){
+        const step=i===early?0:i===late&&triple?2:1
+        const lane=lanes[((windows>>>2)%3+step*(1+(windows>>>7)%2))%3]
         const kind=this.previous==='rock'?'pillar':'rock'
         const firstBlock=this.items.length
         for(const x of lanes)if(x!==lane){

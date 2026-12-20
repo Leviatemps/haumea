@@ -128,7 +128,7 @@ function instructions(peaks:boolean){
   <p class="lead">Dans la galerie bleue, récupérez les trois cristaux pour gagner 500 points. Une clé dorée ouvre une salle au trésor. Échappez au gardien à mi-chemin de chaque kilomètre pour gagner 500 points, ou 1 500 pendant la chasse dorée.</p>
   <p class="lead">Au premier embranchement, allez à gauche vers les ruines ou à droite vers le pont suspendu. Glissez sous les herses, évitez le balancier et sautez les rouleaux. Les flèches dorées annoncent les grands sauts au-dessus des ravins.</p>
   <p class="lead">Au défi des cimes, choisissez le pont à gauche ou la tyrolienne à droite. Sur le pont, sautez au signal. Pour saisir la poignée de la tyrolienne ou la liane, appuyez sur ↑ ou balayez vers le haut. Le personnage se lâche tout seul.</p>
-  <p class="lead">Sur les passerelles étroites, suivez les pièces entre les bordures dorées. Sur la corniche, restez au centre et sautez par-dessus les deux obstacles. La glissade sur le lac est automatique. Dirigez-vous à gauche ou à droite pour suivre les pièces.</p>`
+  <p class="lead">Les bordures dorées délimitent les passages étroits. Restez sur le rail unique dans la mine et suivez le chenal entre les murets sur l’eau. Gardez le centre dans le looping. Sur la corniche, restez au centre et sautez par-dessus les deux obstacles. La glissade sur le lac est automatique. Dirigez-vous à gauche ou à droite pour suivre les pièces.</p>`
   if(touch){
     return `${label('Commandes')}
     <p class="lead">Balayez le chemin ou utilisez les flèches en bas de l’écran. Vous pouvez masquer les boutons dans les paramètres.</p>${terrain}
@@ -316,13 +316,26 @@ export class UI{
      if(!word||lateral&&!s.tutorial){
        const delta=lane-s.lane
        dir=delta>0?'right':delta<0?'left':undefined
-       word=delta===0?'Passage étroit · Gardez le cap':lane===0?'Revenez au centre':lane<0?'Passage à gauche':'Passage à droite'
+       word=delta===0?'Gardez le cap':lane===0?'Revenez au centre':lane<0?'Passage à gauche':'Passage à droite'
        const eta=(passage.s-s.s)/s.speed
        if(hazard(passage.kind)&&!lateral&&eta>0&&eta<.6&&s.pose==='run'){
          const jump=passage.kind==='root'||passage.kind==='log'
          dir=jump?'up':'down'
          word=jump?'Sautez':'Glissez'
        }
+     }
+   }
+   const neck=s.neck
+   const inLoop=s.s>=s.loopStart-5&&s.s<s.loopStart+60
+   // Yield to the jump signal before the channel ends at high speed.
+   if((neck||inLoop)&&!turning&&!crossing&&!s.tutorial&&
+     !(neck&&s.zone&&s.s>neck.s+7&&s.lane===neck.neck)){
+     const lane=neck?.neck??0
+     const delta=lane-s.lane
+     if(!word||word==='Gardez le cap'||word==='Évitez le balancier'){
+       dir=delta>0?'right':delta<0?'left':undefined
+       const label=s.zone==='mine'?'Rail unique':s.zone==='rapids'||s.gliding?'Chenal':'Passage étroit'
+       word=delta===0?(inLoop?'Au centre':label+' · '+(lane===0?'Centre':lane<0?'Gauche':'Droite')):label+(lane===0?' · Au centre':lane<0?' · À gauche':' · À droite')
      }
    }
    const approach=s.zone??region(s.biome(s.s+9))
@@ -396,6 +409,7 @@ export class UI{
        }
      }
    }
+   if(!routes.hidden){word='';dir=undefined}
    if((word+(dir??''))!==this.lastHint){
      this.lastHint=word+(dir??'')
      const e=EL('cue')

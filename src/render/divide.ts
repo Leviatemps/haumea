@@ -1,3 +1,4 @@
+import {squeeze} from '../sim/narrow'
 import * as T from 'three/webgpu'
 import type {Item,Sim} from '../sim'
 import {boardAge,breaks,downhillEnd,pathHeight,sideOffset,splitEnd,type Path} from '../sim/divide'
@@ -30,6 +31,12 @@ export function installDivide(fixed:Batch,moving:Batch,assets:Assets){
     for(const y of [1,-.23])railing.cord([[x,y,1.5],[x,y-.095,0],[x,y,-1.5]],.056,hemp)
   }
   fixed.add('spanRail',railing.build(paint),32,false)
+  const trim=new Fittings()
+  for(const sign of [-1,1]){
+    trim.box([sign*1.14,.055,0],[.09,.1,3],gold)
+    trim.box([sign*1.14,.2,0],[.11,.25,.13],brass)
+  }
+  fixed.add('narrowRail',trim.build(paint),5,false)
   const rig=new Fittings()
   for(const sign of [-1,1]){
     const x=sign*3.28
@@ -37,10 +44,13 @@ export function installDivide(fixed:Batch,moving:Batch,assets:Assets){
     for(let i=0;i<=16;i++){
       const d=72+i*6,y=1.86+6.6*((d-120)/48)**2
       points.push([x,y,120-d])
-      rig.rod([x,pathHeight(d,1)-.24,120-d],[x,y,120-d],i%16?.052:.22,i%16?hemp:cedar)
+      rig.rod([x*(1-.63*squeeze(d-120)),pathHeight(d,1)-.24,120-d],[x,y,120-d],i%16?.052:.22,i%16?hemp:cedar)
       if(i%16===0){
         rig.rod([x,7.36,120-d],[x,8.93,120-d],.26,brass)
-        rig.rod([x,8.46,120-d],[x,0,(120-d)*1.3],.1,hemp)
+        const anchor=d===72?51:180
+        const base=sideOffset(anchor,1)-11.5+sign*(d===72?1.46:2.99)
+        rig.rod([x,8.46,120-d],[base,0,120-anchor],.1,hemp)
+        rig.rod([base,-.6,120-anchor],[base,.44,120-anchor],.18,brass)
         if(sign===1)rig.box([0,7.38,120-d],[7.12,.36,.38],cedar)
       }
     }
@@ -48,13 +58,25 @@ export function installDivide(fixed:Batch,moving:Batch,assets:Assets){
   }
   fixed.add('suspension',rig.build(paint),1,false)
   const pier=new Fittings()
-  pier.box([0,-27,0],[6.68,52,3.8],0x47554c)
-  pier.box([0,-1.47,0],[8.48,1.15,4.1],0x657168)
-  pier.box([0,-.8,0],[10.5,.53,4.48],0x726953)
-  pier.box([0,-.63,0],[10.6,.096,4.55],brass)
+  pier.box([0,-27,0],[6.68,52,3.8],0x9caea1)
+  pier.box([0,-1.47,0],[8.48,1.15,4.1],0xc8d4c3)
+  pier.box([0,-.85,0],[10.5,.43,4.48],0xb2b59c)
+  pier.box([0,-.63,0],[10.6,.096,4.55],gold)
+  // Recessed joints break up the wide exposed caps beside a narrow deck.
+  for(let col=-3;col<=3;col++)for(let row=-1;row<=1;row++){
+    pier.box([col*1.5,-.555,row*1.49],[1.468,.12,1.463],(col+row)%2?0xa9b8a2:0xbfc6b2)
+  }
   for(const y of [-3.6,-7.2,-14.4,-21.6,-28.8,-36])
-    pier.box([0,y,0],[6.95,.37,4.1],0x657168)
-  fixed.add('pier',pier.build(paint),16,false)
+    pier.box([0,y,0],[6.95,.37,4.1],0xc8d4c3)
+  const masonry=pier.build(assets.surface.wall)
+  // Keep the blocks to scale even on the tall faces over the ravine.
+  const {position,normal,uv}=masonry.geometry.attributes
+  for(let i=0;i<position.count;i++){
+    const u=normal.getX(i)?-position.getZ(i):position.getX(i)
+    const v=normal.getY(i)?-position.getZ(i):position.getY(i)
+    uv.setXY(i,u/3.5,v/3.5)
+  }
+  fixed.add('pier',masonry,16,false)
   const frame=new Fittings()
   for(const side of [-1,1]){
     frame.box([side*3.71,2.52,0],[.85,6.48,1.22],0x46534a)
@@ -142,12 +164,23 @@ export function splitRoad(sim:Route,track:Track,b:Draw,i:number){
       if(sign===1&&d>=72&&d<168)continue
       const x=sideOffset(d,sign),next=sideOffset(d+3,sign)
       const y=pathHeight(d,sign),end=pathHeight(d+3,sign)
+      if(d>=54&&d<69){
+        put(d===54?'rampIn':d===66?'neckOut':'ledge',(x+next)*.5,base+(y+end)*.5,(end-y)/3,(next-x)/3)
+        continue
+      }
+      if(sign===-1&&d>=120&&d<135){
+        const lane=sim.seed&32?1.95:-1.95
+        const left=lane*squeeze(d-120),right=lane*squeeze(d+3-120)
+        put(d===120?'neckIn':d===132?'neckOut':'ledge',x+(left+right)/2,base+y,0,(right-left)/3)
+        continue
+      }
       const narrow=d<54||d>=186
-      put(road,(x+next)*.5,base+(y+end)*.5,(end-y)/3,(next-x)/3,narrow?.5:1)
+      put(d===183?'rampMerge':road,(x+next)*.5,base+(y+end)*.5,(end-y)/3,(next-x)/3,narrow?.5:1)
     }
     if(d>=72&&d<168){
       const y=pathHeight(d,1),end=pathHeight(d+3,1)
-      put('spanRail',11.5,base+(y+end)*.5,(end-y)/3,0)
+      if(d<120||d>=135)put('spanRail',11.5,base+(y+end)*.5,(end-y)/3,0)
+      else put('narrowRail',11.5,base+(y+end)*.5,(end-y)/3,0)
     }
     return
   }
@@ -176,7 +209,7 @@ export function splitScenery(sim:Route,track:Track,b:Draw,s:number,low:boolean,f
     }
     if((d<42||d>198)&&d!==282&&d!==342){
       place('pillar',d,sign*4.32,height-5,0,.98,1.13,.98)
-      place('plantLOD',d,sign*4.28,height-.34,sign*.47,1.34)
+      place('plantLOD',d,sign*4.28,height-.63,sign*.47,1.23)
       if(d<36||d>366)place('palmLOD',d,sign*6.8,height-1,rand()*6.2,1.25)
     }
     if(d===30||d===54){
@@ -209,14 +242,19 @@ export function splitScenery(sim:Route,track:Track,b:Draw,s:number,low:boolean,f
   }
   // Keep the drop visible between the lips of each jump.
   if((d<42||d>198)&&d!==282&&d!==342){
-    place('pier',d,0,height,0,d<36||d>366?1.39:1,1,1)
+    const slope=(sim.height(s+2.25)-sim.height(s-2.25))/4.5
+    place('pier',d,0,height-.15,0,d<36||d>366?1.39:1,1,1)
+    if(slope)b.slope('pier',slope)
   }
   if(d>=78&&d<=162)place('pier',d,-11.5,4.2)
   if(d===90||d===150)place('lintel',d===90?87:153,-11.5,4.2)
   if(d===66||d===174||d===114){
     const at=d===114?120:d===66?72:168
     place('gate',at,-11.5,4.2)
-    if(d===114)place('temple',at,-26,2,1.3,.73)
+    if(d===114){
+      place('pier',at,-26,2.4,0,1.8,1,3.8)
+      place('temple',at,-26,2,1.3,.73)
+    }
     for(let n=0;n<5;n++)place('vine',at-.74,-15.5+n*2,10.96,.28,.59+rand()*.45)
   }
   if(d===114)place('mist',d,6,-14,0,50,21,1)
@@ -244,7 +282,7 @@ export function flyingBoards(sim:Sim,b:Batch,far:number){
     const sag=pathHeight(at,1)
     const pitch=Math.atan((pathHeight(at+.375,1)-pathHeight(at-.375,1))/.75)
     const y=base+sag-sim.height(start+at)-t*(2.5+8*t)
-    b.put('spanBoard',start+at,x+t*spin*.62,y,spin*t*.33,1,1,1,pitch+t*spin*3.6,spin*(t*2+(weak?.048:0)))
+    b.put('spanBoard',start+at,x+t*spin*.62,y,spin*t*.33,1-.615*squeeze(at-120),1,1,pitch+t*spin*3.6,spin*(t*2+(weak?.048:0)))
     if(weak&&age<0&&sim.branch===1)b.put('warning',start+at,x,y+.071,0,6.1,.81,1,-pi/2+pitch)
   }
 }

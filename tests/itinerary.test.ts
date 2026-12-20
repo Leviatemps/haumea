@@ -70,7 +70,10 @@ test('the long spans have no duplicate arch, ramp, dock or missing paving at the
     },3,[])
     return (id:string)=>ids.filter(item=>item===id).length
   }
-  assert.equal(pieces(720)('ledge'),26)
+  const ridge=pieces(720)
+  assert.equal(ridge('ledge'),24)
+  assert.equal(ridge('neckIn'),1)
+  assert.equal(ridge('neckOut'),1)
   const lake=pieces(816)
   assert.equal(lake('spillway'),16)
   assert.equal(lake('chute'),8)

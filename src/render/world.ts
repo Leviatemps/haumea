@@ -1,3 +1,4 @@
+import {passageStart,spanLength} from '../sim/course'
 import {solarLoop} from './loop'
 import {installDivide,flyingBoards,trap} from './divide'
 import {breakWidth,sideOffset,pathHeight} from '../sim/divide'
@@ -86,6 +87,10 @@ export class World {
     dynamic.add('debris',new T.Mesh(new T.DodecahedronGeometry(1),new T.MeshLambertMaterial({color:0x92745b})),52,false)
     dynamic.add('warning',haze(soft,0xff4816,.86),12,false,false)
     b.add('ledge',ledge(assets),42,false)
+    b.add('rampIn',ledge(assets,.77,1),2,false)
+    b.add('rampMerge',ledge(assets,0,.77),2,false)
+    b.add('neckIn',ledge(assets,0,1),10,false)
+    b.add('neckOut',ledge(assets,1,0),10,false)
     b.add('taper0',ledge(assets,0,.5),8,false)
     b.add('taper1',ledge(assets,.5,1),8,false)
     b.add('taper4',ledge(assets,1,.5),8,false)
@@ -165,7 +170,8 @@ export class World {
     animatedTerrain(sim,d,time,quality[settings.profile].far,menu,fx,vehicle)
     if(!menu){
       for(let s=anchor-1.5;s>anchor-11;s-=3){
-        if(sim.biome(s)!=='bridge'||sim.items.some(o=>o.kind==='gap'&&o.s===s))continue
+        if(sim.biome(s)!=='bridge'||sim.items.some(o=>o.kind==='gap'&&o.s===s||
+          o.passage!==undefined&&s>=passageStart(o.s)&&s<passageStart(o.s)+spanLength))continue
         const age=Math.max(0,sim.s-s-1.65)/sim.speed
         const spin=s%6>3?1:-1
         d.put('breaking',s,0,-age*(3+11*age),0,1,1,1,-age*1.6,spin*age*.9)
@@ -197,7 +203,7 @@ export class World {
     }
     if(!menu)for(const o of sim.items){
       const z=o.s-sim.s,k=o.kind
-      if(z>Math.min(quality[settings.profile].far,50)||z<-.68||o.taken||k==='gap'||k==='breach')continue
+      if(z>Math.min(quality[settings.profile].far,50)||z<(k==='rock'||k==='pillar'?-2.2:-.68)||o.taken||k==='gap'||k==='breach')continue
       if(trap(sim,d,o))continue
       if(o.id<0&&hazard(k)){attack(d,sim,o);continue}
       if(specialObject(sim,d,o,time,fx))continue

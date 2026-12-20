@@ -1,3 +1,4 @@
+import {loopSqueeze} from '../sim/narrow'
 import * as T from 'three/webgpu'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -14,6 +15,7 @@ export function loopFrame(d:number){
 }
 
 // Bake the road, twin inlays and raised guard rails into a single draw.
+function width(d:number){return 1-.615*loopSqueeze(d)}
 export function solarLoop(){
   const parts:T.BufferGeometry[]=[]
   function band(left:number,right:number,bottom:number,top:number,color:number){
@@ -22,7 +24,7 @@ export function solarLoop(){
     for(let i=0;i<=144;i++){
       const f=loopFrame(i*.5)
       for(const [x,h] of [[left,top],[right,top],[right,bottom],[left,bottom]]){
-        points.push(f.x+x,f.y+h*Math.cos(f.pitch),f.z+h*Math.sin(f.pitch))
+        points.push(f.x+x*width(i*.5),f.y+h*Math.cos(f.pitch),f.z+h*Math.sin(f.pitch))
         colors.push(tint.r,tint.g,tint.b)
       }
       if(i)for(let k=0;k<4;k++){
@@ -48,7 +50,7 @@ export function solarLoop(){
   // Bright sleepers make the direction of travel readable while inverted.
   for(let i=0;i<36;i++){
     const f=loopFrame(i*2+1)
-    const g=new T.BoxGeometry(5.83,.028,.095).toNonIndexed()
+    const g=new T.BoxGeometry(5.83*width(i*2+1),.028,.095).toNonIndexed()
     g.rotateX(f.pitch).translate(f.x,f.y,f.z)
     const tint=new T.Color(i%3?0x593929:0xffbc43)
     const colors=[]

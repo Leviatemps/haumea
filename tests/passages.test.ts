@@ -48,7 +48,7 @@ test('leaving a narrow span costs one heart and restores the safe lane',()=>{
   }
 })
 
-test('two shared constrictions before the loop and two distinct lanes per frontier stretch',()=>{
+test('the long spans alternate between two and three distinct lanes per frontier stretch',()=>{
   for(let seed=0;seed<32;seed++){
     const c=new Course()
     c.reset(seed)
@@ -58,13 +58,63 @@ test('two shared constrictions before the loop and two distinct lanes per fronti
       const start=c.frontier+288*n+48
       c.extend(start)
       const spans=starts().filter(o=>o.s>=start&&o.s<start+240)
-      assert.equal(spans.length,2)
-      assert.notEqual(spans[0].passage,spans[1].passage)
-      assert.ok(spans[1].s-spans[0].s>=96)
+      assert.equal(spans.length,2+n%2)
+      assert.equal(new Set(spans.map(o=>o.passage)).size,spans.length)
+      for(let j=1;j<spans.length;j++)assert.ok(spans[j].s-spans[j-1].s>=96)
       for(const span of spans){
         assert.ok(passageStart(span.s)+27<=start+240)
         assert.ok(!c.items.some(o=>o.s>span.s&&o.s<span.s+40&&['pillar','rock','root','log','branch','gap','gate'].includes(o.kind)))
       }
     }
   }
+})
+
+test('short crossings continue from the opening through both routes and every expedition',()=>{
+  for(const branch of ['left','right'] as const){
+    const game=new Sim(1403)
+    const crossings=new Set<number>()
+    while(game.s<1920&&!game.dead){
+      if(game.choosing&&!game.branch)game.input(branch)
+      for(const o of game.items)if(o.neck!==undefined&&o.s<=game.s)crossings.add(o.s)
+      game.autoplay()
+      game.update(1/30)
+    }
+    assert.equal(game.hearts,3)
+    assert.deepEqual([...crossings],[33,246,312,549,852,876,1020,1092,1140,1260,1317,1356,1404,1452,1500,1692,1740,1788,1836])
+  }
+})
+
+test('the first mine crossing renders a single track and the rapids keep water between two walls',()=>{
+  for(const area of ['mine','rapids'] as const){
+    const g=new Sim(1403,false,area)
+    const parts:string[]=[]
+    populate(12,g,new Track(g),{
+      begin(){},end(){},slope(){},
+      put(id,s){if(s>=12&&s<27)parts.push(id)}
+    },0,[])
+    const count=(id:string)=>parts.filter(p=>p===id).length
+    if(area==='mine'){
+      assert.equal(count('singleRail'),5)
+      assert.equal(count('railway'),0)
+    }else{
+      assert.equal(count('breakwater'),10)
+      assert.equal(count('fastWater'),5)
+    }
+  }
+})
+
+test('moving off the narrow loop costs one heart and returns the runner to the middle',()=>{
+  const game=new Sim(1403)
+  while(game.s<game.loopStart+28&&!game.dead){
+    game.autoplay()
+    game.update(1/30)
+  }
+  game.buffs.shield=game.buffs.boost=game.buffs.star=0
+  assert.equal(game.hearts,3)
+  game.input('right')
+  game.update(.45)
+  assert.equal(game.hearts,2)
+  assert.equal(game.lane,0)
+  game.update(.6)
+  assert.equal(game.hearts,2)
 })

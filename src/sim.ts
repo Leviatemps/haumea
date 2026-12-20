@@ -1,3 +1,4 @@
+import {neckLength,neckStart,squeeze,loopSqueeze} from './sim/narrow'
 import {breakWidth,decisionEnd,downhillEnd,jumpArc,sideOffset,splitEnd} from './sim/divide'
 import {PracticeDuel,duelSpeed,dodgeDuration,actionCue} from './sim/duels'
 import {bank,winding} from './sim/relief'
@@ -5,7 +6,7 @@ import {approach,landing as boardEnd,takeoff as boardStart} from './sim/transfer
 import {collapse,remaining} from './sim/tempest'
 import {region,type Expedition} from './sim/expedition'
 import {bridgeBreak,catchUntil,chooseUntil,landing,latch,launch,rideHeight,spanEnd,type Ride} from './sim/crossing'
-import { Course, RULES, hazard, pace, onLedge, sectionOffset, spanLength, passageStart, constriction, district, type Bonus, type Item, type Turn } from './sim/course'
+import { Course, RULES, hazard, pace, sectionOffset, spanLength, passageStart, constriction, district, type Bonus, type Item, type Turn } from './sim/course'
 export { RULES, hazard, type Biome, type Bonus, type Hazard, type Item, type Kind, type Prize, type Turn } from './sim/course'
 
 export type Action = 'left' | 'right' | 'up' | 'down'
@@ -194,7 +195,15 @@ export class Sim {
     if (this.s < 79 && to(79) < 1.24 && this.lane === 0) return this.course.guideLane===1?'right':'left'
     if (this.s < 106.5 && to(106.5) < .66 && !this.air) return 'up'
   }
-  // Once a previous obstacle is clear, guide the runner until the road widens.
+  // Never hide a pending obstacle behind the steering cue for the next stretch.
+  get neck(){
+    for(const o of this.items){
+      if(o.s<this.s-neckLength-3)continue
+      if(o.s>this.s+this.speed*1.25)break
+      if(o.neck!==undefined&&this.s<neckStart(o.s)+neckLength)return o
+      if(hazard(o.kind)&&o.s>=this.s-1)return
+    }
+  }
   get passage(){
     for(const o of this.items){
       if(o.s<this.s-spanLength)continue
@@ -599,8 +608,12 @@ export class Sim {
   private collide(from: number) {
     let unsupported = false
     const span=this.passage
-    if(span && !this.air){
-      const lane=span.passage!,fraction=constriction(this.s-passageStart(span.s))
+    const neck=this.neck
+    const loop=loopSqueeze(this.s-this.loopStart)
+    const ridge=this.biome(this.s)==='ridge'?Math.max(0,Math.min(1,(this.section-9)/3,(87-this.section)/3)):0
+    if((span||neck||loop||ridge)&&!this.air){
+      const lane=span?.passage??neck?.neck??0
+      const fraction=span?constriction(this.s-passageStart(span.s)):neck?squeeze(this.s-neckStart(neck.s)):loop||ridge
       const halfWidth=3.12-2.07*fraction
       if(Math.abs(this.x-lane*RULES.lane*fraction)>halfWidth){
         this.impact('gap')
@@ -609,12 +622,6 @@ export class Sim {
         this.x=lane*RULES.lane
         this.laneVelocity=0
       }
-    }
-    if (this.biome(this.s)==='ridge' && onLedge(this.section) && Math.abs(this.x)>1.05 && !this.air) {
-      this.impact('gap')
-      if (this.dead) return
-      // A shield or a speed bonus rescues the runner onto solid ground.
-      this.lane = this.x = this.laneVelocity = 0
     }
     for (const item of this.items) {
       if (item.taken || item.s < from - (item.kind==='breach'?6:2)) continue
@@ -638,7 +645,12 @@ export class Sim {
           if(this.unsupported>=RULES.coyoteTime){
             item.taken=true
             this.impact('gap')
-            if(!this.dead)this.jump()
+            if(!this.dead){
+              // A missed jump must not deposit the runner outside the landing.
+              const landing=this.items.find(o=>o.s>item.s&&o.s<=item.s+20&&(o.passage!==undefined||o.neck!==undefined))
+              this.lane=landing?.passage??landing?.neck??0
+              this.jump()
+            }
           }
         }
       } else if (item.kind === 'gap') {
@@ -661,6 +673,7 @@ export class Sim {
           this.impact('hit')
           // A collision at the mouth should not charge a second heart at the edge.
           if(!this.dead && span?.s===item.s)this.lane=span.passage!
+          if(!this.dead && neck?.s===item.s)this.lane=neck.neck!
         }
       } else if (item.kind === 'log' || item.kind === 'root'||item.kind==='roller') {
         if (d <= .54 && item.s >= from - .54 && this.y < .74) this.impact('hit')
@@ -757,6 +770,9 @@ export class Sim {
     }
     const span=this.passage
     if(span)target=span.passage!*RULES.lane
+    const neck=this.neck
+    if(neck)target=neck.neck!*RULES.lane
+    if(this.s>=this.loopStart&&this.s<this.loopStart+60)target=0
     if (this.biome(this.s)==='ridge' && this.section < 87) target = 0
     if (target !== undefined) {
       const dx = target - this.lane * RULES.lane

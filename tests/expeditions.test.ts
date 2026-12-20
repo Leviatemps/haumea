@@ -131,12 +131,18 @@ test('pursuit at each half-kilometre marker accelerates and pays a single standa
   assert.equal(amounts.size,2)
 })
 
-test('all raft lanes are clear except for the four jump logs',()=>{
+test('the four raft channels require steering and leave each jump ramp clear',()=>{
   for(let seed=0;seed<12;seed++){
     const game=new Sim(seed,false,'rapids')
     const obstacles=game.items.filter(o=>o.s>=0&&o.s<192&&hazard(o.kind))
     assert.deepEqual(obstacles.map(o=>[o.kind,o.s]),[['log',36],['log',84],['log',132],['log',180]])
+    const channels=game.items.filter(o=>o.neck!==undefined&&o.s<192)
+    assert.deepEqual(channels.map(o=>o.s),[12,60,108,156])
     advance(game,23,false)
+    assert.equal(game.hearts,2)
+    assert.equal(game.lane,channels[0].neck)
+    game.reset(seed)
+    advance(game,192)
     assert.equal(game.hearts,3)
   }
 })

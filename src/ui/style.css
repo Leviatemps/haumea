@@ -304,3 +304,16 @@ kbd{font:600 13px Montserrat,Arial,sans-serif;display:inline-block;padding:4px 8
 #hearts{display:flex;gap:2px;filter:drop-shadow(0 2px 3px #09110c)}
 #hearts svg{width:clamp(15px,4vw,25px);fill:#ff5148;stroke:#ffdb99;stroke-width:1.55;transition:fill .2s,stroke .2s}
 #hearts svg.empty{fill:#151413b5;stroke:#fff1cca8}
+
+/* Keep directional hints inside compact screens, clear of the touch controls. */
+#cue,#event{max-width:96vw;white-space:normal;width:max-content;text-align:center;line-height:1.35}
+#cue kbd{flex-shrink:0}
+#event{padding-block:.45em}
+@media (max-width:400px){
+ #cue:not(.turn),.pad~#cue:not(.turn){padding-inline:.75em;font-size:12px}
+ #event{padding-inline:1.3em;letter-spacing:.075em}
+}
+@media (max-height:540px) and (orientation:landscape){
+ .pad~#cue:not(.turn){max-width:47vw}
+ #cue.turn{top:calc(64px + env(safe-area-inset-top))}
+}

@@ -1,3 +1,5 @@
+import {neckAt,neckStart,squeeze} from '../sim/narrow'
+import type {Item} from '../sim'
 import type {Transfer} from '../sim/transfer'
 import * as T from 'three/webgpu'
 import {sin,uv,vec2,vec3,texture,positionLocal} from 'three/tsl'
@@ -84,6 +86,23 @@ export function installExpeditions(b:Batch,d:Batch,a:Assets){
   frame.box([0,4.96,0],[8.8,.38,.54],wood)
   frame.box([0,4.61,0],[.42,.36,.37],brass)
   b.add('railway',track.build(paint),48,false)
+  const single=new Fittings(),wall=new Fittings()
+  for(let j=0;j<4;j++)single.box([0,-.15,-1.125+j*.75],[2.12,.17,.22],wood)
+  for(const sign of [-1,1]){
+    single.box([sign*.614,-.044,0],[.105,.087,3.01],0x9fbccb)
+    single.box([sign*.61,-.3,0],[.19,.25,3],0x493235)
+    single.box([sign*.99,-.015,0],[.095,.12,3],brass)
+  }
+  b.add('singleRail',single.build(paint),24,false)
+  // Low masonry breakwaters bound the navigable channel, with gold caps.
+  wall.box([0,-.47,0],[1.04,1.54,3],0x345759)
+  for(let j=-1;j<=1;j++){
+    wall.box([0,.31,j],[1.11,.22,.955],0x667772)
+    for(const sign of [-1,1])wall.box([sign*.47,.431,j],[.094,.04,.94],brass)
+  }
+  wall.box([0,.57,0],[.45,.34,.45],0x1d4843)
+  wall.box([0,.78,0],[.5,.09,.5],0xffcc48)
+  b.add('breakwater',wall.build(paint),48,false)
   b.add('switch',junction.build(paint),10,false)
   b.add('timber',frame.build(paint),22,false)
   const beam=new Fittings(),barrier=new Fittings()
@@ -160,7 +179,14 @@ export function installExpeditions(b:Batch,d:Batch,a:Assets){
     stone.box([i*2.14,-.143,j],[2.07,.3,.945],(i+j)%2?0x635059:0x514450)
   }
   for(const side of [-1,1])stone.box([side*3.12,.021,0],[.083,.062,2.99],0xff681e)
-  d.add('basalt',stone.build(paint),44,false)
+  const basalt=stone.build(paint)
+  d.add('basalt',basalt,44,false)
+  for(const [name,dir] of [['lavaIn',1],['lavaOut',-1]] as const){
+    const g=basalt.geometry.clone(),pos=g.attributes.position
+    for(let i=0;i<pos.count;i++)pos.setX(i,pos.getX(i)*(1-.63*(.5-dir*pos.getZ(i)/3)))
+    g.computeVertexNormals()
+    d.add(name,new T.Mesh(g,paint),8,false)
+  }
   b.add('magma',lava(a),32,false,false)
   b.add('fissure',haze(mask('disc'),0xff4205,1.15),40,false,false)
   d.add('emberRock',new T.Mesh(new T.DodecahedronGeometry(.72),new T.MeshStandardMaterial({color:0x42242a,roughness:.89,emissive:0x651001,flatShading:true})),10,true)
@@ -181,11 +207,24 @@ export function installExpeditions(b:Batch,d:Batch,a:Assets){
   b.add('launch',jump.build(paint),6,false)
 }
 
-export function terrainSegment(sim:Route,b:Layout,s:number,gap:boolean){
+export function terrainSegment(sim:Route,b:Layout,s:number,gap:boolean,neck?:Item){
   const area=region(sim.biome(s))
   if(area==='mine'){
-    if(!gap)b.put('railway',s)
+    if(!gap){
+      if(neck)b.put('singleRail',s,neck.neck!*lane)
+      else b.put('railway',s)
+    }
     return true
+  }
+  if(neck&&(area==='rapids'||sim.biome(s)==='lake')){
+    const depth=s-1.5-neckStart(neck.s)
+    const y0=sim.height(s-1.5),y1=sim.height(s+1.5)
+    for(const sign of [-1,1]){
+      const edge=(z:number)=>sign*4.05+(neck.neck!*lane-sign*2.08)*squeeze(z)
+      const x0=edge(depth),x1=edge(depth+3)
+      b.put('breakwater',s,(x0+x1)/2,(y0+y1)/2-sim.height(s))
+      b.slope('breakwater',(y1-y0)/3,(x1-x0)/3)
+    }
   }
   if(area==='rapids'){
     const phase=(s%48+48)%48
@@ -236,7 +275,7 @@ export function landscape(sim:Route,b:Layout,s:number,low:boolean){
     if(!low)b.put('timber',s+2)
     b.put('rock',s,0,10,.18,12,4.6,13)
     b.put('river',s,0,-6,0,31,12.02,1,-pi/2)
-    if(sim.items.some(o=>o.s>=s-6&&o.s<s+6&&(o.kind==='pillar'||o.kind==='rock')))b.put('switch',s-2)
+    if(sim.items.some(o=>o.s>=s-6&&o.s<s+6&&(o.kind==='pillar'||o.kind==='rock')))b.put('switch',s-9)
     b.put('glimmer',s-4,0,4.45,0,2.4,2.4)
   }
   if(area==='volcano')b.put('magma',s,0,-1.62,0,66,12.02,1,-pi/2)
@@ -330,7 +369,14 @@ export function animatedTerrain(sim:Sim,b:Batch,t:number,range:number,menu:boole
     const age=hole?(sim.s-s)/sim.speed+1.24:(sim.s-s-1.67)/sim.speed
     if(age<.64){
       const f=Math.max(0,age)
-      b.put('basalt',s,0,-6*f*f,0,1,1,1,f*1.23,f*Math.sin(i)*1.6)
+      const neck=neckAt(sim.items,s)
+      if(neck){
+        const depth=i-neckStart(neck.s),x=neck.neck!*lane
+        const x0=x*squeeze(depth),x1=x*squeeze(depth+3)
+        const id=depth===0?'lavaIn':depth===12?'lavaOut':'basalt'
+        b.put(id,s,(x0+x1)/2,-6*f*f,0,id==='basalt'?.37:1,1,1,f*1.23,f*Math.sin(i)*1.6)
+        if(x0!==x1)b.slope(id,0,(x1-x0)/3)
+      }else b.put('basalt',s,0,-6*f*f,0,1,1,1,f*1.23,f*Math.sin(i)*1.6)
     }
   }
   if(sim.vault>=0&&sim.s<sim.vault+56){

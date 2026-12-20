@@ -42,7 +42,15 @@ export function horizon(){
   const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace
   map.wrapS=T.RepeatWrapping
   const mat=new T.MeshBasicMaterial({map,side:T.BackSide,depthWrite:false,toneMapped:false,fog:false})
-  const skyMesh=new T.Mesh(new T.CylinderGeometry(82,82,193,96,1,true),mat)
+  // The loop exposes both poles. Preserve the cylindrical panorama near
+  // the horizon, then stretch the solid sky and mist to the poles.
+  const sphere=new T.SphereGeometry(82,96,48)
+  const {uv,position}=sphere.attributes
+  for(let i=0;i<uv.count;i++){
+    const latitude=Math.asin(T.MathUtils.clamp(position.getY(i)/82,-1,1))
+    uv.setXY(i,uv.getX(i)-.25,T.MathUtils.clamp(.5+Math.tan(latitude)*82/193,0,1))
+  }
+  const skyMesh=new T.Mesh(sphere,mat)
   skyMesh.renderOrder=-10
   return skyMesh
 }
