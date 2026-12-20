@@ -129,3 +129,13 @@ test('pursuit every 500 m accelerates and pays a single standard or rare reward'
   }
   assert.equal(amounts.size,2)
 })
+
+test('all raft lanes are clear except for the two jump logs',()=>{
+  for(let seed=0;seed<12;seed++){
+    const game=new Sim(seed,false,'rapids')
+    const obstacles=game.items.filter(o=>o.s>=0&&o.s<96&&hazard(o.kind))
+    assert.deepEqual(obstacles.map(o=>[o.kind,o.s]),[['log',36],['log',84]])
+    advance(game,23,false)
+    assert.equal(game.hearts,3)
+  }
+})

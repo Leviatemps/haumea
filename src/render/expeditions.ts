@@ -1,6 +1,6 @@
 import type {Transfer} from '../sim/transfer'
 import * as T from 'three/webgpu'
-import {atan,sin,uv,vec2,vec3,texture,positionLocal} from 'three/tsl'
+import {sin,uv,vec2,vec3,texture,positionLocal} from 'three/tsl'
 import type {Batch} from './track'
 import {Fittings} from './crossings'
 import {wind,type Assets} from './assets'
@@ -25,16 +25,6 @@ function lava(a:Assets,front=false){
     m.positionNode=positionLocal.add(vec3(0,swell.mul(.019),swell.mul(.058)))
     return new T.Mesh(new T.PlaneGeometry(1,1,80,2),m)
   }
-  return new T.Mesh(new T.PlaneGeometry(),m)
-}
-function vortex(){
-  const m=new T.MeshBasicNodeMaterial({transparent:true,side:T.DoubleSide,depthWrite:false,toneMapped:false})
-  const v=uv().sub(.5),r=v.length()
-  const wave=sin(atan(v.y,v.x).mul(4).add(r.mul(37)).sub(wind.mul(6)))
-  const ring=wave.smoothstep(.1,.99).mul(r.smoothstep(.05,.4))
-  m.colorNode=vec3(.003,.01,.095).add(ring.mul(vec3(.27,.9,1)))
-  m.opacityNode=r.smoothstep(.34,.5).oneMinus()
-  m.forceSinglePass=true
   return new T.Mesh(new T.PlaneGeometry(),m)
 }
 export function installExpeditions(b:Batch,d:Batch,a:Assets){
@@ -185,7 +175,6 @@ export function installExpeditions(b:Batch,d:Batch,a:Assets){
   d.add('spark',new T.Mesh(new T.OctahedronGeometry(1),new T.MeshBasicMaterial({color:0xff9a27,toneMapped:false})),96,false)
   d.add('surge',lava(a,true),2,false,false)
   b.add('fastWater',lagoon(a,true),48,false,false)
-  d.add('eddy',vortex(),10,false,false)
   const jump=new Fittings()
   for(let k=0;k<6;k++)jump.box([0,.04+k*.105,1.25-k*.5],[6.5,.16,.49],k%2?wood:oak)
   for(let n=-1;n<=1;n++)for(const s of [-1,1])jump.rod([n*lane+s*.45,.45,.26],[n*lane,.63,-.74],.07,0xffdd3e)
@@ -376,10 +365,6 @@ export function specialObject(sim:Sim,d:Batch,o:Sim['items'][number],time:number
   }
   if(o.kind==='rock'||o.kind==='pillar'){
     if(zone==='mine')d.put('barricade',o.s,o.x)
-    if(zone==='rapids'){
-      d.put('eddy',o.s,o.x,.12,0,2.36,3.18,1,-pi/2+Math.atan((sim.height(o.s+1)-sim.height(o.s-1))*.5))
-      d.put('ripples',o.s,o.x,.13,0,2.77,3.42,1,-pi/2)
-    }
     if(zone==='volcano'){
       for(const id of ['emberRock','fireVein'])d.put(id,o.s,o.x,o.y+.64,o.id,1,1,1,o.y*.23)
       if(fx){

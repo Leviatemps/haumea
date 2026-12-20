@@ -228,7 +228,14 @@ test('large-scale procedural generation, seam continuity and stable object reuse
         if (previousHazard === obj.s) continue
         obstacles++
         assert.ok(obj.s - previousHazard >= 21)
-        assert.notEqual(obj.kind, previousKind)
+        // Both waterfall launches now have a log, with no lane blocker between them.
+        if (obj.kind === 'log' && ['rapids','torrent'].includes(course.biome(obj.s))) {
+          assert.equal(obj.s % 48, 36)
+          if (course.biome(obj.s) === 'torrent') {
+            assert.equal(previousKind, 'log')
+            assert.equal(obj.s - previousHazard, 48)
+          }
+        } else assert.notEqual(obj.kind, previousKind)
         const blockers = course.items.filter(i => i.s === obj.s && hazard(i.kind))
         assert.ok(blockers.length <= 2)
         assert.equal(new Set(blockers.map(i => i.x)).size, blockers.length)

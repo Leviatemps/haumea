@@ -42,7 +42,7 @@ function worlds(active:ModeName,practice:number){
   const cards:[ModeName,string,string][]=[
     ['mine','Mine de cristal','Wagonnet, rails brisés et cristaux à récolter'],
     ['volcano','Volcan','Plateformes de basalte et éruption'],
-    ['rapids','Rapides','Radeau, tremplins et tourbillons'],
+    ['rapids','Rapides','Radeau, tremplins et cascades'],
     ['classic','Classique','Tous les univers depuis la jungle'],
     ['peaks','Défi des cimes','Pont fragile, tyrolienne et liane']
   ]
@@ -117,12 +117,12 @@ function instructions(peaks:boolean){
     ['Son · Plein écran','M · F',''],
     ['Diagnostic','F3','']
   ]
-  const terrain=`<a class="text" href="${peaks?'./?v=13.1':'./?v=13.1&cimes=1'}">${icon('path')}${peaks?'Parcours classique':'Essayer le défi des cimes'}</a>
+  const terrain=`<a class="text" href="${peaks?'./?v=13.2':'./?v=13.2&cimes=1'}">${icon('path')}${peaks?'Parcours classique':'Essayer le défi des cimes'}</a>
   <p class="lead">360° · Sautez et appuyez en même temps sur ← ou → pour tourner sur vous-même en changeant de voie.</p>
   <p class="lead">Double saut · En plein vol, sautez à nouveau avec ↑, Espace ou un second balayage vers le haut. Vous pouvez franchir les rochers bas.</p>
   <p class="lead">À chaque kilomètre, affrontez un gardien. Évitez les voies rouges, sautez les attaques basses et glissez sous les attaques hautes. Survivez aux dix attaques pour gagner 3 000 points.</p>
   <p class="lead">Chaque course commence avec trois cœurs. Un choc, une chute ou un virage manqué coûte un cœur. Le troisième impact sans protection termine la partie. Le bouclier absorbe un impact sans perte de cœur.</p>
-  <p class="lead">Le saut à bord et la descente sont automatiques. Mine · Changez de rail devant les barrières, sautez au-dessus du vide et baissez-vous sous les poutres. Volcan · Évitez les rochers et sautez les dalles qui cèdent. Rapides · Contournez les tourbillons et sautez sur les tremplins.</p>
+  <p class="lead">Le saut à bord et la descente sont automatiques. Mine · Changez de rail devant les barrières, sautez au-dessus du vide et baissez-vous sous les poutres. Volcan · Évitez les rochers et sautez les dalles qui cèdent. Rapides · Sautez sur les tremplins pour franchir les troncs.</p>
   <p class="lead">Dans la galerie bleue, récupérez les trois cristaux pour gagner 500 points. Une clé dorée ouvre une salle au trésor. Échappez au gardien tous les 500 m pour gagner 500 points, ou 1 500 pendant la chasse dorée.</p>
   <p class="lead">À la bifurcation, choisissez le pont à gauche ou la tyrolienne à droite. Sur le pont, sautez au signal. Pour saisir la poignée de la tyrolienne ou la liane, appuyez sur ↑ ou balayez vers le haut. Le personnage se lâche tout seul.</p>
   <p class="lead">Sur la corniche, restez au centre et sautez par-dessus le tronc. La glissade sur le lac est automatique. Dirigez-vous à gauche ou à droite pour suivre les pièces.</p>`
@@ -284,7 +284,7 @@ export class UI{
          const hint=s.items.find(o=>o.s===ob.s&&!hazard(o.kind))
          if(hint&&Math.abs(hint.x-s.lane*RULES.lane)>.7){
            dir=hint.x>s.lane*RULES.lane?'right':'left'
-           word=approach==='mine'?'Changez de rail':approach==='volcano'?'Évitez le rocher':'Tourbillon'
+           word=approach==='mine'?'Changez de rail':'Évitez le rocher'
          }
        }
      }

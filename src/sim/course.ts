@@ -213,7 +213,7 @@ export class Course {
 
   // The arc is sampled in seconds, so collecting a trail demonstrates jump timing
   // both at the slow starting pace and when the speed has reached its limit.
-  private trail(s: number, lane: number, kind: Hazard, prize: Prize = 'coin') {
+  private trail(s: number, lane: number, kind: Hazard|null, prize: Prize = 'coin') {
     const leap = kind === 'log' || kind === 'root' || kind === 'gap'
     const duck = kind === 'branch' || kind === 'gate'
     const spacing = Math.max(2.15, pace(s) * .165)
@@ -229,8 +229,7 @@ export class Course {
   }
 
   private expeditionRun(start:number,zone:Expedition){
-    // Four challenges per stretch. Alternate the safe side and leave room
-    // between an airborne manoeuvre and the following lane change.
+    // Alternate the suggested lane between the two stretches.
     const roll=hash(this.seed ^ start ^ 0x7abd31)
     const side=roll&1?1:-1
     const narrow=start>=600
@@ -271,9 +270,9 @@ export class Course {
         block(82,-side,true)
       }
     }else{
-      block(12,side,true)
+      this.trail(start+12,side,null,'gem')
       jump(36,side,'log')
-      block(60,-side,true)
+      this.trail(start+60,-side,null,'gem')
       jump(84,-side,'log')
     }
     // A lateral detour after the last obstacle unlocks the following hall.
