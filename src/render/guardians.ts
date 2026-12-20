@@ -1,66 +1,54 @@
 import * as T from 'three/webgpu'
 import type {Sim,Item} from '../sim'
-import {telegraph} from '../sim/duels'
-import type {Batch} from './track'
+import {codes,telegraph} from '../sim/duels'
+import type {Assets} from './assets'
+import type {Batch,Track} from './track'
 const palettes=[0x147f62,0x645b51,0xaa3021,0x1762a1]
 const skins=['jade','granite','emberwing','marine']
 const sparks=['venom','amber','flame','foam']
 export function installGuardians(b:Batch){
   const sphere=new T.IcosahedronGeometry(1,1),block=new T.DodecahedronGeometry(1)
+  b.add('tusk',new T.Mesh(new T.ConeGeometry(1,2,7),new T.MeshStandardMaterial({color:0xffda88})),48,false)
   for(let i=0;i<4;i++){
     b.add(skins[i],new T.Mesh(i===1?block:sphere,new T.MeshStandardMaterial({color:palettes[i],flatShading:true,roughness:.65})),86,false)
     b.add(sparks[i],new T.Mesh(sphere,new T.MeshBasicMaterial({color:[0xbfff56,0xffac20,0xff6226,0x80faff][i]})),80,false)
   }
-  b.add('tusk',new T.Mesh(new T.ConeGeometry(1,2,7),new T.MeshStandardMaterial({color:0xffda88})),48,false)
-  b.add('obsidian',new T.Mesh(sphere,new T.MeshStandardMaterial({color:0x132129})),40,false)
 }
 const unit=(t:number)=>Math.max(0,Math.min(1,t))
-export function guardian(b:Batch,g:Sim){
-  const a=g.arena
-  if(!a)return
-  const i=a.boss,t=g.time,k=skins[i],lit=sparks[i]
-  const move=g.strike
-  const p=move?(move.s-g.s)/g.speed:5
-  const windup=Math.sin(Math.PI*unit(2.22-p))
-  const lift=7*(1-unit((g.s-a.start)/25))+8*(1-unit((a.end-g.s)/35))
-  const z=g.s+12+lift-windup*2
-  const x=Math.sin(t*1.6)*(i===1?.4:1.55)
-  const y=3.15+lift+Math.sin(t*3)*.25-windup*.52
-  const put=(mat:string,d:number,u:number,v:number,w:number,h:number,l:number,roll=0,pitch=0)=>b.put(mat,z+d,x+u,y+v,0,w,h,l,pitch,roll)
-  if(i===1){
-    put(k,1,0,-1.7,1.9,1.5,1.1)
-    put(lit,-.1,0,-1.48,.46,.54,.24)
-    for(const s of [-1,1]){
-      const punch=(s===((move?.x??0)<0?-1:1)?1:.35)*windup
-      put(k,.68,2*s,-.83,1,.95,1)
-      put(k,-.22-punch,2.52*s,-1.9+punch*1.7,.76,.93,.84)
-      for(let j=0;j<3;j++)put(lit,-.96-punch,s*(2.15+.31*j),-1.77+punch*1.7,.1,.29,.12)
-    }
-  }else{
-    for(let n=0;n<18;n++){
-      const q=n/18,r=(1-q*.79)*(i===3?1.18:.82)
-      put(k,1+n*.51,Math.sin(t*3-q*8)*q*3,-q*3.1,r,r,.79)
-      if(n%2===0)put('tusk',1+n*.51,Math.sin(t*3-q*8)*q*3,-q*3.1+r,.19,r*.71,.18,0,-.52)
-    }
-    for(const s of [-1,1])for(let n=0;n<8;n++){
-      const q=n/8,wing=i===2,flare=wing?Math.sin(t*4)*.7:.34
-      const u=wing?1.2+q*4:1+Math.sin(q*2.9)*(i===0?1:1.44)
-      const v=wing?flare*u-q*1.35:1-q*2.95
-      put(k,1.2+q*.5,s*u,v,.56,.52,wing?2.45-q*2:.61,s*flare)
-      put(lit,wing?-.8+q*2.4:.66,s*u,v,.23,.09,.19,s*flare)
-    }
+export class Guardians {
+  readonly models
+  constructor(root:T.Group,assets:Assets['gltf']){
+    this.models=codes.map(code=>{
+      const {scene,animations}=assets[code]
+      const mixer=new T.AnimationMixer(scene)
+      mixer.clipAction(animations[0]).play()
+      scene.visible=false
+      scene.traverse(m=>{m.frustumCulled=false})
+      root.add(scene)
+      const bones=['Jaw','ShoulderL','ShoulderR'].map(name=>scene.getObjectByName(name)!)
+      return {scene,mixer,bones,rest:bones.map(b=>b.quaternion.clone())}
+    })
   }
-  put(k,0,0,0,1.45,1.02,1.17)
-  put(k,-.93,0,-.32,.94,.46,.79)
-  put('obsidian',-1.18,0,-.65,.85,.23+windup*.24,.44)
-  put(lit,-1.57,0,-.66,.59,.056+windup*.19,.12)
-  for(const s of [-1,1]){
-    put('obsidian',-.9,.69*s,.11,.52,.33,.23,s*.28)
-    put(lit,-1.1,.69*s,.12,.34,.14,.12,s*.28)
-    put('tusk',.14,.91*s,1,.29,i===2?1.35:.83,.33,-s*.44,-.33)
-    put('tusk',-1.56,.63*s,-.79,.14,.38,.14,Math.PI+s*.12)
+  update(track:Track,g:Sim,menu:boolean){
+    const a=menu?null:g.arena
+    this.models.forEach(({scene},i)=>{scene.visible=i===a?.boss})
+    if(!a)return
+    const {scene,mixer,bones,rest}=this.models[a.boss]
+    const move=g.strike,t=g.time
+    const eta=move?(move.s-g.s)/g.speed:5
+    const windup=Math.sin(Math.PI*unit(2.22-eta))
+    const lift=7*(1-unit((g.s-a.start)/25))+8*(1-unit((a.end-g.s)/35))
+    const z=g.s+12+lift-windup*2
+    const x=Math.sin(t*1.6)*(a.boss===1?.4:1.55)
+    track.at(z,x,3.15+lift+Math.sin(t*3)*.25-windup*.52,scene.position)
+    scene.rotation.y=-track.angle(z)-x*.062
+    // Restore the sampled pose before adding a strike, even on paused frames.
+    bones.forEach((b,j)=>b.quaternion.copy(rest[j]))
+    mixer.setTime(t)
+    bones.forEach((b,j)=>rest[j].copy(b.quaternion))
+    if(a.boss===1)bones[(move?.x??0)<0?1:2].rotateX(-windup*1.02)
+    else bones[0].rotateX(windup*.32)
   }
-  put(lit,-.97,0,.62,.18,.32,.13)
 }
 export function attack(b:Batch,g:Sim,o:Item){
   const a=g.arena

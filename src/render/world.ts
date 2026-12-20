@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu'
 import type {Transfer} from '../sim/transfer'
 import {horizon,frondShade,rosette,swifts} from './valley'
-import {guardian,attack,installGuardians} from './guardians'
+import {Guardians,attack,installGuardians} from './guardians'
 import {collapse,remaining} from '../sim/tempest'
 import {hazard,type Sim} from '../sim'
 import {installExpeditions,animatedTerrain,specialObject} from './expeditions'
@@ -25,6 +25,7 @@ export class World {
   private last=Infinity
   private vault=-100
   private fires:{s:number,x:number}[]=[]
+  private guardians:Guardians
   private canopy:Canopy
   private panorama=horizon()
   private rays=new T.Group()
@@ -39,6 +40,7 @@ export class World {
     this.track=new Track(sim)
     const b=this.fixed=new Batch(this.root,this.track),dynamic=this.actors=new Batch(this.root,this.track)
     const gl=assets.gltf
+    this.guardians=new Guardians(this.root,gl)
     scene.add(this.root,this.rays,this.orbs,this.panorama)
     b.add('bloom',rosette(),36,false)
     b.add('shade',frondShade(),24,false,false)
@@ -139,7 +141,7 @@ export class World {
         for(const side of [-1,1])d.put('swifts',sim.s+26+i*1.2,x-i*1.6,8.5+Math.cos(i*5)+Math.sin(time*1.42+i)*.34,1.26,size,size,size,0,side>0?flap:Math.PI-flap)
       }
     }
-    if(!menu)guardian(d,sim)
+    this.guardians.update(track,sim,menu)
     animatedTerrain(sim,d,time,quality[settings.profile].far,menu,fx,vehicle)
     if(!menu){
       for(let s=anchor-1.5;s>anchor-11;s-=3){

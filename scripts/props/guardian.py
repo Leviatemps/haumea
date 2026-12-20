@@ -128,21 +128,7 @@ def rig(out,chunks):
     bind=[[0,0,0],[.28,.09,-.16],[-.28,.09,-.16],[1,.09,-.16],[-1,.09,-.16],[0,-.16,.112],[0,0,-.58],[0,0,-1.47],[0,0,-2.28]]
     names=['KeeperPivot','WingL','WingR','ArcL','ArcR','Jaw','Tail0','Tail1','Tail2']
     parents=[-1,0,0,1,2,0,0,6,7]
-    inv=[]
-    joints=[]
-    for i,b in enumerate(bind):
-        p=parents[i]
-        t=arr(b)-arr(bind[p]) if p>=0 else arr(b)
-        j=out.push("nodes",dict(name=names[i],translation=t.tolist()))
-        joints.append(j)
-        if p>=0:out.g["nodes"][joints[p]].setdefault("children",[]).append(j)
-        else:out.g['scenes'][0]['nodes'].append(j)
-        matrix=np.eye(4,dtype='f')
-        matrix[3,:3]=-arr(b)
-        inv.append(matrix)
-    acc=out.push('accessors',dict(bufferView=out.buffer(arr(inv).tobytes()),componentType=5126,count=len(inv),type='MAT4'))
-    out.g['skins']=[dict(joints=joints,skeleton=joints[0],inverseBindMatrices=acc)]
-    out.g['nodes'][0]['skin']=0
+    bind_skin(out,bind,names,parents)
     for part,geo in zip(out.g["meshes"][0]["primitives"],chunks.values()):
         verts=geo.result()[0]
         ids=[]; weights=[]
@@ -170,5 +156,25 @@ def rig(out,chunks):
         anim['channels'].append(dict(sampler=i,target=dict(node=joints[i],path='rotation')))
         anim['samplers'].append(dict(input=inputs,output=output,interpolation="LINEAR"))
     out.g['animations']=[anim]
+
+
+
+
+def bind_skin(out,bind,names,parents):
+    inv=[]
+    joints=[]
+    for i,b in enumerate(bind):
+        p=parents[i]
+        t=arr(b)-arr(bind[p]) if p>=0 else arr(b)
+        j=out.push("nodes",dict(name=names[i],translation=t.tolist()))
+        joints.append(j)
+        if p>=0:out.g["nodes"][joints[p]].setdefault("children",[]).append(j)
+        else:out.g['scenes'][0]['nodes'].append(j)
+        matrix=np.eye(4,dtype='f')
+        matrix[3,:3]=-arr(b)
+        inv.append(matrix)
+    acc=out.push('accessors',dict(bufferView=out.buffer(arr(inv).tobytes()),componentType=5126,count=len(inv),type='MAT4'))
+    out.g['skins']=[dict(joints=joints,skeleton=joints[0],inverseBindMatrices=acc)]
+    out.g['nodes'][0]['skin']=0
 
 if __name__=="__main__":sculpt()

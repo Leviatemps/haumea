@@ -31,9 +31,26 @@ test('four arenas connect to the normal course across seeds',()=>{
 })
 import {Group,Mesh,BoxGeometry,MeshBasicMaterial,InstancedMesh} from 'three/webgpu'
 import {Batch,Track} from '../src/render/track'
-import {installGuardians,attack,guardian} from '../src/render/guardians'
+import {installGuardians,attack,Guardians} from '../src/render/guardians'
 import {hazard} from '../src/sim'
-test('four creatures and all attack poses produce valid instanced geometry',()=>{
+import {readFile} from 'node:fs/promises'
+import {GLTFLoader,type GLTF} from 'three/addons/loaders/GLTFLoader.js'
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
+import {codes} from '../src/sim/duels'
+test('four animated creatures and all attack poses produce valid geometry',async()=>{
+ // Parse real compressed meshes and clips in Node with a stand-in image decoder.
+ Object.assign(globalThis,{self:globalThis,createImageBitmap:async()=>({width:256,height:256})})
+ const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+ const models:Record<string,GLTF>={}
+ for(const code of codes){
+   const data=await readFile('public/assets/models/'+code+'.glb')
+   const model=models[code]=await loader.parseAsync(Uint8Array.from(data).buffer,'')
+   assert.equal(model.animations[0].tracks.length,7)
+   let skinned=0
+   model.scene.traverse(m=>{if('isSkinnedMesh' in m)skinned++})
+   assert.ok(skinned>0)
+ }
+ const guardians=new Guardians(new Group(),models)
  const s=new Sim(1403,false,null,true),root=new Group(),track=new Track(s)
  const b=new Batch(root,track)
  installGuardians(b)
@@ -44,10 +61,15 @@ test('four creatures and all attack poses produce valid instanced geometry',()=>
      s.autoplay();s.update(1/15)
      if(!s.arena)break
      track.set(s.s)
-     b.begin();guardian(b,s)
+     b.begin()
+     guardians.update(track,s,false)
+     const active=guardians.models.filter(m=>m.scene.visible)
+     assert.equal(active.length,1)
+     assert.equal(active[0].scene,models[codes[i]].scene)
+     for(const bone of active[0].bones)assert.ok(Math.abs(bone.quaternion.length()-1)<.001)
      for(const o of s.items)if(o.id<0&&o.s>=s.s&&hazard(o.kind))attack(b,s,o)
      b.end()
-     assert.ok(b.count>10)
+     if(s.strike&&(s.strike.s-s.s)/s.speed<telegraph)assert.ok(b.count>0)
      for(const mesh of root.children as InstancedMesh[])if(mesh.visible)assert.ok(Number.isFinite(mesh.boundingSphere?.radius))
    }
    assert.ok(!s.dead)

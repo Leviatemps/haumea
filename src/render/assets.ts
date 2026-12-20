@@ -1,3 +1,4 @@
+import {codes} from '../sim/duels'
 import * as T from 'three/webgpu'
 import {GLTFLoader,type GLTF} from 'three/addons/loaders/GLTFLoader.js'
 import {KTX2Loader} from 'three/addons/loaders/KTX2Loader.js'
@@ -9,7 +10,7 @@ export const wind = uniform(0)
 export type Stone = 'slate'|'wall'|'planks'|'cliff'|'soil'|'moss'
 const materials:Stone[]=['slate','wall','planks','cliff','soil','moss']
 const flora = ['palm','vine','tree','plant','fern','flowers']
-const names=['gate','idol','temple','pillar','hero','obstacles','pickups','guardian','flora_lod',...flora]
+const names=['gate','idol','temple','pillar','hero','obstacles','pickups','guardian','flora_lod',...flora,...codes]
 const url='./assets/'
 // Far meshes reuse the UVs, positions, textures and normals of the full models.
 const ruins=['gate','pillar','idol','temple']
