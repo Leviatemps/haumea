@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
 import type {Sim,Turn} from '../sim'
+import {loopFrame,loopLength} from './loop'
 import {bank} from '../sim/relief'
 import {radius} from './terrain'
 
@@ -10,7 +11,7 @@ const clamp=T.MathUtils.clamp
 export class Track {
   turn?:Turn
   anchor=0
-  constructor(readonly sim:Pick<Sim,'turns'|'height'>&Partial<Pick<Sim,'winding'>>){}
+  constructor(readonly sim:Pick<Sim,'turns'|'height'>&Partial<Pick<Sim,'winding'|'loopStart'>>){}
   set(s:number){
     this.anchor=s
     this.turn=this.sim.turns.find(t=>t.s>s-28&&t.s<s+138)
@@ -19,10 +20,29 @@ export class Track {
     const t=this.turn
     return t?clamp(s-t.s+12,0,24)*t.dir/radius:0
   }
+  get loop(){return this.sim.loopStart??Infinity}
+  pitch(s:number){
+    const d=s-this.loop
+    return d>0&&d<loopLength?loopFrame(d).pitch:0
+  }
   offset(s:number){return this.sim.winding?.(s)??0}
   at(s:number,x=0,y=0,out=new T.Vector3()){
     const t=this.turn
-    const h=this.sim.height(s)+y+(t&&Math.abs(x)<4.4?bank(t.dir,s-t.s)*x:0)
+    let elevation=this.sim.height(s)
+    const d=s-this.loop
+    if(d>0&&this.anchor<=this.loop+loopLength+12){
+      if(d<loopLength){
+        const f=loopFrame(d)
+        x+=f.x
+        elevation=this.sim.height(this.loop)+f.y
+        s=this.loop-f.z-y*Math.sin(f.pitch)
+        y*=Math.cos(f.pitch)
+      }else{
+        x+=12
+        s-=loopLength
+      }
+    }
+    const h=elevation+y+(t&&Math.abs(x)<4.4?bank(t.dir,s-t.s)*x:0)
     x+=this.offset(s)
     if(!t)return out.set(x,h,this.anchor-s)
     const a=this.angle(s),start=t.s-12,after=Math.max(0,s-start-24),R=radius*t.dir
@@ -31,6 +51,7 @@ export class Track {
 }
 
 type Part={obj:T.InstancedMesh,relative:T.Matrix4}
+const frameRotation=new T.Quaternion()
 const scale=new T.Vector3(),position=new T.Vector3(),rot=new T.Quaternion(),angles=new T.Euler(),mx=new T.Matrix4(),local=new T.Matrix4()
 export class Batch {
   farCutoff=Infinity
@@ -67,8 +88,12 @@ export class Batch {
     if(this.farCutoff<Infinity&&(id==='gate'||id==='idol'||id==='temple'||id==='pillar')
        &&(s-this.track.anchor)**2+x*x>this.farCutoff**2&&this.models.has(id+'Far'))id+='Far'
     this.track.at(s,x,y,position)
-    angles.set(pitch,yaw-this.track.angle(s),roll,'YXZ')
-    mx.compose(position,rot.setFromEuler(angles),scale.set(w,h,d))
+    const tilt=this.track.pitch(s)
+    if(tilt){
+      rot.setFromEuler(angles.set(pitch,yaw,roll,'YXZ'))
+      rot.premultiply(frameRotation.setFromEuler(angles.set(tilt,-this.track.angle(s),0,'YXZ')))
+    }else rot.setFromEuler(angles.set(pitch,yaw-this.track.angle(s),roll,'YXZ'))
+    mx.compose(position,rot,scale.set(w,h,d))
     this.count++
     for(const {obj,relative} of this.parts(id)){
       if(obj.count>=obj.instanceMatrix.count)continue

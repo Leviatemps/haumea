@@ -68,7 +68,7 @@ Après la jonction, les **Montagnes russes** commencent à 432 m. Deux montées 
 
 ### De la corniche à la tyrolienne
 
-À 624 m, montez les marches sur 96 m. À 720 m, restez au centre de la corniche et sautez par-dessus les deux obstacles. À 816 m, la glissade commence automatiquement. Dévalez la pente pendant 48 m puis glissez encore 48 m sur le lac. Suivez les pièces et revenez au centre avant la sortie.
+À 624 m, montez les marches et suivez la ligne de pièces. De 636 à 708 m, le looping solaire vous entraîne automatiquement dans une boucle verticale complète. À 720 m, restez au centre de la corniche et sautez par-dessus les deux obstacles. À 816 m, la glissade commence automatiquement. Dévalez la pente pendant 48 m puis glissez encore 48 m sur le lac. Suivez les pièces et revenez au centre avant la sortie.
 
 À 912 m, choisissez votre trajectoire. À gauche, sautez au signal pour franchir les planches qui s’effondrent. À droite, appuyez sur ↑ ou balayez vers le haut pour attraper la tyrolienne et récolter trois gemmes. Le pont est choisi par défaut. Plus loin, le même geste permet de saisir la liane. Le lâcher est automatique. Le bouton Commandes donne accès au défi des cimes (`?cimes=1`), dont le record est indépendant. Ce départ place la bifurcation à 48 m et la liane à 144 m.
 

@@ -547,6 +547,10 @@ export class Course {
       const offset = special ? 0 : Math.min(3, (width - 23) * .5)
       const center = first + (i + .5) * width + (i%2 ? -offset : offset)
       const area = this.biome(center)
+      if(area==='stairs'){
+        for(let j=-3;j<=3;j++)this.put(j===0?'gem':'coin',center+3*j,0,.88)
+        continue
+      }
       if(area==='fork'||area==='swing'){
         if(sectionOffset(this,center)<24)this.crossing(first+i*width,area)
         continue
@@ -567,10 +571,10 @@ export class Course {
         this.fork(center,mirror)
         continue
       }
-      const sacred = area === 'temple' || area === 'cave' || area === 'stairs'
+      const sacred = area === 'temple' || area === 'cave'
       const block = sacred ? 'pillar' : 'rock'
       const choices: Hazard[] = [block, block, sacred ? 'gate' : 'branch', sacred ? 'log' : 'root']
-      if (area !== 'stairs' && area !== 'hill') choices.push('gap')
+      if (area !== 'hill') choices.push('gap')
       if (area === 'bridge') choices.push('log', 'gap')
       const randomKind = choose(choices.filter(v => v !== this.previous))
       const leap = sacred ? 'log' : 'root'
@@ -589,7 +593,7 @@ export class Course {
         const blocked = choose(free)
         this.put(kind, s, blocked)
         // Keep the entire span on one straight stretch of ordinary paving.
-        if ((area==='wild'?i===narrowSlot:['falls','cliff','cave','temple','stairs'].includes(area)) && passageStart(s)%48<=18)
+        if ((area==='wild'?i===narrowSlot:['falls','cliff','cave','temple'].includes(area)) && passageStart(s)%48<=18)
           this.items[this.items.length-1].passage=lane
         if (slalom || rand() < .18 + .52 * Math.min(1, s / 1300)) this.put(kind, s, free.find(x => x !== blocked)!)
       } else {

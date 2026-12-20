@@ -1,3 +1,4 @@
+import {solarLoop} from './loop'
 import {installDivide,flyingBoards,trap} from './divide'
 import {breakWidth,sideOffset,pathHeight} from '../sim/divide'
 import {Wake,whitewater} from './water'
@@ -35,7 +36,6 @@ export class World {
   private panorama=horizon()
   private rays=new T.Group()
   private dust:T.InstancedMesh
-  private axis=new T.Vector3()
   private centre=new T.Vector3()
   private sprite=new T.Object3D()
   readonly contact:T.Mesh<T.PlaneGeometry,T.MeshBasicMaterial>
@@ -77,6 +77,7 @@ export class World {
     installGuardians(dynamic)
     installCrossings(b,dynamic,assets)
     installDivide(b,dynamic,assets)
+    b.add('solarLoop',solarLoop(),1,false)
     installExpeditions(b,dynamic,assets)
     const bridge=causeway(assets,0,7979,'bridge')
     b.add('bridge',bridge,40,false)
@@ -132,16 +133,18 @@ export class World {
       this.last=anchor
     }
     const a=track.angle(sim.s)+sim.heading(sim.s),p=track.at(sim.s,0,0,this.centre)
-    root.rotation.y=a;root.position.copy(p).applyAxisAngle(this.axis.set(0,1,0),a).negate()
+    const tilt=track.pitch(sim.s)
+    root.rotation.set(-tilt,a,0,'XYZ')
+    root.position.copy(p).applyQuaternion(root.quaternion).negate()
     const fx=settings.fx
     const zone=sim.biome(sim.s)
-    this.panorama.rotation.y=a
+    this.panorama.rotation.set(-tilt,a,0,'XYZ')
     this.panorama.material.color.setRGB(1,1,1)
     if(sim.zone==='volcano'||sim.arena?.boss===2)this.panorama.material.color.setRGB(1,.41,.19)
     if(zone==='cave'||sim.zone==='mine')this.panorama.material.color.setRGB(.14,.2,.34)
     this.canopy.update(sim,time)
     this.orbs.visible=fx&&settings.profile>0
-    this.rays.visible=fx&&!sim.zone&&zone!=='cave'
+    this.rays.visible=!tilt&&fx&&!sim.zone&&zone!=='cave'
     if(this.rays.visible)this.rays.children.forEach((r,i)=>{
       const depth=(i*13+9612-sim.s%36)%36
       r.visible=(settings.profile>0||i<3)&&depth>6
@@ -149,7 +152,7 @@ export class World {
       ;((r as T.Mesh).material as T.Material).opacity=.135*Math.min(1,Math.max(0,(depth-6)/7),(36-depth)/6)
     })
     d.begin()
-    if(fx&&!sim.zone&&zone!=='cave'&&!sim.arena){
+    if(!tilt&&fx&&!sim.zone&&zone!=='cave'&&!sim.arena){
       const x=(time*4.2+20)%86-43
       for(let i=0;i<6;i++){
         const flap=.16+.5*Math.sin(time*5.2+i*11)*Math.max(0,Math.sin(time*1.6+i))
@@ -266,7 +269,7 @@ export class World {
       }
       if(lights<2){
         const l=this.orbs.children[lights++] as T.PointLight
-        track.at(s,x,2.13,l.position).applyAxisAngle(this.axis,a).add(root.position)
+        track.at(s,x,2.13,l.position).applyQuaternion(root.quaternion).add(root.position)
         l.intensity=diff<21&&fx?9*f:0
       }
     }
@@ -284,7 +287,7 @@ export class World {
       }
       this.dust.instanceMatrix.needsUpdate=true
     }
-    const slope=(sim.height(sim.s+.5)-sim.height(sim.s-.5))
+    const slope=tilt?0:(sim.height(sim.s+.5)-sim.height(sim.s-.5))
     const height=Math.max(0,sim.y)
     const flat=sim.pose==='slide'||sim.pose==='roll'
     this.contact.position.set(sim.x,.056+sim.bank*sim.x,0)

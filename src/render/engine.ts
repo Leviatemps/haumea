@@ -199,7 +199,7 @@ export class Engine{
     this.guardX=damp(this.guardX,sim.x*.62,4,dt)
     const pursuit=lerp(7.6,2.1+.26*Math.sin(sim.time*4),danger)
     this.distance=damp(this.distance,sim.dead?.93:sim.time<.92?1.8:pursuit,sim.dead?5:danger?3.9:1.6,dt)
-    this.guard.visible=!menu&&!sim.arena&&(sim.dead||this.distance<5.4)
+    this.guard.visible=!world.track.pitch(sim.s)&&!menu&&!sim.arena&&(sim.dead||this.distance<5.4)
     if(this.guard.visible){
       this.chase.update(dt)
       const side=sim.dead?(sim.x>0?-1:1):this.flank
@@ -270,7 +270,7 @@ export class Engine{
     const ahead=6+sprint*2
     const curvature=world.track.angle(sim.s+ahead)-world.track.angle(sim.s)+sim.heading(sim.s+ahead)-sim.heading(sim.s)
     this.aim=damp(this.aim,curvature,10,dt)
-    this.slope=damp(this.slope,(sim.height(sim.s+6)-sim.height(sim.s))/6,9,dt)
+    this.slope=damp(this.slope,world.track.pitch(sim.s)?0:(sim.height(sim.s+6)-sim.height(sim.s))/6,9,dt)
     const grade=this.slope
     const framing=vehicle?1-smoothstep(Math.min(Math.abs(vehicle.d),Math.abs(vehicle.d-vehicle.length)),1,10):0
     this.transit=damp(this.transit,framing,8,dt)

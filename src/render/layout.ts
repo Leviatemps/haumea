@@ -1,3 +1,4 @@
+import {loopLength} from './loop'
 import {spanRig,splitRoad,splitScenery} from './divide'
 import type {Sim} from '../sim'
 import type {Batch,Track} from './track'
@@ -25,6 +26,18 @@ export function populate(
       const zone=sim.biome(start)
       if((zone==='fork'||zone==='swing')&&sim.biome(start-1)!==zone)crossingScenery(b,start,zone==='fork')
     }
+    const loop=sim.divideStart+444
+    if(anchor+far+3>=loop&&anchor<=loop+loopLength+9){
+      b.put('solarLoop',loop)
+      b.put('river',loop,6,-13,0,66,56,1,-pi/2)
+      for(const sign of [-1,1]){
+        const x=6+sign*21
+        b.put('rock',loop,x,-12,0,6,20,10)
+        b.put('temple',loop,x,5,-sign*1.5,.65)
+        b.put('fall',loop,x-sign*5,-3,-sign*1.42,8,21,1)
+        b.put('mist',loop,x-sign*6,-10,0,14,7,1)
+      }
+    }
     spanRig(sim,track,b,anchor,far)
     const turn=track.turn
     if(turn&&turn.s+12>anchor-6&&turn.s-12<anchor+far+3)b.put('curve'+turn.dir,turn.s)
@@ -33,6 +46,7 @@ export function populate(
       const s=i+1.5
       if(terrainSegment(sim,b,s,gaps.has(s))||gaps.has(s))continue
       const type=sim.biome(s),curve=nearTurn(s)
+      if(i>=loop&&i<loop+loopLength)continue
       if(type==='divide'||type==='descent'){
         splitRoad(sim,track,b,i)
         continue
@@ -97,6 +111,12 @@ export function populate(
       if(i+12<anchor-6)continue
       segments++
       const s=i+6,t=sim.biome(s),dist=s-anchor
+      if(t==='stairs'){
+        if(s===loop-6||s===loop+loopLength+6){
+          for(const sign of [-1,1])b.put('sunPennant',s,sign*3.45)
+        }
+        continue
+      }
       if(t==='divide'||t==='descent'){
         splitScenery(sim,track,b,s,low,fires)
         continue
@@ -141,7 +161,7 @@ export function populate(
       }
       const place=t==='wild'?sim.place(s):undefined
       const style=place?.style
-      const bridge=t==='bridge',cave=t==='cave',temple=t==='temple'||t==='stairs'||style==='Arcades'
+      const bridge=t==='bridge',cave=t==='cave',temple=t==='temple'||style==='Arcades'
       const falls=t==='falls'||style==='Sources',cliff=t==='cliff'||style==='Gorges'
       if(place){
         const {variant,offset}=place
