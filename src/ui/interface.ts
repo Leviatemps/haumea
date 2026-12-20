@@ -248,11 +248,11 @@ export class UI{
       s.chase?(s.unusual?'Chasse dorée':'Poursuite')+' · '+Math.ceil(58-distance)+' m':
       s.pressure>0?'Gardien tout proche · '+Math.ceil(s.pressure)+' s':
       distance>=58&&distance<78?(s.unusual?'+1 500':'+500')+' pts · Évasion':
-      along>=225&&along<378?'Descente du vertige':
+      s.coaster&&(along<378||place&&place.offset<48)?'Montagnes russes':
       s.biome(s.s)==='vault'?(s.secret&&s.s<192?'Sanctuaire secret · ':'Trésor · ')+s.treasure+' ◆':
       s.zone==='volcano'?(s.biome(s.s)==='eruption'?'Éruption':'Flanc du volcan'):s.zone==='mine'?(s.biome(s.s)==='crystal'?(s.crystals===3?'3 cristaux · +500 pts':'Mine de cristal · '+s.crystals+'/3'):'Galerie des rails'):s.zone==='rapids'?(s.biome(s.s)==='torrent'?'Grand torrent':'Rapides'):
       place&&place.offset<56?place.title:
-      approaching==='mine'?'Wagonnet · Saut automatique':approaching==='rapids'?'Radeau · Saut automatique':s.weather>.65?'Orage tropical':''
+      approaching==='mine'?'Wagonnet · Saut automatique':approaching==='rapids'?'Radeau · Saut automatique':''
    banner.hidden=!message
    bindStats('event',message)
    banner.classList.toggle('danger',!!warning||s.danger>0||s.zone==='volcano')

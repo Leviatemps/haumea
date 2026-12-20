@@ -205,6 +205,13 @@ export class Course {
     }
   }
 
+  coaster(s:number){
+    const d=s-this.divideStart
+    if(d>=splitEnd&&d<downhillEnd)return true
+    const offset=s-this.frontier
+    return offset>=0&&offset%(3*frontierLength)>=district&&offset%(3*frontierLength)<frontierLength
+  }
+
   height(s:number){
     if(s<144&&!this.expedition&&!this.peaks)return valley(s)
     const along=s-this.divideStart
@@ -226,6 +233,10 @@ export class Course {
     if(kind==='wild'){
       const u=((s-this.frontier)%frontierLength-district)/(frontierLength-district)
       const r=hash(this.seed^Math.floor((s-this.frontier)/frontierLength))
+      if(this.coaster(s)){
+        const amplitude=10+r%5
+        return level+amplitude*Math.sin(2*Math.PI*u)**2*Math.cos(Math.PI*u)
+      }
       return level+Math.sin(u*Math.PI)**2*(Math.sin(u*Math.PI*4+r)*2.7+((r%13)-6))
     }
     return level

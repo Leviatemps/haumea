@@ -2,7 +2,7 @@ import {breakWidth,decisionEnd,downhillEnd,jumpArc,sideOffset,splitEnd} from './
 import {PracticeDuel,duelSpeed,dodgeDuration,actionCue} from './sim/duels'
 import {bank,winding} from './sim/relief'
 import {approach,landing as boardEnd,takeoff as boardStart} from './sim/transfer'
-import {collapse,remaining,storm} from './sim/tempest'
+import {collapse,remaining} from './sim/tempest'
 import {region,type Expedition} from './sim/expedition'
 import {bridgeBreak,catchUntil,chooseUntil,landing,latch,launch,rideHeight,spanEnd,type Ride} from './sim/crossing'
 import { Course, RULES, hazard, pace, onLedge, sectionOffset, spanLength, passageStart, constriction, district, type Bonus, type Item, type Turn } from './sim/course'
@@ -113,7 +113,7 @@ export class Sim {
   secret=false
   get escapeStart(){return this.course.escape+this.s-this.local}
   get escapeTemple(){return !this.arena&&this.local>=this.course.escape&&this.local<this.course.escape+48}
-  get weather(){return this.arena?0:storm(this)}
+  get coaster(){return !this.arena&&this.course.coaster(this.local)}
   get warning(){
     if(this.arena)return
     for(const o of this.items){
@@ -412,7 +412,9 @@ export class Sim {
     const wave=down?Math.max(0,Math.sin(phase*Math.PI/(sector==='hill'?48:24))):
       this.s>190&&(sector==='jungle'||sector==='vault')?-.68*Math.sin(phase*Math.PI/48)**2:0
     const rush=this.chase ? 1+.08*Math.sin(Math.PI*this.chaseDistance/58):1
-    this.speed = pace(Math.max(0,this.s)) * current * (this.chase?1:1+.105*wave) * rush * (this.buffs.boost > 0 ? 1.18 : 1)
+    const grade=this.coaster?(this.height(this.s+3)-this.height(this.s-3))/6:0
+    const momentum=1-Math.max(-.105,Math.min(.06,grade*.16))
+    this.speed = momentum * pace(Math.max(0,this.s)) * current * (this.chase?1:1+.105*wave) * rush * (this.buffs.boost > 0 ? 1.18 : 1)
     if (this.buffs.boost > 0 || this.buffs.star > 0) this.grace = invulnerability
     if(arena)this.speed=duelSpeed(arena.boss)
     this.s += this.speed * step

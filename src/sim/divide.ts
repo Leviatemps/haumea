@@ -17,7 +17,12 @@ export function pathHeight(d:number,side:Path){
   return d<72||d>168?0:-3.15*Math.sin(Math.PI*(d-72)/96)**2
 }
 export function plunge(d:number,seed:number){
-  return (25+seed%7)*ease((d-splitEnd)/132)
+  // Two crests, with both ravines on the downhill side.
+  if(d<=splitEnd)return 0
+  if(d<255)return -3.5*ease((d-splitEnd)/15)
+  if(d<294)return -3.5+15.5*ease((d-255)/39)
+  if(d<315)return 12-6*ease((d-294)/21)
+  return 6+(19+seed%7)*ease((d-315)/66)
 }
 export const breaks=[
   {at:87,width:6},{at:153,width:6},

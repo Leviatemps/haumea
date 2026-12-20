@@ -27,18 +27,14 @@ test('clean bridge crossing earns a shield on departure',()=>{
   run(s,45);s.input('left');run(s,91);s.input('up');run(s,135)
   assert.ok(s.buffs.shield>7)
 })
-test('warnings precede both hazards, and the storm clears before the turn',()=>{
+test('warnings still precede both hazards in clear weather',()=>{
   const s=new Sim(1403)
   const warnings=new Set<string>()
-  let peak=0
   while(!s.dead&&s.s<165){
     if(s.warning)warnings.add(s.warning.kind)
-    peak=Math.max(peak,s.weather)
     s.autoplay();s.update(1/60)
   }
   assert.ok(!s.dead&&warnings.has('rock')&&warnings.has('log'))
-  assert.equal(peak,1)
-  assert.ok(s.weather<.25)
 })
 test('temple escape is aligned with the hall after the rapids',()=>{
   const s=new Sim()

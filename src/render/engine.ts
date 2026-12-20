@@ -280,7 +280,10 @@ export class Engine{
     this.acceleration=damp(this.acceleration,rush*thrill,4.2,dt)
     const fov=lerp(56+sprint*(settings.motion?10:4)+this.acceleration*5+portrait*11+narrow*6+this.gorge*5+this.transit*3,52+portrait*12,k)
     const posX=lerp(this.x*(.65+.21*this.gorge)+thrill*this.impact*Math.sin(t*82),-.59+.15*Math.sin(t*.28),k)
-    const posY=lerp(2.94-.24*this.acceleration+this.y*(.29+this.gorge*.52)-this.duck*.38+thrill*(Math.sin(sim.time*18)*.019+this.impact*Math.cos(58*t))-grade*3,1.26+.039*Math.sin(t*.396)+portrait*.075+(riding?.34:0),k)
+    // Lift the view before a crest so the landing remains in sight.
+    const crest=sim.coaster?Math.max(0,2*sim.height(sim.s)-sim.height(sim.s-10)-sim.height(sim.s+10)):0
+    const lift=Math.min(1.65,crest*.4)
+    const posY=lerp(2.94+lift-.24*this.acceleration+this.y*(.29+this.gorge*.52)-this.duck*.38+thrill*(Math.sin(sim.time*18)*.019+this.impact*Math.cos(58*t))-grade*3,1.26+.039*Math.sin(t*.396)+portrait*.075+(riding?.34:0),k)
     const posZ=lerp(5.04-.34*this.acceleration+.48*portrait+1.15*narrow+this.duck*.25+this.transit*.62,3.74+.12*Math.cos(t*.32)+.38*portrait,k)
     const side=sim.path==='zip'&&sim.grabbed?
       smoothstep(sim.progress,13,22)*(1-smoothstep(sim.progress,81,89))*2.4:0
@@ -288,7 +291,7 @@ export class Engine{
     c.position.set(posX-dolly,posY+this.transit*.2,posZ)
     c.fov=fov
     c.setViewOffset(innerWidth,innerHeight,-innerWidth*(.178*(1-portrait))*k,innerHeight*(.016+.015*portrait)*k,innerWidth,innerHeight)
-    c.rotation.set(lerp(-.232+grade*.81+.02*this.duck+.011*this.y,.056-portrait*.037,k),
+    c.rotation.set(lerp(-.232-lift*.083+grade*.81+.02*this.duck+.011*this.y,.056-portrait*.037,k),
        lerp(-this.aim*.38-(sim.x-this.x*.65)*.049-Math.atan2(dolly,posZ),posX/6.7,k),this.roll*(1-k),'YXZ')
     if(sim.dead&&sim.reason==='hit'){
       const u=smoothstep(this.loss,.03,1.47)
@@ -306,15 +309,13 @@ export class Engine{
     const warm=zone==='divide'&&sim.branch!==1||zone==='quarry'||zone==='temple'||zone==='stairs'||style==='Arcades'||style==='Terrasses'
     const cool=zone==='descent'||zone==='divide'&&sim.branch===1||zone==='reef'||style==='Gorges'||style==='Sources'||zone==='fork'||zone==='swing'||zone==='falls'||zone==='bridge'||zone==='lake'||zone==='ridge'
     const blend=1-Math.exp(-dt*2.35)
-    const rain=menu?0:sim.weather
-    const lightning=settings.fx&&settings.motion?rain*Math.pow(Math.max(0,Math.sin(this.time*1.37)),70):0
     const sky=this.scene.background as T.Color
     sky.lerp(this.tint.set(fire?0xff9749:zone==='crystal'?0x71e0ee:mine?0x443463:0x9bd3cc),blend)
     this.sun.color.lerp(this.tint.set(fire?0xff7835:zone==='crystal'?0x79ffff:mine?0xffbe72:warm?0xffbc79:cool?0xffedd2:0xffda9f),blend)
-    this.sky.intensity=damp(this.sky.intensity,mine?.74:shade?.48:1.04-.37*rain+lightning,3,dt)
-    this.sun.intensity=damp(this.sun.intensity,mine?1.27:shade?.37:3.85-2.45*rain+3*lightning,3,dt)
-    this.fog.density=lerp(1.44/quality[settings.profile].far,.016,k)+.012*rain
-    this.fog.color.lerp(this.tint.set(rain>.2?0x527598:fire?0xbc371c:zone==='crystal'?0x2a267b:mine?0x292041:zone==='vault'?0xeac16a:sim.zone==='rapids'?0x7ccad0:shade?0x38666a:warm?0xd89c68:cool?0x68b9cd:zone==='cliff'?0xffc28a:0x65b3a5),blend)
+    this.sky.intensity=damp(this.sky.intensity,mine?.74:shade?.48:1.04,3,dt)
+    this.sun.intensity=damp(this.sun.intensity,mine?1.27:shade?.37:3.85,3,dt)
+    this.fog.density=lerp(1.44/quality[settings.profile].far,.016,k)
+    this.fog.color.lerp(this.tint.set(fire?0xbc371c:zone==='crystal'?0x2a267b:mine?0x292041:zone==='vault'?0xeac16a:sim.zone==='rapids'?0x7ccad0:shade?0x38666a:warm?0xd89c68:cool?0x68b9cd:zone==='cliff'?0xffc28a:0x65b3a5),blend)
   }
   draw(){
     this.renderer.info.reset()

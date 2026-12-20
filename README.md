@@ -6,7 +6,7 @@ Une course traverse une seule fois les Rapides, la Mine de cristal et le Volcan.
 
 Sur le parcours classique, la première passerelle se resserre de 78 à 105 m. Les passages étroits mesurent 27 m, dont 15 m sur une seule voie. Suivez les pièces entre les bordures dorées et attendez que la chaussée s’élargisse avant de changer de voie.
 
-Chaque course commence avec trois cœurs. Survivez aux tempêtes et sautez au-dessus de la brèche à 106 m pour ouvrir le sanctuaire secret. Les kilomètres entiers se franchissent sans combat ni poursuite automatique. Les duels sont facultatifs. Dans **Univers**, choisissez le Serpent ancestral, le Golem de pierre, le Dragon volcanique ou le Léviathan pour vous entraîner. Dix attaques esquivées rapportent 3 000 points.
+Chaque course commence avec trois cœurs. Sautez au-dessus de la brèche à 106 m pour ouvrir le sanctuaire secret. Les kilomètres entiers se franchissent sans combat ni poursuite automatique. Les duels sont facultatifs. Dans **Univers**, choisissez le Serpent ancestral, le Golem de pierre, le Dragon volcanique ou le Léviathan pour vous entraîner. Dix attaques esquivées rapportent 3 000 points.
 
 ![Iskar aux portes de la cité](screenshots/menu.jpg)
 
@@ -64,7 +64,7 @@ En mode **Classique**, la bifurcation apparaît à 192 m. Vous avez 30 m pour fa
 | ← | Ruines du soleil | Glissez sous la herse, changez de voie pour éviter le balancier et sautez par-dessus le rouleau. Revenez au centre pour récupérer le bouclier. |
 | → | Pont des nuages | Les planches cèdent derrière vous. Sautez les deux brèches de 6 m et le rouleau entre elles. Suivez la ligne de sept gemmes. |
 
-Après la jonction, la **Descente du vertige** commence à 432 m. Les chevrons dorés indiquent les bords des deux ravins de 9 et 12 m. Sautez au signal. Le personnage allonge automatiquement son saut. Un saut raté coûte un seul cœur si vous êtes sans protection.
+Après la jonction, les **Montagnes russes** commencent à 432 m. Deux montées alternent avec deux plongeons. La vitesse augmente dans les descentes et diminue légèrement à la montée. Après les expéditions, un relief ondulé revient tous les trois tronçons. Les chevrons dorés indiquent les bords des deux ravins de 9 et 12 m. Sautez au signal. Le personnage allonge automatiquement son saut. Un saut raté coûte un seul cœur si vous êtes sans protection.
 
 ### De la corniche à la tyrolienne
 

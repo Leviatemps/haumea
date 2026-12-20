@@ -204,7 +204,7 @@ test('large-scale procedural generation, seam continuity and stable object reuse
         count++
         // The smooth 2.4 m waterfall over 9 m has a maximum gradient of 0.4.
         const gradient = ['rapids','torrent'].includes(course.biome(s)) ? .4 :
-          course.biome(s)==='descent'?.36:course.biome(s)==='divide'?.22:
+          course.coaster(s)?.60:course.biome(s)==='divide'?.22:
           course.biome(s)==='hill'?.34:s<144||['cliff','falls'].includes(course.biome(s))?.30:.2
         approx(course.height(s - .0001), course.height(s + .0001), .0002*gradient + 1e-6)
         // A crossing replaces a conventional obstacle with a ravine. Its

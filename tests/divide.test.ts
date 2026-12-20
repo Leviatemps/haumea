@@ -178,3 +178,30 @@ test('both trails persist through changes of direction without adding collectibl
     assert.ok(trail.every(o=>!game.items.includes(o)))
   }
 })
+
+test('coaster crests precede the gaps, with gradual speed changes and level joins',()=>{
+  for(const seed of [0,6,1403]){
+    const game=new Sim(seed),start=game.divideStart
+    const h=(d:number)=>game.height(start+d)
+    assert.deepEqual([240,255,294,315,384].map(h),[0,3.5,-12,-6,-25-seed%7])
+    const course=new Course()
+    course.reset(seed)
+    const entry=course.frontier+48
+    for(const offset of [0,864,1728]){
+      const x=entry+offset
+      assert.ok(course.coaster(x)&&!course.coaster(x+240))
+      assert.ok(course.height(x+60)>course.height(x)+6)
+      assert.ok(course.height(x+180)<course.height(x)-6)
+      assert.equal(course.height(x),course.height(x+240))
+    }
+    advance(game,240)
+    let previous=game.speed
+    while(game.s<start+384){
+      game.autoplay()
+      game.update(1/30)
+      assert.ok(Math.abs(game.speed-previous)<.22)
+      previous=game.speed
+      assert.equal(game.hearts,3)
+    }
+  }
+})

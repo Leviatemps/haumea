@@ -82,7 +82,6 @@ export class World {
     b.add('bridge',bridge,40,false)
     dynamic.add('column',gl.pillar.scene,12,false)
     dynamic.add('breaking',bridge,4,false)
-    dynamic.add('rain',new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({color:0xc2edff,opacity:.36,transparent:true,depthWrite:false,side:T.DoubleSide})),320,false,false)
     dynamic.add('debris',new T.Mesh(new T.DodecahedronGeometry(1),new T.MeshLambertMaterial({color:0x92745b})),52,false)
     dynamic.add('warning',haze(soft,0xff4816,.86),12,false,false)
     b.add('ledge',ledge(assets),42,false)
@@ -136,22 +135,21 @@ export class World {
     root.rotation.y=a;root.position.copy(p).applyAxisAngle(this.axis.set(0,1,0),a).negate()
     const fx=settings.fx
     const zone=sim.biome(sim.s)
-    const weather=menu?0:sim.weather
     this.panorama.rotation.y=a
-    this.panorama.material.color.setRGB(1-.55*weather,1-.42*weather,1-.33*weather)
+    this.panorama.material.color.setRGB(1,1,1)
     if(sim.zone==='volcano'||sim.arena?.boss===2)this.panorama.material.color.setRGB(1,.41,.19)
     if(zone==='cave'||sim.zone==='mine')this.panorama.material.color.setRGB(.14,.2,.34)
     this.canopy.update(sim,time)
     this.orbs.visible=fx&&settings.profile>0
-    this.rays.visible=fx&&!sim.zone&&zone!=='cave'&&weather<.45
+    this.rays.visible=fx&&!sim.zone&&zone!=='cave'
     if(this.rays.visible)this.rays.children.forEach((r,i)=>{
       const depth=(i*13+9612-sim.s%36)%36
       r.visible=(settings.profile>0||i<3)&&depth>6
       r.position.set((i*113%19)-6+Math.sin(time*.15+i)*.37,7,4-depth)
-      ;((r as T.Mesh).material as T.Material).opacity=.135*Math.min(1,Math.max(0,(depth-6)/7),(36-depth)/6)*(1-weather*2)
+      ;((r as T.Mesh).material as T.Material).opacity=.135*Math.min(1,Math.max(0,(depth-6)/7),(36-depth)/6)
     })
     d.begin()
-    if(fx&&weather<.5&&!sim.zone&&zone!=='cave'&&!sim.arena){
+    if(fx&&!sim.zone&&zone!=='cave'&&!sim.arena){
       const x=(time*4.2+20)%86-43
       for(let i=0;i<6;i++){
         const flap=.16+.5*Math.sin(time*5.2+i*11)*Math.max(0,Math.sin(time*1.6+i))
@@ -183,14 +181,6 @@ export class World {
               d.put('debris',at+j*.58,side*(3.7+a*j),5+j*.7-9*a*a,j,.35,.42,.43,a*5)
             }
           }
-        }
-      }
-      const rain=sim.weather
-      if(fx&&rain>0){
-        const count=Math.floor((touch?145:310)*rain)
-        for(let i=0;i<count;i++){
-          const y=(i*17.27+time*(13+i%6))%10
-          d.put('rain',sim.s-3+(i*7.31+20000-sim.s%20)%20,(i*5.73)%16-8+.21*y,9.5-y,0,.014,.36+i%5*.05,1,0,.21)
         }
       }
       if(sim.gliding&&sim.section<60&&fx)for(let i=0;i<20;i++){
