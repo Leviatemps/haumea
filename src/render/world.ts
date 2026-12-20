@@ -240,13 +240,21 @@ export class World {
       }else{
         const y=o.y+.063*Math.sin(3.7*time-o.s*.66)
         const move=k==='coin'?.91:.58
-        // At the fork show both trails until the runner commits.
-        const along=o.s-sim.divideStart
-        if(!sim.branch&&along>30&&along<=60&&k==='coin'){
-          d.put('item_coin',o.s,sideOffset(along,1)-track.offset(o.s),y-pathHeight(along,-1),move*Math.sin(time*2.7-o.s*.46))
-        }
         d.put('item_'+k,o.s,o.x,y,move*Math.sin(time*2.7-o.s*.46),1,1,1,0,.07*Math.sin(time*3+o.s))
         if(fx)d.put('glow_'+k,o.s+.15,o.x,y,0,k==='coin'?1.43:2.1)
+      }
+    }
+    // The unused trail is scenery only, independent of pickups and magnet range.
+    if(!menu&&sim.s>=sim.divideStart-20&&sim.s<sim.divideStart+210){
+      const side=sim.branch===1?-1:1
+      for(const o of sim.otherTrail){
+        const z=o.s-sim.s
+        if(z<-.68||z>Math.min(quality[settings.profile].far,50))continue
+        const along=o.s-sim.divideStart,k=o.kind
+        const x=o.x+sideOffset(along,side)-track.offset(o.s)
+        const y=o.y+.063*Math.sin(3.7*time-o.s*.66)+pathHeight(along,side)-sim.height(o.s)+sim.height(sim.divideStart)
+        d.put('item_'+k,o.s,x,y,(k==='coin'?.91:.58)*Math.sin(time*2.7-o.s*.46),1,1,1,0,.07*Math.sin(time*3+o.s))
+        if(fx)d.put('glow_'+k,o.s+.15,x,y,0,k==='coin'?1.43:2.1)
       }
     }
     let lights=0

@@ -128,6 +128,7 @@ export class Sim {
   private ramp=false
   private longJump?:ReturnType<typeof jumpArc>
   get divideStart(){return this.practice>=0?Infinity:this.course.divideStart}
+  get otherTrail(){return this.course.otherTrail}
   get branch(){return this.course.route}
   get choosing(){const d=this.s-this.divideStart;return d>=0&&d<decisionEnd}
   get nextTrap(){

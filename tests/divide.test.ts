@@ -164,3 +164,17 @@ test('suspension, collapsing deck and all three traps have finite animated insta
   }
   for(const id of ['suspension','spanBoard','grate','pendulum','roller','warning'])assert.ok(seen.has(id),id)
 })
+
+test('both trails persist through changes of direction without adding collectible duplicates',()=>{
+  const game=new Sim()
+  advance(game,0)
+  for(const action of ['left','right','left'] as const){
+    game.input(action)
+    const trail=game.otherTrail
+    assert.equal(trail.filter(o=>o.s<=game.divideStart+60).length,10)
+    assert.ok(trail.some(o=>o.s>game.divideStart+60&&o.s<game.divideStart+180&&o.kind==='coin'))
+    assert.equal(trail.some(o=>o.kind==='shield'),action==='right')
+    assert.ok(trail.every(o=>!hazard(o.kind)))
+    assert.ok(trail.every(o=>!game.items.includes(o)))
+  }
+})

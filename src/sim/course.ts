@@ -100,6 +100,8 @@ export class Course {
   private ridgeAt=0
   divideStart=0
   route:Path|0=0
+  private trails:Record<Path,Item[]>={[-1]:[],1:[]}
+  get otherTrail(){return this.trails[this.route===1?-1:1]}
   frontier=0
   get escape(){return this.riverStart+expeditionLength}
   private serial = 0
@@ -149,6 +151,7 @@ export class Course {
       this.legs.push({start,tiles,expedition})
       start+=tiles.length*district
     }
+    this.trails={[-1]:[],1:[]}
     this.route=0
     this.divideStart=start+district
     this.legs.push({start,tiles:['junction','divide','divide','divide','divide','divide','descent','descent','descent']})
@@ -471,9 +474,25 @@ export class Course {
 
   private divide(){
     const begin=this.divideStart
+    // Snapshot scenery independently of the recycled collision objects.
+    const index=this.items.length,serial=this.serial
+    const snapshot=()=>this.items.slice(index).filter(o=>!hazard(o.kind)).map(o=>({...o}))
+    this.pathItems(1)
+    this.trails[1]=snapshot()
+    this.pool.push(...this.items.splice(index))
+    this.serial=serial
     this.pathItems(-1)
+    this.trails[-1]=snapshot()
     for(const [from,to] of [[3,60],[180,264],[296,327],[357,377]]){
       for(let d=from;d<=to;d+=3)this.put('coin',begin+d,0,.88)
+    }
+    for(const o of this.items){
+      const d=o.s-begin
+      if((d>30&&d<=60)||(d>=180&&d<210)){
+        const copy={...o}
+        this.trails[1].push(copy)
+        this.trails[-1].push(copy)
+      }
     }
     for(const {at} of breaks.slice(2)){
       this.put('breach',begin+at)
