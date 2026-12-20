@@ -114,7 +114,6 @@ async function boot(){
       case 'pursuit':audio('roar');engine.shake();break
       case 'escape':audio('turn');break
       case 'pickup':
-        if(k!=='gem')audio(k==='coin'?'coin':'bonus')
         if(k!=='coin'&&!silent)ui.pulse()
         if(!silent)engine.sparks(k==='coin'?'coin':'bonus',event.item?.x)
         break

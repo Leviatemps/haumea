@@ -1,6 +1,6 @@
 # Echoes of the Lost Kingdom
 
-[Jouer en ligne](https://echoes-iskar-kingdom.bakerondo.chatgpt.site/?v=11.7) · **Version 11.7** · Clavier et écran tactile
+[Jouer en ligne](https://echoes-iskar-kingdom.bakerondo.chatgpt.site/?v=11.8) · **Version 11.8** · Clavier et écran tactile
 
 Chaque course commence avec trois cœurs. Survivez aux tempêtes, sautez au-dessus de la brèche à 106 m pour ouvrir le sanctuaire secret et affrontez un gardien environ tous les kilomètres. Dans **Univers**, choisissez directement le Serpent ancestral, le Golem de pierre, le Dragon volcanique ou le Léviathan pour vous entraîner. Dix attaques esquivées rapportent 3 000 points.
 
@@ -39,6 +39,7 @@ Cliquez sur **Jouer** ou appuyez sur **Entrée**. Le personnage court seul. Suiv
 | Aller à gauche ou à droite | ← ou Q ou A, → ou D | Balayer vers le côté voulu |
 | Prendre un virage | ← ou → dans la direction affichée | Balayer dans le sens indiqué |
 | Sauter | ↑, Z, W ou Espace | Balayer vers le haut |
+| Double saut | Appuyer à nouveau sur ↑ ou Espace en vol | Balayer vers le haut une deuxième fois |
 | Glisser | ↓ ou S | Balayer vers le bas |
 | Rouler | ↓ pendant le saut ou à nouveau pendant une glissade | Même geste vers le bas |
 | Pause et reprise | Échap | Bouton pause puis Reprendre |
@@ -58,9 +59,9 @@ Depuis le menu **Univers**, choisissez un départ puis touchez le grand bouton d
 
 | Univers | Lien direct | Gestes |
 |---|---|---|
-| Mine de cristal | `?v=11.7&univers=mine` | Changez de rail devant les barrières. Sautez les rails brisés et baissez-vous sous les poutres. |
-| Volcan | `?v=11.7&univers=volcan` | Sautez quand la dalle s’effondre et changez de voie pour éviter les rochers en fusion. |
-| Rapides | `?v=11.7&univers=rapides` | Dirigez le radeau entre les tourbillons. Sautez sur les deux tremplins pour survoler les cascades et les troncs. |
+| Mine de cristal | `?v=11.8&univers=mine` | Changez de rail devant les barrières. Sautez les rails brisés et baissez-vous sous les poutres. |
+| Volcan | `?v=11.8&univers=volcan` | Sautez quand la dalle s’effondre et changez de voie pour éviter les rochers en fusion. |
+| Rapides | `?v=11.8&univers=rapides` | Dirigez le radeau entre les tourbillons. Sautez sur les deux tremplins pour survoler les cascades et les troncs. |
 
 Les départs **Mine de cristal** et **Rapides** commencent par 18 m de course à pied. Le personnage saute à bord automatiquement, puis quitte le véhicule au quai suivant. Vous pouvez continuer à le diriger pendant les sauts. La caméra accompagne le mouvement. Les roues du wagonnet marquent les joints des rails et le radeau soulève des embruns.
 

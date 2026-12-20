@@ -118,6 +118,7 @@ function instructions(peaks:boolean){
     ['Diagnostic','F3','']
   ]
   const terrain=`<a class="text" href="${peaks?'./?v=11':'./?v=11&cimes=1'}">${icon('path')}${peaks?'Parcours classique':'Essayer le défi des cimes'}</a>
+  <p class="lead">Double saut · En plein vol, sautez à nouveau avec ↑, Espace ou un second balayage vers le haut. Vous pouvez franchir les rochers bas.</p>
   <p class="lead">À chaque kilomètre, affrontez un gardien. Évitez les voies rouges, sautez les attaques basses et glissez sous les attaques hautes. Survivez aux dix attaques pour gagner 3 000 points.</p>
   <p class="lead">Chaque course commence avec trois cœurs. Un choc, une chute ou un virage manqué coûte un cœur. Le troisième impact sans protection termine la partie. Le bouclier absorbe un impact sans perte de cœur.</p>
   <p class="lead">Le saut à bord et la descente sont automatiques. Mine · Changez de rail devant les barrières, sautez au-dessus du vide et baissez-vous sous les poutres. Volcan · Évitez les rochers et sautez les dalles qui cèdent. Rapides · Contournez les tourbillons et sautez sur les tremplins.</p>

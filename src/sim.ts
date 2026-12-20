@@ -61,6 +61,7 @@ export class Sim {
   private points = 0
   private laneVelocity = 0
   private air = 0
+  private secondFrom: number | null = null
   private duck = 0
   private diving = false
   private buffer = 0
@@ -189,6 +190,7 @@ export class Sim {
     this.diving = this.dead = false
     this.pose = 'run'
     this.hearts=3
+    this.secondFrom=null
     this.reason = null
     this.speed = RULES.startSpeed
     this.lastTurn = undefined
@@ -253,7 +255,11 @@ export class Sim {
     } else if (this.gliding) {
       return
     } else if (action === 'up') {
-      if (this.air > 0 || (this.duck > 0 && this.elapsed < .18)) this.buffer = RULES.inputGrace
+      if(this.air>0){
+        if(this.secondFrom===null&&!this.diving)this.jump(this.y)
+        return
+      }
+      if (this.duck > 0 && this.elapsed < .18) this.buffer = RULES.inputGrace
       else this.jump()
     } else {
       this.buffer = 0
@@ -263,7 +269,9 @@ export class Sim {
     }
   }
 
-  private jump() {
+  private jump(from:number|null=null) {
+    this.secondFrom=from
+    this.elapsed=0
     this.ramp=this.zone==='rapids' && this.s%48>=21 && this.s%48<35
     this.duck = this.buffer = this.unsupported = 0
     this.air = Number.EPSILON
@@ -361,6 +369,7 @@ export class Sim {
 
     if (this.gliding) {
       if (!wet) {
+        this.secondFrom=null
         this.air = this.y = this.buffer = 0
         this.diving = false
         this.slide(false)
@@ -453,6 +462,7 @@ export class Sim {
     if(!this.grabbed||p<this.takeoff)return
     if(p<landing(ride)){
       if(from<start+this.takeoff)this.emit('jump')
+      this.secondFrom=null
       this.duck=this.air=this.buffer=0
       this.diving=false
       this.y=rideHeight(ride,p,this.takeoff)
@@ -481,11 +491,14 @@ export class Sim {
     }
     if (this.air > 0) {
       const duration=this.arena?dodgeDuration:RULES.jumpTime
-      if (this.diving) this.air = Math.max(this.air, duration - this.air)
+      if (this.diving && this.secondFrom===null) this.air = Math.max(this.air, duration - this.air)
       this.air += step * (this.diving ? 2.15 : 1)
       const phase = this.air / duration
-      this.y = Math.max(0, 4 * (this.ramp?2.16:RULES.jumpHeight) * phase * (1 - phase))
+      // Start the second arc at the current altitude and land on the road.
+      const rise=this.secondFrom===null?(this.ramp?2.16:RULES.jumpHeight):1.88
+      this.y=Math.max(0,((this.secondFrom??0)+4*rise*phase)*(1-phase))
       if (phase >= 1) {
+        this.secondFrom=null
         this.air = 0
         this.emit('land')
         if (this.diving) this.slide(true)
@@ -543,6 +556,7 @@ export class Sim {
           if (this.unsupported >= RULES.coyoteTime) this.impact('gap')
         }
       } else if (item.kind === 'rock' || item.kind === 'pillar') {
+        if(item.kind==='rock'&&item.id>=0&&!this.zone&&this.secondFrom!==null&&this.y>2.1)continue
         if (d <= .91 && item.s >= from - .91 && dx < 1.06) {
           this.impact('hit')
         }
@@ -560,7 +574,6 @@ export class Sim {
     if(item.key){
       this.vault=item.s+3
       for(const o of this.items)if(o.kind==='coin'&&o.s>=this.vault&&o.s<this.vault+48)o.kind='gem'
-      this.emit('bonus')
     }
     if(item.kind==='gem' && item.s>=this.vault && item.s<this.vault+48)this.treasure++
     this.combo++
