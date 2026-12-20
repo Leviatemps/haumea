@@ -81,6 +81,7 @@ export class Sim {
   }
   private secondFrom: number | null = null
   private duck = 0
+  get slideRemaining(){return this.duck}
   private diving = false
   private buffer = 0
   private streakTime = 0

@@ -77,10 +77,13 @@ def carve(index,name):
             for k in range(4):
                 y=.13-.21*k
                 skin.tube([[s*.82,y,.53],[s*1.22,y,.41],[s*(1.81-.12*k),y+.24-.13*k,-.23]],[.23,.235,.005],8,9,[light,base,dark,light][k],flat=.67)
+    eyes=[]
     for s in (-1,1):
         for g,z,r,c in [(ivory,.87,(.525,.29,.247),'140e23'),(lit,1.035,(.37,.149,.143),1),(ivory,1.158,(.049,.132,.029),'1c1323')]:
+            if g is lit: start_lit,start_iris=lit.size,ivory.size
             oval(g,(s*.665,.106,z),r,c,s*.32 if g!=ivory or z<1 else 0)
         oval(ivory,(s*.58,.156,1.17),(.041,.032,.018),'ffffff',0,8)
+        eyes.append((s,start_lit,lit.size,start_iris,ivory.size))
         if stone:
             plate(skin,s*.73,.47,.86,.63,.21,.36,light,.33*s)
             plate(trim,s*.8,-.4,.74,.38,.26,.23,1,.42*s)
@@ -200,6 +203,14 @@ def carve(index,name):
                         oval(lit,p+[0,0,.15*(1-t)+.058],(.068,.063,.042),1,0,8)
             joint('Tip'+side,hub if fire else [1.58*s,-.6,-1],arm,'z',s*(.19 if fire else .063),-.89)
         seal(len(names)-1)
+    # Socket stays rigid. The pupil follows the eyelid and can also look around.
+    for s,a,b,c,d in eyes:
+        side='L' if s<0 else 'R'
+        pivot=[.665*s,.106,1.035]
+        eye=joint('Eye'+side,pivot,head,'x',0)
+        pupil=joint('Pupil'+side,pivot,eye,'x',0)
+        weights[lit][a:b]=[eye]*(b-a)
+        weights[ivory][c:d]=[pupil]*(d-c)
     out.mesh(name,parts)
     bind_skin(out,bind,names,parents)
     for part,geo in zip(out.g['meshes'][0]['primitives'],parts.values()):
@@ -220,7 +231,7 @@ def carve(index,name):
     inp=out.accessor(times)
     out.g['accessors'][inp].update(min=[0],max=[float(times[-1])])
     anim=dict(name='Veille',channels=[],samplers=[])
-    for j,(axis,amp,phase) in enumerate(curves):
+    for j,(axis,amp,phase) in enumerate(curves[:7]):
         q=Rotation.from_euler(axis,amp*np.sin(times[:,None]*tau/times[-1]+phase)).as_quat()
         anim['channels'].append(dict(sampler=j,target=dict(node=out.g['skins'][0]['joints'][j],path='rotation')))
         anim['samplers'].append(dict(input=inp,output=out.accessor(q)))

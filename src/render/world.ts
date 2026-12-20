@@ -33,7 +33,8 @@ export class World {
   private axis=new T.Vector3()
   private centre=new T.Vector3()
   private sprite=new T.Object3D()
-  readonly contact:T.Mesh
+  readonly contact:T.Mesh<T.PlaneGeometry,T.MeshBasicMaterial>
+  private soles:T.Mesh<T.PlaneGeometry,T.MeshBasicMaterial>[]=[]
   private orbs=new T.Group()
   constructor(scene:T.Scene,readonly assets:Assets,readonly sim:Sim){
     this.canopy=new Canopy(assets,scene)
@@ -48,6 +49,11 @@ export class World {
     const soft=mask('disc'),flame=mask('fire'),shaft=mask('ray')
     this.contact=new T.Mesh(new T.PlaneGeometry(1.8,2.1),new T.MeshBasicMaterial({map:mask('contact'),color:0x0b1612,transparent:true,opacity:.85,depthWrite:false}))
     this.contact.rotation.x=-pi/2;scene.add(this.contact)
+    for(let i=0;i<2;i++){
+      const sole=new T.Mesh(this.contact.geometry,this.contact.material.clone())
+      this.soles.push(sole)
+      scene.add(sole)
+    }
     for(const name of ['gate','idol','temple','pillar','palm','tree','fern','plant','vine','flowers']){
       b.add(name,gl[name].scene,name==='fern'?140:78,!['temple','tree','vine','flowers','fern','plant'].includes(name))
     }
@@ -105,7 +111,7 @@ export class World {
     }
   }
   invalidate(){this.last=Infinity}
-  update(time:number,menu:boolean,vehicle:Transfer){
+  update(time:number,menu:boolean,vehicle:Transfer,feet:T.Object3D[]){
     const {sim,actors:d,root,track}=this
     const anchor=Math.floor(sim.s/3)*3
     if(anchor!==this.last||sim.vault!==this.vault){
@@ -258,9 +264,27 @@ export class World {
       }
       this.dust.instanceMatrix.needsUpdate=true
     }
+    const slope=(sim.height(sim.s+.5)-sim.height(sim.s-.5))
+    const height=Math.max(0,sim.y)
+    const flat=sim.pose==='slide'||sim.pose==='roll'
     this.contact.position.set(sim.x,.056+sim.bank*sim.x,0)
-    this.contact.rotation.set(-pi/2,0,Math.atan(sim.bank),'ZXY')
-    this.contact.visible=!(vehicle?.flight)&&sim.zone!=='rapids'&&!sim.onRope&&!sim.gliding&&sim.y>-.11&&!sim.items.some(o=>o.kind==='gap'&&Math.abs(o.s-sim.s)<1.53)
-    ;(this.contact.material as T.Material).opacity=.9/(1+Math.max(0,sim.y)*1.67)
+    this.contact.rotation.set(-pi/2+Math.atan(slope),0,Math.atan(sim.bank),'ZXY')
+    this.contact.visible=!vehicle?.flight&&!vehicle?.onboard&&sim.zone!=='rapids'&&!sim.onRope&&!sim.gliding&&sim.y>-.11&&!sim.items.some(o=>o.kind==='gap'&&Math.abs(o.s-sim.s)<1.53)
+    this.contact.scale.set(.74+height*.19,flat?1.26:.81+height*.16,1)
+    this.contact.material.opacity=(flat?.85:.66)/(1+height*1.67)
+    // Project the individual ankle joints onto the banked track.
+    for(let i=0;i<2;i++){
+      const sole=this.soles[i]
+      sole.visible=this.contact.visible&&!flat&&!sim.dead&&height<.44
+      if(!sole.visible)continue
+      const p=feet[i].getWorldPosition(sole.position)
+      const floor=.059+sim.bank*p.x-slope*p.z
+      const fade=1-T.MathUtils.smoothstep(p.y-floor,.05,.41)
+      sole.visible=fade>.01
+      p.y=floor
+      sole.rotation.copy(this.contact.rotation)
+      sole.scale.set(.32-.09*fade,.44-.1*fade,1)
+      sole.material.opacity=.72*fade
+    }
   }
 }

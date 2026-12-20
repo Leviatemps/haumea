@@ -224,20 +224,24 @@ export class Engine{
     const flight=vehicle?.flight&&!sim.dead
     const riding=!sim.dead&&vehicle?.onboard===1
     const crouch=sim.pose==='slide'||sim.pose==='roll'
+    const board=vehicle?.onboard??0
     const pose=menu?'idle':flight?(vehicle.p<.52?'jump':'fall'):riding?'idle':sim.pose
     // Stand back up on the apron at the far end of the lake. Use seconds
     // to the shoreline so the last blend is independent of running speed.
     const shore=glide?(48-sim.s%48)/sim.speed:Infinity
     const elapsed=flight?vehicle.p*.78:glide?(shore<.19?.8:Math.min(.5,sim.elapsed)):sim.elapsed
-    this.hero.update(dt,pose,sim.speed,sim.lean,elapsed)
+    const spin=menu||riding||flight?0:sim.spinYaw
+    this.hero.root.rotation.y=spin
+    this.hero.update(dt,pose,sim.speed,sim.lean,elapsed,spin,sim.dead?0:board,glide?shore:sim.slideRemaining,vehicle?.kind==='rapids')
     const pitch=(sim.height(sim.s+1)-sim.height(sim.s-1))*.5
     this.pitch=damp(this.pitch,glide||riding?Math.atan(pitch):0,11,dt)
     this.hero.root.rotation.x=this.pitch
-    this.hero.root.rotation.y=menu||riding||flight?0:sim.spinYaw
-    const brace=riding?Math.min(.33,sim.y*.14+.22*Math.max(0,1-(vehicle.d-3)/2.3)) : 0
+    const boarding=flight?.24*vehicle.arc:0
+    const brace=riding?Math.min(.33,sim.y*.14+.22*Math.max(0,1-(vehicle.d-3)/2.3)):boarding
     this.crouch=damp(this.crouch,riding&&crouch?1:brace,23,dt)
     if(this.crouch>.001)this.hero.tuck(this.crouch)
-    this.hero.root.rotation.z=riding?-sim.lean*.095:Math.atan(bank)*.72
+    const deckRoll=-sim.lean*.12+(vehicle?.kind==='rapids'?.046*Math.sin(this.time*6):0)
+    this.hero.root.rotation.z=lerp(Math.atan(bank)*.72,deckRoll,sim.dead?0:board)
     const altitude=flight?Math.max(sim.y,vehicle.jump):sim.y
     const feet=altitude+(vehicle?.seat??0)+sim.x*bank
     this.hero.root.position.set(sim.x,feet+.018-this.crouch*.51,0)
@@ -250,7 +254,7 @@ export class Engine{
       const t=Math.min(1,this.loss*1.95)
       this.hero.root.position.set(lerp(sim.x,-dir*5.2,t),Math.min(0,sim.y+3.1),-.8*t)
     }
-    world.update(this.time,menu,vehicle)
+    world.update(this.time,menu,vehicle,this.hero.feet)
     this.fx.step(dt,mode==='running'&&!flight)
     this.velocity=mode==='running'?sim.speed:0
     const body=sim.pose==='slide'||sim.pose==='roll'

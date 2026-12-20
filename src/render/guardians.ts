@@ -26,14 +26,18 @@ export class Guardians {
       scene.traverse(m=>{m.frustumCulled=false})
       root.add(scene)
       const bones=['Jaw','ShoulderL','ShoulderR'].map(name=>scene.getObjectByName(name)!)
-      return {scene,mixer,bones,rest:bones.map(b=>b.quaternion.clone())}
+      const eyes=['L','R'].map(side=>({
+        lid:scene.getObjectByName('Eye'+side)!,
+        pupil:scene.getObjectByName('Pupil'+side)!
+      }))
+      return {scene,mixer,bones,eyes,rest:bones.map(b=>b.quaternion.clone())}
     })
   }
   update(track:Track,g:Sim,menu:boolean){
     const a=menu?null:g.arena
     this.models.forEach(({scene},i)=>{scene.visible=i===a?.boss})
     if(!a)return
-    const {scene,mixer,bones,rest}=this.models[a.boss]
+    const {scene,mixer,bones,eyes,rest}=this.models[a.boss]
     const move=g.strike,t=g.time
     const eta=move?(move.s-g.s)/g.speed:5
     const windup=Math.sin(Math.PI*unit(2.22-eta))
@@ -42,6 +46,16 @@ export class Guardians {
     const x=Math.sin(t*1.6)*(a.boss===1?.4:1.55)
     track.at(z,x,3.15+lift+Math.sin(t*3)*.25-windup*.52,scene.position)
     scene.rotation.y=-track.angle(z)-x*.062
+    const breath=Math.sin(t*(a.boss===1?2.1:3.3))
+    scene.scale.set(1+.012*breath,1+.023*breath,1+.018*breath)
+    // Keep the eyes open throughout the attack cue.
+    const blink=1-T.MathUtils.smoothstep(Math.abs((t+a.boss*.53)%3.7-1.6),.012,.108)
+    const gaze=Math.atan2(g.x-x,z-g.s)+x*.062
+    for(const {lid,pupil} of eyes){
+      lid.scale.y=1-.94*blink*unit((eta-2.25)*6)-.16*windup
+      pupil.position.x=.28*gaze
+      pupil.position.y=.018*(g.y-1)
+    }
     // Restore the sampled pose before adding a strike, even on paused frames.
     bones.forEach((b,j)=>b.quaternion.copy(rest[j]))
     mixer.setTime(t)

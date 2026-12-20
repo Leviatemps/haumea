@@ -67,7 +67,7 @@ export class Assets{
         this.surface[k]=m;part()
       }),
       ...names.map(async name=>{
-        const model=await gl.loadAsync(url+'models/'+name+'.glb')
+        const model=await gl.loadAsync(url+'models/'+name+'.glb'+(codes.includes(name)?'?v=13':''))
         this.gltf[name]=model
         const used=new Map<T.Material,T.Material>()
         model.scene.traverse(o=>{
