@@ -14,9 +14,9 @@ async function boot(){
  const fixedSeed=qa||params.has('seed')
  const seed=Number(params.get('seed')||1403)>>>0
  const startWorld=selectedMode(params)
- const sim=new Sim(seed,startWorld==='peaks',startWorld==='classic'||startWorld==='peaks'?null:startWorld,true)
- sim.practice=codes.indexOf(params.get('gardien')??'')
- if(sim.practice>=0)sim.reset()
+ const sim=new Sim(seed,startWorld==='peaks',startWorld==='classic'||startWorld==='peaks'?null:startWorld)
+ const practice=codes.indexOf(params.get('gardien')??'')
+ if(practice>=0)sim.select(false,null,practice)
  const canvas=document.querySelector('canvas')!
  const info=document.getElementById('info')!
  const ui=new UI(sim)
@@ -51,10 +51,11 @@ async function boot(){
     sound.unlock()
     if(!['info','sound','restart','start','enter'].includes(id))sound.play('click')
     if(id.startsWith('duel-')&&mode==='menu'){
-      sim.practice=codes.indexOf(id.slice(5))
-      sim.select(false,null)
+      const boss=codes.indexOf(id.slice(5))
+      if(boss<0)return
+      sim.select(false,null,boss)
       const url=new URL(location.href)
-      url.search='?v=14&gardien='+codes[sim.practice]
+      url.search='?v=14.1&gardien='+codes[sim.practice]
       history.replaceState(null,'',url)
       ui.refreshBest()
       reset(false,true)
@@ -63,7 +64,6 @@ async function boot(){
     if(id.startsWith('choose-')){
       const world=id.slice(7) as ModeName
       if(mode!=='menu'||!(world in paths))return
-      sim.practice=-1
       sim.select(world==='peaks',world==='classic'||world==='peaks'?null:world)
       ui.refreshBest()
       const url=new URL(location.href)

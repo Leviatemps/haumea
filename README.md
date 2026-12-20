@@ -1,12 +1,12 @@
 # Hauméa
 
-[Jouer en ligne](https://echoes-iskar-kingdom.bakerondo.chatgpt.site/?v=14) · **Version 14** · Clavier et écran tactile
+[Jouer en ligne](https://echoes-iskar-kingdom.bakerondo.chatgpt.site/?v=14.1) · **Version 14.1** · Clavier et écran tactile
 
 Une course traverse une seule fois les Rapides, la Mine de cristal et le Volcan. Si vous choisissez un départ direct, la suite de l’itinéraire tient compte du lieu déjà traversé. Chaque grande traversée, y compris le pont ou la tyrolienne, la liane, la corniche et le lac, apparaît une seule fois.
 
 Sur le parcours classique, la première passerelle se resserre de 78 à 105 m. Les passages étroits mesurent 27 m, dont 15 m sur une seule voie. Suivez les pièces entre les bordures dorées et attendez que la chaussée s’élargisse avant de changer de voie.
 
-Chaque course commence avec trois cœurs. Survivez aux tempêtes, sautez au-dessus de la brèche à 106 m pour ouvrir le sanctuaire secret et affrontez les quatre gardiens dans leurs arènes respectives. Dans **Univers**, choisissez directement le Serpent ancestral, le Golem de pierre, le Dragon volcanique ou le Léviathan pour vous entraîner. Dix attaques esquivées rapportent 3 000 points.
+Chaque course commence avec trois cœurs. Survivez aux tempêtes et sautez au-dessus de la brèche à 106 m pour ouvrir le sanctuaire secret. Les kilomètres entiers se franchissent sans combat ni poursuite automatique. Les duels sont facultatifs. Dans **Univers**, choisissez le Serpent ancestral, le Golem de pierre, le Dragon volcanique ou le Léviathan pour vous entraîner. Dix attaques esquivées rapportent 3 000 points.
 
 ![Iskar aux portes de la cité](screenshots/menu.jpg)
 
@@ -60,13 +60,13 @@ Les 144 premiers mètres enseignent les gestes. L’ordre des sauts et glissades
 
 ### Les trois expéditions
 
-Depuis le menu **Univers**, choisissez un départ puis touchez le grand bouton doré. Dans **Classique**, la mine commence à 576 m, le volcan à 912 m et les rapides à 1 680 m. Chaque expédition dure 192 m. Les départs directs permettent de la découvrir dès le début de la course. Chaque mode possède son propre record local.
+Depuis le menu **Univers**, choisissez un départ puis touchez le grand bouton doré. Dans **Classique**, la mine commence à 576 m, le volcan à 912 m et les rapides à 1 248 m. Chaque expédition dure 192 m. Les départs directs permettent de la découvrir dès le début de la course. Chaque mode possède son propre record local.
 
 | Univers | Lien direct | Gestes |
 |---|---|---|
-| Mine de cristal | `?v=14&univers=mine` | Changez de rail devant les barrières. Sautez les rails brisés et baissez-vous sous les poutres. |
-| Volcan | `?v=14&univers=volcan` | Sautez quand la dalle s’effondre et changez de voie pour éviter les rochers en fusion. |
-| Rapides | `?v=14&univers=rapides` | Sautez sur les quatre tremplins pour survoler les cascades et les troncs. |
+| Mine de cristal | `?v=14.1&univers=mine` | Changez de rail devant les barrières. Sautez les rails brisés et baissez-vous sous les poutres. |
+| Volcan | `?v=14.1&univers=volcan` | Sautez quand la dalle s’effondre et changez de voie pour éviter les rochers en fusion. |
+| Rapides | `?v=14.1&univers=rapides` | Sautez sur les quatre tremplins pour survoler les cascades et les troncs. |
 
 Les départs **Mine de cristal** et **Rapides** commencent par 18 m de course à pied. Le personnage saute à bord automatiquement, puis quitte le véhicule au quai suivant. Vous pouvez continuer à le diriger pendant les sauts. La caméra accompagne le mouvement. Les roues du wagonnet marquent les joints des rails et le radeau soulève des embruns.
 
@@ -74,7 +74,7 @@ Dans la seconde galerie de la mine, suivez les trois cristaux turquoise cerclés
 
 À la fin de chaque expédition, revenez au centre pour attraper la clé dorée. La salle suivante contient alors des gemmes sur 48 m. Sans clé, le parcours continue normalement.
 
-Le gardien vous poursuit tous les 500 m. La vitesse augmente temporairement de 8 % au maximum. Tenez 58 m pour obtenir 500 points, ou 1 500 points lors d’une chasse dorée. Après 600 m, davantage d’obstacles ferment deux voies à la fois.
+Le gardien vous poursuit à mi-chemin de chaque kilomètre, à 500 m, 1 500 m, 2 500 m et ainsi de suite. La vitesse augmente temporairement de 8 % au maximum. Tenez 58 m pour obtenir 500 points, ou 1 500 points lors d’une chasse dorée. Après 600 m, davantage d’obstacles ferment deux voies à la fois.
 
 ### Au-delà des expéditions
 

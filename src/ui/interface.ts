@@ -118,13 +118,13 @@ function instructions(peaks:boolean){
     ['Son · Plein écran','M · F',''],
     ['Diagnostic','F3','']
   ]
-  const terrain=`<a class="text" href="${peaks?'./?v=14':'./?v=14&cimes=1'}">${icon('path')}${peaks?'Parcours classique':'Essayer le défi des cimes'}</a>
+  const terrain=`<a class="text" href="${peaks?'./?v=14.1':'./?v=14.1&cimes=1'}">${icon('path')}${peaks?'Parcours classique':'Essayer le défi des cimes'}</a>
   <p class="lead">360° · Sautez et appuyez en même temps sur ← ou → pour tourner sur vous-même en changeant de voie.</p>
   <p class="lead">Double saut · En plein vol, sautez à nouveau avec ↑, Espace ou un second balayage vers le haut. Vous pouvez franchir les rochers bas.</p>
-  <p class="lead">Quatre gardiens se dressent sur votre route. Chacun ne vous affronte qu’une fois. Évitez les voies rouges, sautez les attaques basses et glissez sous les attaques hautes. Survivez aux dix attaques pour gagner 3 000 points.</p>
+  <p class="lead">Les duels sont facultatifs. Pour affronter un gardien, choisissez-le dans le menu Univers. Évitez les voies rouges, sautez les attaques basses et glissez sous les attaques hautes. Survivez aux dix attaques pour gagner 3 000 points.</p>
   <p class="lead">Chaque course commence avec trois cœurs. Un choc, une chute ou un virage manqué coûte un cœur. Le troisième impact sans protection termine la partie. Le bouclier absorbe un impact sans perte de cœur.</p>
   <p class="lead">Chaque expédition dure 192 m. Le saut à bord et la descente sont automatiques. Mine · Changez de rail devant les barrières, sautez au-dessus du vide et baissez-vous sous les poutres. Volcan · Évitez les rochers et sautez les dalles qui cèdent. Rapides · Sautez sur les tremplins pour franchir les troncs.</p>
-  <p class="lead">Dans la galerie bleue, récupérez les trois cristaux pour gagner 500 points. Une clé dorée ouvre une salle au trésor. Échappez au gardien tous les 500 m pour gagner 500 points, ou 1 500 pendant la chasse dorée.</p>
+  <p class="lead">Dans la galerie bleue, récupérez les trois cristaux pour gagner 500 points. Une clé dorée ouvre une salle au trésor. Échappez au gardien à mi-chemin de chaque kilomètre pour gagner 500 points, ou 1 500 pendant la chasse dorée.</p>
   <p class="lead">À la bifurcation, choisissez le pont à gauche ou la tyrolienne à droite. Sur le pont, sautez au signal. Pour saisir la poignée de la tyrolienne ou la liane, appuyez sur ↑ ou balayez vers le haut. Le personnage se lâche tout seul.</p>
   <p class="lead">Sur les passerelles étroites, suivez les pièces entre les bordures dorées. Sur la corniche, restez au centre et sautez par-dessus les deux obstacles. La glissade sur le lac est automatique. Dirigez-vous à gauche ou à droite pour suivre les pièces.</p>`
   if(touch){
@@ -229,7 +229,7 @@ export class UI{
    }
    const crossing=s.crossing
    const banner=EL('event')
-   const distance=s.metres%500
+   const distance=s.chaseDistance
    const approaching=region(s.biome(s.s+14))
    const warning=s.warning
    const duel=s.arena
@@ -242,7 +242,7 @@ export class UI{
       s.escapeTemple?'Fuite du temple · '+Math.ceil(s.escapeStart+48-s.s)+' m':
       s.chase?(s.unusual?'Chasse dorée':'Poursuite')+' · '+Math.ceil(58-distance)+' m':
       s.pressure>0?'Gardien tout proche · '+Math.ceil(s.pressure)+' s':
-      s.metres>=500&&distance<78?(s.unusual?'+1 500':'+500')+' pts · Évasion':
+      distance>=58&&distance<78?(s.unusual?'+1 500':'+500')+' pts · Évasion':
       s.biome(s.s)==='vault'?(s.secret&&s.s<192?'Sanctuaire secret · ':'Trésor · ')+s.treasure+' ◆':
       s.zone==='volcano'?(s.biome(s.s)==='eruption'?'Éruption':'Flanc du volcan'):s.zone==='mine'?(s.biome(s.s)==='crystal'?(s.crystals===3?'3 cristaux · +500 pts':'Mine de cristal · '+s.crystals+'/3'):'Galerie des rails'):s.zone==='rapids'?(s.biome(s.s)==='torrent'?'Grand torrent':'Rapides'):
       place&&place.offset<56?place.title:

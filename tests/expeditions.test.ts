@@ -104,11 +104,11 @@ test('a key converts only the following hall to treasure and resets cleanly',()=
   assert.equal(game.biome(199),'temple')
 })
 
-test('pursuit every 500 m accelerates and pays a single standard or rare reward',()=>{
+test('pursuit at each half-kilometre marker accelerates and pays a single standard or rare reward',()=>{
   const amounts=new Set<number>()
   for(const seed of [1403,14,2]){
     const game=new Sim(seed)
-    for(let start=500;start<=2000;start+=500){
+    for(let start=500;start<=3500;start+=1000){
       advance(game,start-1)
       assert.ok(!game.dead&&!game.chase)
       game.drain()

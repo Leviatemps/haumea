@@ -34,7 +34,7 @@ test('tapered spans align with the marked lane on both sides and in the middle',
 
 test('leaving a narrow span costs one heart and restores the safe lane',()=>{
   for(const seed of [1,1403]){
-    const g=new Sim(seed,false,null,true)
+    const g=new Sim(seed)
     while(g.s<84&&!g.dead){g.autoplay();g.update(1/60)}
     assert.equal(g.hearts,3)
     const safe=g.passage!.passage!

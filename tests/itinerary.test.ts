@@ -8,11 +8,9 @@ import {populate} from '../src/render/layout'
 
 const starts=['classic','peaks',...expeditions] as const
 for(const start of starts){
-  test(start+' visits each crossing and expedition exactly once, with and without duels',()=>{
-    for(const seed of [0,1,7,23,1403,0xffffffff])for(const battles of [false,true]){
-      const sim=new Sim(seed,start==='peaks',start==='classic'||start==='peaks'?null:start,battles)
-      sim.duels?.plan(100)
-      if(battles)assert.deepEqual(sim.duels!.arenas.map(a=>a.boss),[0,1,2,3])
+  test(start+' visits each crossing and expedition exactly once without automatic duels',()=>{
+    for(const seed of [0,1,7,23,1403,0xffffffff]){
+      const sim=new Sim(seed,start==='peaks',start==='classic'||start==='peaks'?null:start)
       const legs=new Map<string,number[]>()
       for(let d=0;d<12000;d+=district){
         const kind=region(sim.biome(d))??sim.biome(d)
@@ -23,7 +21,7 @@ for(const start of starts){
         if(['wild','junction'].includes(kind))continue
         for(let i=1;i<tiles.length;i++)assert.equal(tiles[i],tiles[i-1]+district,kind)
       }
-      if(battles)for(const kind of ['grove','quarry','caldera','reef'])assert.equal(legs.get(kind)?.length,9)
+      for(const kind of ['grove','quarry','caldera','reef'])assert.equal(legs.has(kind),false)
       for(const kind of ['stairs','ridge','lake','fork','swing',...expeditions]){
         assert.equal(legs.get(kind)?.length,region(kind)?4:2,kind)
       }
@@ -79,4 +77,26 @@ test('the long spans have no duplicate arch, ramp, dock or missing paving at the
   assert.equal(pieces(816)('bough'),1)
   assert.equal(pieces(1248)('launch'),2)
   assert.equal(pieces(1344)('launch'),2)
+})
+
+test('all starts cross five full kilometres without ambushes, roars or guardian attacks',()=>{
+  for(const start of starts){
+    const game=new Sim(1403,start==='peaks',start==='classic'||start==='peaks'?null:start)
+    const calls:number[]=[]
+    while(game.metres<5080&&!game.dead){
+      game.autoplay()
+      game.update(1/15)
+      for(const event of game.drain())if(event.type==='roar')calls.push(Math.floor(game.metres/10)*10)
+      assert.equal(game.arena,undefined)
+      assert.equal(game.strike,undefined)
+      assert.equal(game.local,game.s)
+      if(game.metres>=1000&&game.metres%1000<78){
+        assert.equal(game.chase,false)
+        assert.equal(game.danger,0)
+        assert.ok(game.items.every(o=>o.id>=0))
+      }
+    }
+    assert.ok(!game.dead,start+' at '+game.metres)
+    assert.deepEqual(calls,[500,1500,2500,3500,4500])
+  }
 })

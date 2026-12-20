@@ -1,4 +1,4 @@
-import {Duels,duelSpeed,dodgeDuration,actionCue} from './sim/duels'
+import {PracticeDuel,duelSpeed,dodgeDuration,actionCue} from './sim/duels'
 import {bank,winding} from './sim/relief'
 import {approach,landing as boardEnd,takeoff as boardStart} from './sim/transfer'
 import {collapse,remaining,storm} from './sim/tempest'
@@ -26,12 +26,12 @@ const invulnerability = .48
  */
 export class Sim {
   private course: Course
-  duels?:Duels
+  private duel?:PracticeDuel
   practice=-1
-  get arena(){return this.duels?.arena(this.s)}
+  get arena(){return this.duel?.arena(this.s)}
   get strike(){return this.arena?.attacks.find(o=>hazard(o.kind)&&o.s>=this.s)}
   victory=0
-  get local(){return this.duels?.local(this.s)??this.s}
+  get local(){return this.duel?.local(this.s)??this.s}
   path: 'bridge'|'zip'|null = null
   grabbed=false
   private takeoff=0
@@ -137,7 +137,9 @@ export class Sim {
     for(const t of this.turns)if(Math.abs(t.s-this.s)<12)return bank(t.dir,this.s-t.s)
     return 0
   }
-  get chase(){return !this.arena&&this.metres>=500 && this.metres%500<58 && !this.dead}
+  // The recurring pursuit is limited to the halfway mark of each kilometre.
+  get chaseDistance(){return this.metres%1000-500}
+  get chase(){return !this.arena&&this.chaseDistance>=0&&this.chaseDistance<58&&!this.dead}
   get unusual(){return (Math.imul(Math.floor(this.metres/500)^this.seed,0x4f2398df)>>>0)%5===0}
   get current(){
     if(this.zone!=='rapids')return 0
@@ -145,21 +147,22 @@ export class Sim {
     return .52*Math.sin(Math.PI*d/24)*Math.sin(Math.PI*d/48)
   }
   get world(){return this.expedition??(this.peaks?'peaks':'classic')}
-  constructor(seed = 1403,public peaks=false,public expedition:Expedition|null=null,public battles=false) {
+  constructor(seed = 1403,public peaks=false,public expedition:Expedition|null=null) {
     this.course=new Course(peaks,expedition)
     this.seed = seed
     this.reset(seed)
   }
 
-  select(peaks:boolean,expedition:Expedition|null){
+  select(peaks:boolean,expedition:Expedition|null,practice=-1){
+    this.practice=practice
     this.peaks=peaks
     this.expedition=expedition
     this.course=new Course(peaks,expedition)
     this.reset()
   }
 
-  get items() { return this.duels?.items??this.course.items }
-  get turns() { return this.duels?.turns??this.course.turns }
+  get items() { return this.duel?.items??this.course.items }
+  get turns() { return this.duel?.turns??this.course.turns }
   get score() { return Math.floor(this.points) }
   get multiplier() { return (1 + Math.min(4, Math.floor(this.combo / 15))) * (this.buffs.double > 0 ? 2 : 1) }
   get turnWindow() { return Math.max(18, this.speed * 1.25) }
@@ -186,12 +189,12 @@ export class Sim {
   }
   get gliding() { return this.biome(this.s)==='lake' && !this.dead }
   get nextTurn() { return this.turns.find(t => t.s >= this.s - 2) }
-  biome(s: number) { return s>=this.vault && s<this.vault+48?'vault' as const:this.duels?.biome(s)??this.course.biome(s) }
+  biome(s: number) { return s>=this.vault && s<this.vault+48?'vault' as const:this.duel?.biome(s)??this.course.biome(s) }
   place(s:number){
-    if(this.duels?.arena(s))return
-    return this.course.place(this.duels?.local(s)??s)
+    if(this.duel?.arena(s))return
+    return this.course.place(this.duel?.local(s)??s)
   }
-  height(s: number) { return this.course.height(this.duels?.local(s)??s) }
+  height(s: number) { return this.course.height(this.duel?.local(s)??s) }
 
   reset(seed = this.seed) {
     this.seed = seed >>> 0
@@ -211,13 +214,10 @@ export class Sim {
     this.time = this.fraction = this.departX = this.x = this.y = this.lean = 0
     this.s=this.lead?-this.lead:0
     this.victory=0
-    if(this.battles){
-      this.duels=new Duels(this.course,this.seed)
-      if(this.practice>=0){
-        this.duels.plan(this.practice+1)
-        this.s=this.duels.arenas[this.practice].start
-      }
-      this.duels.extend(this.s)
+    this.duel=this.practice>=0?new PracticeDuel(this.course,this.seed,this.practice):undefined
+    if(this.duel){
+      this.s=this.duel.encounter.start
+      this.duel.extend(this.s)
     }
     this.points = this.combo = this.streakTime = this.coins = 0
     this.lane = this.laneVelocity = this.air = this.duck = this.elapsed = 0
@@ -346,7 +346,7 @@ export class Sim {
 
   private animateHazards() {
     for (const item of this.items) {
-      if(this.duels&&item.id<0)continue
+      if(this.duel&&item.id<0)continue
       if (item.kind === 'gate') {
         item.y = .135 + .135 * Math.sin(this.time * 3.4 + item.id)
       } else if ((item.kind === 'rock'||item.kind==='pillar') && (item.s>300 || region(this.biome(item.s))==='volcano')) {
@@ -383,7 +383,7 @@ export class Sim {
     const down=sector==='hill'||sector==='falls'||sector==='cliff'
     const wave=down?Math.max(0,Math.sin(phase*Math.PI/(sector==='hill'?48:24))):
       this.s>190&&(sector==='jungle'||sector==='vault')?-.68*Math.sin(phase*Math.PI/48)**2:0
-    const rush=this.chase ? 1+.08*Math.sin(Math.PI*(this.metres%500)/58):1
+    const rush=this.chase ? 1+.08*Math.sin(Math.PI*this.chaseDistance/58):1
     this.speed = pace(Math.max(0,this.s)) * current * (this.chase?1:1+.105*wave) * rush * (this.buffs.boost > 0 ? 1.18 : 1)
     if (this.buffs.boost > 0 || this.buffs.star > 0) this.grace = invulnerability
     if(arena)this.speed=duelSpeed(arena.boss)
@@ -393,19 +393,20 @@ export class Sim {
       this.points+=3000
       this.victory=2.2
       this.emit('bonus')
-    }else if(!arena&&this.arena)this.emit('roar')
+    }
     if(arena){
       const at=this.strike
       if(at&&from<at.s-this.speed*actionCue&&this.s>=at.s-this.speed*actionCue)this.emit('crack')
     }
     this.points += (this.s - from) * 5 * this.multiplier
     const previous=from+this.lead
-    if(!arena&&Math.floor(this.metres/500)>Math.floor(previous/500))this.emit('roar')
-    if(!arena&&previous>=500 && previous%500<58 && this.metres%500>=58){
+    const halfway=Math.floor(this.metres/1000)*1000+500
+    if(!arena&&previous<halfway&&this.metres>=halfway)this.emit('roar')
+    if(!arena&&previous<halfway+58&&this.metres>=halfway+58){
       this.points+=this.unusual?1500:500
       this.emit('bonus')
     }
-    if (Math.floor(this.s) !== Math.floor(from)) (this.duels??this.course).extend(this.s)
+    if (Math.floor(this.s) !== Math.floor(from)) (this.duel??this.course).extend(this.s)
 
     if (this.gliding) {
       if (!wet) {
