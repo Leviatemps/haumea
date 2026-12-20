@@ -1,3 +1,4 @@
+import {Wake,whitewater} from './water'
 import * as T from 'three/webgpu'
 import type {Transfer} from '../sim/transfer'
 import {horizon,frondShade,rosette,swifts} from './valley'
@@ -25,6 +26,7 @@ export class World {
   private last=Infinity
   private vault=-100
   private fires:{s:number,x:number}[]=[]
+  private wake=new Wake()
   private guardians:Guardians
   private canopy:Canopy
   private panorama=horizon()
@@ -91,6 +93,7 @@ export class World {
     b.add('bank',escarpment(assets,437,light?18:32),84,false)
     b.add('river',water(assets,false),16,false,false)
     b.add('fall',water(assets,true),15,false,false)
+    b.add('whitewater',whitewater(assets),24,false,false)
     b.add('mist',haze(soft,0xace9ef,.5),32,false,false)
     b.add('lamp',lamp(assets),24,true)
     dynamic.add('ember',haze(soft,0xff8829,.97),120,false,false)
@@ -147,6 +150,7 @@ export class World {
         for(const side of [-1,1])d.put('swifts',sim.s+26+i*1.2,x-i*1.6,8.5+Math.cos(i*5)+Math.sin(time*1.42+i)*.34,1.26,size,size,size,0,side>0?flap:Math.PI-flap)
       }
     }
+    this.wake.update(sim,vehicle,menu)
     this.guardians.update(track,sim,menu)
     animatedTerrain(sim,d,time,quality[settings.profile].far,menu,fx,vehicle)
     if(!menu){

@@ -50,15 +50,15 @@ export class Particles{
        const jets=settings.profile===0?3:6
        for(const side of [-1,1])for(let n=0;n<jets;n++){
          const p=this.particles[this.cursor++%this.particles.length]
-         p.age=0;p.life=.23+Math.random()*.25
+         p.age=0;p.life=.22+Math.random()*.24
          p.s=sim.s+.28-Math.random()*.86
          p.x=sim.x+side*((sim.zone==='rapids'?.69:.16)+Math.random()*.19)
          p.y=.07+Math.random()*.08
          p.dx=side*(1.3+Math.random()*2.9)
-         p.dy=.42+Math.random()*1.85
+         p.dy=(.82+Math.random()*2.1)*(1+Math.max(0,side*sim.lean)*.38)
          p.dz=sim.speed*(.36+Math.random()*.29)
-         p.col.set(0xa6f8ff)
-         p.size=.16+Math.random()*.48
+         p.col.set(n%2?0xc2f4ff:0xefffff)
+         p.size=n===0?.37:.065+Math.random()*.145
        }
      }
      const rail=sim.zone==='mine'&&sim.y<.09

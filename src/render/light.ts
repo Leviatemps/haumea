@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
-import {uv,vec3,vec2,sin,texture,positionLocal} from 'three/tsl'
-import {wind,type Assets} from './assets'
+import {uv,sin} from 'three/tsl'
+import {wind} from './assets'
 
 // Soft light and smoke masks are confined to optical effects.
 export function mask(kind:'ray'|'disc'|'fire'|'contact'){
@@ -27,50 +27,7 @@ export function haze(map:T.Texture,color:number,opacity:number){
   m.forceSinglePass=true
   return new T.Mesh(new T.PlaneGeometry(1,1),m)
 }
-export function water(a:Assets,waterfall:boolean){
-  const node=new T.MeshStandardNodeMaterial({roughness:.24,metalness:.22,transparent:waterfall,opacity:waterfall?.87:1,side:T.DoubleSide})
-  const w=wind.mul(waterfall?.86:.023)
-  const p=uv().mul(vec2(waterfall?3:12,waterfall?1:26))
-  const noise=texture(a.surface.slate.normalMap!,p.add(vec2(w.mul(.09),w))).r
-  const grain=texture(a.surface.cliff.normalMap!,p.mul(2).add(vec2(w.mul(.25),w.mul(1.47)))).g
-  const white=grain.add(noise).sub(.79).mul(.87).clamp()
-  node.colorNode=white.add(waterfall?vec3(.11,.42,.49):vec3(.001,.21,.21))
-  node.emissiveNode=white.mul(waterfall?vec3(.55,.82,.95):vec3(.03,.19,.155))
-  node.positionNode=positionLocal.add(vec3(0,0,sin(positionLocal.x.mul(3).add(wind)).mul(.029)))
-  if(waterfall){
-    const border=uv().x.sub(.5).abs().mul(2)
-    const stream=sin(uv().x.mul(61).add(noise.mul(2))).mul(.17)
-    const density=white.mul(1.7).add(.11).add(stream)
-    const edge=border.smoothstep(.57,1).oneMinus().mul(uv().y.smoothstep(.05,.24)).mul(uv().y.smoothstep(.84,1).oneMinus())
-    node.opacityNode=density.mul(edge).clamp()
-    node.positionNode=positionLocal.add(vec3(sin(uv().y.mul(4.5).add(white)).mul(.028),0,
-      sin(uv().x.mul(24).add(white)).mul(.27).add(uv().y.oneMinus().pow(2).mul(1.4))))
-  }
-  node.forceSinglePass=true
-  const mesh=new T.Mesh(new T.PlaneGeometry(1,1,36,16),node)
-  return mesh
-}
-
-// Both surfaces use the existing tiling stone normals as independent noise
-// fields. The chute has fast, longitudinal streaks and foam along each wall.
-export function lagoon(a:Assets,chute:boolean){
-  const mat=new T.MeshStandardNodeMaterial({roughness:.36,metalness:.08,side:T.DoubleSide})
-  const t=wind.mul(chute?.68:.037)
-  const p=uv().mul(vec2(chute?4:20,chute?1.35:9))
-  const n=texture(a.surface.slate.normalMap!,p.add(vec2(t.mul(.18),t))).r
-  const swirl=texture(a.surface.cliff.normalMap!,p.mul(2.5).sub(vec2(t.mul(.12),t.mul(-1.6)))).g
-  const edge=uv().x.sub(.5).abs().mul(2)
-  const chop=n.add(swirl).sub(1).mul(1.7)
-  const surf=chop.add(edge.smoothstep(.72,1).mul(chute?.97:.24)).smoothstep(.15,.83)
-  const color=chute?vec3(.008,.33,.41):vec3(.003,.21,.29)
-  const wave=sin(p.y.mul(6).add(t).add(n.mul(3))).mul(.5).add(.5)
-  const glint=wave.mul(swirl.smoothstep(.51,.68))
-  mat.colorNode=color.add(chop.mul(vec3(.032,.15,.13))).add(surf.mul(vec3(.64,.85,.89)))
-    .add(glint.mul(vec3(.11,.23,.26)))
-  mat.emissiveNode=vec3(.005,.065,.09).add(surf.mul(.3))
-  mat.forceSinglePass=true
-  return new T.Mesh(new T.PlaneGeometry(1,1),mat)
-}
+export {water,lagoon} from './water'
 
 // A pair of broken foam rings at the waterline of each stone.
 export function ripples(){

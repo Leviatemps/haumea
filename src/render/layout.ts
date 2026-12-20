@@ -156,6 +156,7 @@ export function populate(
             }
             if(local===(d>0?24:12)){
               b.put('fall',s,d*14,base+6,-d*1.3,10,19,1,-.12)
+              b.put('whitewater',s,d*13,base+.86,0,6,12,1,-pi/2)
               b.put('mist',s,d*13,base+1,-d*.7,15,9,1)
               b.put('temple',s,d*22,base+tall-2,-d*1.45,.46)
             }
@@ -192,6 +193,7 @@ export function populate(
             b.put('rock',s,x+sign*6,-7,.14,6,24,10)
             b.put('fall',s,x,-.1,-sign*1.16,9,25.9,1,-.11)
             b.put('fall',s+3.1,x*.97,-1.7,-sign*1.27,5.1,26,1,-.085)
+            b.put('whitewater',s,x,bridge?-9.95:-3.95,0,6,11,1,-pi/2)
             b.put('mist',s,x,-3,-sign*1.1,21,14,1)
             b.put('mist',s-3,x,-2,-sign*.92,14,12,1)
           }

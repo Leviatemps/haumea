@@ -40,6 +40,7 @@ export class Assets{
   distant:Record<string,T.Group>={}
   gltf:Record<string,GLTF>={}
   surface={} as Record<Stone,T.MeshStandardMaterial>
+  waves!:T.Texture
   environment!:T.Texture
   async load(renderer:T.WebGPURenderer, progress:(pct:number)=>void){
     const lod=fetch(url+'models/ruins-lod.bin').then(r=>r.ok?r.arrayBuffer():null).catch(()=>null)
@@ -48,8 +49,14 @@ export class Assets{
     const gl=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(basis)
     const stoneLibrary=new Map<string,T.MeshStandardMaterial>()
     let done=0
-    const part=()=>progress(++done/(names.length+materials.length+1))
+    const part=()=>progress(++done/(names.length+materials.length+2))
     await Promise.all([
+      loader.loadAsync(url+'textures/waves.png').then(t=>{
+        t.wrapS=t.wrapT=T.RepeatWrapping
+        t.anisotropy=2
+        this.waves=t
+        part()
+      }),
       new HDRLoader().loadAsync(url+'hdri/rainforest_trail.hdr').then(t=>{
         t.mapping=T.EquirectangularReflectionMapping
         this.environment=t;part()

@@ -206,6 +206,7 @@ export function terrainSegment(sim:Route,b:Layout,s:number,gap:boolean){
       b.put('fastWater',edge,0,waterline(33)+1.2,0,11,2.44,1)
       b.put('fall',edge,0,waterline(33)+1.22,pi,15,4.4,.4)
       b.put('mist',edge-.2,0,waterline(32.8),0,10,1.3,1)
+      b.put('whitewater',edge+1.5,0,waterline(34.5)+.055,0,12,4.7,1,-pi/2)
       b.put('mist',edge+1,0,waterline(34)+.25,0,11,2.6,1)
     }
     return true

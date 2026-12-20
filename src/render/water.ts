@@ -1,0 +1,128 @@
+import * as T from 'three/webgpu'
+import {mix,normalMap,positionLocal,positionWorld,positionViewDirection,normalView,uniform,uv,vec2,vec3,sin,texture} from 'three/tsl'
+import {wind,type Assets} from './assets'
+import type {Sim} from '../sim'
+import type {Transfer} from '../sim/transfer'
+
+// The world rebases every three metres. Restore longitudinal distance for
+// continuous sampling, wrapping at a common multiple of the wave periods.
+const distance=uniform(0)
+const trail=uniform(new T.Vector4())
+const contact=uniform(new T.Vector2())
+export class Wake {
+  private last=-Infinity
+  private samples=new Float32Array(14)
+  private cursor=0
+  update(sim:Sim,vehicle:Transfer,menu:boolean){
+    distance.value=sim.s%1200
+    const raft=vehicle?.kind==='rapids'
+    const x=raft?vehicle.x:sim.x
+    const speed=sim.speed
+    const strength=menu||sim.dead?0:raft?vehicle.onboard*(1-T.MathUtils.smoothstep(vehicle.y,.12,.48)):
+      sim.gliding?T.MathUtils.smoothstep(48-sim.s%48,0,3):0
+    contact.value.set(raft?.74:.18,strength*T.MathUtils.clamp(speed/13,.55,1))
+    const sample=Math.floor(sim.s*2)
+    if(sample<this.last||sample-this.last>=this.samples.length||!strength){
+      this.samples.fill(x)
+    }else if(sample>this.last){
+      const from=this.samples[this.cursor]
+      for(let j=1;j<=sample-this.last;j++){
+        this.cursor=(this.cursor+1)%this.samples.length
+        this.samples[this.cursor]=T.MathUtils.lerp(from,x,j/(sample-this.last))
+      }
+    }
+    this.last=sample
+    const past=(i:number)=>this.samples[(this.cursor+14-i)%14]
+    trail.value.set(x,past(3),past(6),past(10))
+    return trail.value
+  }
+}
+
+function surface(a:Assets,kind:'lake'|'river'|'rapids'){
+  const fast=kind==='rapids',wide=kind==='river'
+  const mat=new T.MeshStandardNodeMaterial({metalness:0,side:T.DoubleSide})
+  const z=positionWorld.z
+  const p=vec2(positionWorld.x,distance.sub(z))
+  const flow=wind.mul(fast?2.45:wide?.54:.17)
+  const base=texture(a.waves,p.sub(vec2(wind.mul(.16),flow)).mul(vec2(.19,fast?.125:.25)))
+  const fine=texture(a.waves,p.add(vec2(wind.mul(.25),flow.mul(-1.5))).mul(vec2(.46,fast?.25:.5)))
+  const slopes=base.rg.sub(.5).add(fine.gr.sub(.5).mul(.53))
+  const edge=uv().x.sub(.5).abs().mul(2)
+  const crest=base.b.mul(.68).add(fine.b.mul(.32))
+  const cells=base.a.mul(.6).add(fine.a.mul(.4))
+  const shore=edge.add(crest.sub(.5).mul(.19)).smoothstep(fast?.65:.55,1)
+  let coverage=crest.smoothstep(fast?.69:.88,.99).mul(fast?.68:.17)
+    .add(shore.mul(fast?.8:.25)).mul(cells.add(.38))
+  if(!wide){
+    const aft=z.add(contact.x.mul(.88))
+    const center=mix(mix(mix(trail.x,trail.y,z.smoothstep(0,1.5)),trail.z,z.smoothstep(1.5,3)),trail.w,z.smoothstep(3,5))
+    const span=positionWorld.x.sub(center).abs()
+    const width=contact.x.add(aft.mul(.28)).add(crest.sub(.5).mul(.44))
+    const bow=span.sub(width).abs().smoothstep(.03,.28).oneMinus()
+    const wash=span.smoothstep(0,width.max(.05)).oneMinus().mul(.48)
+    const wake=bow.add(wash).mul(aft.smoothstep(-.32,.22)).mul(aft.smoothstep(.35,5).oneMinus())
+      .mul(contact.y).mul(cells.add(crest.mul(.6)))
+    coverage=coverage.add(wake)
+  }
+  const foam=coverage.clamp()
+  // The HDR environment and scene lights reflect off animated tangent normals.
+  // A soft sky tint also keeps grazing angles readable on the low profile.
+  const normals=vec3(slopes.mul(fast?.72:.42).add(.5),1)
+  mat.normalNode=normalMap(normals)
+  const grazing=normalView.dot(positionViewDirection).abs().clamp().oneMinus().pow(3)
+  const deep=fast?vec3(.006,.16,.19):wide?vec3(.004,.086,.102):vec3(.003,.121,.157)
+  const shallow=fast?vec3(.043,.46,.39):vec3(.014,.34,.29)
+  const body=mix(deep,shallow,shore.mul(.63).add(crest.mul(.37)))
+  mat.colorNode=mix(body,vec3(.73,.89,.87),foam)
+  mat.roughnessNode=mix(crest.mul(.105).add(fast?.19:.115),.75,foam)
+  mat.emissiveNode=grazing.mul(vec3(.066,.145,.19)).add(foam.mul(.14)).add(body.mul(.13))
+  // Fade displacement at panel ends so even differently pitched sections meet.
+  const fade=uv().y.mul(Math.PI).sin()
+  const swell=sin(uv().x.mul(fast?14:82).add(uv().y.mul(8)).sub(wind.mul(2.1)))
+  const chop=sin(uv().x.mul(fast?27:128).sub(uv().y.mul(11)).add(wind.mul(3.1)))
+  mat.positionNode=positionLocal.add(vec3(0,0,swell.add(chop.mul(.44)).mul(fade).mul(fast?.044:.025)))
+  return new T.Mesh(new T.PlaneGeometry(1,1,fast?12:48,fast?6:9),mat)
+}
+
+export function lagoon(a:Assets,chute:boolean){
+  return surface(a,chute?'rapids':'lake')
+}
+
+export function water(a:Assets,waterfall:boolean){
+  if(!waterfall)return surface(a,'river')
+  const mat=new T.MeshStandardNodeMaterial({transparent:true,side:T.DoubleSide,depthWrite:false,roughness:.31})
+  const q=uv()
+  // Accelerating streams stretch downwards. Flow broadens into aerated spray.
+  const drop=q.y.oneMinus()
+  const t=wind.mul(.83)
+  const depth=drop.mul(1.48).sub(drop.mul(drop).mul(.48))
+  const sheet=texture(a.waves,vec2(q.x.mul(2.8),depth.mul(.42).sub(t)))
+  const threads=texture(a.waves,vec2(q.x.mul(6.7).add(sheet.r.mul(.042)),depth.mul(.84).sub(t.mul(1.69))))
+  const cloud=sheet.b.mul(.56).add(threads.b.mul(.44)).add(drop.mul(.23))
+  const froth=cloud.add(threads.a.mul(.24)).smoothstep(.42,.93)
+  const edge=q.x.sub(.5).abs().mul(2).add(sheet.g.sub(.5).mul(.3))
+  mat.colorNode=mix(vec3(.022,.24,.28),vec3(.78,.93,.97),froth)
+  mat.emissiveNode=froth.mul(vec3(.21,.32,.36))
+  mat.normalNode=normalMap(vec3(sheet.r,threads.g,1),vec2(.52,.21))
+  mat.opacityNode=edge.smoothstep(.53,1).oneMinus().mul(q.y.smoothstep(0,.15))
+    .mul(drop.smoothstep(0,.09)).mul(cloud.mul(1.3).add(threads.a.mul(.13)).clamp())
+  const billow=sin(q.x.mul(22).add(q.y.mul(6)).add(wind.mul(2)))
+  mat.positionNode=positionLocal.add(vec3(billow.mul(.014).mul(drop),0,billow.mul(.18).add(drop.pow(2).mul(1.32))))
+  mat.forceSinglePass=true
+  return new T.Mesh(new T.PlaneGeometry(1,1,36,16),mat)
+}
+
+// Broken concentric fronts expand from the impact zone and dissolve into foam.
+export function whitewater(a:Assets){
+  const mat=new T.MeshBasicNodeMaterial({transparent:true,depthWrite:false,side:T.DoubleSide})
+  const q=uv().sub(.5)
+  const t=wind.mul(.29)
+  const bubbles=texture(a.waves,q.mul(2.4).add(vec2(t,t.mul(-.53))))
+  const r=q.length().add(bubbles.b.sub(.5).mul(.18))
+  const pulse=sin(r.mul(54).sub(wind.mul(4.6))).mul(.5).add(.5)
+  const froth=bubbles.a.add(bubbles.b.mul(.47)).add(pulse.mul(.32))
+  mat.colorNode=mix(vec3(.24,.69,.66),vec3(.92,.99,1),froth.clamp())
+  mat.opacityNode=r.smoothstep(.09,.49).oneMinus().mul(froth.smoothstep(.19,.97))
+  mat.forceSinglePass=true
+  return new T.Mesh(new T.PlaneGeometry(1,1),mat)
+}
