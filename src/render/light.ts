@@ -15,7 +15,7 @@ export function mask(kind:'ray'|'disc'|'fire'|'contact'){
       const d=Math.hypot((x+.08*Math.sin(6*y))*(1.9-y),y)
       a=Math.pow(Math.max(0,1-d),.75)
     }
-    if(kind==='contact')a=Math.max(0,1-dist)**3
+    if(kind==='contact')a=.62*Math.max(0,1-dist)**2+.38*Math.exp(-12*dist)
     if(kind==='ray')a=(1-y*y)*Math.pow(1-Math.abs(x),1.5)*(.76+.15*Math.sin(33*x)+.07*Math.sin(69*x))
     pix.data.set([255,255,255,a*255],i*4)
   }

@@ -22,7 +22,7 @@ export class Engine{
   readonly camera=new T.PerspectiveCamera(54,1,.075,205)
   readonly sun=new T.DirectionalLight(0xffe6b2,3.8)
   private tint=new T.Color()
-  private sky=new T.HemisphereLight(0xe4f6ff,0xa79e72,1.05)
+  private sky=new T.HemisphereLight(0xe4f6ff,0x958963,1.05)
   private fog=new T.Fog(0x7db6ab,4,65)
   private time=0
   private x=0
@@ -99,7 +99,7 @@ export class Engine{
     r.info.autoReset=false
     Object.assign(sun.shadow.camera,{left:-14,right:14,top:15,bottom:-15,near:.25,far:77})
     sun.shadow.camera.updateProjectionMatrix()
-    sun.shadow.normalBias=.037;sun.shadow.bias=-.00036;sun.shadow.radius=2
+    sun.shadow.normalBias=.028;sun.shadow.bias=-.00026
     sun.position.set(13,21,3);sun.target.position.set(0,0,-10)
     scene.add(sun,sun.target,this.sky)
     const rim=new T.DirectionalLight(0xffcd83,1.93)
@@ -170,6 +170,9 @@ export class Engine{
       sun.shadow.mapSize.set(px,px)
       if(sun.shadow.map){sun.shadow.map.setSize(px,px)}
     }
+    // Keep the shadow penumbra roughly constant in world space.
+    sun.shadow.radius=Math.max(1.15,px/780)
+    sun.shadow.normalBias=cheap?.045:.028
     sun.castShadow=settings.shadows
     this.world.invalidate()
     this.headroom=0;this.scale=1;this.resize()
@@ -361,14 +364,14 @@ export class Engine{
     const blend=1-Math.exp(-dt*2.05)
     const sky=this.scene.background as T.Color
     sky.lerp(this.tint.set(fire?0xff9749:zone==='crystal'?0x71e0ee:mine?0x443463:0x9bd3cc),blend)
-    this.sun.color.lerp(this.tint.set(fire?0xff7835:zone==='crystal'?0x79ffff:mine?0xffbe72:warm?0xffbc79:cool?0xffedd2:0xffda9f),blend)
-    this.sky.intensity=damp(this.sky.intensity,1.04-world.shade*(mine?.3:.56),4,dt)
+    this.sun.color.lerp(this.tint.set(fire?0xff7835:zone==='crystal'?0x79ffff:mine?0xffbe72:warm?0xffcf97:cool?0xfff1de:0xffe6bd),blend)
+    this.sky.intensity=damp(this.sky.intensity,1.14-world.shade*(mine?.3:.56),4,dt)
     const sunbreak=(.27*Math.sin(sim.s*.136)+.14*Math.sin(sim.s*.318))*(1-world.shade)
-    this.sun.intensity=damp(this.sun.intensity,3.85+sunbreak-world.shade*(mine?2.58:3.48),4,dt)
+    this.sun.intensity=damp(this.sun.intensity,3.72+sunbreak-world.shade*(mine?2.58:3.48),4,dt)
     // Reach full fog before the leading edge of the rolling scenery.
     this.fog.far=lerp(quality[settings.profile].far,90,k)
     this.fog.near=this.fog.far*.08
-    this.fog.color.lerp(this.tint.set(fire?0xbc371c:zone==='crystal'?0x2a267b:mine?0x292041:zone==='vault'?0xeac16a:sim.zone==='rapids'?0x7ccad0:shade?0x38666a:warm?0xd89c68:cool?0x68b9cd:zone==='cliff'?0xffc28a:0x65b3a5),blend)
+    this.fog.color.lerp(this.tint.set(fire?0xbc371c:zone==='crystal'?0x2a267b:mine?0x292041:zone==='vault'?0xeac16a:sim.zone==='rapids'?0x7ccad0:shade?0x38666a:warm?0xd89c68:cool?0x68b9cd:zone==='cliff'?0xffc28a:0x8dbfb4),blend)
   }
   draw(){
     this.renderer.info.reset()

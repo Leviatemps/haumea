@@ -37,6 +37,21 @@ function distantModels(models:Record<string,GLTF>,bytes:ArrayBuffer){
   }
   return result
 }
+// Bake cool, occluded roots and sunlit tips once, including distant foliage.
+function shadeFoliage(g:T.BufferGeometry){
+  const pos=g.getAttribute('position')
+  g.computeBoundingBox()
+  const {min,max}=g.boundingBox!
+  const old=g.getAttribute('color')
+  const color=new T.BufferAttribute(new Float32Array(pos.count*(old?.itemSize||3)),old?.itemSize||3)
+  for(let i=0;i<pos.count;i++){
+    const t=T.MathUtils.smoothstep((pos.getY(i)-min.y)/Math.max(.001,max.y-min.y),0,1)
+    color.setXYZ(i,(old?.getX(i)??1)*(.68+.48*t),(old?.getY(i)??1)*(.77+.31*t),(old?.getZ(i)??1)*(.84+.08*t))
+    if(old?.itemSize===4)color.setW(i,old.getW(i))
+  }
+  g.setAttribute('color',color)
+}
+
 export class Assets{
   jade?:T.MeshStandardMaterial
   distant:Record<string,T.Group>={}
@@ -68,16 +83,17 @@ export class Assets{
         const [map,normalMap,arm]=await Promise.all([k==='slate'?basis.loadAsync(path+'.ktx2'):loader.loadAsync(path+'.jpg'),loader.loadAsync(path+'-n.jpg'),loader.loadAsync(path+'-arm.jpg')])
         map.colorSpace=T.SRGBColorSpace
         for(const t of [map,normalMap,arm]){
-          t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4
+          t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=k==='slate'||k==='planks'?8:4
         }
-        const m=new T.MeshStandardMaterial({map,normalMap,roughnessMap:arm,aoMap:arm,roughness:.93,aoMapIntensity:.74,vertexColors:true,side:T.DoubleSide})
-        m.normalScale.setScalar(k==='slate'?1.23:.82)
+        const m=new T.MeshStandardMaterial({map,normalMap,roughnessMap:arm,aoMap:arm,roughness:k==='planks'?.82:.94,aoMapIntensity:k==='soil'?.78:.92,vertexColors:true,side:T.DoubleSide})
+        m.normalScale.setScalar(k==='slate'?1.16:k==='wall'||k==='cliff'?1.06:.92)
         if(k==='slate')m.roughness=.81
         this.surface[k]=m;part()
       }),
       ...names.map(async name=>{
         const model=await gl.loadAsync(url+'models/'+name+'.glb'+(codes.includes(name)?'?v=13':''))
         this.gltf[name]=model
+        const shaded=new Set<T.BufferGeometry>()
         const used=new Map<T.Material,T.Material>()
         model.scene.traverse(o=>{
           if(!(o as T.Mesh).isMesh)return
@@ -95,6 +111,14 @@ export class Assets{
               stoneLibrary.set(mat.name,mat)
             }
             mesh.material=stoneLibrary.get(mat.name)!
+          }
+          if(flora.includes(name)||name==='flora_lod'){
+            if(!shaded.has(mesh.geometry)){
+              shadeFoliage(mesh.geometry)
+              shaded.add(mesh.geometry)
+            }
+            mat.vertexColors=true
+            if(mat.alphaTest>0)mat.roughness=.72
           }
           if(flora.includes(name)&&mat.isMeshStandardMaterial){
             if(!used.has(mat)){

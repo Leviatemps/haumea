@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {mix,normalMap,positionLocal,positionWorld,positionView,positionViewDirection,normalView,uniform,uv,vec2,vec3,sin,texture} from 'three/tsl'
+import {mix,normalMap,positionLocal,positionWorld,positionView,positionViewDirection,uniform,uv,vec2,vec3,sin,texture} from 'three/tsl'
 import {wind,type Assets} from './assets'
 import type {Sim} from '../sim'
 import type {Transfer} from '../sim/transfer'
@@ -71,15 +71,17 @@ function surface(a:Assets,kind:'lake'|'river'|'rapids'){
   // The HDR environment and scene lights reflect off animated tangent normals.
   // A soft sky tint also keeps grazing angles readable on the low profile.
   const normals=vec3(slopes.mul(fast?.72:.42).add(.5),1)
-  mat.normalNode=normalMap(normals)
-  const grazing=normalView.dot(positionViewDirection).abs().clamp().oneMinus().pow(3)
+  const waveNormal=normalMap(normals)
+  mat.normalNode=waveNormal
+  // Use the same wave normals for sky reflections and direct sunlight.
+  const grazing=waveNormal.dot(positionViewDirection).abs().clamp().oneMinus().pow(5).mul(.96).add(.04)
   const deep=fast?vec3(.006,.16,.19):wide?vec3(.004,.086,.102):vec3(.003,.121,.157)
   const shallow=fast?vec3(.043,.46,.39):vec3(.014,.34,.29)
   const body=mix(deep,shallow,shore.mul(.63).add(crest.mul(.37)))
   mat.colorNode=mix(body,vec3(.73,.89,.87),foam)
-  mat.roughnessNode=mix(crest.mul(.105).add(fast?.19:.115),.75,foam)
+  mat.roughnessNode=mix(crest.mul(.105).add(fast?.19:.092),.75,foam)
   const glint=slopes.x.add(slopes.y.mul(.6)).smoothstep(.22,.53).mul(crest).mul(.64)
-  const reflection=reflectedSky.mul(grazing.add(glint).mul(foam.oneMinus()))
+  const reflection=reflectedSky.mul(grazing.add(glint.mul(.58)).mul(foam.oneMinus()))
   mat.emissiveNode=reflection.add(foam.mul(.13)).add(body.mul(.08))
   // Fade displacement at panel ends so even differently pitched sections meet.
   const fade=uv().y.mul(Math.PI).sin()
