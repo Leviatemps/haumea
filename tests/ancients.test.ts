@@ -43,3 +43,17 @@ test('all profiles draw aerial bridges, a central tower, two water gates and cur
    for(const name of ['garden','tower','coil','90','186'])assert.ok(seen.has(name),name)
  }
 })
+
+test('spiral practice restarts on the approach and leaves classic records independent',()=>{
+ const game=new Sim(1402)
+ game.spiralPractice=true
+ for(let run=0;run<2;run++){
+   game.reset()
+   assert.equal(game.s,2208)
+   assert.equal(game.score,0)
+   while(!game.dead&&game.s<2413){game.autoplay();game.update(1/30)}
+   assert.ok(!game.dead)
+ }
+ game.select(false,null)
+ assert.equal(game.s,0)
+})

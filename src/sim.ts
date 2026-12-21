@@ -115,6 +115,7 @@ export class Sim {
   secret=false
   get escapeStart(){return this.course.escape+this.s-this.local}
   get escapeTemple(){return !this.arena&&this.local>=this.course.escape&&this.local<this.course.escape+48}
+  spiralPractice=false
   get spiralStart(){return this.practice>=0?Infinity:this.course.spiralStart}
   get loopStart(){return this.divideStart+444}
   get coaster(){return !this.arena&&this.course.coaster(this.local)}
@@ -173,6 +174,7 @@ export class Sim {
   }
 
   select(peaks:boolean,expedition:Expedition|null,practice=-1){
+    this.spiralPractice=false
     this.practice=practice
     this.peaks=peaks
     this.expedition=expedition
@@ -257,6 +259,13 @@ export class Sim {
     this.secondFrom=null
     this.reason = null
     this.speed = RULES.startSpeed
+    if(this.spiralPractice){
+      this.s=this.spiralStart-36
+      this.course.extend(this.s)
+      this.course.extend(this.s)
+      this.speed=pace(this.s)
+      this.grace=2
+    }
     this.lastTurn = undefined
     for (const k of bonusKeys) this.buffs[k] = 0
   }

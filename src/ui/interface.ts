@@ -54,12 +54,12 @@ function worlds(active:ModeName,practice:number){
       ${icon(symbols[id])}<span>${title}<small>${sub}</small></span>${active===id?'✓':icon('right')}
     </button>`).join('')}</div><h3>Gardiens · Accès direct</h3><div class="choices">${duels}</div>${textButton('back','Retour')}`
 }
-function menuHTML(record:number,world:ModeName,practice:number){
+function menuHTML(record:number,world:ModeName,practice:number,spiral=false){
   return `<section class="home">
   <nav id="tools">${circle('sound',settings.muted?'Activer le son':'Couper le son',settings.muted?'muted':'sound')}${fullscreenButton()}${circle('settings','Paramètres','settings')}</nav>
   <div class="start">
     <div class="heading">${crest}${brand}${line}</div>
-    <div class="launch">${primary('start',practice>=0?'Duel · '+['Serpent','Golem','Dragon','Léviathan'][practice]:world==='classic'?'Jouer':names[world])}${trophy(record)}</div>
+    <div class="launch">${primary('start',spiral?'Spirale':practice>=0?'Duel · '+['Serpent','Golem','Dragon','Léviathan'][practice]:world==='classic'?'Jouer':names[world])}${trophy(record)}</div>
   </div>
   <nav id="links">${textButton('worlds','Univers','path')}<i></i>${textButton('controls','Commandes','controls')}<i></i>${textButton('credits','Crédits','book')}</nav>
   </section>`
@@ -160,7 +160,7 @@ export class UI{
  private lastHint=''
  private lastBuffs=''
  private lastCoins=0
- private get key(){return this.sim.practice>=0?'duel_'+this.sim.practice:this.sim.world==='classic'?'best':'best_'+this.sim.world}
+ private get key(){return this.sim.spiralPractice?"best_spiral":this.sim.practice>=0?'duel_'+this.sim.practice:this.sim.world==='classic'?'best':'best_'+this.sim.world}
  refreshBest(){this.best=storage.read(this.key,0)}
  constructor(readonly sim:Sim){this.best=storage.read(this.key,0)}
  finish(){
@@ -174,7 +174,7 @@ export class UI{
    ui.dataset.view=page||mode
    const home=mode==='menu'
    if(!page&&(home||mode==='running')){
-     ui.innerHTML=home?menuHTML(this.best,this.sim.world,this.sim.practice):hudHTML()
+     ui.innerHTML=home?menuHTML(this.best,this.sim.world,this.sim.practice,this.sim.spiralPractice):hudHTML()
      if(!home)this.hud()
      return
    }

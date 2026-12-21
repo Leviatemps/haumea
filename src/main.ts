@@ -17,6 +17,10 @@ async function boot(){
  const sim=new Sim(seed,startWorld==='peaks',startWorld==='classic'||startWorld==='peaks'?null:startWorld)
  const practice=codes.indexOf(params.get('gardien')??'')
  if(practice>=0)sim.select(false,null,practice)
+ if(params.has('spirale')&&practice<0&&startWorld==='classic'){
+   sim.spiralPractice=true
+   sim.reset(seed)
+ }
  const canvas=document.querySelector('canvas')!
  const info=document.getElementById('info')!
  const ui=new UI(sim)
@@ -38,7 +42,7 @@ async function boot(){
  }
  let lastRun:number|undefined
  function reset(menu:boolean,transition=false){
-    const next=fixedSeed?seed:variedSeed(crypto.getRandomValues(new Uint32Array(1))[0],lastRun,sim.expedition)
+    const next=fixedSeed||sim.spiralPractice?seed:variedSeed(crypto.getRandomValues(new Uint32Array(1))[0],lastRun,sim.expedition)
     if(!menu&&sim.practice<0)lastRun=next
     sim.reset(next);ended=false;deathTime=0
     engine.reset(menu||transition)
@@ -70,6 +74,7 @@ async function boot(){
       sim.select(world==='peaks',world==='classic'||world==='peaks'?null:world)
       ui.refreshBest()
       const url=new URL(location.href)
+      url.searchParams.delete('spirale')
       url.searchParams.delete('gardien')
       url.searchParams.delete('cimes')
       url.searchParams.delete('univers')
