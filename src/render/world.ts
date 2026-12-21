@@ -106,6 +106,7 @@ export class World {
     const light=touch&&settings.auto&&settings.profile<2
     b.add('rock',escarpment(assets,714,light?16:32),90,false)
     b.add('bank',escarpment(assets,437,light?18:32),84,false)
+    b.add('ruinBank',escarpment(assets,437,light?18:32,12),16,false)
     b.add('river',water(assets,false),16,false,false)
     b.add('fall',water(assets,true),40,false,false)
     b.add('whitewater',whitewater(assets),24,false,false)

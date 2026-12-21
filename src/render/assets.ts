@@ -43,7 +43,7 @@ export class Assets{
   waves!:T.Texture
   environment!:T.Texture
   async load(renderer:T.WebGPURenderer, progress:(pct:number)=>void){
-    const lod=fetch(url+'models/ruins-lod.bin').then(r=>r.ok?r.arrayBuffer():null).catch(()=>null)
+    const lod=fetch(url+'models/ruins-lod.bin?v=16.1').then(r=>r.ok?r.arrayBuffer():null).catch(()=>null)
     const loader=new T.TextureLoader()
     const basis=new KTX2Loader().setTranscoderPath(url+'basis/').setWorkerLimit(2).detectSupport(renderer)
     const gl=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(basis)

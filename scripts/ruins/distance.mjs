@@ -6,6 +6,15 @@ await Promise.all([decode.ready,simplify.ready,encode.ready])
 const root=new URL('../../public/assets/models/',import.meta.url)
 simplify.useExperimentalFeatures=true
 const arrays=[]
+// In forge.py each pinnacle has four separate stone courses and a brass
+// finial. Pruning by material can leave the finial suspended in midair.
+// Keep those small silhouettes intact while simplifying the rest as usual.
+function pinnacle(name,x,y,z){
+ if(name==='gate')return Math.abs(z)<1.1&&(y>11.2||Math.abs(x)>4.8&&y>8.85)
+ if(name==='pillar')return y>6.64
+ if(name==='temple')return y>27.76
+ return false
+}
 for(const name of ['gate','pillar','idol','temple']){
  const src=readFileSync(new URL(name+'.glb',root))
  const n=src.readUInt32LE(12)
@@ -18,9 +27,21 @@ for(const name of ['gate','pillar','idol','temple']){
  }
  for(const p of gl.meshes[0].primitives){
    const indices=Uint32Array.from(get(p.indices,Uint16Array)),pos=get(p.attributes.POSITION,Float32Array)
-   const [lod,error]=simplify.simplify(indices,pos,3,3*Math.floor(indices.length*.11),.045,['Prune'])
+   const body=[],crown=[]
+   const onTop=i=>pinnacle(name,pos[3*i],pos[3*i+1],pos[3*i+2])
+   for(let i=0;i<indices.length;i+=3){
+     const a=indices[i],b=indices[i+1],c=indices[i+2]
+     const keep=onTop(a)||onTop(b)||onTop(c)
+     const dst=keep?crown:body
+     dst.push(a,b,c)
+   }
+   // The body now references a subset of the shared position buffer.
+   const [reduced,error]=simplify.simplify(Uint32Array.from(body),pos,3,3*Math.floor(body.length*.11),.045,['Prune','Sparse'])
+   const lod=new Uint16Array(reduced.length+crown.length)
+   lod.set(reduced)
+   lod.set(crown,reduced.length)
    console.log(name,indices.length/3,lod.length/3,error.toFixed(5))
-   const data=encode.encodeGltfBuffer(new Uint8Array(Uint16Array.from(lod).buffer),lod.length,2,'TRIANGLES')
+   const data=encode.encodeGltfBuffer(new Uint8Array(lod.buffer),lod.length,2,'TRIANGLES')
    const header=Buffer.alloc(8)
    header.writeUInt32LE(lod.length)
    header.writeUInt32LE(data.length,4)

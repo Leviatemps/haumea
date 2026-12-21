@@ -116,7 +116,14 @@ export class Batch {
     for(const {obj} of this.parts(id)){
       obj.getMatrixAt(obj.count-1,local)
       local.elements[9]-=grade
-      local.elements[8]-=cross
+      if(cross){
+        // The fork can already be visible around the preceding turn. Its
+        // lateral shift follows the road's right axis, even at half width.
+        const m=local.elements
+        const lateral=cross/Math.hypot(m[0],m[2])
+        m[8]-=lateral*m[0]
+        m[10]-=lateral*m[2]
+      }
       obj.setMatrixAt(obj.count-1,local)
     }
   }

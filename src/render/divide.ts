@@ -1,7 +1,7 @@
 import {squeeze} from '../sim/narrow'
 import * as T from 'three/webgpu'
 import type {Item,Sim} from '../sim'
-import {boardAge,breaks,downhillEnd,pathHeight,sideOffset,splitEnd,type Path} from '../sim/divide'
+import {boardAge,breaks,pathHeight,sideOffset,splitEnd} from '../sim/divide'
 import type {Assets} from './assets'
 import type {Batch,Track} from './track'
 import {Fittings} from './crossings'
@@ -11,6 +11,9 @@ const brass=0xe7a542,gold=0xffdb79,cedar=0x6a3620,hemp=0xd5ac70,iron=0x344040
 const jade=0x1aa994,fire=0xf4582c,pi=Math.PI
 type Route=Pick<Sim,'divideStart'|'height'|'seed'>
 type Draw=Pick<Batch,'put'|'slope'>
+
+const deckWidth=(d:number)=>1-.615*squeeze(d-120)
+const bridgeVisible=(d:number,far:number)=>d+far>=66&&d<=186
 
 // Preassemble the carved stones, fittings and moving components once.
 // All repeated elements use instancing, including the individual falling boards.
@@ -23,42 +26,51 @@ export function installDivide(fixed:Batch,moving:Batch,assets:Assets){
     plank.box([k*3,.025,0],[.1,.04,.14],0x705543)
   }
   moving.add('spanBoard',plank.build(assets.surface.planks),128,false)
-  const railing=new Fittings()
-  for(const side of [-1,1]){
-    const x=side*3.13
-    railing.rod([x,-.4,1.5],[x,1.16,1.5],.1,cedar)
-    railing.rod([x,.92,1.5],[x,1.15,1.5],.115,brass)
-    for(const y of [1,-.23])railing.cord([[x,y,1.5],[x,y-.095,0],[x,y,-1.5]],.056,hemp)
-  }
-  fixed.add('spanRail',railing.build(paint),32,false)
-  const trim=new Fittings()
-  for(const sign of [-1,1]){
-    trim.box([sign*1.14,.055,0],[.09,.1,3],gold)
-    trim.box([sign*1.14,.2,0],[.11,.25,.13],brass)
-  }
-  fixed.add('narrowRail',trim.build(paint),5,false)
+  // The ropes, towers and handrails form one assembly. Their endpoints
+  // follow the same camber and taper as the planks, even from the other route.
   const rig=new Fittings()
   for(const sign of [-1,1]){
-    const x=sign*3.28
+    const x=sign*3.13
+    const edge=(d:number)=>x*deckWidth(d)
     const points:[number,number,number][]=[]
-    for(let i=0;i<=16;i++){
-      const d=72+i*6,y=1.86+6.6*((d-120)/48)**2
-      points.push([x,y,120-d])
-      rig.rod([x*(1-.63*squeeze(d-120)),pathHeight(d,1)-.24,120-d],[x,y,120-d],i%16?.052:.22,i%16?hemp:cedar)
-      if(i%16===0){
-        rig.rod([x,7.36,120-d],[x,8.93,120-d],.26,brass)
-        const anchor=d===72?51:180
-        const base=sideOffset(anchor,1)-11.5+sign*(d===72?1.46:2.99)
-        rig.rod([x,8.46,120-d],[base,0,120-anchor],.1,hemp)
-        rig.rod([base,-.6,120-anchor],[base,.44,120-anchor],.18,brass)
-        if(sign===1)rig.box([0,7.38,120-d],[7.12,.36,.38],cedar)
+    for(let d=72;d<=168;d+=3){
+      const z=120-d,h=pathHeight(d,1),u=edge(d)
+      const tower=d===72||d===168
+      if(d%6===0){
+        const y=1.86+6.6*(z/48)**2
+        points.push([x,y,z])
+        rig.rod([u,h-(tower?.86:.22),z],[x,y,z],tower?.22:.052,tower?cedar:hemp)
+        if(tower){
+          const tie=d===72?52:-52,base=sign*3.96
+          if(sign===1)rig.box([0,7.38,z],[7.12,.36,.38],cedar)
+          rig.rod([x,7.36,z],[x,8.93,z],.26,brass)
+          rig.rod([x,8.46,z],[base,.33,tie],.1,hemp)
+          rig.rod([base,-.86,tie],[base,.44,tie],.2,brass)
+          rig.box([base,-.48,tie],[.69,.55,.69],iron)
+          rig.box([x,-.48,z],[.76,.55,.76],iron)
+        }
       }
+      const narrow=d>120&&d<135
+      const top=h+(narrow?.24:1.04)
+      rig.rod([u,h-.31,z],[u,top,z],.094,cedar)
+      rig.rod([u,top-.12,z],[u,top+.035,z],.112,brass)
+      if(d===120)rig.rod([u-sign*.1,h+.47,z],[u+sign*.16,h+.47,z],.18,brass)
+      if(d===168)continue
+      const v=edge(d+3),next=pathHeight(d+3,1)
+      if(d>=120&&d<135){
+        rig.rod([u,h+.063,z],[v,next+.063,z-3],.057,gold)
+      }else{
+        rig.cord([[u,h+.94,z],[u,(h+next)*.5+.84,z-1.5],[v,next+.94,z-3]],.056,hemp)
+      }
+      rig.rod([u,h-.22,z],[v,next-.22,z-3],.083,hemp)
     }
     rig.cord(points,.106,hemp)
   }
   fixed.add('suspension',rig.build(paint),1,false)
   const pier=new Fittings()
-  pier.box([0,-27,0],[6.68,52,3.8],0x9caea1)
+  // The far end of the suspension bridge is visible beyond the last
+  // streamed water tile. Continue the shaft into the valley haze.
+  pier.box([0,-65,0],[6.68,128,3.8],0x9caea1)
   pier.box([0,-1.47,0],[8.48,1.15,4.1],0xc8d4c3)
   pier.box([0,-.85,0],[10.5,.43,4.48],0xb2b59c)
   pier.box([0,-.63,0],[10.6,.096,4.55],gold)
@@ -66,7 +78,7 @@ export function installDivide(fixed:Batch,moving:Batch,assets:Assets){
   for(let col=-3;col<=3;col++)for(let row=-1;row<=1;row++){
     pier.box([col*1.5,-.555,row*1.49],[1.468,.12,1.463],(col+row)%2?0xa9b8a2:0xbfc6b2)
   }
-  for(const y of [-3.6,-7.2,-14.4,-21.6,-28.8,-36])
+  for(const y of [-3.6,-7.2,-14.4,-21.6,-28.8,-36,-43.2,-50.4,-57.6])
     pier.box([0,y,0],[6.95,.37,4.1],0xc8d4c3)
   const masonry=pier.build(assets.surface.wall)
   // Keep the blocks to scale even on the tall faces over the ravine.
@@ -137,7 +149,15 @@ export function installDivide(fixed:Batch,moving:Batch,assets:Assets){
   fixed.add('takeoff',mark.build(paint),6,false)
   for(const [id,color] of [['sunPennant',brass],['tidePennant',jade]] as const){
     const flag=new Fittings()
-    flag.rod([0,-1,0],[0,4.52,0],.091,cedar)
+    // A recessed cantilever reaches back into the roadbed. The socket and
+    // shaft belong to the same instance and can never be culled separately.
+    flag.box([0,-.52,0],[1.35,.42,.69],0x384843)
+    flag.box([0,-.29,0],[1.58,.15,.82],0x8c8163)
+    flag.box([0,-.18,0],[.65,.12,.65],brass)
+    flag.box([0,.015,0],[.52,.31,.52],0x295a53)
+    flag.rod([0,.11,0],[0,.32,0],.214,brass,.144)
+    flag.rod([0,.24,0],[0,4.52,0],.091,cedar)
+    flag.rod([0,4.42,0],[0,4.64,0],.135,brass,.032)
     flag.rod([-.57,4.15,0],[.57,4.15,0],.065,gold)
     flag.box([0,3.37,0],[.93,1.56,.06],color)
     flag.box([0,2.59,0],[.66,.66,.054],color,pi/4)
@@ -177,11 +197,6 @@ export function splitRoad(sim:Route,track:Track,b:Draw,i:number){
       const narrow=d<54||d>=186
       put(d===183?'rampMerge':road,(x+next)*.5,base+(y+end)*.5,(end-y)/3,(next-x)/3,narrow?.5:1)
     }
-    if(d>=72&&d<168){
-      const y=pathHeight(d,1),end=pathHeight(d+3,1)
-      if(d<120||d>=135)put('spanRail',11.5,base+(y+end)*.5,(end-y)/3,0)
-      else put('narrowRail',11.5,base+(y+end)*.5,(end-y)/3,0)
-    }
     return
   }
   if(breaks.some(g=>g.at>=splitEnd&&Math.abs(d+1.5-g.at)<g.width*.5))return
@@ -213,16 +228,17 @@ export function splitScenery(sim:Route,track:Track,b:Draw,s:number,low:boolean,f
       if(d<36||d>366)place('palmLOD',d,sign*6.8,height-1,rand()*6.2,1.25)
     }
     if(d===30||d===54){
-      const x=d===30?3.5:Math.abs(sideOffset(d,1))+3.18
+      const halfWidth=d===30?3.29:3.29*.5
+      const x=Math.abs(sideOffset(d,sign))+halfWidth+.28
       place(sign<0?'sunPennant':'tidePennant',d,sign*x,pathHeight(d,sign))
     }
-    if(d>60&&d<180){
+    if(d>=78&&d<=162){
       // A broken colonnade, overgrown altar and a partially intact roof.
       const x=-11.5+sign*4.41,y=4.2
       const fallen=(d===102&&sign<0)||(d===138&&sign>0)
       place('pillar',d,x,y-(fallen?3.2:.69),sign*.09,1.04,fallen?.83:1.55,1.04,0,fallen?-.49*sign:0)
       place('vine',d,x,y+(fallen?1.27:6.25),sign*.65,1.36)
-      place('bank',d,-11.5+sign*6.83,y-6,sign*.11,3.85,5.94,9)
+      place('ruinBank',d,-11.5+sign*6.83,y-6,sign*.11,3.85,5.94,9)
       place('plantLOD',d-2,x,y-.22,rand()*6,1.57)
       if(d===90||d===150)place('idol',d-3,-11.5+sign*6.5,y-.56,-sign*1.4,1.52)
       if(!fallen&&d%24===6){
@@ -233,7 +249,7 @@ export function splitScenery(sim:Route,track:Track,b:Draw,s:number,low:boolean,f
       if(!low)place('bloom',d+1,x,y-.09,rand()*6,1.29)
     }
     if(d>=splitEnd){
-      if(d===270||d===330)place('sunPennant',d,sign*3.28,height)
+      if(d===270||d===330)place('sunPennant',d,sign*3.57,height)
       if(d%36===6){
         place('rock',d,sign*15,water,sign*.08,6,height-water-2,9)
         place('palmLOD',d,sign*14,height-3,sign*1.12,1.23)
@@ -243,13 +259,16 @@ export function splitScenery(sim:Route,track:Track,b:Draw,s:number,low:boolean,f
   // Keep the drop visible between the lips of each jump.
   if((d<42||d>198)&&d!==282&&d!==342){
     const slope=(sim.height(s+2.25)-sim.height(s-2.25))/4.5
-    place('pier',d,0,height-.15,0,d<36||d>366?1.39:1,1,1)
+    place('pier',d,0,height-.15,0,d===222?2.04:d<36||d>366?1.39:1,1,d===222?1.6:1)
     if(slope)b.slope('pier',slope)
   }
-  if(d>=78&&d<=162)place('pier',d,-11.5,4.2)
+  // Stop the rocky shoulders before the two ramps turn inwards. Solid
+  // piers carry the planting, colonnade and entrance gates across the gorge.
+  if(d>=78&&d<=162)place('pier',d,-11.5,3.98,0,1.96,1,1.75)
   if(d===90||d===150)place('lintel',d===90?87:153,-11.5,4.2)
   if(d===66||d===174||d===114){
     const at=d===114?120:d===66?72:168
+    place('pier',at,-11.5,4.07,0,2.04,1,1.84)
     place('gate',at,-11.5,4.2)
     if(d===114){
       place('pier',at,-26,2.4,0,1.8,1,3.8)
@@ -263,27 +282,33 @@ export function splitScenery(sim:Route,track:Track,b:Draw,s:number,low:boolean,f
 
 export function spanRig(sim:Route,track:Track,b:Draw,anchor:number,far:number){
   const start=sim.divideStart
-  if(anchor+far<start+72||anchor>start+177)return
+  if(!bridgeVisible(anchor-start,far))return
+  for(const d of [70,170]){
+    const at=start+d
+    b.put('pier',at,11.5-track.offset(at),sim.height(start)-sim.height(at)-.15,0,1,1.05,1.34)
+  }
   const s=start+120
   b.put('suspension',s,11.5-track.offset(s),sim.height(start)-sim.height(s))
 }
 export function flyingBoards(sim:Sim,b:Batch,far:number){
   const start=sim.divideStart,d=sim.s-start
-  if(d+far<72||d>180)return
+  // Use the static batch's 3 m anchor. When viewed across the gorge the
+  // far tower must have a deck, even on the shortest draw distance.
+  if(!bridgeVisible(Math.floor(sim.s/3)*3-start,far))return
   const ageAlong=sim.branch===1?d:0
   const x=11.5-sim.winding(start+120),base=sim.height(start)
   for(let n=0;n<128;n++){
     const at=72+(n+.5)*.75
-    if(at-d>far+1||at-d< -11)continue
+    if(at-d< -11)continue
     const age=boardAge(ageAlong,at,sim.speed),t=Math.max(0,age)
     if(t>1.12)continue
     const spin=n%2?1:-1
-    const weak=breaks.some(g=>Math.abs(at-g.at)<g.width/2)
+    const weak=sim.branch===1&&at-d<=far&&breaks.some(g=>Math.abs(at-g.at)<g.width/2)
     const sag=pathHeight(at,1)
     const pitch=Math.atan((pathHeight(at+.375,1)-pathHeight(at-.375,1))/.75)
     const y=base+sag-sim.height(start+at)-t*(2.5+8*t)
-    b.put('spanBoard',start+at,x+t*spin*.62,y,spin*t*.33,1-.615*squeeze(at-120),1,1,pitch+t*spin*3.6,spin*(t*2+(weak?.048:0)))
-    if(weak&&age<0&&sim.branch===1)b.put('warning',start+at,x,y+.071,0,6.1,.81,1,-pi/2+pitch)
+    b.put('spanBoard',start+at,x+t*spin*.62,y,spin*t*.33,deckWidth(at),1,1,pitch+t*spin*3.6,spin*(t*2+(weak?.048:0)))
+    if(weak&&age<0)b.put('warning',start+at,x,y+.071,0,6.1,.81,1,-pi/2+pitch)
   }
 }
 
@@ -300,8 +325,11 @@ export function trap(sim:Sim,b:Batch,o:Item){
     const swing=(sim.seed&2?1:-1)*1.09*Math.sin(u*pi*.79)
     b.put('pendulum',o.s,0,5.97,0,1,1,1,0,swing)
   }else{
-    const z=o.s+u*5.2
-    b.put('roller',z,0,.47,0,1,1,1,(o.s-z)/.45)
+    // At the bridge throat a full-width roller would overhang the narrow
+    // planks. Spin on the bearings at the last full-width pair of posts.
+    const travel=u*5.2
+    const z=o.s-sim.divideStart===120?o.s:o.s+travel
+    b.put('roller',z,0,.47,0,1,1,1,-travel/.45)
   }
   if(eta>0&&eta<2.1)b.put('warning',o.s,0,.078,0,k==='pendulum'?2.18:6.12,1.64,1,-pi/2)
   return true

@@ -2,10 +2,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three/webgpu'
 import {Sim,hazard} from '../src/sim'
+import {quality} from '../src/config'
 import {Course} from '../src/sim/course'
-import {boardAge,breaks,breakWidth,jumpArc} from '../src/sim/divide'
+import {boardAge,breaks,breakWidth,jumpArc,pathHeight,sideOffset} from '../src/sim/divide'
 import {expeditions,itinerary,variedSeed} from '../src/sim/expedition'
 import {Batch,Track} from '../src/render/track'
+import {populate} from '../src/render/layout'
+import {causeway} from '../src/render/terrain'
 import {flyingBoards,installDivide,splitRoad,spanRig,trap} from '../src/render/divide'
 import type {Assets} from '../src/render/assets'
 
@@ -139,6 +142,91 @@ test('falling boards release in sequence and the downhill road has two physical 
   assert.deepEqual(marks,[274.5,334.5])
   for(let at=241.5;at<384;at+=3){
     assert.equal(road.includes(at),!(at>276&&at<285||at>336&&at<348))
+  }
+})
+
+test('both pennant brackets penetrate the actual narrow road, including from the preceding bend',()=>{
+  const game=new Sim(1402),track=new Track(game),root=new T.Group()
+  const batch=new Batch(root,track),mat=new T.MeshStandardMaterial({side:T.DoubleSide})
+  const assets={surface:{wall:mat,slate:mat,moss:mat,planks:mat}} as unknown as Assets
+  installDivide(batch,new Batch(root,track),assets)
+  const at=game.divideStart+54
+  const variant=((at-3)/3)%3,road='road'+variant
+  batch.add(road,causeway(assets,9+variant*147,'flat'),2,false)
+  advance(game,0)
+  for(const action of ['left','right'] as const){
+    game.input(action)
+    for(const [profile,{far}] of quality.entries()){
+      for(const anchor of [at-6-Math.floor((far+1)/3)*3,game.divideStart+48]){
+        // Test the first visible frame as well as the up-close view at 240 m.
+        let placing=false
+        populate(anchor,game,track,{
+          begin:()=>batch.begin(),end:()=>batch.end(),
+          put(id,s,...args){
+            placing=id===road?s===at-1.5:id.endsWith('Pennant')&&s===at
+            if(placing)batch.put(id,s,...args)
+          },
+          slope(id,...args){if(placing)batch.slope(id,...args)}
+        },profile,[])
+        const paving=root.children.filter(c=>c.name===road&&c.visible)
+        const mounts=root.children.filter(c=>c.name.endsWith('Pennant')&&c.visible) as T.InstancedMesh[]
+        assert.equal(mounts.length,2)
+        for(const flag of mounts){
+          const matrix=new T.Matrix4()
+          flag.getMatrixAt(0,matrix)
+          const sign=flag.name==='sunPennant'?1:-1
+          const inward=new T.Vector3(sign,0,0).transformDirection(matrix)
+          const foot=new T.Vector3(0,-.45,.14).applyMatrix4(matrix)
+          const edge=new T.Raycaster(foot,inward).intersectObjects(paving)[0]
+          const inside=foot.clone().addScaledVector(inward,1)
+          const socket=new T.Raycaster(inside,inward.negate()).intersectObject(flag)[0]
+          assert.ok(edge&&socket&&edge.distance+socket.distance<.9,flag.name+' at '+anchor)
+        }
+      }
+    }
+  }
+})
+
+test('the split slab meets the ramp in the local frame of either preceding bend',()=>{
+  const game=new Sim(1402),track=new Track(game),root=new T.Group(),batch=new Batch(root,track)
+  const start=game.divideStart,i=start+51
+  const road='road'+(i/3)%3
+  batch.add(road,new T.Mesh(new T.BoxGeometry()),2,false)
+  for(const dir of [-1,1] as const){
+    track.turn={s:start-24,accepted:true,dir,degrees:70}
+    batch.begin()
+    splitRoad(game,track,batch,i)
+    const mesh=root.getObjectByName(road) as T.InstancedMesh
+    for(const side of [-1,1] as const){
+      const m=new T.Matrix4()
+      mesh.getMatrixAt(side<0?0:1,m)
+      const end=new T.Vector3(0,0,-1.5).applyMatrix4(m)
+      const s=i+3
+      const expected=track.at(s,sideOffset(54,side)-track.offset(s),game.height(start)+pathHeight(54,side)-game.height(s))
+      assert.ok(end.distanceTo(expected)<1e-5)
+    }
+  }
+})
+
+test('the first visible bridge frame includes both supports and the entire deck at every quality',()=>{
+  const game=new Sim(1402),track=new Track(game),root=new T.Group()
+  const fixed=new Batch(root,track),moving=new Batch(root,track)
+  const mat=new T.MeshStandardMaterial()
+  installDivide(fixed,moving,{surface:{planks:mat,wall:mat}} as unknown as Assets)
+  const count=(id:string)=>(root.getObjectByName(id) as T.InstancedMesh).count
+  for(const {far} of quality){
+    const first=game.divideStart+Math.ceil((66-far)/3)*3
+    for(const delta of [-.01,0,2.99]){
+      game.s=first+delta
+      const anchor=Math.floor(game.s/3)*3
+      track.set(anchor)
+      fixed.begin();moving.begin()
+      spanRig(game,track,fixed,anchor,far)
+      flyingBoards(game,moving,far)
+      assert.equal(count('suspension'),delta<0?0:1)
+      assert.equal(count('pier'),count('suspension')*2)
+      assert.equal(count('spanBoard'),count('suspension')*128)
+    }
   }
 })
 

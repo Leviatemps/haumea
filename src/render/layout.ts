@@ -1,4 +1,5 @@
 import {halfTurn} from '../sim/relief'
+import {downhillEnd} from '../sim/divide'
 import {neckAt,neckStart,squeeze} from '../sim/narrow'
 import {loopLength} from './loop'
 import {spanRig,splitRoad,splitScenery} from './divide'
@@ -29,6 +30,10 @@ export function populate(
       const zone=sim.biome(start)
       if((zone==='fork'||zone==='swing')&&sim.biome(start-1)!==zone)crossingScenery(b,start,zone==='fork')
     }
+    // Scenery is placed in 12 m blocks, paving in 3 m slabs. Complete
+    // the last visible block so its flags and gates always have a floor.
+    const sceneryEnd=Math.ceil((anchor+far+2)/12)*12
+    const roadEnd=sceneryEnd>sim.divideStart&&sceneryEnd<=sim.divideStart+downhillEnd?sceneryEnd:anchor+far+3
     const loop=sim.divideStart+444
     if(anchor+far+3>=loop&&anchor<=loop+loopLength+9){
       b.put('solarLoop',loop)
@@ -46,7 +51,7 @@ export function populate(
     const turn=track.turn
     if(turn&&turn.s+halfTurn>anchor-9&&turn.s-halfTurn<anchor+far+3)b.put('curve'+turn.dir+'_'+turn.degrees,turn.s)
     const nearTurn=(s:number)=>turn&&Math.abs(turn.s-s)<halfTurn
-    for(let i=anchor-6;i<anchor+far+3;i+=3){
+    for(let i=anchor-6;i<roadEnd;i+=3){
       const s=i+1.5
       const neck=neckAt(necks,s)
       if(terrainSegment(sim,b,s,gaps.has(s),neck)||gaps.has(s))continue
@@ -114,7 +119,7 @@ export function populate(
         b.put((low||s-anchor>21)?'plantLOD':'plant',s-3.33,d*5.25,-.28,d*1.4,1.3)
       }
     }
-    for(let i=Math.floor((anchor-12)/12)*12;i<anchor+far+2;i+=12){
+    for(let i=Math.floor((anchor-12)/12)*12;i<sceneryEnd;i+=12){
       if(i+12<anchor-6)continue
       segments++
       const s=i+6,t=sim.biome(s),dist=s-anchor

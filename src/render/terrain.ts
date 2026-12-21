@@ -158,7 +158,7 @@ export function bankedCurve(a:Assets,dir:number,degrees:BankAngle){
   return new T.Group().add(deck.mesh(a.surface.slate),stone.mesh(a.surface.wall),trim.mesh(inlay))
 }
 // Irregular stratified escarpment with buttresses, shelves, eroded rim and moss top.
-export function escarpment(a:Assets,seed:number,count=32){
+export function escarpment(a:Assets,seed:number,count=32,depth=1){
   const rnd=random(seed),g=new Surface()
   const cols=Array.from({length:count},(_,i)=>.85+.13*Math.cos(i*1.7)+.18*rnd())
   const levels=[[-1,1.12],[-.65,1.04],[-.61,.98],[-.46,1],[-.43,1.08],[-.2,1.01],[-.18,.92],[0,.94],[.03,.9],[.16,.9],[.25,.84],[.28,.88],[.43,.85],[.62,.76],[.65,.72],[.87,.76],[.94,.69],[1,.54],[1.04,.17],[1.04,.001]]
@@ -166,7 +166,9 @@ export function escarpment(a:Assets,seed:number,count=32){
     const [h,r]=levels[j]
     for(let i=0;i<=count;i++){
       const k=i%count,ang=k*2*Math.PI/count,rad=r*cols[k]*(1+.045*Math.sin(j+1.6*k)),px=Math.sin(ang)*rad,pz=Math.cos(ang)*rad
-      const height=h*(1+.08*Math.sin(ang*3+seed))+.011*Math.cos(k*11+j)+.071*px
+      // Extend the buried face of a cliff without raising the mossy rim
+      // into the route. Use the same height for the stone texture.
+      const height=(h<0?h*depth:h)*(1+.08*Math.sin(ang*3+seed))+.011*Math.cos(k*11+j)+.071*px
       const tone=(.47+.47*rnd())*(.73+.26*h)
       const idx=g.vertex([px,height,pz],i/7+px*.17,height*2.6+pz*.25,h>.89?[tone*.45,tone*1.35,tone*.49]:[tone*.82,tone*1.16,tone*1.15])
       if(i&&j)g.i.push(idx-count-2,idx-count-1,idx,idx-count-2,idx,idx-1)
