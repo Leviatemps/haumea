@@ -30,6 +30,7 @@ export class Engine{
   private slope=0
   private gorge=0
   private duck=0
+  private readonly bankAxis=new T.Vector3(0,0,1)
   private roll=0
   private impact=0
   private blend=1
@@ -232,7 +233,7 @@ export class Engine{
     const shore=glide?(96-sim.section)/sim.speed:Infinity
     const elapsed=flight?vehicle.p*.78:glide?(shore<.19?.8:Math.min(.5,sim.elapsed)):sim.elapsed
     const spin=menu||riding||flight?0:sim.spinYaw
-    this.hero.root.rotation.y=spin
+    this.hero.root.rotation.set(0,spin,bank,'ZXY')
     this.hero.update(dt,pose,sim.speed,sim.lean,elapsed,spin,sim.dead?0:board,glide?shore:sim.slideRemaining,vehicle?.kind==='rapids')
     const pitch=(sim.height(sim.s+1)-sim.height(sim.s-1))*.5
     this.pitch=damp(this.pitch,glide||riding?Math.atan(pitch):0,11,dt)
@@ -242,10 +243,11 @@ export class Engine{
     this.crouch=damp(this.crouch,riding&&crouch?1:brace,23,dt)
     if(this.crouch>.001)this.hero.tuck(this.crouch)
     const deckRoll=-sim.lean*.12+(vehicle?.kind==='rapids'?.046*Math.sin(this.time*6):0)
-    this.hero.root.rotation.z=lerp(Math.atan(bank)*.72,deckRoll,sim.dead?0:board)
+    this.hero.root.rotation.z=lerp(bank,deckRoll,sim.dead?0:board)
     const altitude=flight?Math.max(sim.y,vehicle.jump):sim.y
-    const feet=altitude+(vehicle?.seat??0)+sim.x*bank
-    this.hero.root.position.set(sim.x,feet+.018-this.crouch*.51,0)
+    const feet=altitude+(vehicle?.seat??0)
+    const sole=feet+.018-this.crouch*.51,cs=Math.cos(bank),sn=Math.sin(bank)
+    this.hero.root.position.set(sim.x*cs-sole*sn,sim.x*sn+sole*cs,0)
     if(sim.onRope){
       const release=spanEnd(sim.onRope),attach=latch(sim.onRope)
       this.hero.grip(smoothstep(sim.progress,attach,attach+1.5)*(1-smoothstep(sim.progress,release-1.6,release)))
@@ -261,7 +263,7 @@ export class Engine{
     const body=sim.pose==='slide'||sim.pose==='roll'
     this.x=damp(this.x,sim.x,10,dt);this.y=damp(this.y,Math.max(0,feet),7,dt)
     this.duck=damp(this.duck,body?smoothstep(shore,0,.24):0,10,dt)
-    this.roll=damp(this.roll,(bank*.44-sim.lean*.038)*thrill,7,dt)
+    this.roll=damp(this.roll,-sim.lean*.038*thrill,7,dt)
     this.impact=damp(this.impact,0,6,dt)
     this.blend=clamp(this.blend+(menu?dt:-dt)*1.6,0,1)
     const k=smoothstep(this.blend,0,1),t=this.time
@@ -293,6 +295,16 @@ export class Engine{
     c.setViewOffset(innerWidth,innerHeight,-innerWidth*(.178*(1-portrait))*k,innerHeight*(.016+.015*portrait)*k,innerWidth,innerHeight)
     c.rotation.set(lerp(-.232-lift*.083+grade*.81+.02*this.duck+.011*this.y,.056-portrait*.037,k),
        lerp(-this.aim*.38-(sim.x-this.x*.65)*.049-Math.atan2(dolly,posZ),posX/6.7,k),this.roll*(1-k),'YXZ')
+    if(bank){
+      // Orbit about the runner's chest. Roll only partway with the road,
+      // and leave the horizon level when reduced motion is selected.
+      const orbit=bank*.4*thrill,relative=bank-orbit
+      const h=feet+.87
+      c.position.x+=sim.x*(Math.cos(relative)-1)-h*Math.sin(relative)
+      c.position.y+=sim.x*Math.sin(relative)+h*(Math.cos(relative)-1)
+      c.position.applyAxisAngle(this.bankAxis,orbit)
+      c.rotateOnWorldAxis(this.bankAxis,orbit)
+    }
     if(sim.dead&&sim.reason==='hit'){
       const u=smoothstep(this.loss,.03,1.47)
       // Remain behind the impact, with enough clearance for the arch.

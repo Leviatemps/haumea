@@ -85,14 +85,14 @@ export class Particles{
      }
    }
    const o=this.temp
-   const base=sim.height(sim.s),bank=sim.bank
+   const base=sim.height(sim.s),bank=sim.bank,c=Math.cos(bank),sn=Math.sin(bank)
    let i=0
    for(const p of this.particles){
      if(p.age>=p.life)continue
      p.age+=dt;p.dy-=dt*4.9
      p.x+=dt*p.dx;p.y+=dt*p.dy;p.s+=dt*p.dz
      if(sim.s-p.s>4||p.y<0||p.age>=p.life)continue
-     o.position.set(p.x,p.y+sim.height(p.s)-base+bank*p.x,sim.s-p.s)
+     o.position.set(p.x*c-p.y*sn,p.y*c+p.x*sn+sim.height(p.s)-base,sim.s-p.s)
      o.scale.setScalar(p.size*(1-p.age/p.life))
      o.updateMatrix()
      cloud.setMatrixAt(i,o.matrix);cloud.setColorAt(i++,p.col)

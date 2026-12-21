@@ -76,7 +76,7 @@ export function installDivide(fixed:Batch,moving:Batch,assets:Assets){
     const v=normal.getY(i)?-position.getZ(i):position.getY(i)
     uv.setXY(i,u/3.5,v/3.5)
   }
-  fixed.add('pier',masonry,16,false)
+  fixed.add('pier',masonry,24,false)
   const frame=new Fittings()
   for(const side of [-1,1]){
     frame.box([side*3.71,2.52,0],[.85,6.48,1.22],0x46534a)

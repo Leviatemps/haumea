@@ -1,5 +1,5 @@
 import {breaks,breakWidth,downhillEnd,jumpArc,pathHeight,plunge,splitEnd,type Path} from './divide'
-import {valley} from './relief'
+import {valley,banks,type BankAngle} from './relief'
 import {itinerary,sectors,expeditionLength,drop,type Expedition,type Region} from './expedition'
 import {bridgeBreak,rideHeight,type Crossing} from './crossing'
 
@@ -41,6 +41,7 @@ export interface Turn {
   s: number
   dir: 1 | -1
   accepted: boolean
+  degrees: BankAngle
 }
 
 export function hazard(kind: Kind): kind is Hazard {
@@ -534,7 +535,10 @@ export class Course {
     const destination=this.legs[k]?.expedition
     const end=this.start(k+1)-(destination?expeditionLength:0)
     const sign = (k < 2 ? this.seed & 8 : hash((k >>> 1) ^ this.seed ^ 0x8333) % 2) ? 1 : -1
-    this.turns.push({ s: start + 24, dir: k % 2 ? (sign === 1 ? -1 : 1) : sign, accepted: false })
+    // Teach both directions before the full bank. Vary later bends without
+    // drawing from the obstacle generator or changing the turn timing.
+    const degrees=banks[k<3?k:1+(hash(this.seed^k^0xa3f1)&1)]
+    this.turns.push({ s: start + 24, degrees, dir: k % 2 ? (sign === 1 ? -1 : 1) : sign, accepted: false })
     for (let offset = 6; offset < 44; offset += 3) this.put('coin', start + offset, 0, .88)
 
     if(k===0){this.divide();return}

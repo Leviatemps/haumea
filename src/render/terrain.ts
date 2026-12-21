@@ -1,9 +1,8 @@
-import {bank} from '../sim/relief'
+import {bank,halfTurn,turnRadius as radius,type BankAngle} from '../sim/relief'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import * as T from 'three/webgpu'
 import type {Assets,Stone} from './assets'
 
-export const radius=48/Math.PI
 export function random(seed:number){
   let x=seed|0
   return ()=>{x=(Math.imul(x,1664525)+1013904223)|0;return (x>>>0)/4294967296}
@@ -15,13 +14,16 @@ type Tint=number|V
 // the bend and the transition between the approach and the stairs.
 class Surface{
   p:number[]=[]; c:number[]=[]; uv:number[]=[]; i:number[]=[]
-  constructor(readonly bend=0,readonly stairs=false,readonly offset=0){}
+  constructor(readonly stairs=false,readonly bend=0,readonly degrees:BankAngle=42){}
   vertex([x,y,z]:V,u:number,v:number,tint:Tint){
-    const id=this.p.length/3, a=(this.offset-z)*this.bend/radius
+    const id=this.p.length/3
     if(this.stairs)y+=z*.1
     if(this.bend){
-      y+=bank(this.bend,this.offset-z)*x
-      const R=radius*this.bend
+      const a=-z*this.bend/radius,R=radius*this.bend
+      const roll=bank(this.bend,-z,this.degrees),c=Math.cos(roll),sn=Math.sin(roll)
+      const u=x
+      x=u*c-y*sn
+      y=u*sn+y*c
       this.p.push(R-(R-x)*Math.cos(a),y,-(R-x)*Math.sin(a))
     }else this.p.push(x,y,z)
     this.uv.push(u,v)
@@ -57,9 +59,9 @@ function rope(points:V[],thickness:number,m:T.MeshStandardMaterial){
   geom.setAttribute('color',new T.BufferAttribute(c,3))
   const mesh=new T.Mesh(geom,m);mesh.receiveShadow=mesh.castShadow=true;return mesh
 }
-export function causeway(a:Assets,bend:number,seed:number,kind:'flat'|'stairs'|'bridge',offset=0){
+export function causeway(a:Assets,seed:number,kind:'flat'|'stairs'|'bridge'){
   const rnd=random(seed),group=new T.Group(),stairs=kind==='stairs',bridge=kind==='bridge'
-  const bed=new Surface(bend,stairs,offset),pave=new Surface(bend,stairs,offset),trim=new Surface(bend,stairs,offset)
+  const bed=new Surface(stairs),pave=new Surface(stairs),trim=new Surface(stairs)
   const mat=(s:Stone)=>a.surface[s]
   if(bridge){
     for(let row=0;row<10;row++){
@@ -116,16 +118,44 @@ export function causeway(a:Assets,bend:number,seed:number,kind:'flat'|'stairs'|'
   group.add(bed.mesh(mat('moss')),pave.mesh(mat('slate')),trim.mesh(mat('wall')))
   return group
 }
-// Bake a whole quarter-turn into three material batches shared by all turns.
-export function bankedCurve(a:Assets,dir:number){
-  const slabs=Array.from({length:8},(_,i)=>causeway(a,dir,725+i,'flat',3*i-10.5))
-  const group=new T.Group()
-  for(let i=0;i<3;i++){
-    const parts=slabs.map(s=>s.children[i] as T.Mesh)
-    group.add(new T.Mesh(mergeGeometries(parts.map(m=>m.geometry)),parts[0].material))
-    for(const part of parts)part.geometry.dispose()
+// A continuous half-metre sweep avoids splits at the high edge of the road.
+// The jade parapet, gilded edges and arrows share the same curved frame.
+export function bankedCurve(a:Assets,dir:number,degrees:BankAngle){
+  const deck=new Surface(false,dir,degrees),stone=new Surface(false,dir,degrees)
+  const trim=new Surface(false,dir,degrees)
+  const gold:V=[1.6,.73,.11],jade:V=[.05,.74,.57],dark:V=[.17,.54,.48]
+  function band(g:Surface,x:number,y:number,u:number,v:number,tint:Tint){
+    for(let d=-halfTurn;d<=halfTurn;d+=.5){
+      const i=g.vertex([x,y,-d],(x+y)/3.5,-d/3.5,tint)
+      g.vertex([u,v,-d],(u+v)/3.5,-d/3.5,tint)
+      if(d>-halfTurn)g.i.push(i-2,i-1,i,i,i-1,i+1)
+    }
   }
-  return group
+  band(deck,-2.72,0,2.72,0,[1.15,1.19,1.13])
+  band(stone,3.26,-.86,-3.26,-.86,.34)
+  for(const side of [-1,1]){
+    const x=(width:number)=>side*width
+    band(stone,x(2.71),0,x(3.26),0,dark)
+    band(stone,x(3.26),0,x(3.26),-.86,.68)
+    band(trim,x(2.69),.014,x(2.765),.014,gold)
+    band(trim,x(3.27),-.16,x(3.27),-.07,jade)
+    band(stone,x(3.13),0,x(3.13),.18,dark)
+    band(stone,x(3.26),.18,x(3.26),0,dark)
+    band(trim,x(3.13),.18,x(3.26),.18,gold)
+    // Each chevron points along the racing line, including in mirrored turns.
+    for(let d=-18;d<=18;d+=3)for(const step of [0,.48]){
+      const z=-(d+step),m=x(2.94)
+      for(const wing of [-.155,.155]){
+        const i=trim.vertex([m,.035,z-.27],0,0,gold)
+        trim.vertex([m+wing,.035,z+.03],1,0,gold)
+        trim.vertex([m+wing,.035,z+.18],1,1,gold)
+        trim.vertex([m,.035,z-.12],0,1,gold)
+        trim.i.push(i,i+1,i+2,i,i+2,i+3)
+      }
+    }
+  }
+  const inlay=new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true,toneMapped:false})
+  return new T.Group().add(deck.mesh(a.surface.slate),stone.mesh(a.surface.wall),trim.mesh(inlay))
 }
 // Irregular stratified escarpment with buttresses, shelves, eroded rim and moss top.
 export function escarpment(a:Assets,seed:number,count=32){

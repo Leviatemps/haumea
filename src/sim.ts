@@ -1,7 +1,7 @@
 import {neckLength,neckStart,squeeze,loopSqueeze} from './sim/narrow'
 import {breakWidth,decisionEnd,downhillEnd,jumpArc,sideOffset,splitEnd} from './sim/divide'
 import {PracticeDuel,duelSpeed,dodgeDuration,actionCue} from './sim/duels'
-import {bank,winding} from './sim/relief'
+import {bank,halfTurn,winding} from './sim/relief'
 import {approach,landing as boardEnd,takeoff as boardStart} from './sim/transfer'
 import {collapse,remaining} from './sim/tempest'
 import {region,type Expedition} from './sim/expedition'
@@ -151,7 +151,7 @@ export class Sim {
   }
   heading(s:number){return Math.atan((this.winding(s+1)-this.winding(s-1))*.5)}
   get bank(){
-    for(const t of this.turns)if(Math.abs(t.s-this.s)<12)return bank(t.dir,this.s-t.s)
+    for(const t of this.turns)if(Math.abs(t.s-this.s)<halfTurn)return bank(t.dir,this.s-t.s,t.degrees)
     return 0
   }
   // The recurring pursuit is limited to the halfway mark of each kilometre.
@@ -574,7 +574,7 @@ export class Sim {
     this.lean = clamp(this.laneVelocity / 19+steer)
     for (const t of this.turns) {
       const d = Math.abs(t.s - this.s)
-      if (d < 12) this.lean = clamp(this.lean + .62 * t.dir * Math.cos(d * Math.PI / 24))
+      if (d < halfTurn) this.lean = clamp(this.lean + .32 * t.dir * Math.cos(d * Math.PI / (2*halfTurn)))
     }
     if (this.air > 0) {
       const duration=this.longJump?.seconds??(this.arena?dodgeDuration:RULES.jumpTime)

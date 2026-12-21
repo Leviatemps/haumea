@@ -1,3 +1,4 @@
+import {halfTurn} from '../sim/relief'
 import {neckAt,neckStart,squeeze} from '../sim/narrow'
 import {loopLength} from './loop'
 import {spanRig,splitRoad,splitScenery} from './divide'
@@ -43,8 +44,8 @@ export function populate(
     }
     spanRig(sim,track,b,anchor,far)
     const turn=track.turn
-    if(turn&&turn.s+12>anchor-6&&turn.s-12<anchor+far+3)b.put('curve'+turn.dir,turn.s)
-    const nearTurn=(s:number)=>turn&&Math.abs(turn.s-s)<12
+    if(turn&&turn.s+halfTurn>anchor-9&&turn.s-halfTurn<anchor+far+3)b.put('curve'+turn.dir+'_'+turn.degrees,turn.s)
+    const nearTurn=(s:number)=>turn&&Math.abs(turn.s-s)<halfTurn
     for(let i=anchor-6;i<anchor+far+3;i+=3){
       const s=i+1.5
       const neck=neckAt(necks,s)
@@ -128,6 +129,19 @@ export function populate(
         continue
       }
       if(landscape(sim,b,s,low))continue
+      if(t==='junction'&&turn){
+        // Leave the inside of the sweeping turn open for the follow camera.
+        const side=-turn.dir
+        b.put('rock',s,side*21,-10,.12*side,9,22,12)
+        b.put('rock',s,side*11,-10,.26*side,5,12,8)
+        b.put('palmLOD',s,side*10,1,side*1.1,1.3)
+        b.put('mist',s,0,-8,0,29,12,1)
+        if(s<turn.s&&s>turn.s-12){
+          b.put('fall',s,side*13,1,-side*1.32,8,26,1)
+          b.put('temple',s,side*21,11,-side*1.43,.57)
+        }
+        continue
+      }
       const seed=(i*1778189)^(i<144?12345:sim.seed),near=dist<(low?22:39),rich=dist<(low?14:26)
       // Leave the central silhouette clear for the guardian and its attack cues.
       if(t==='caldera'||t==='reef'||t==='quarry'||t==='grove'){

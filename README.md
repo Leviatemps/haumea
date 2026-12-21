@@ -98,7 +98,7 @@ La course se poursuit sur des tronçons de 288 m comprenant le virage d’entré
 
 ### Virages et poursuites
 
-En mode Classique, les deux premières courbes sont automatiques. La piste descend de huit mètres entre 48 et 90 m. À 168 m, suivez la flèche de virage. Une commande dès l’apparition de la flèche permet de garder de l’avance. Si vous attendez les 0,23 dernières secondes, le gardien se rapproche.
+En mode Classique, les deux premières courbes sont automatiques. La piste descend de huit mètres entre 48 et 90 m. Les virages relevés mesurent 42 m et décrivent un quart de cercle. Le premier, à 168 m, s’incline à 42°. Le deuxième atteint 56° et le troisième 70°. Ensuite le dévers varie entre 56° et 70°. Suivez la flèche une seule fois. Le personnage se penche automatiquement. Désactivez **Caméra dynamique** pour garder l’horizon horizontal dans les virages. Une commande dès l’apparition de la flèche permet de garder de l’avance. Si vous attendez les 0,23 dernières secondes, le gardien se rapproche.
 
 Un obstacle frôlé de justesse ou un choc absorbé par le bouclier peut aussi déclencher une poursuite. Tenez cinq secondes sans nouvelle erreur pour distancer le gardien. Chaque impact sans protection coûte un cœur. Le troisième met fin à la course.
 

@@ -1,12 +1,11 @@
 import * as T from 'three/webgpu'
 import type {Sim,Turn} from '../sim'
 import {loopFrame,loopLength} from './loop'
-import {bank} from '../sim/relief'
-import {radius} from './terrain'
+import {bank,halfTurn,turnRadius as radius} from '../sim/relief'
 
 const clamp=T.MathUtils.clamp
 /** Integrate the centre line in double precision, then use a moving local origin.
- * A 24 m quarter circle is flanked by tangential straights. Only one turn can
+ * A 42 m quarter circle is flanked by tangential straights. Only one turn can
  * intersect the visible interval, including the space behind the camera. */
 export class Track {
   turn?:Turn
@@ -14,11 +13,11 @@ export class Track {
   constructor(readonly sim:Pick<Sim,'turns'|'height'>&Partial<Pick<Sim,'winding'|'loopStart'>>){}
   set(s:number){
     this.anchor=s
-    this.turn=this.sim.turns.find(t=>t.s>s-28&&t.s<s+138)
+    this.turn=this.sim.turns.find(t=>t.s>s-halfTurn-12&&t.s<s+138)
   }
   angle(s:number){
     const t=this.turn
-    return t?clamp(s-t.s+12,0,24)*t.dir/radius:0
+    return t?clamp(s-t.s+halfTurn,0,2*halfTurn)*t.dir/radius:0
   }
   get loop(){return this.sim.loopStart??Infinity}
   pitch(s:number){
@@ -26,7 +25,11 @@ export class Track {
     return d>0&&d<loopLength?loopFrame(d).pitch:0
   }
   offset(s:number){return this.sim.winding?.(s)??0}
-  at(s:number,x=0,y=0,out=new T.Vector3()){
+  roll(s:number){
+    const t=this.turn
+    return t?bank(t.dir,s-t.s,t.degrees):0
+  }
+  at(s:number,x=0,y=0,out=new T.Vector3(),roll=this.roll(s)){
     const t=this.turn
     let elevation=this.sim.height(s)
     const d=s-this.loop
@@ -42,10 +45,17 @@ export class Track {
         s-=loopLength
       }
     }
-    const h=elevation+y+(t&&Math.abs(x)<4.4?bank(t.dir,s-t.s)*x:0)
+    // Rotate the lane AND the height above it. This keeps lane spacing and
+    // pickup reach constant, even at the 70 degree apex.
+    if(roll){
+      const c=Math.cos(roll),sn=Math.sin(roll),u=x
+      x=u*c-y*sn
+      y=u*sn+y*c
+    }
+    const h=elevation+y
     x+=this.offset(s)
     if(!t)return out.set(x,h,this.anchor-s)
-    const a=this.angle(s),start=t.s-12,after=Math.max(0,s-start-24),R=radius*t.dir
+    const a=this.angle(s),start=t.s-halfTurn,after=Math.max(0,s-start-2*halfTurn),R=radius*t.dir
     return out.set(R-(R-x)*Math.cos(a)+after*Math.sin(a),h,this.anchor-Math.min(s,start)-(R-x)*Math.sin(a)-after*Math.cos(a))
   }
 }
@@ -87,11 +97,13 @@ export class Batch {
   put(id:string,s:number,x=0,y=0,yaw=0,w=1,h=w,d=w,pitch=0,roll=0){
     if(this.farCutoff<Infinity&&(id==='gate'||id==='idol'||id==='temple'||id==='pillar')
        &&(s-this.track.anchor)**2+x*x>this.farCutoff**2&&this.models.has(id+'Far'))id+='Far'
-    this.track.at(s,x,y,position)
+    // The arc mesh is already banked. Scenery stays vertical in the valley.
+    const bank=this.track.turn&&(id.startsWith('item_')||id.startsWith('glow_'))?this.track.roll(s):0
+    this.track.at(s,x,y,position,bank)
     const tilt=this.track.pitch(s)
-    if(tilt){
+    if(tilt||bank){
       rot.setFromEuler(angles.set(pitch,yaw,roll,'YXZ'))
-      rot.premultiply(frameRotation.setFromEuler(angles.set(tilt,-this.track.angle(s),0,'YXZ')))
+      rot.premultiply(frameRotation.setFromEuler(angles.set(tilt,-this.track.angle(s),bank,'YXZ')))
     }else rot.setFromEuler(angles.set(pitch,yaw-this.track.angle(s),roll,'YXZ'))
     mx.compose(position,rot,scale.set(w,h,d))
     this.count++

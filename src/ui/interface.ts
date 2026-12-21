@@ -128,7 +128,7 @@ function instructions(peaks:boolean){
   <p class="lead">Dans la galerie bleue, récupérez les trois cristaux pour gagner 500 points. Une clé dorée ouvre une salle au trésor. Échappez au gardien à mi-chemin de chaque kilomètre pour gagner 500 points, ou 1 500 pendant la chasse dorée.</p>
   <p class="lead">Au premier embranchement, allez à gauche vers les ruines ou à droite vers le pont suspendu. Glissez sous les herses, évitez le balancier et sautez les rouleaux. Les flèches dorées annoncent les grands sauts au-dessus des ravins.</p>
   <p class="lead">Au défi des cimes, choisissez le pont à gauche ou la tyrolienne à droite. Sur le pont, sautez au signal. Pour saisir la poignée de la tyrolienne ou la liane, appuyez sur ↑ ou balayez vers le haut. Le personnage se lâche tout seul.</p>
-  <p class="lead">Les bordures dorées délimitent les passages étroits. Restez sur le rail unique dans la mine et suivez le chenal entre les murets sur l’eau. Gardez le centre dans le looping. Sur la corniche, restez au centre et sautez par-dessus les deux obstacles. La glissade sur le lac est automatique. Dirigez-vous à gauche ou à droite pour suivre les pièces.</p>`
+  <p class="lead">Dans les virages relevés, suivez la flèche une fois. Le personnage s’incline avec la piste. Les bordures dorées délimitent les passages étroits. Restez sur le rail unique dans la mine et suivez le chenal entre les murets sur l’eau. Gardez le centre dans le looping. Sur la corniche, restez au centre et sautez par-dessus les deux obstacles. La glissade sur le lac est automatique. Dirigez-vous à gauche ou à droite pour suivre les pièces.</p>`
   if(touch){
     return `${label('Commandes')}
     <p class="lead">Balayez le chemin ou utilisez les flèches en bas de l’écran. Vous pouvez masquer les boutons dans les paramètres.</p>${terrain}
@@ -237,6 +237,7 @@ export class UI{
    const duel=s.arena
    const place=s.place(s.s)
    const along=s.s-s.divideStart
+   const bend=s.turns.find(t=>t.accepted&&Math.abs(t.s-s.s)<17)
    const message=s.dead?'':duel?titles[duel.boss]+' · '+Math.ceil((duel.end-s.s)/duelSpeed(duel.boss))+' s':
       s.victory>0?'Gardien vaincu · +3 000 pts':warning?(warning.kind==='rock'?'Éboulement · Évitez les blocs':(warning.s-s.s)/s.speed>.61?'Arbre en chute':'Sautez le tronc'):
       s.world==='classic'&&s.s>86&&s.s<106.5?'Saut parfait · Passage secret':
@@ -248,6 +249,7 @@ export class UI{
       s.chase?(s.unusual?'Chasse dorée':'Poursuite')+' · '+Math.ceil(58-distance)+' m':
       s.pressure>0?'Gardien tout proche · '+Math.ceil(s.pressure)+' s':
       distance>=58&&distance<78?(s.unusual?'+1 500':'+500')+' pts · Évasion':
+      bend?'Virage relevé · '+bend.degrees+'°':
       s.biome(s.s)==='stairs'?'Looping solaire · 360°':
       s.coaster&&(along<378||place&&place.offset<48)?'Montagnes russes':
       s.biome(s.s)==='vault'?(s.secret&&s.s<192?'Sanctuaire secret · ':'Trésor · ')+s.treasure+' ◆':

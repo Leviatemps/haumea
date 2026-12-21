@@ -333,14 +333,17 @@ export function landscape(sim:Route,b:Layout,s:number,low:boolean){
         b.put('mist',s,sign*5,.43,-sign*.62,8,6,1)
       }
     }else{
-      b.put('pillar',s+3,sign*4.6,-.16,sign*.14,1.09)
+      // Keep the treasure and the columns upright on stone balconies,
+      // outside the space swept by the banked deck.
+      b.put('pier',s+1.2,sign*5.42,.49,0,.37,1,2.1)
+      b.put('pillar',s+3,sign*5.42,-.16,sign*.14,1.09)
       if(approach==='torrent'){
         b.put('fall',s,sign*8,1,-sign*1.35,8,17,1,-.12)
         b.put('mist',s,sign*6,-1,0,9,6)
       }else if(approach==='eruption')b.put('fissure',s,sign*6,1,0,11,11)
       else{
         if(approach==='crystal')b.put('seam',s-3,sign*5.2,-1,-sign*.32,1.74,2.52,1.85)
-        else b.put('idol',s-3,sign*5.8,-1,-sign*1.32,1.34)
+        else b.put('idol',s-2,sign*5.6,-.42,-sign*1.32,1.34)
         b.put('glimmer',s,sign*4,1,0,6,6)
       }
     }
@@ -384,8 +387,8 @@ export function animatedTerrain(sim:Sim,b:Batch,t:number,range:number,menu:boole
       const f=T.MathUtils.smoothstep(sim.s-sim.vault,-3+i*.085,1+i*.085)
       if(!f)continue
       for(const sign of [-1,1]){
-        b.put('hoard',sim.vault+i,sign*3.86,.02,0,1,f,1)
-        if(fx)b.put('ember',sim.vault+i,sign*4,1,0,8*f,8*f)
+        b.put('hoard',sim.vault+i,sign*5.3,0,0,1,f,1)
+        if(fx)b.put('ember',sim.vault+i,sign*5.3,1,0,8*f,8*f)
       }
     }
   }

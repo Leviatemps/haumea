@@ -1,4 +1,5 @@
 import {passageStart,spanLength} from '../sim/course'
+import {banks} from '../sim/relief'
 import {solarLoop} from './loop'
 import {installDivide,flyingBoards,trap} from './divide'
 import {breakWidth,sideOffset,pathHeight} from '../sim/divide'
@@ -73,14 +74,15 @@ export class World {
       dynamic.add('item_'+o.name,o,o.name==='coin'?64:16,group==='obstacles')
     }
     for(const [name,col] of Object.entries(colors))dynamic.add('glow_'+name,haze(soft,col,name==='coin'?.56:.7),64,false,false)
-    for(let i=0;i<3;i++)b.add('road'+i,causeway(assets,0,9+i*147,'flat'),20,false)
-    for(const dir of [-1,1])b.add('curve'+dir,bankedCurve(assets,dir),1,false)
+    for(let i=0;i<3;i++)b.add('road'+i,causeway(assets,9+i*147,'flat'),20,false)
+    for(const dir of [-1,1])for(const degrees of banks)
+      b.add('curve'+dir+'_'+degrees,bankedCurve(assets,dir,degrees),1,false)
     installGuardians(dynamic)
     installCrossings(b,dynamic,assets)
     installDivide(b,dynamic,assets)
     b.add('solarLoop',solarLoop(),1,false)
     installExpeditions(b,dynamic,assets)
-    const bridge=causeway(assets,0,7979,'bridge')
+    const bridge=causeway(assets,7979,'bridge')
     b.add('bridge',bridge,40,false)
     dynamic.add('column',gl.pillar.scene,12,false)
     dynamic.add('breaking',bridge,4,false)
@@ -100,7 +102,7 @@ export class World {
     b.add('ripples',ripples(),32,false,false)
     dynamic.add('ripples',ripples(),12,false,false)
     b.add('lake',lagoon(assets,false),10,false,false)
-    b.add('steps',causeway(assets,0,311,'stairs'),34,false)
+    b.add('steps',causeway(assets,311,'stairs'),34,false)
     const light=touch&&settings.auto&&settings.profile<2
     b.add('rock',escarpment(assets,714,light?16:32),90,false)
     b.add('bank',escarpment(assets,437,light?18:32),84,false)
@@ -275,7 +277,7 @@ export class World {
       }
       if(lights<2){
         const l=this.orbs.children[lights++] as T.PointLight
-        track.at(s,x,2.13,l.position).applyQuaternion(root.quaternion).add(root.position)
+        track.at(s,x,2.13,l.position,0).applyQuaternion(root.quaternion).add(root.position)
         l.intensity=diff<21&&fx?9*f:0
       }
     }
@@ -296,8 +298,9 @@ export class World {
     const slope=tilt?0:(sim.height(sim.s+.5)-sim.height(sim.s-.5))
     const height=Math.max(0,sim.y)
     const flat=sim.pose==='slide'||sim.pose==='roll'
-    this.contact.position.set(sim.x,.056+sim.bank*sim.x,0)
-    this.contact.rotation.set(-pi/2+Math.atan(slope),0,Math.atan(sim.bank),'ZXY')
+    const roll=sim.bank,c=Math.cos(roll),sn=Math.sin(roll)
+    this.contact.position.set(c*sim.x-.056*sn,sn*sim.x+.056*c,0)
+    this.contact.rotation.set(-pi/2+Math.atan(slope),0,roll,'ZXY')
     this.contact.visible=!vehicle?.flight&&!vehicle?.onboard&&sim.zone!=='rapids'&&!sim.onRope&&!sim.gliding&&sim.y>-.11&&!sim.items.some(o=>o.kind==='gap'&&Math.abs(o.s-sim.s)<1.53||o.kind==='breach'&&Math.abs(o.s-sim.s)<breakWidth(o.s-sim.divideStart)/2)
     this.contact.scale.set(.74+height*.19,flat?1.26:.81+height*.16,1)
     this.contact.material.opacity=(flat?.85:.66)/(1+height*1.67)
@@ -307,10 +310,11 @@ export class World {
       sole.visible=this.contact.visible&&!flat&&!sim.dead&&height<.44
       if(!sole.visible)continue
       const p=feet[i].getWorldPosition(sole.position)
-      const floor=.059+sim.bank*p.x-slope*p.z
-      const fade=1-T.MathUtils.smoothstep(p.y-floor,.05,.41)
+      const gap=p.y*c-p.x*sn+slope*p.z-.059
+      const fade=1-T.MathUtils.smoothstep(gap,.05,.41)
       sole.visible=fade>.01
-      p.y=floor
+      p.x+=sn*gap
+      p.y-=c*gap
       sole.rotation.copy(this.contact.rotation)
       sole.scale.set(.32-.09*fade,.44-.1*fade,1)
       sole.material.opacity=.72*fade
