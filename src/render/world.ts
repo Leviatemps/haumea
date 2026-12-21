@@ -3,7 +3,7 @@ import {atmosphere} from './motion'
 import {passageStart,spanLength} from '../sim/course'
 import {banks} from '../sim/relief'
 import {neckAt} from '../sim/narrow'
-import {solarLoop} from './loop'
+import {solarLoop,loopLength,loopWidth} from './loop'
 import {installDivide,flyingBoards,trap} from './divide'
 import {breakWidth,sideOffset,pathHeight} from '../sim/divide'
 import {Wake,whitewater,gorgeRiver} from './water'
@@ -60,6 +60,7 @@ export class World {
     dynamic.add('swifts',swifts(),26,false,false)
     dynamic.add('spray',new T.Mesh(new T.OctahedronGeometry(1),new T.MeshBasicMaterial({color:0xc2faff})),48,false,false)
     const soft=mask('disc'),flame=mask('fire'),shaft=mask('ray')
+    dynamic.add('jadeLight',haze(soft,0x4effe3,.84),14,false,false)
     this.contact=new T.Mesh(new T.PlaneGeometry(1.8,2.1),new T.MeshBasicMaterial({map:mask('contact'),color:0x0b1612,transparent:true,opacity:.85,depthWrite:false}))
     this.contact.rotation.x=-pi/2;scene.add(this.contact)
     for(let i=0;i<2;i++){
@@ -86,7 +87,7 @@ export class World {
     installGuardians(dynamic)
     installCrossings(b,dynamic,assets)
     installDivide(b,dynamic,assets)
-    b.add('solarLoop',solarLoop(),1,false)
+    b.add('solarLoop',solarLoop(assets),1,false)
     installExpeditions(b,dynamic,assets)
     const bridge=causeway(assets,7979,'bridge')
     b.add('bridge',bridge,40,false)
@@ -115,6 +116,7 @@ export class World {
     b.add('ruinBank',escarpment(assets,437,light?18:32,12),16,false)
     b.add('river',water(assets,false),16,false,false)
     b.add('gorgeRiver',gorgeRiver(assets),1,false,false)
+    b.add('ringBasin',gorgeRiver(assets,true),1,false,false)
     b.add('fall',water(assets,true),40,false,false)
     b.add('whitewater',whitewater(assets),24,false,false)
     b.add('mist',haze(soft,0xace9ef,.5),48,false,false)
@@ -188,6 +190,23 @@ export class World {
         const flap=.16+.5*Math.sin(time*5.2+i*11)*Math.max(0,Math.sin(time*1.6+i))
         const size=daylight*(.49+.16*Math.cos(i))
         for(const side of [-1,1])d.put('swifts',sim.s+26+i*1.2,x-i*1.6,8.5+Math.cos(i*5)+Math.sin(time*1.42+i)*.34,1.26,size,size,size,0,side>0?flap:Math.PI-flap)
+      }
+    }
+    const arc=sim.s-sim.loopStart
+    if(fx&&arc>-6&&arc<loopLength+5){
+      // A local trail of light follows the carved diamonds through inversion.
+      for(let j=Math.floor(arc/1.6)-3;j<=Math.floor(arc/1.6)+3;j++){
+        const at=j*1.6+.4
+        if(at<=0||at>=loopLength)continue
+        const glow=1-T.MathUtils.smoothstep(Math.abs(arc-at),.35,4.2)
+        if(glow<=0)continue
+        for(const side of [-1,1]){
+          const x=side*2.99*loopWidth(at)
+          d.put('jadeLight',sim.loopStart+at,x,.13,0,glow*.94,glow*1.3,1,-Math.PI/2)
+          const phase=(time*.89+at*.31)%1
+          const size=glow*.23*Math.sin(phase*Math.PI)
+          d.put('glow_coin',sim.loopStart+at,x,.15+phase*.93,0,size)
+        }
       }
     }
     this.wake.update(sim,vehicle,menu)

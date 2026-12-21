@@ -95,15 +95,17 @@ export function lagoon(a:Assets,chute:boolean){
 
 // From high above the fork, the sky can be seen between the cliffs.
 // Blend the river into that backdrop before the camera's far clip plane.
-export function gorgeRiver(a:Assets){
+export function gorgeRiver(a:Assets,ring=false){
   const mesh=surface(a,'river')
   const mat=mesh.material
   mat.transparent=true
   mat.depthWrite=false
   mat.forceSinglePass=true
   const sides=uv().x.sub(.5).abs().smoothstep(.31,.5).oneMinus()
-  const end=uv().y.smoothstep(.88,1).oneMinus()
-  mat.opacityNode=positionView.z.negate().smoothstep(75,182).oneMinus().mul(sides).mul(end)
+  // At the apex the camera sees the entire basin, including its near edge.
+  const end=ring?uv().y.sub(.5).abs().smoothstep(.14,.46).oneMinus():uv().y.smoothstep(.88,1).oneMinus()
+  const depth=positionView.z.negate().smoothstep(ring?24:75,ring?58:182)
+  mat.opacityNode=depth.oneMinus().mul(sides).mul(end)
   return mesh
 }
 

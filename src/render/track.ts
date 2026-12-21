@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
 import type {Sim,Turn} from '../sim'
-import {loopFrame,loopLength} from './loop'
+import {gorgeTail,loopFrame,loopLength} from './loop'
 import {bank,halfTurn,turnRadius as radius} from '../sim/relief'
 
 const clamp=T.MathUtils.clamp
@@ -33,7 +33,7 @@ export class Track {
     const t=this.turn
     let elevation=this.sim.height(s)
     const d=s-this.loop
-    if(d>0&&this.anchor<=this.loop+loopLength+12){
+    if(d>0&&this.anchor<=this.loop+loopLength+gorgeTail){
       if(d<loopLength){
         const f=loopFrame(d)
         x+=f.x
@@ -110,12 +110,14 @@ export class Batch {
     this.count=0
     for(const parts of this.models.values())for(const p of parts)p.obj.count=0
   }
-  put(id:string,s:number,x=0,y=0,yaw=0,w=1,h=w,d=w,pitch=0,roll=0){
+  put(id:string,s:number,x=0,y=0,yaw=0,w=1,h=w,d=w,pitch=0,roll=0,depth=0){
     if(this.farCutoff<Infinity&&(id==='gate'||id==='idol'||id==='temple'||id==='pillar')
        &&(s-this.track.anchor)**2+x*x>this.farCutoff**2&&this.models.has(id+'Far'))id+='Far'
     // The arc mesh is already banked. Scenery stays vertical in the valley.
     const bank=this.track.turn&&(id.startsWith('item_')||id.startsWith('glow_'))?this.track.roll(s):0
     this.track.at(s,x,y,position,bank)
+    // Local depth keeps scenery beside the loop upright through inversion.
+    if(depth){position.x-=depth*Math.sin(this.track.angle(s));position.z+=depth*Math.cos(this.track.angle(s))}
     const tilt=this.track.pitch(s)
     if(tilt||bank){
       rot.setFromEuler(angles.set(pitch,yaw,roll,'YXZ'))

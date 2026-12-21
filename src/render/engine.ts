@@ -296,20 +296,22 @@ export class Engine{
     this.gorge=damp(this.gorge,sim.crossing||sim.biome(sim.s)==='descent'?.92:0,4,dt)
     const rush=clamp(-grade*2.9+danger*.45+(sim.buffs.boost>0?.6:0),0,1.3)
     this.acceleration=damp(this.acceleration,rush*thrill,4.2,dt)
-    const fov=lerp(56+sprint*(settings.motion?11:4)+this.acceleration*5*thrill+portrait*11+narrow*6+this.gorge*5+this.transit*3,52+portrait*12,k)
+    const ring=sim.s-sim.loopStart
+    const reveal=thrill*smoothstep(ring,-29,-12)*(1-smoothstep(ring,-7,9))
+    const fov=lerp(56+reveal*6+sprint*(settings.motion?11:4)+this.acceleration*5*thrill+portrait*11+narrow*6+this.gorge*5+this.transit*3,52+portrait*12,k)
     const posX=lerp(this.x*(.65+.21*this.gorge)+thrill*this.impact*Math.sin(t*82),-.59+.15*Math.sin(t*.28),k)
     // Lift the view before a crest so the landing remains in sight.
     const crest=sim.coaster?Math.max(0,2*sim.height(sim.s)-sim.height(sim.s-10)-sim.height(sim.s+10)):0
     const lift=this.lift=damp(this.lift,Math.min(1.65,crest*.4),10,dt)
     const posY=lerp(2.94+lift-.24*this.acceleration+this.y*(.29+this.gorge*.52)-this.duck*.38+thrill*(Math.sin(sim.time*18)*.019+this.impact*Math.cos(58*t))-grade*3,1.26+.039*Math.sin(t*.396)+portrait*.075+(riding?.34:0),k)
-    const posZ=lerp(5.04-.34*this.acceleration+.48*portrait+1.15*narrow+this.duck*.25+this.transit*.62,3.74+.12*Math.cos(t*.32)+.38*portrait,k)
+    const posZ=lerp(5.04+reveal*1.12-.34*this.acceleration+.48*portrait+1.15*narrow+this.duck*.25+this.transit*.62,3.74+.12*Math.cos(t*.32)+.38*portrait,k)
     const side=sim.path==='zip'&&sim.grabbed?
       smoothstep(sim.progress,13,22)*(1-smoothstep(sim.progress,81,89))*2.4:0
     const dolly=side+thrill*(.89*this.transit*(1-this.gorge)+this.aim*.59)
     c.position.set(posX-dolly,posY+this.transit*.2,posZ)
     c.fov=fov
     c.setViewOffset(innerWidth,innerHeight,-innerWidth*(.178*(1-portrait))*k,innerHeight*(.016+.015*portrait)*k,innerWidth,innerHeight)
-    c.rotation.set(lerp(-.232-lift*.083+grade*.81+.02*this.duck+.011*this.y,.056-portrait*.037,k),
+    c.rotation.set(lerp(-.232+reveal*.102-lift*.083+grade*.81+.02*this.duck+.011*this.y,.056-portrait*.037,k),
        lerp(-this.aim*.38-(sim.x-this.x*.65)*.049-Math.atan2(dolly,posZ),posX/6.7,k),this.roll*(1-k),'YXZ')
     const orbit=cameraBank(sim)*.4*thrill
     const correction=loopCorrection(sim.s-sim.loopStart)*thrill

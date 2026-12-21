@@ -1,7 +1,7 @@
 import {halfTurn} from '../sim/relief'
 import {downhillEnd} from '../sim/divide'
 import {neckAt,neckStart,squeeze} from '../sim/narrow'
-import {loopLength} from './loop'
+import {archStations,gorgeTail,loopLength} from './loop'
 import {spanRig,splitRoad,splitScenery} from './divide'
 import type {Sim} from '../sim'
 import type {Batch,Track} from './track'
@@ -38,16 +38,42 @@ export function populate(
     const sceneryEnd=Math.ceil((anchor+far+2)/12)*12
     const roadEnd=sceneryEnd>sim.divideStart&&sceneryEnd<=sim.divideStart+downhillEnd?sceneryEnd:anchor+far+3
     const loop=sim.divideStart+444
-    if(anchor+far+3>=loop&&anchor<=loop+loopLength+9){
+    if(anchor+far+3>=loop&&anchor<=loop+loopLength+gorgeTail){
       b.put('solarLoop',loop)
-      b.put('river',loop,6,-13,0,66,56,1,-pi/2)
+      b.put('ringBasin',loop,6,-14,0,116,156,1,-pi/2)
+      for(const at of archStations)for(const side of [-1,1]){
+        b.put('pillar',loop+at,side*3.35,.32,-side*.12,.72,.49,.72)
+        b.put('vine',loop+at-.49,side*3.21,3.83,-side*.4,.65,.71,.65)
+        b.put('fernLOD',loop+at-.38,side*3.77,.14,side*at,.84)
+        b.put('bloom',loop+at-.35,side*3.59,.17,side*1.6,.89)
+      }
+      // Build the gorge in the entry frame, not in the rotating road frame.
       for(const sign of [-1,1]){
-        const x=6+sign*21
-        b.put('rock',loop,x,-12,0,6,20,10)
-        b.put('temple',loop,x,4,-sign*1.5,.45)
-        b.put('pier',loop,x,4.55,0,1.42,.5,2.8)
-        b.put('fall',loop,x-sign*5,-4.5,-sign*1.42,8,17,1)
-        b.put('mist',loop,x-sign*6,-10,0,14,7,1)
+        const x=6+sign*24
+        for(const z of [-23,-5,14]){
+          const crown=22+6*Math.cos(z*sign*.23)+sign*3
+          const wall=x+sign*Math.sin(z)*2
+          b.put('rock',loop,wall,-13,sign*.15,8.6,crown+13,15,0,0,z)
+          b.put('rock',loop,wall-sign*4,-13,sign*.22,7,17,13,0,0,z)
+          if(z===-5||z===14){
+            b.put('temple',loop,wall,crown-4,-sign*1.5,.51,.51,.51,0,0,z)
+            b.put('palmLOD',loop,wall-sign*5,crown-7,sign,1.3,1.3,1.3,0,0,z+2)
+          }
+          for(let k=0;k<(low?1:3);k++){
+            const dz=z+k*2
+            b.put('vine',loop,wall-sign*7.5,crown*.66,sign*.35,1.5,2.1,1.5,0,0,dz)
+            b.put('plantLOD',loop,wall-sign*8,1.8,k*2,1.64,1.64,1.64,0,0,dz)
+          }
+        }
+        const lip=x-sign*10,z=sign<0?-8:7
+        b.put('rock',loop,x-sign*3,-12,.1,7,36,9,0,0,z)
+        b.put('fall',loop,lip,4,-sign*1.43,10,35,1,-.09,0,z)
+        b.put('mist',loop,lip-sign*2,-10,-sign*1.3,17,12,1,0,0,z)
+        b.put('whitewater',loop,lip-sign*2,-12.86,0,8,14,1,-pi/2,0,z)
+        // The guardian statues stand on stone plinths at the stair landing.
+        b.put('pier',loop,sign*5.45,.08,0,.54,.93,1.35,0,0,5)
+        b.put('idol',loop,sign*5.45,.12,-sign*.45,1.04,1.04,1.04,0,0,5)
+        b.put('palmLOD',loop,sign*7.28,-.45,sign*2,1.19,1.19,1.19,0,0,3.6)
       }
     }
     spanRig(sim,track,b,anchor,far)

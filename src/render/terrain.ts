@@ -12,7 +12,7 @@ type V=[number,number,number]
 type Tint=number|V
 // Extruded, chipped stone courses. A continuous road coordinate drives the UVs,
 // the bend and the transition between the approach and the stairs.
-class Surface{
+export class Surface{
   p:number[]=[]; c:number[]=[]; uv:number[]=[]; i:number[]=[]
   constructor(readonly stairs=false,readonly bend=0,readonly degrees:BankAngle=42){}
   vertex([x,y,z]:V,u:number,v:number,tint:Tint){
