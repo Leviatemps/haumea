@@ -57,3 +57,15 @@ test('spiral practice restarts on the approach and leaves classic records indepe
  game.select(false,null)
  assert.equal(game.s,0)
 })
+
+test('waterfall practice starts 42 metres before the curtain on every retry',()=>{
+ const game=new Sim(1402)
+ game.spiralPractice='cascades'
+ for(let i=0;i<2;i++){
+   game.reset()
+   assert.equal(game.s,2532)
+   assert.equal(game.place(game.s)?.offset,36)
+   while(!game.dead&&game.s<2680){game.autoplay();game.update(1/30)}
+   assert.ok(!game.dead)
+ }
+})

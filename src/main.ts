@@ -17,8 +17,8 @@ async function boot(){
  const sim=new Sim(seed,startWorld==='peaks',startWorld==='classic'||startWorld==='peaks'?null:startWorld)
  const practice=codes.indexOf(params.get('gardien')??'')
  if(practice>=0)sim.select(false,null,practice)
- if(params.has('spirale')&&practice<0&&startWorld==='classic'){
-   sim.spiralPractice=true
+ if((params.has('spirale')||params.has('cascades'))&&practice<0&&startWorld==='classic'){
+   sim.spiralPractice=params.has('cascades')?'cascades':true
    sim.reset(seed)
  }
  const canvas=document.querySelector('canvas')!
@@ -75,6 +75,7 @@ async function boot(){
       ui.refreshBest()
       const url=new URL(location.href)
       url.searchParams.delete('spirale')
+      url.searchParams.delete('cascades')
       url.searchParams.delete('gardien')
       url.searchParams.delete('cimes')
       url.searchParams.delete('univers')
