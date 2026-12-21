@@ -1,3 +1,4 @@
+import {descent as spiralDrop} from './spiral'
 import {breaks,breakWidth,downhillEnd,jumpArc,pathHeight,plunge,splitEnd,type Path} from './divide'
 import {valley,banks,type BankAngle} from './relief'
 import {itinerary,sectors,expeditionLength,drop,type Expedition,type Region} from './expedition'
@@ -108,6 +109,7 @@ export class Course {
   private trails:Record<Path,Item[]>={[-1]:[],1:[]}
   get otherTrail(){return this.trails[this.route===1?-1:1]}
   frontier=0
+  get spiralStart(){return this.frontier+frontierLength+district+36}
   get escape(){return this.riverStart+expeditionLength}
   private serial = 0
   private next = 0
@@ -220,7 +222,7 @@ export class Course {
   height(s:number){
     if(s<144&&!this.expedition&&!this.peaks)return valley(s)
     const along=s-this.divideStart
-    const level=0-drop(s-this.riverStart)-plunge(along,this.seed)
+    const level=0-spiralDrop(s-this.spiralStart)-drop(s-this.riverStart)-plunge(along,this.seed)
     if(along>=0&&along<splitEnd)return level+pathHeight(along,this.route||-1)
     const d=s-this.ridgeAt
     if(d>=-96&&d<0)return level+(d+96)*.1
@@ -236,6 +238,7 @@ export class Course {
       return level-(kind==='bridge'?1.25:4.2)*Math.sin(Math.PI*u)**2
     }
     if(kind==='wild'){
+      if(this.place(s)?.index===1)return level
       const u=((s-this.frontier)%frontierLength-district)/(frontierLength-district)
       const r=hash(this.seed^Math.floor((s-this.frontier)/frontierLength))
       if(this.coaster(s)){

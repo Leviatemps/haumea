@@ -1,3 +1,5 @@
+import {tower,wonder,tile} from './ancients'
+import {length as coilLength} from '../sim/spiral'
 import {halfTurn} from '../sim/relief'
 import {downhillEnd} from '../sim/divide'
 import {neckAt,neckStart,squeeze} from '../sim/narrow'
@@ -85,6 +87,8 @@ export function populate(
       }
     }
     spanRig(sim,track,b,anchor,far)
+    const spiral=track.spiral
+    if(anchor+far+12>=spiral&&anchor<spiral+coilLength+36)tower(b,spiral,low)
     const turn=track.turn
     if(turn&&turn.s+halfTurn>anchor-9&&turn.s-halfTurn<anchor+far+3)b.put('curve'+turn.dir+'_'+turn.degrees,turn.s)
     const nearTurn=(s:number)=>turn&&Math.abs(turn.s-s)<halfTurn
@@ -95,6 +99,12 @@ export function populate(
       const type=sim.biome(s),curve=nearTurn(s)
       if(i>=loop&&i<loop+loopLength)continue
       const pass=passes.find(o=>i>=passageStart(o.s)&&i<passageStart(o.s)+spanLength)
+      if(i>=spiral&&i<spiral+coilLength){
+        const d=pass?i-passageStart(pass.s):neck?i-neckStart(neck.s):0
+        const width=pass?constriction:neck?squeeze:()=>0
+        b.put(tile(width(d),width(d+3),pass?.passage??neck?.neck??0),s)
+        continue
+      }
       if(pass||(neck&&type!=='divide'&&type!=='lake')){
         const d=i-(pass?passageStart(pass.s):neckStart(neck!.s))
         const x=(pass?.passage??neck!.neck!)*RULES.lane
@@ -129,7 +139,9 @@ export function populate(
       }
       if(curve)continue
       if(type==='bridge'&&i<anchor)continue
-      const id=type==='bridge'?'bridge':type==='stairs'?'steps':'road'+Math.abs(i/3)%3
+      const terrace=type==='wild'?sim.place(s):undefined
+      const walkway=terrace?.index===0&&terrace.offset%24<12
+      const id=type==='bridge'||walkway?'bridge':type==='stairs'?'steps':'road'+Math.abs(i/3)%3
       const left=sim.height(i),right=sim.height(i+3)
       const grade=(right-left)/3
       const x0=track.offset(i),x1=track.offset(i+3)
@@ -242,6 +254,10 @@ export function populate(
         continue
       }
       const place=t==='wild'?sim.place(s):undefined
+      if(place&&place.index<3&&Number.isFinite(spiral)){
+        wonder(b,s,place.index,place.offset,low)
+        continue
+      }
       const style=place?.style
       const bridge=t==='bridge',cave=t==='cave',temple=t==='temple'||style==='Arcades'
       const falls=t==='falls'||style==='Sources',cliff=t==='cliff'||style==='Gorges'

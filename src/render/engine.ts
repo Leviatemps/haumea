@@ -1,3 +1,4 @@
+import {length as coilLength} from '../sim/spiral'
 import {balance,bridgeLoad,deckHeight,suspended} from './response'
 import {cameraBank,ground,loopCorrection,viewGrade} from './motion'
 import {latch,spanEnd} from '../sim/crossing'
@@ -294,7 +295,11 @@ export class Engine{
     const high=(at:number)=>suspended(sim,at)||sim.biome(at)==='bridge'||sim.biome(at)==='ridge'
     const vista=this.exposure=damp(this.exposure,thrill*(high(sim.s)?.67:0)+thrill*(high(sim.s+8)?.33:0),4,dt)
     const curvature=world.track.angle(sim.s+ahead)-world.track.angle(sim.s)+sim.heading(sim.s+ahead)-sim.heading(sim.s)
-    this.aim=damp(this.aim,curvature,8,dt)
+    // A tall viewport has little horizontal room. Ease the look-ahead
+    // through the helix so even the outside lane remains on screen.
+    const coil=sim.s-sim.spiralStart
+    const winding=smoothstep(coil,-12,0)*(1-smoothstep(coil,coilLength-6,coilLength+4))
+    this.aim=damp(this.aim,curvature*(1-.41*portrait*winding),8,dt)
     this.slope=damp(this.slope,viewGrade(sim,thrill*sprint),9,dt)
     const grade=this.slope
     const framing=vehicle?1-smoothstep(Math.min(Math.abs(vehicle.d),Math.abs(vehicle.d-vehicle.length)),1,10):0

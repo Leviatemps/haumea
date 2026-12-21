@@ -251,6 +251,7 @@ export class UI{
       distance>=58&&distance<78?(s.unusual?'+1 500':'+500')+' pts · Évasion':
       bend?'Virage relevé · '+bend.degrees+'°':
       s.biome(s.s)==='stairs'?'Anneau des Anciens · 360°':
+      place&&place.index<3&&place.offset<62?['Jardins suspendus','Spirale des Anciens','Mur des cascades'][place.index]:
       s.coaster&&(along<378||place&&place.offset<48)?'Montagnes russes':
       s.biome(s.s)==='vault'?(s.secret&&s.s<192?'Sanctuaire secret · ':'Trésor · ')+s.treasure+' ◆':
       s.zone==='volcano'?(s.biome(s.s)==='eruption'?'Éruption':'Flanc du volcan'):s.zone==='mine'?(s.biome(s.s)==='crystal'?(s.crystals===3?'3 cristaux · +500 pts':'Mine de cristal · '+s.crystals+'/3'):'Galerie des rails'):s.zone==='rapids'?(s.biome(s.s)==='torrent'?'Grand torrent':'Rapides'):

@@ -1,3 +1,4 @@
+import * as spiral from '../sim/spiral'
 import * as T from 'three/webgpu'
 import {brush,deflection} from './response'
 import type {Sim,Turn} from '../sim'
@@ -11,12 +12,16 @@ const clamp=T.MathUtils.clamp
 export class Track {
   turn?:Turn
   anchor=0
-  constructor(readonly sim:Pick<Sim,'turns'|'height'>&Partial<Pick<Sim,'winding'|'loopStart'>>){}
+  constructor(readonly sim:Pick<Sim,'turns'|'height'>&Partial<Pick<Sim,'winding'|'loopStart'|'spiralStart'>>){}
   set(s:number){
     this.anchor=s
     this.turn=this.sim.turns.find(t=>t.s>s-halfTurn-12&&t.s<s+138)
   }
+  get spiral(){return this.sim.spiralStart??Infinity}
   angle(s:number){
+    return s<=this.spiral?this.bend(s):this.bend(s)+spiral.angle(s-this.spiral)
+  }
+  private bend(s:number){
     const t=this.turn
     return t?clamp(s-t.s+halfTurn,0,2*halfTurn)*t.dir/radius:0
   }
@@ -53,11 +58,21 @@ export class Track {
       x=u*c-y*sn
       y=u*sn+y*c
     }
+    // Fold the horizontal distance of two revolutions out of the
+    // tangent, retaining the original height and collision coordinate.
+    const u=s-this.spiral
+    let shift=0
+    if(u>0&&u<spiral.length){
+      const theta=spiral.angle(u),r=spiral.radius-x
+      x=spiral.radius-r*Math.cos(theta)
+      s=this.spiral+r*Math.sin(theta)
+    }else if(u>=spiral.length)shift=spiral.length
     const h=elevation+y
     x+=this.offset(s)
-    if(!t)return out.set(x,h,this.anchor-s)
-    const a=this.angle(s),start=t.s-halfTurn,after=Math.max(0,s-start-2*halfTurn),R=radius*t.dir
-    return out.set(R-(R-x)*Math.cos(a)+after*Math.sin(a),h,this.anchor-Math.min(s,start)-(R-x)*Math.sin(a)-after*Math.cos(a))
+    if(!t)return out.set(x,h,this.anchor-s+shift)
+    const a=this.bend(s),start=t.s-halfTurn,after=Math.max(0,s-start-2*halfTurn),R=radius*t.dir
+    const heading=this.bend(this.spiral)
+    return out.set(-shift*Math.sin(heading)+R-(R-x)*Math.cos(a)+after*Math.sin(a),h,this.anchor+shift*Math.cos(heading)-Math.min(s,start)-(R-x)*Math.sin(a)-after*Math.cos(a))
   }
 }
 

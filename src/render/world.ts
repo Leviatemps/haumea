@@ -1,3 +1,4 @@
+import {installAncients} from './ancients'
 import {buttress,morpho,garden} from './garden'
 import {deckHeight,deflection} from './response'
 import {daylightSky,flight,splash} from './seasons'
@@ -92,6 +93,8 @@ export class World {
     installGuardians(dynamic)
     installCrossings(b,dynamic,assets)
     installDivide(b,dynamic,assets)
+    installAncients(b,assets)
+    dynamic.add("curtain",water(assets,true),4,false,false)
     b.add('solarLoop',solarLoop(assets),1,false)
     installExpeditions(b,dynamic,assets)
     const bridge=causeway(assets,7979,'bridge')
@@ -198,6 +201,21 @@ export class World {
         const flap=.16+.5*Math.sin(time*5.2+i*11)*Math.max(0,Math.sin(time*1.6+i))
         const size=daylight*(.49+.16*Math.cos(i))
         for(const side of [-1,1])d.put('swifts',sim.s+26+i*1.2,x-i*1.6,8.5+Math.cos(i*5)+Math.sin(time*1.42+i)*.34,1.26,size,size,size,0,side>0?flap:Math.PI-flap)
+      }
+    }
+    // Separate the two halves before contact to keep hazards visible.
+    const passage=sim.place(sim.s)
+    if(passage?.index===2)for(const at of [78,174]){
+      const delta=at-passage.offset
+      if(delta< -10||delta>far)continue
+      const open=1-T.MathUtils.smoothstep(delta,9,29)
+      for(const sign of [-1,1]){
+        d.put('curtain',sim.s+delta,sign*(1.9+open*4.6),4,0,6.2,17,1)
+        if(fx&&Math.abs(delta)<4)for(let j=0;j<12;j++){
+          const u=(time*2+j*.618)%1
+          const size=.064*Math.sin(u*pi)*(1-Math.abs(delta)/4)
+          d.put('spray',sim.s+delta-u*2,sign*(3-1.6*u),3*u*(1-u),0,size,size*2,size)
+        }
       }
     }
     const arc=sim.s-sim.loopStart
