@@ -1,7 +1,7 @@
 import {squeeze} from '../sim/narrow'
 import * as T from 'three/webgpu'
 import type {Item,Sim} from '../sim'
-import {boardAge,breaks,pathHeight,sideOffset,splitEnd} from '../sim/divide'
+import {boardAge,breaks,downhillEnd,pathHeight,sideOffset,splitEnd} from '../sim/divide'
 import type {Assets} from './assets'
 import type {Batch,Track} from './track'
 import {Fittings} from './crossings'
@@ -9,6 +9,7 @@ import {random} from './terrain'
 
 const brass=0xe7a542,gold=0xffdb79,cedar=0x6a3620,hemp=0xd5ac70,iron=0x344040
 const jade=0x1aa994,fire=0xf4582c,pi=Math.PI
+const water=-48
 type Route=Pick<Sim,'divideStart'|'height'|'seed'>
 type Draw=Pick<Batch,'put'|'slope'>
 
@@ -211,8 +212,6 @@ export function splitScenery(sim:Route,track:Track,b:Draw,s:number,low:boolean,f
   const place=(id:string,at:number,x:number,y:number,yaw=0,w=1,h=w,z=w,pitch=0,roll=0)=>
     b.put(id,start+at,x-track.offset(start+at),base+y-sim.height(start+at),yaw,w,h,z,pitch,roll)
   const height=sim.height(s)-base
-  const water=-48
-  place('river',d,0,water,0,98,12.05,1,-pi/2)
   for(const sign of [-1,1] as const){
     const wide=d>36&&d<204,wall=(wide?38:29)+rand()*5
     const high=height+8+rand()*19
@@ -223,7 +222,8 @@ export function splitScenery(sim:Route,track:Track,b:Draw,s:number,low:boolean,f
       place('mist',d,sign*(wall-12),height-6,-sign*1.15,19,12,1)
     }
     if((d<42||d>198)&&d!==282&&d!==342){
-      place('pillar',d,sign*4.32,height-5,0,.98,1.13,.98)
+      // Seat the foot in the capstone, keeping the previous finial height.
+      place('pillar',d,sign*4.32,height-.62,0,.8,.59,.8)
       place('plantLOD',d,sign*4.28,height-.63,sign*.47,1.23)
       if(d<36||d>366)place('palmLOD',d,sign*6.8,height-1,rand()*6.2,1.25)
     }
@@ -282,6 +282,12 @@ export function splitScenery(sim:Route,track:Track,b:Draw,s:number,low:boolean,f
 
 export function spanRig(sim:Route,track:Track,b:Draw,anchor:number,far:number){
   const start=sim.divideStart
+  // The river below both paths is level. Draw it across the whole gorge
+  // so its edge never cuts across the distant bridge pier on a short view.
+  if(anchor+far+2>start&&anchor<=start+downhillEnd+12){
+    const mid=start+downhillEnd/2
+    b.put('gorgeRiver',mid,-track.offset(mid),sim.height(start)+water-sim.height(mid),0,144,downhillEnd,1,-pi/2)
+  }
   if(!bridgeVisible(anchor-start,far))return
   for(const d of [70,170]){
     const at=start+d

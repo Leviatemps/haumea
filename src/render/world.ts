@@ -3,7 +3,7 @@ import {banks} from '../sim/relief'
 import {solarLoop} from './loop'
 import {installDivide,flyingBoards,trap} from './divide'
 import {breakWidth,sideOffset,pathHeight} from '../sim/divide'
-import {Wake,whitewater} from './water'
+import {Wake,whitewater,gorgeRiver} from './water'
 import * as T from 'three/webgpu'
 import type {Transfer} from '../sim/transfer'
 import {horizon,frondShade,rosette,swifts} from './valley'
@@ -108,6 +108,7 @@ export class World {
     b.add('bank',escarpment(assets,437,light?18:32),84,false)
     b.add('ruinBank',escarpment(assets,437,light?18:32,12),16,false)
     b.add('river',water(assets,false),16,false,false)
+    b.add('gorgeRiver',gorgeRiver(assets),1,false,false)
     b.add('fall',water(assets,true),40,false,false)
     b.add('whitewater',whitewater(assets),24,false,false)
     b.add('mist',haze(soft,0xace9ef,.5),32,false,false)

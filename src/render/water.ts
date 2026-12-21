@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {mix,normalMap,positionLocal,positionWorld,positionViewDirection,normalView,uniform,uv,vec2,vec3,sin,texture} from 'three/tsl'
+import {mix,normalMap,positionLocal,positionWorld,positionView,positionViewDirection,normalView,uniform,uv,vec2,vec3,sin,texture} from 'three/tsl'
 import {wind,type Assets} from './assets'
 import type {Sim} from '../sim'
 import type {Transfer} from '../sim/transfer'
@@ -86,6 +86,20 @@ function surface(a:Assets,kind:'lake'|'river'|'rapids'){
 
 export function lagoon(a:Assets,chute:boolean){
   return surface(a,chute?'rapids':'lake')
+}
+
+// From high above the fork, the sky can be seen between the cliffs.
+// Blend the river into that backdrop before the camera's far clip plane.
+export function gorgeRiver(a:Assets){
+  const mesh=surface(a,'river')
+  const mat=mesh.material
+  mat.transparent=true
+  mat.depthWrite=false
+  mat.forceSinglePass=true
+  const sides=uv().x.sub(.5).abs().smoothstep(.31,.5).oneMinus()
+  const end=uv().y.smoothstep(.88,1).oneMinus()
+  mat.opacityNode=positionView.z.negate().smoothstep(75,182).oneMinus().mul(sides).mul(end)
+  return mesh
 }
 
 export function water(a:Assets,waterfall:boolean){

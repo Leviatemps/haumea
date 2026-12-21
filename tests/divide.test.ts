@@ -213,6 +213,7 @@ test('the first visible bridge frame includes both supports and the entire deck 
   const fixed=new Batch(root,track),moving=new Batch(root,track)
   const mat=new T.MeshStandardMaterial()
   installDivide(fixed,moving,{surface:{planks:mat,wall:mat}} as unknown as Assets)
+  fixed.add('gorgeRiver',new T.Mesh(new T.PlaneGeometry(1,1)),1,false)
   const count=(id:string)=>(root.getObjectByName(id) as T.InstancedMesh).count
   for(const {far} of quality){
     const first=game.divideStart+Math.ceil((66-far)/3)*3
@@ -224,8 +225,17 @@ test('the first visible bridge frame includes both supports and the entire deck 
       spanRig(game,track,fixed,anchor,far)
       flyingBoards(game,moving,far)
       assert.equal(count('suspension'),delta<0?0:1)
+      assert.equal(count('gorgeRiver'),1)
       assert.equal(count('pier'),count('suspension')*2)
       assert.equal(count('spanBoard'),count('suspension')*128)
+      const water=new T.Matrix4()
+      ;(root.getObjectByName('gorgeRiver') as T.InstancedMesh).getMatrixAt(0,water)
+      water.invert()
+      for(const d of [70,170]){
+        const s=game.divideStart+d
+        const point=track.at(s,11.5-track.offset(s)).applyMatrix4(water)
+        assert.ok(Math.abs(point.x)<.5&&Math.abs(point.y)<.5,'pier outside river at '+d)
+      }
     }
   }
 })
@@ -234,6 +244,7 @@ test('suspension, collapsing deck and all three traps have finite animated insta
   const game=new Sim(),track=new Track(game),root=new T.Group()
   const fixed=new Batch(root,track),moving=new Batch(root,track)
   installDivide(fixed,moving,{surface:{planks:new T.MeshStandardMaterial(),wall:new T.MeshStandardMaterial()}} as unknown as Assets)
+  fixed.add('gorgeRiver',new T.Mesh(new T.PlaneGeometry(1,1)),1,false)
   moving.add('warning',new T.Mesh(new T.PlaneGeometry(1,1)),12,false)
   const seen=new Set<string>()
   for(const side of ['left','right'] as const){

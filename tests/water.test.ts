@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three/webgpu'
-import {Wake,water,lagoon,whitewater} from '../src/render/water'
+import {Wake,water,lagoon,whitewater,gorgeRiver} from '../src/render/water'
 import type {Assets} from '../src/render/assets'
 import type {Sim} from '../src/sim'
 
@@ -24,7 +24,7 @@ for(const forceWebGL of [true,false])test('instanced water shaders '+(forceWebGL
   const assets={waves:new T.Texture()} as Assets
   const renderer=new T.WebGPURenderer({canvas:{} as HTMLCanvasElement,forceWebGL})
   renderer.hasFeature=()=>false
-  for(const mesh of [water(assets,false),water(assets,true),lagoon(assets,false),lagoon(assets,true),whitewater(assets)]){
+  for(const mesh of [water(assets,false),water(assets,true),lagoon(assets,false),lagoon(assets,true),whitewater(assets),gorgeRiver(assets)]){
     const object=new T.InstancedMesh(mesh.geometry,mesh.material,4)
     const backend=renderer.backend as unknown as {createNodeBuilder(o:T.Object3D,r:T.WebGPURenderer):T.NodeBuilder}
     const builder=backend.createNodeBuilder(object,renderer)
