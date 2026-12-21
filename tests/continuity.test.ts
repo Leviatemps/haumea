@@ -10,8 +10,11 @@ import {drawPrize} from '../src/render/pickups'
 import {movingCrossings} from '../src/render/crossings'
 
 test('pickups are credited once, never ahead of the runner, even on a slow frame',()=>{
-  for(const fps of [15,30,60,120]){
-    const game=new Sim(1402)
+  for(const [seed,peaks,world] of [
+    [1402,false,null],[0,false,null],[5,false,null],[6,false,null],[7,false,null],
+    [1,true,null],[3,false,'rapids'],[4,false,'mine'],[5,false,'volcano']
+  ] as const)for(const fps of [15,30,60,120]){
+    const game=new Sim(seed,peaks,world)
     const received=new Set<number>()
     while(game.s<240&&!game.dead){
       game.autoplay()
@@ -23,7 +26,8 @@ test('pickups are credited once, never ahead of the runner, even on a slow frame
         received.add(o.id)
       }
     }
-    assert.ok(received.size>40)
+    assert.ok(game.s>=240&&received.size>0,game.world)
+    if(seed===1402)assert.ok(received.size>40)
   }
 })
 
@@ -133,7 +137,10 @@ function snapshot(game:Sim,track:Track,anchor:number,profile:number){
 test('roadside props stay put across detail changes, forks, bends and treasure unlocks',()=>{
   for(const [profile,game,length] of [
     [0,new Sim(1402),4100],[1,new Sim(3,false,'rapids'),350],
-    [2,new Sim(1,true),450],[3,new Sim(1403),2250]
+    [2,new Sim(1,true),450],[3,new Sim(1403),2250],
+    [0,new Sim(5),1900],[1,new Sim(7),1900],[2,new Sim(0),450],
+    [3,new Sim(6),450],[0,new Sim(4,false,'mine'),450],
+    [1,new Sim(5,false,'volcano'),450]
   ] as const){
     const track=new Track(game)
     let prev=new Map<string,number>(),last=''
@@ -154,4 +161,25 @@ test('roadside props stay put across detail changes, forks, bends and treasure u
     }
     assert.ok(game.s>=length)
   }
+})
+
+test('all openings and quality profiles retain masonry below exposed posts',()=>{
+  const seen=new Set<string>()
+  for(const seed of [0,5,6,7,8,9]){
+    const sim=new Sim(seed),track=new Track(sim)
+    seen.add(sim.biome(49))
+    for(const profile of quality.keys())for(const anchor of [615,690,720,765,807,912,966,1224,1290,1584,1656]){
+      const foundations=new Set<string>(),posts:string[]=[]
+      populate(anchor,sim,track,{begin(){},end(){},slope(){},put(id,s,x=0){
+        const key=s+'/'+x
+        if(id==='pier')foundations.add(key)
+        if(id==='sunPennant'&&Math.abs(x)===3.45||id==='pillar'&&[3.86,2.34,5.5,3.91].includes(Math.abs(x))){
+          posts.push(key)
+          seen.add(sim.biome(s))
+        }
+      }},profile,[])
+      for(const post of posts)assert.ok(foundations.has(post),post)
+    }
+  }
+  for(const zone of ['temple','falls','cliff','cave','stairs','ridge','fork','swing','bridge'])assert.ok(seen.has(zone),zone)
 })

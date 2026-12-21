@@ -135,6 +135,11 @@ export function populate(
         b.slope('shade',grade*2.99,cross*2.99)
       }
     }
+    // Anchor exposed columns in the same track frame as the post. The cap
+    // of the shared masonry pier sits 0.495 m below its local origin.
+    const support=(s:number,x:number,top:number,width=2.4)=>{
+      b.put('pier',s,x,top+.495,0,width/10.6,1,width/4.55)
+    }
     const torch=(s:number,x:number)=>{
       b.put('lamp',s,x,-.08)
       fires.push({s,x,y:-.08})
@@ -148,7 +153,9 @@ export function populate(
         b.put((low||s-anchor>21)?'plantLOD':'plant',s-3.33,d*5.25,-.28,d*1.4,1.3)
       }
     }
-    for(let i=Math.floor((anchor-rearView)/12)*12;i<sceneryEnd;i+=12){
+    // Large props can reach beyond the 12 m block that owns them.
+    // Keep an extra block behind the camera through bends and steep drops.
+    for(let i=Math.max(-12,Math.floor((anchor-rearView)/12)*12-12);i<sceneryEnd;i+=12){
       segments++
       const s=i+6,t=sim.biome(s),dist=s-anchor
       // The final pool belongs to the exit block, not to the last block
@@ -159,11 +166,15 @@ export function populate(
       }
       if(t==='stairs'){
         if(s===loop-6||s===loop+loopLength+6){
-          for(const sign of [-1,1])b.put('sunPennant',s,sign*3.45)
+          for(const sign of [-1,1]){
+            support(s,sign*3.45,-.48,1.85)
+            b.put('sunPennant',s,sign*3.45)
+          }
         }
         continue
       }
       if(t==='divide'||t==='descent'){
+        if(i+12<=anchor-rearView)continue
         splitScenery(sim,track,b,s,low,fires)
         continue
       }
@@ -241,7 +252,7 @@ export function populate(
         }
         if(style==='Jardins'){
           for(const sign of [-1,1]){
-            if(!low||near&&sign===flank)b.put('bloom',s,sign*4.12,-.07,sign*offset,1.54)
+            if(dist> -rearView-6&&(!low||near&&sign===flank))b.put('bloom',s,sign*4.12,-.07,sign*offset,1.54)
             b.put('treeLOD',s+3,sign*8,-.52,sign*offset,1.6)
           }
         }
@@ -264,6 +275,7 @@ export function populate(
           b.put('palmLOD',s+2,d*11,-2.8,d*1.3,1.18)
           if(local===0||local===84){
             const edge=i+(local===0?9:5)
+            support(edge,d*3.86,-.22,2.85)
             b.put('pillar',edge,d*3.86,-2.6,.03,.87,1.1,.87)
             b.put('plantLOD',edge,d*3.39,-.27,.1,1.01)
             torch(edge-1,d*3.04)
@@ -303,10 +315,12 @@ export function populate(
           if(high){
             if(local===0||local===84){
               const lip=i+(local===0?8:4)
+              support(lip,d*2.34,-.32,1.85)
               b.put('pillar',lip,d*2.34,-2.14,0,.58,.68,.58)
               torch(lip-1.2,d*2.36)
             }
             if(local>0&&local<84){
+              support(s,d*5.5,-8.8,3.1)
               b.put('pillar',s,d*5.5,-8.7,.15*d,1.24,1.5,1.24)
               b.put('vine',s,d*5.6,-1,.3*d,1.3)
             }
@@ -393,7 +407,11 @@ export function populate(
           b.put('palmLOD',s-3,sign*14.8,-6,1.6*sign,.76)
           for(let j=0;j<3;j++)b.put('plantLOD',s+5-j*4,sign*(14+rand()*2),-4.9,j*2.7,1.2)
           b.put('treeLOD',s+1.5,sign*21.2,-4,rand()*5,.89)
-          if(i%48===0||i%48===36)b.put('pillar',i+(i%48===0?.8:11.2),sign*3.91,-2,0,1.12)
+          if(i%48===0||i%48===36){
+            const post=i+(i%48===0?.8:11.2)
+            support(post,sign*3.91,-.44,2.7)
+            b.put('pillar',post,sign*3.91,-2,0,1.12)
+          }
           continue
         }
         if(temple||cave){
@@ -418,7 +436,7 @@ export function populate(
           if(!opening||i===0||sign===-1)b.put((low||dist>(profile===1?12:21))?'palmLOD':'palm',s-2+rand()*4,sign*((i===0&&sign===-1?8:5.6)+rand()*2.2),-.53,rand()*6,.74+rand()*.46)
           if(near&&density>.66&&!arcInside)b.put((low||dist>(profile===1?12:21))?'palmLOD':'palm',s-5.67,sign*(9+rand()*4),-.62,rand()*6,.85+rand()*.6)
         }
-        if(!near)continue
+        if(!near||dist<= -rearView-6)continue
         if(!cave&&dist<22){
           const flower=random(seed^sign*3141)
           const ds=s-4+flower()*6

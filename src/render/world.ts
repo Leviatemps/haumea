@@ -7,7 +7,7 @@ import {banks} from '../sim/relief'
 import {neckAt} from '../sim/narrow'
 import {solarLoop,loopLength,loopWidth} from './loop'
 import {installDivide,flyingBoards,trap} from './divide'
-import {breakWidth,sideOffset,pathHeight} from '../sim/divide'
+import {breakWidth,sideOffset,pathHeight,splitEnd} from '../sim/divide'
 import {Wake,whitewater,gorgeRiver} from './water'
 import * as T from 'three/webgpu'
 import type {Transfer} from '../sim/transfer'
@@ -265,11 +265,14 @@ export class World {
       movingCrossings(sim,d,far,load)
       flyingBoards(sim,d,far,load)
     }
+    // Keep both trails through the entire merge. A fast run can advance
+    // several metres between rendered frames, especially on mobile.
+    const prizeRear=rearView+3
     if(!menu)for(const o of sim.items){
       const z=o.s-sim.s,k=o.kind
       if(o.taken||k==='gap'||k==='breach'||z>far)continue
       // An overhead barrier must clear the camera after it passes the runner.
-      if(hazard(k)?z< -2.2||z>50:z< -rearView)continue
+      if(hazard(k)?z< -2.2||z>50:z< -prizeRear)continue
       if(trap(sim,d,o))continue
       if(o.id<0&&hazard(k)){attack(d,sim,o);continue}
       if(specialObject(sim,d,o,time,fx))continue
@@ -305,11 +308,11 @@ export class World {
       }else drawPrize(d,sim,o,time,fx,vehicle)
     }
     // The unused trail is scenery only, independent of pickups and magnet range.
-    if(!menu&&sim.s>=sim.divideStart-far&&sim.s<sim.divideStart+210+rearView){
+    if(!menu&&sim.s>=sim.divideStart-far&&sim.s<sim.divideStart+splitEnd+prizeRear){
       const side=sim.branch===1?-1:1
       for(const o of sim.otherTrail){
         const z=o.s-sim.s
-        if(z< -rearView||z>far)continue
+        if(z< -prizeRear||z>far)continue
         const along=o.s-sim.divideStart
         const x=o.x+sideOffset(along,side)-track.offset(o.s)
         const y=o.y+pathHeight(along,side)-sim.height(o.s)+sim.height(sim.divideStart)
