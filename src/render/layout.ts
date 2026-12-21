@@ -37,6 +37,14 @@ export function populate(
     // the last visible block so its flags and gates always have a floor.
     const sceneryEnd=Math.ceil((anchor+far+2)/12)*12
     const roadEnd=sceneryEnd>sim.divideStart&&sceneryEnd<=sim.divideStart+downhillEnd?sceneryEnd:anchor+far+3
+    // A single level pool under the opening S bends. Following the road
+    // height per block used to leave steps and overlapping strips of water.
+    const valley=sim.divideStart===192&&sim.biome(0)==='jungle'
+    const waterline=-5.4
+    if(valley&&anchor<192){
+      const center=66
+      b.put('river',center,-track.offset(center),waterline-sim.height(center),0,88,192,1,-pi/2)
+    }
     const loop=sim.divideStart+444
     if(anchor+far+3>=loop&&anchor<=loop+loopLength+gorgeTail){
       b.put('solarLoop',loop)
@@ -354,8 +362,9 @@ export function populate(
       if((temple||cave)&&i%48===0&&(!place||place.offset%96===6))gate(i+3)
       if(t==='temple'&&i%48===36)gate(i+7)
       // Flat water remains below the rolling road, including at the lowest dip.
-      const riverY=place?sim.height(s-place.offset)-12-sim.height(s):bridge?-10:-4
-      if(bridge||falls||cliff||i===0||i===12)b.put('river',s,0,riverY,0,68,12.02,1,-pi/2)
+      const basin=valley&&i>=0&&i<144
+      const riverY=basin?waterline-sim.height(s):place?sim.height(s-place.offset)-12-sim.height(s):bridge?-10:-4
+      if(!basin&&(bridge||falls||cliff||i===0||i===12))b.put('river',s,0,riverY,0,68,12.02,1,-pi/2)
       if(cave){
         // A wide overhang also covers the neighbouring uphill slabs. Anchor
         // its underside to the highest paving within its footprint.
@@ -387,11 +396,15 @@ export function populate(
           if((falls&&(!place||Math.floor((place.offset+place.variant%60)/48)%2===(sign>0?1:0)))||(bridge&&(i%48===12&&sign===-1||i%48===24&&sign===1))||(i===12&&sign===1)){
             const x=sign*(bridge?12.4:10.4)
             b.put('rock',s,x+sign*6,-7,.14,6,24,10)
-            b.put('fall',s,x,place?riverY/2: -.1,-sign*1.16,9,place?26-riverY:25.9,1,-.11)
-            b.put('fall',s+3.1,x*.97,-1.7,-sign*1.27,5.1,26,1,-.085)
+            // Match both curtains to the same impact height, even where
+            // the second one starts 3.1 m farther along the slope.
+            const foot=basin?riverY:-.1
+            const second=basin?waterline-sim.height(s+3.1):-1.7
+            b.put('fall',s,x,place?riverY/2:foot,-sign*1.16,9,place?26-riverY:25.9,1,-.11)
+            b.put('fall',s+3.1,x*.97,second,-sign*1.27,5.1,26,1,-.085)
             b.put('whitewater',s,x,riverY+.05,0,6,11,1,-pi/2)
-            b.put('mist',s,x,-3,-sign*1.1,21,14,1)
-            b.put('mist',s-3,x,-2,-sign*.92,14,12,1)
+            b.put('mist',s,x,basin?riverY+1:-3,-sign*1.1,21,14,1)
+            b.put('mist',s-3,x,basin?waterline+2-sim.height(s-3):-2,-sign*.92,14,12,1)
           }
         }
         if(bridge){

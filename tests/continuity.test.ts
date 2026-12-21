@@ -183,3 +183,27 @@ test('all openings and quality profiles retain masonry below exposed posts',()=>
   }
   for(const zone of ['temple','falls','cliff','cave','stairs','ridge','fork','swing','bridge'])assert.ok(seen.has(zone),zone)
 })
+
+test('opening river stays level and foam meets both cascades on every profile',()=>{
+  const openings=new Set<string>()
+  for(const seed of Array.from({length:16},(_,i)=>i)){
+    const game=new Sim(seed),track=new Track(game)
+    openings.add(game.biome(49))
+    for(const profile of quality.keys())for(let anchor=0;anchor<144;anchor+=3){
+      let pools=0
+      populate(anchor,game,track,{begin(){},end(){},slope(){},put(id,s,x=0,y=0){
+        if(s>=144)return
+        const level=y+game.height(s)
+        if(id==='river'){
+          pools++
+          assert.ok(Math.abs(level+5.4)<1e-6)
+          assert.ok(Math.abs(x+track.offset(s))<1e-6)
+        }
+        if(id==='whitewater')assert.ok(Math.abs(level+5.35)<1e-6)
+        if(id==='fall')assert.ok(Math.abs(level+5.4)<1e-6)
+      }},profile,[])
+      assert.equal(pools,1)
+    }
+  }
+  assert.equal(openings.size,4)
+})
