@@ -1,4 +1,3 @@
-import {reflectedSky} from './water'
 import {cameraBank,ground,loopCorrection,viewGrade} from './motion'
 import {latch,spanEnd} from '../sim/crossing'
 import * as T from 'three/webgpu'
@@ -21,7 +20,6 @@ export class Engine{
   readonly camera=new T.PerspectiveCamera(54,1,.075,205)
   readonly sun=new T.DirectionalLight(0xffe6b2,3.8)
   private tint=new T.Color()
-  private dusk=new T.Color()
   private sky=new T.HemisphereLight(0xe4f6ff,0xa79e72,1.05)
   private fog=new T.Fog(0x7db6ab,4,65)
   private time=0
@@ -348,20 +346,14 @@ export class Engine{
     const cool=zone==='descent'||zone==='divide'&&sim.branch===1||zone==='reef'||style==='Gorges'||style==='Sources'||zone==='fork'||zone==='swing'||zone==='falls'||zone==='bridge'||zone==='lake'||zone==='ridge'
     const blend=1-Math.exp(-dt*2.05)
     const sky=this.scene.background as T.Color
-    const {warm:amber,night}=world.cycle
-    const outside=world.outside
-    const moon=night*outside,gold=amber*outside
-    const tint=(day:number,dusk:number,blue:number)=>this.tint.set(day).lerp(this.dusk.set(dusk),gold).lerp(this.dusk.set(blue),moon)
-    this.scene.environmentIntensity=damp(this.scene.environmentIntensity,.72-.48*moon,3,dt)
-    reflectedSky.value.copy(tint(0x80b9ce,0xffac69,0x4467ab))
-    sky.lerp(tint(fire?0xff9749:zone==='crystal'?0x71e0ee:mine?0x443463:0x9bd3cc,0xffac73,0x162645),blend)
-    this.sun.color.lerp(tint(fire?0xff7835:zone==='crystal'?0x79ffff:mine?0xffbe72:warm?0xffbc79:cool?0xffedd2:0xffda9f,0xff9556,0x99caff),blend)
-    this.sky.intensity=damp(this.sky.intensity,1.04-.33*moon-world.shade*(mine?.3:.56),4,dt)
-    this.sun.intensity=damp(this.sun.intensity,3.85-2.03*moon-.48*gold-world.shade*(mine?2.58:3.48),4,dt)
+    sky.lerp(this.tint.set(fire?0xff9749:zone==='crystal'?0x71e0ee:mine?0x443463:0x9bd3cc),blend)
+    this.sun.color.lerp(this.tint.set(fire?0xff7835:zone==='crystal'?0x79ffff:mine?0xffbe72:warm?0xffbc79:cool?0xffedd2:0xffda9f),blend)
+    this.sky.intensity=damp(this.sky.intensity,1.04-world.shade*(mine?.3:.56),4,dt)
+    this.sun.intensity=damp(this.sun.intensity,3.85-world.shade*(mine?2.58:3.48),4,dt)
     // Reach full fog before the leading edge of the rolling scenery.
     this.fog.far=lerp(quality[settings.profile].far,90,k)
     this.fog.near=this.fog.far*.08
-    this.fog.color.lerp(tint(fire?0xbc371c:zone==='crystal'?0x2a267b:mine?0x292041:zone==='vault'?0xeac16a:sim.zone==='rapids'?0x7ccad0:shade?0x38666a:warm?0xd89c68:cool?0x68b9cd:zone==='cliff'?0xffc28a:0x65b3a5,0xc58269,0x263e62),blend)
+    this.fog.color.lerp(this.tint.set(fire?0xbc371c:zone==='crystal'?0x2a267b:mine?0x292041:zone==='vault'?0xeac16a:sim.zone==='rapids'?0x7ccad0:shade?0x38666a:warm?0xd89c68:cool?0x68b9cd:zone==='cliff'?0xffc28a:0x65b3a5),blend)
   }
   draw(){
     this.renderer.info.reset()

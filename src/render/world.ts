@@ -1,4 +1,4 @@
-import {sunlight,stars,flight,splash} from './seasons'
+import {daylightSky,flight,splash} from './seasons'
 import {atmosphere} from './motion'
 import {passageStart,spanLength} from '../sim/course'
 import {banks} from '../sim/relief'
@@ -31,10 +31,7 @@ export class World {
   readonly track:Track
   readonly fixed:Batch
   readonly actors:Batch
-  cycle=sunlight(0)
-  private stars=stars()
   shade=0
-  outside=1
   segments=0
   private last=Infinity
   private vault=-100
@@ -57,7 +54,7 @@ export class World {
     const b=this.fixed=new Batch(this.root,this.track),dynamic=this.actors=new Batch(this.root,this.track)
     const gl=assets.gltf
     this.guardians=new Guardians(this.root,gl)
-    scene.add(this.root,this.rays,this.orbs,this.panorama,this.stars)
+    scene.add(this.root,this.rays,this.orbs,this.panorama)
     b.add('bloom',rosette(),52,false)
     b.add('shade',frondShade(),24,false,false)
     dynamic.add('swifts',swifts(),26,false,false)
@@ -167,36 +164,29 @@ export class World {
     this.panorama.rotation.set(-tilt,a,0,'XYZ')
     const {shade,fire,daylight}=atmosphere(sim)
     this.shade=shade
-    this.cycle=sunlight(sim.metres)
-    this.outside=Math.max(0,1-shade-fire)
-    const night=this.cycle.night*this.outside,warm=this.cycle.warm*this.outside
-    if(this.assets.jade)this.assets.jade.emissiveIntensity=.9*night+.24*shade
-    this.panorama.material.color.setRGB(1-.86*shade-.955*night,1-.8*shade-.59*fire-.89*night-.48*warm,1-.66*shade-.81*fire-.69*night-.72*warm)
-    this.stars.visible=night>.015&&fx
-    this.stars.rotation.copy(this.panorama.rotation)
-    this.stars.material.opacity=night*.86
+    if(this.assets.jade)this.assets.jade.emissiveIntensity=.24*shade
+    daylightSky(this.panorama.material.color,shade,fire)
     this.canopy.update(sim,time)
     this.orbs.visible=fx&&settings.profile>0
-    this.rays.visible=daylight>.001&&night<.99&&fx
+    this.rays.visible=daylight>.001&&fx
     if(this.rays.visible)this.rays.children.forEach((r,i)=>{
       const depth=(i*13+9612-sim.s%36)%36
       r.visible=(settings.profile>0||i<3)&&depth>6
       r.position.set((i*113%19)-6+Math.sin(time*.15+i)*.37,7,4-depth)
-      ;((r as T.Mesh).material as T.Material).opacity=(.148+warm*.095)*(1-night)*daylight*(.88+.12*Math.sin(time*.93+i))*Math.min(1,Math.max(0,(depth-6)/7),(36-depth)/6)
+      ;((r as T.Mesh).material as T.Material).opacity=.148*daylight*(.88+.12*Math.sin(time*.93+i))*Math.min(1,Math.max(0,(depth-6)/7),(36-depth)/6)
     })
     d.begin()
     if(daylight>.001&&fx&&!sim.arena){
-      const birds=daylight*(1-night)
       for(let i=0;i<5;i++){
         const v=flight(sim.s,i)
-        if(!v.size||!birds||menu)continue
+        if(!v.size||menu)continue
         const flap=.22+.89*Math.sin(time*16+i*7)
-        for(const side of [-1,1])d.put('swifts',v.at,v.x,v.y,Math.sign(v.x)*.55,v.size*.52*birds,.5*birds*v.size,.59*birds*v.size,.35,side>0?flap:Math.PI-flap)
+        for(const side of [-1,1])d.put('swifts',v.at,v.x,v.y,Math.sign(v.x)*.55,v.size*.52*daylight,.5*daylight*v.size,.59*daylight*v.size,.35,side>0?flap:Math.PI-flap)
       }
       const x=(time*4.2+20)%86-43
       for(let i=0;i<6;i++){
         const flap=.16+.5*Math.sin(time*5.2+i*11)*Math.max(0,Math.sin(time*1.6+i))
-        const size=birds*(.49+.16*Math.cos(i))
+        const size=daylight*(.49+.16*Math.cos(i))
         for(const side of [-1,1])d.put('swifts',sim.s+26+i*1.2,x-i*1.6,8.5+Math.cos(i*5)+Math.sin(time*1.42+i)*.34,1.26,size,size,size,0,side>0?flap:Math.PI-flap)
       }
     }
@@ -305,7 +295,7 @@ export class World {
       const yaw=-Math.sign(x)*.55
       d.put('fire',s,x,y+2.05,yaw,.89,1.56*f,1)
       d.put('core',s-.06,x,y+1.92,yaw,.57,.97*f,1)
-      if(fx)d.put('aura',s,x,y+2,yaw,(4+night*2)*f,(4+night*2)*f,1)
+      if(fx)d.put('aura',s,x,y+2,yaw,4*f,4*f,1)
       if(diff<23&&fx&&settings.profile>0){
         for(let i=0;i<8;i++){
           const a=(i*.373+time*(.57+i*.025)+s*.82)%1
@@ -317,7 +307,7 @@ export class World {
       if(lights<2){
         const l=this.orbs.children[lights++] as T.PointLight
         track.at(s,x,y+2.21,l.position,0).applyQuaternion(root.quaternion).add(root.position)
-        l.intensity=diff<21&&fx?(9+night*12)*f:0
+        l.intensity=diff<21&&fx?9*f:0
       }
     }
     for(;lights<2;lights++)(this.orbs.children[lights] as T.PointLight).intensity=0

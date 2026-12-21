@@ -1,25 +1,9 @@
 import * as T from 'three/webgpu'
 import {random} from './terrain'
 const {smoothstep}=T.MathUtils
-// Distance fixes the lighting at each landmark during pauses and replays.
-export function sunlight(metres:number){
-  const d=Math.max(0,metres)%2100
-  const night=smoothstep(d,545,820)*(1-smoothstep(d,1150,1440))
-  const sunset=smoothstep(d,350,565)*(1-smoothstep(d,565,810))
-  const dawn=smoothstep(d,1130,1400)*(1-smoothstep(d,1400,1660))
-  return {night,sunset,dawn,warm:sunset+dawn*.76}
-}
-
-export function stars(){
-  const rnd=random(1845),points=[]
-  for(let i=0;i<720;i++){
-    const angle=rnd()*Math.PI*2,y=.14+.85*rnd(),r=Math.sqrt(1-y*y)
-    points.push(74*r*Math.cos(angle),74*y,74*r*Math.sin(angle))
-  }
-  const geo=new T.BufferGeometry()
-  geo.setAttribute('position',new T.Float32BufferAttribute(points,3))
-  return new T.Points(geo,new T.PointsMaterial({color:0xc2eaff,size:1.55,sizeAttenuation:false,
-    fog:false,depthWrite:false,transparent:true,blending:T.AdditiveBlending}))
+// Only local terrain affects the sky. Open air stays in daylight for the entire run.
+export function daylightSky(color:T.Color,shade:number,fire:number){
+  return color.setRGB(1-.86*shade,1-.8*shade-.59*fire,1-.66*shade-.81*fire)
 }
 
 // A flock flushes from the verge. The nearest wing stays outside the lanes.

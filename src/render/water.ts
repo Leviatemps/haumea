@@ -6,7 +6,7 @@ import type {Transfer} from '../sim/transfer'
 
 // The world rebases every three metres. Restore longitudinal distance for
 // continuous sampling, wrapping at a common multiple of the wave periods.
-export const reflectedSky=uniform(new T.Color(.21,.46,.61))
+const reflectedSky=uniform(new T.Color(0x80b9ce))
 const distance=uniform(0)
 const trail=uniform(new T.Vector4())
 const contact=uniform(new T.Vector2())
