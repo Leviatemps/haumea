@@ -117,5 +117,6 @@ export function swifts(){
     0,0,.2, .41,.08,.08, 1,0,-.31, .48,.035,-.14, 0,0,-.13, .095,0,-.38
   ],3))
   g.setIndex([0,1,3,1,2,3,0,3,4,0,4,5])
+  g.computeVertexNormals()
   return new T.Mesh(g,new T.MeshBasicMaterial({color:0x203747,side:T.DoubleSide}))
 }

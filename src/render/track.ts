@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu'
+import {brush,deflection} from './response'
 import type {Sim,Turn} from '../sim'
 import {gorgeTail,loopFrame,loopLength} from './loop'
 import {bank,halfTurn,turnRadius as radius} from '../sim/relief'
@@ -67,6 +68,8 @@ export class Batch {
   farCutoff=Infinity
   onReplace?:(old:T.Mesh,next:T.Mesh)=>void
   private models=new Map<string,Part[]>()
+  private responsive:{part:Part,index:number,s:number,x:number,rest:T.Matrix4}[]=[]
+  private used=0
   count=0
   constructor(readonly root:T.Object3D,readonly track:Track){}
   add(id:string,model:T.Object3D,limit:number,shadow:boolean,receive=true){
@@ -107,6 +110,7 @@ export class Batch {
     return parts
   }
   begin(){
+    this.used=0
     this.count=0
     for(const parts of this.models.values())for(const p of parts)p.obj.count=0
   }
@@ -128,6 +132,10 @@ export class Batch {
     for(const part of this.parts(id)){
       if(part.obj.count>=part.obj.instanceMatrix.count)this.grow(part)
       const {obj,relative}=part
+      if((id==='bridge'||id==='fern'||id==='fernLOD'||id==='bloom')&&Math.abs(s-this.track.anchor)<10){
+        const entry=this.responsive[this.used++]??={part,index:0,s,x,rest:new T.Matrix4()}
+        entry.part=part;entry.index=obj.count;entry.s=s;entry.x=x
+      }
       obj.setMatrixAt(obj.count++,local.multiplyMatrices(mx,relative))
     }
   }
@@ -146,7 +154,29 @@ export class Batch {
       obj.setMatrixAt(obj.count-1,local)
     }
   }
+  // Only rewrite nearby instances, from the original transforms, never by
+  // accumulating a bend from the previous frame. No extra draw calls.
+  respond(s:number,x:number,time:number,load:number,plants:boolean){
+    for(let i=0;i<this.used;i++){
+      const {part,index,s:at,x:side,rest}=this.responsive[i]
+      const obj=part.obj,m=local.copy(rest).elements
+      if(obj.name==='bridge'){
+        const back=deflection(at-s-1.5,load),front=deflection(at-s+1.5,load)
+        m[13]+=(back+front)*.5
+        m[9]+=(back-front)/3
+      }else if(plants){
+        const bend=brush(s-at,side,x,time)
+        m[4]+=bend*m[5];m[6]+=Math.abs(bend)*m[5]*.65
+      }
+      obj.setMatrixAt(index,local)
+      obj.instanceMatrix.needsUpdate=true
+    }
+  }
   end(){
+    for(let i=0;i<this.used;i++){
+      const {part,index,rest}=this.responsive[i]
+      part.obj.getMatrixAt(index,rest)
+    }
     for(const parts of this.models.values())for(const {obj} of parts){
       obj.visible=obj.count>0
       if(obj.visible){

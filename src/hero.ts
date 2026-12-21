@@ -20,6 +20,7 @@ export class Hero {
   private wind = 0
   private air = 0
   private lean = 0
+  private footing=0
   private landing = 0
   private recovery=.25
   private readonly armPose:THREE.Quaternion[][]=[]
@@ -123,7 +124,7 @@ export class Hero {
   }
 
   // Pull the elbows in, then open the arms for balance before touchdown.
-  private poseArms(amount:number,dir:number,raft=false){
+  private poseArms(amount:number,dir:number,raft=false,spread=false){
     this.saveArms()
     this.arms.forEach((arm,i)=>{
       const side=i===0?-1:1
@@ -131,7 +132,8 @@ export class Hero {
         const bone=arm[j]
         bone.getWorldPosition(this.origin)
         arm[j+1].getWorldPosition(this.axis).sub(this.origin).normalize()
-        if(raft)this.target.set(side*(j===0?.85:.57),j===0?-.44:.22,-.48)
+        if(spread)this.target.set(side,j===0?-.31+side*dir*.32:.12,-.17)
+        else if(raft)this.target.set(side*(j===0?.85:.57),j===0?-.44:.22,-.48)
         else this.target.set(j===0?side*.48:-side*.8,j===0?-.75:.34+dir*side*.17,j===0?.34:-.66)
         this.target.applyQuaternion(this.root.quaternion).normalize().lerp(this.axis,1-amount).normalize()
         bone.parent!.getWorldQuaternion(this.world)
@@ -160,7 +162,7 @@ export class Hero {
   }
 
   /** dt and elapsed are seconds. Positive lean points towards the right lane. */
-  update(dt: number, pose: string, speed: number, lean: number, elapsed: number, spin=0, board=0, slideLeft=.93-elapsed, raft=false, doubleLanding=false) {
+  update(dt: number, pose: string, speed: number, lean: number, elapsed: number, spin=0, board=0, slideLeft=.93-elapsed, raft=false, doubleLanding=false,ledge=0,transferArc=0) {
     if (pose !== this.previous) {
       this.recovery=doubleLanding&&pose==='run'?.34:.25
       this.landing = (pose === 'run' || pose === 'idle') && (this.previous === 'jump' || this.previous === 'fall') ? this.recovery : 0
@@ -211,7 +213,10 @@ export class Hero {
     }
     this.mixer.update(dt)
     this.lean = THREE.MathUtils.damp(this.lean, clamp(lean, -1, 1), 16, dt)
-    this.body.rotation.set(0,Math.PI-.29*this.lean,-.17*this.lean,'ZXY')
+    this.footing=THREE.MathUtils.damp(this.footing,ledge,13,dt)
+    const balance=pose==='run'?this.footing:0
+    const counter=balance*Math.sin(this.flutter*.39)
+    this.body.rotation.set(0,Math.PI-.29*this.lean,-.19*this.lean+.046*counter,'ZXY')
     const load=Math.sin(Math.PI*this.landing/this.recovery)**2*(this.recovery>.25?1.45:1)
     const turn=Math.sin(Math.abs(spin)*.5)
     const twist=turn*Math.sign(spin)
@@ -219,17 +224,22 @@ export class Hero {
       this.poseArms(.89*turn,Math.sign(spin))
       this.tuck(.19*turn)
     }
-    else if(raft&&board>0)this.poseArms(board*(.53+.27*Math.abs(this.lean)),0,true)
+    else if(balance>.01)this.poseArms(.77*balance,counter-this.lean,false,true)
+    else if(board>0||transferArc>0){
+      const grip=board*(raft?.53+.27*Math.abs(this.lean):.68)
+      this.poseArms(grip,this.lean,raft)
+      if(transferArc>0)this.poseArms(transferArc*.84,this.lean,raft,!raft)
+    }
     // Keep a low stance on board and absorb the first step after a landing.
     if(board>0)this.tuck(board*(.115+.08*Math.abs(this.lean))+.16*load)
-    const sway=.34*this.lean-.56*twist+.13*Math.sin(this.flutter)*this.wind
+    const sway=.15*counter+.34*this.lean-.56*twist+.13*Math.sin(this.flutter)*this.wind
     // Integrate in short steps to keep the pendant stable on slow devices.
     for(let left=dt;left>0;left-=1/120){
       const step=Math.min(left,1/120)
       this.swingSpeed+=((sway-this.swing)*125-this.swingSpeed*11)*step
       this.swing+=this.swingSpeed*step
     }
-    if(pose==='run')this.tuck(.038+.14*load+.068*Math.abs(this.lean)+.038*clamp((speed-9)/12,0,1))
+    if(pose==='run')this.tuck(.038+.21*load+.068*Math.abs(this.lean)+.038*clamp((speed-9)/12,0,1))
     this.wind = THREE.MathUtils.damp(this.wind, pose === 'death' ? 0 : pose === 'idle' ? board : 1, 10, dt)
     this.charm.rotation.set(.17+.26*load+.09*this.wind,0,this.swing)
     this.air = THREE.MathUtils.damp(this.air, pose === 'jump' || pose === 'fall' ? 1 : 0, 10, dt)
@@ -240,7 +250,7 @@ export class Hero {
       const phase = this.flutter - i * 1.38
       const angle = i === 0 ? -.05 - this.wind * .24 : i === 1 ? -.78 + .31 * this.wind : i === 2 ? -.52 + .45 * this.wind : -.04
       const flutter = Math.sin(phase) * (.034 + .093 * this.wind)
-      this.angles.set(angle + flutter + this.air * .12 - load*.14, Math.cos(phase) * .19 + twist*(.12+i*.055), Math.sin(phase * .76) * .085 + this.lean * .056 - twist*.13)
+      this.angles.set(angle + flutter + this.air * .12 - load*.14, Math.cos(phase) * .19 + counter*.071 - this.lean*i*.042 + twist*(.12+i*.055), Math.sin(phase * .76) * .085 + this.lean * .056 - twist*.13)
       this.wave.setFromEuler(this.angles)
       bone.quaternion.copy(rest).multiply(this.wave)
     }

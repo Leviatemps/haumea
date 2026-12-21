@@ -1,3 +1,4 @@
+import {deflection} from './response'
 import {squeeze} from '../sim/narrow'
 import * as T from 'three/webgpu'
 import type {Item,Sim} from '../sim'
@@ -300,7 +301,7 @@ export function spanRig(sim:Route,track:Track,b:Draw,anchor:number,far:number){
   const s=start+120
   b.put('suspension',s,11.5-track.offset(s),sim.height(start)-sim.height(s))
 }
-export function flyingBoards(sim:Sim,b:Batch,far:number){
+export function flyingBoards(sim:Sim,b:Batch,far:number,load=0){
   const start=sim.divideStart,d=sim.s-start
   // Use the static batch's 3 m anchor. When viewed across the gorge the
   // far tower must have a deck, even on the shortest draw distance.
@@ -316,7 +317,7 @@ export function flyingBoards(sim:Sim,b:Batch,far:number){
     const weak=sim.branch===1&&at-d<=far&&breaks.some(g=>Math.abs(at-g.at)<g.width/2)
     const sag=pathHeight(at,1)
     const pitch=Math.atan((pathHeight(at+.375,1)-pathHeight(at-.375,1))/.75)
-    const y=base+sag-sim.height(start+at)-t*(2.5+8*t)
+    const y=base+sag-sim.height(start+at)+deflection(at-d,load)-t*(2.5+8*t)
     b.put('spanBoard',start+at,x+t*spin*.62,y,spin*t*.33,deckWidth(at),1,1,pitch+t*spin*3.6,spin*(t*2+(weak?.048:0)))
     if(weak&&age<0)b.put('warning',start+at,x,y+.071,0,6.1,.81,1,-pi/2+pitch)
   }

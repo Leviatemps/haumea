@@ -29,12 +29,15 @@ export function ground(route:Route){
   const seam=smoothstep(Math.max(-d,d-loopLength),0,4)
   return {pitch:Math.atan(slope)*seam,offset:h+(s-i)*slope-route.height(s)}
 }
-export function viewGrade(route:Route){
+export function viewGrade(route:Route,anticipation=0){
   const s=route.s,d=s-route.loopStart
   const seam=smoothstep(Math.max(-d,d-loopLength),0,7)
   if(!seam)return 0
   const h=route.height(s)
-  const grade=(route.height(s+4)-h)/8+(route.height(s+9)-h)/18
+  // Sample farther ahead as speed rises so a downhill lip enters the
+  // frame earlier. Preserve the pitch on a ramp of constant slope.
+  const range=9+clamp(anticipation,0,1)*4
+  const grade=(route.height(s+4)-h)/8+(route.height(s+range)-h)/(2*range)
   return seam*clamp(grade,-.6,.6)
 }
 

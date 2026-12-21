@@ -316,6 +316,11 @@ export function populate(
               b.put('bank',s,d*10,-2.9,d*.15,4,3.54,4)
               b.put('palmLOD',s,d*9.7,.22,d*1.3,.8)
               b.put('plantLOD',s+1,d*8.46,.02,.4*d,1.37)
+              if(local===(d>0?72:60)){
+                // Keep the crown out of the sliding lanes, even with its tilt.
+                b.put('idol',s-3,d*8.15,-7.2,-d*.91,1.72,1.72,1.72,-.09,d*.13)
+                b.put('ripples',s-3,d*7.7,.032,0,8.4,6.6,1,-pi/2)
+              }
               b.put('pillar',s,d*4.3,-2.32,0,.65,.83,.65)
               b.put('ripples',s,d*4.3,.025,0,2.95,3.35,1,-pi/2)
               if(local===48)b.put('ripples',i+12,d*1.95,.025,0,3.35,3.8,1,-pi/2)
@@ -395,13 +400,17 @@ export function populate(
           for(const ds of [s-3,s+3]){
             if(i%48===0&&ds===s-3||i%48===36&&ds===s+3)continue
             b.put('pillar',ds,sign*4.68,-.29,-sign*.16,1.06,1.39+rand()*.54,1.06)
+            if(dist<(low?22:38)&&(!low||ds<s))b.put('roots',ds,sign*4.68,.04,ds,.94,1.31,.94)
             if(near)b.put('vine',ds-.8,sign*4.2,8.2,0,1.15)
           }
           if(i%48===24||cave)torch(s,sign*3.22)
           if(i%48===12)b.put('idol',s,sign*6.5,-.35,-sign*1.12,1.42)
         }else if(!empty){
           if(i===0&&sign===-1||(!opening&&i%24===0&&rand()<.41))b.put('idol',s+1.4,sign*6.28,-.26,-sign*.58,1.13)
-          else if(!opening&&rand()<.54)b.put('pillar',s+2,sign*4.87,-1,rand()*2,.93)
+          else if(!opening&&rand()<.54){
+            b.put('pillar',s+2,sign*4.87,-1,rand()*2,.93)
+            if(near)b.put('roots',s+2,sign*4.87,0,s,.93)
+          }
         }
         if(empty)continue
         if(!cave&&(!temple||rand()>.58)){

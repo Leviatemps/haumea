@@ -1,3 +1,5 @@
+import {buttress,morpho,garden} from './garden'
+import {deckHeight,deflection} from './response'
 import {daylightSky,flight,splash} from './seasons'
 import {atmosphere} from './motion'
 import {passageStart,spanLength} from '../sim/course'
@@ -46,6 +48,7 @@ export class World {
   private centre=new T.Vector3()
   private sprite=new T.Object3D()
   readonly contact:T.Mesh<T.PlaneGeometry,T.MeshBasicMaterial>
+  readonly footContacts=[new T.Vector3(),new T.Vector3()]
   private soles:T.Mesh<T.PlaneGeometry,T.MeshBasicMaterial>[]=[]
   private orbs=new T.Group()
   constructor(scene:T.Scene,readonly assets:Assets,readonly sim:Sim){
@@ -55,6 +58,8 @@ export class World {
     const gl=assets.gltf
     this.guardians=new Guardians(this.root,gl)
     scene.add(this.root,this.rays,this.orbs,this.panorama)
+    b.add('roots',buttress(),24,false)
+    dynamic.add('morpho',morpho(),24,false,false)
     b.add('bloom',rosette(),52,false)
     b.add('shade',frondShade(),24,false,false)
     dynamic.add('swifts',swifts(),26,false,false)
@@ -147,7 +152,7 @@ export class World {
     }
   }
   invalidate(){this.last=Infinity}
-  update(time:number,menu:boolean,vehicle:Transfer,feet:T.Object3D[]){
+  update(time:number,menu:boolean,vehicle:Transfer,feet:T.Object3D[],load=0){
     const {sim,actors:d,root,track}=this
     const anchor=Math.floor(sim.s/3)*3
     if(anchor!==this.last||sim.vault!==this.vault||this.branch!==sim.branch){
@@ -157,6 +162,8 @@ export class World {
       this.segments=populate(anchor,sim,track,this.fixed,settings.profile,this.fires)
       this.last=anchor
     }
+    const sag=deckHeight(sim,load)
+    this.fixed.respond(sim.s,sim.x,time,load,settings.fx&&settings.motion)
     const a=track.angle(sim.s)+sim.heading(sim.s),p=track.at(sim.s,0,0,this.centre)
     const tilt=track.pitch(sim.s)
     root.rotation.set(-tilt,a,0,'XYZ')
@@ -178,6 +185,7 @@ export class World {
       ;((r as T.Mesh).material as T.Material).opacity=.148*daylight*(.88+.12*Math.sin(time*.93+i))*Math.min(1,Math.max(0,(depth-6)/7),(36-depth)/6)
     })
     d.begin()
+    if(fx&&!sim.arena&&settings.motion)garden(sim,d,time,settings.profile===0)
     if(daylight>.001&&fx&&!sim.arena){
       for(let i=0;i<5;i++){
         const v=flight(sim.s,i)
@@ -216,8 +224,9 @@ export class World {
       const count=[16,26,38,48][settings.profile]
       for(let i=0;i<count;i++){
         const drop=splash(time,i,sim.speed,raft)
-        const scale=drop.size*wet
-        d.put('spray',sim.s-drop.z,sim.x+drop.x,drop.y,0,scale,scale*1.72,scale,.65)
+        const force=1+Math.max(0,Math.sign(drop.x)*sim.lean)*.57
+        const scale=drop.size*wet*force
+        d.put('spray',sim.s-drop.z,sim.x+drop.x*force,drop.y*force,0,scale,scale*1.72,scale,.65)
       }
     }
     this.guardians.update(track,sim,menu)
@@ -228,8 +237,9 @@ export class World {
           o.passage!==undefined&&s>=passageStart(o.s)&&s<passageStart(o.s)+spanLength))continue
         const age=Math.max(0,sim.s-s-1.65)/sim.speed
         const spin=s%6>3?1:-1
-        d.put('breaking',s,0,-age*(3+11*age),0,1,1,1,-age*1.6,spin*age*.9)
-        d.slope('breaking',(sim.height(s+1.5)-sim.height(s-1.5))/3,(track.offset(s+1.5)-track.offset(s-1.5))/3)
+        const back=deflection(s-1.5-sim.s,load),front=deflection(s+1.5-sim.s,load)
+        d.put('breaking',s,0,(front+back)*.5-age*(3+11*age),0,1,1,1,-age*1.6,spin*age*.9)
+        d.slope('breaking',(sim.height(s+1.5)-sim.height(s-1.5)+front-back)/3,(track.offset(s+1.5)-track.offset(s-1.5))/3)
       }
       // A crumbling colonnade beyond the rapids. The stone falls outwards.
       const temple=sim.escapeStart
@@ -252,8 +262,8 @@ export class World {
       }
     }
     if(!menu){
-      movingCrossings(sim,d,far)
-      flyingBoards(sim,d,far)
+      movingCrossings(sim,d,far,load)
+      flyingBoards(sim,d,far,load)
     }
     if(!menu)for(const o of sim.items){
       const z=o.s-sim.s,k=o.kind
@@ -347,7 +357,7 @@ export class World {
     const height=Math.max(0,sim.y)
     const flat=sim.pose==='slide'||sim.pose==='roll'
     const roll=sim.bank,c=Math.cos(roll),sn=Math.sin(roll)
-    this.contact.position.set(c*sim.x-.056*sn,sn*sim.x+.056*c,0)
+    this.contact.position.set(c*sim.x-.056*sn,sn*sim.x+.056*c+sag,0)
     this.contact.rotation.set(-pi/2+Math.atan(slope),0,roll,'ZXY')
     this.contact.visible=!vehicle?.flight&&!vehicle?.onboard&&sim.zone!=='rapids'&&!sim.onRope&&!sim.gliding&&sim.y>-.11&&!sim.items.some(o=>o.kind==='gap'&&Math.abs(o.s-sim.s)<1.53||o.kind==='breach'&&Math.abs(o.s-sim.s)<breakWidth(o.s-sim.divideStart)/2)
     this.contact.scale.set(.74+height*.19,flat?1.26:.81+height*.16,1)
@@ -357,8 +367,8 @@ export class World {
       const sole=this.soles[i]
       sole.visible=this.contact.visible&&!flat&&!sim.dead&&height<.44
       if(!sole.visible)continue
-      const p=feet[i].getWorldPosition(sole.position)
-      const gap=p.y*c-p.x*sn+slope*p.z-.059
+      const p=sole.position.copy(feet[i].getWorldPosition(this.footContacts[i]))
+      const gap=(p.y-sag)*c-p.x*sn+slope*p.z-.059
       const fade=1-T.MathUtils.smoothstep(gap,.05,.41)
       sole.visible=fade>.01
       p.x+=sn*gap

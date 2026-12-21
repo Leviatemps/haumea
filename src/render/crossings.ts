@@ -1,3 +1,4 @@
+import {deflection} from './response'
 import * as T from 'three/webgpu'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {RULES,type Sim} from '../sim'
@@ -148,7 +149,7 @@ export function crossingScenery(b:Pick<Batch,'put'>,start:number,fork:boolean){
   }
 }
 
-export function movingCrossings(sim:Sim,b:Batch,far:number){
+export function movingCrossings(sim:Sim,b:Batch,far:number,load=0){
   const range=far
   for(let start=Math.floor((sim.s-102)/48)*48;start<=sim.s+range;start+=48){
     const kind=sim.biome(start),p=sim.s-start
@@ -169,7 +170,7 @@ export function movingCrossings(sim:Sim,b:Batch,far:number){
         if(t>1.15)continue
         const spin=n%2?1:-1
         const tilt=weak&&age<0?.092*spin:0
-        b.put('board',start+at,-lane+t*spin*.61,-t*(3.1+9*t),spin*(.023+t*.37),1,1,1,spin*t*4.2,tilt+spin*t*2)
+        b.put('board',start+at,-lane+t*spin*.61,deflection(at-p,load)-t*(3.1+9*t),spin*(.023+t*.37),1,1,1,spin*t*4.2,tilt+spin*t*2)
       }
       const pos=sim.path==='zip'&&sim.grabbed?Math.min(spanEnd('zip'),Math.max(latch('zip'),p)):latch('zip')
       if(p<87)b.put('trolley',start+pos,lane,suspension('zip',pos)+handHeight)
