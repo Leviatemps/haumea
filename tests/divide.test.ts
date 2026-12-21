@@ -9,7 +9,7 @@ import {expeditions,itinerary,variedSeed} from '../src/sim/expedition'
 import {Batch,Track} from '../src/render/track'
 import {populate} from '../src/render/layout'
 import {causeway} from '../src/render/terrain'
-import {flyingBoards,installDivide,splitRoad,spanRig,trap} from '../src/render/divide'
+import {flyingBoards,installDivide,splitRoad,splitScenery,spanRig,trap} from '../src/render/divide'
 import type {Assets} from '../src/render/assets'
 
 function advance(game:Sim,d:number){
@@ -307,6 +307,37 @@ test('coaster crests precede the gaps, with gradual speed changes and level join
       assert.ok(Math.abs(game.speed-previous)<.22)
       previous=game.speed
       assert.equal(game.hearts,3)
+    }
+  }
+})
+
+test('Sun Ruins stairs clear both narrow lanes and the weight rises after impact range',()=>{
+  for(const seed of [1370,1402]){
+    const game=new Sim(seed)
+    advance(game,118)
+    const track=new Track(game)
+    track.set(game.s)
+    const at=game.divideStart+120
+    let checked=false
+    splitScenery(game,track,{
+      slope(){},put(id,s,x=0,_y,yaw=0,w=1){
+        if(id!=='temple'||s!==at)return
+        const reach=w*(17.7*Math.abs(Math.cos(yaw))+19.9*Math.abs(Math.sin(yaw)))
+        assert.ok(x+reach< -4.41,'stairs cross the colonnade')
+        checked=true
+      }
+    },at-6,false,[])
+    assert.ok(checked)
+    const weight=game.items.find(o=>o.kind==='pendulum')!
+    const batch=new Batch(new T.Scene(),track)
+    let top=0
+    batch.put=(id,_s,_x,y=0)=>{if(id==='pendulum')top=y}
+    for(const d of [0,.9,2,3.6]){
+      game.s=at+d
+      trap(game,batch,weight)
+      if(d<1)assert.equal(top,5.97)
+      else if(d===2)assert.ok(top>6&&top<10)
+      else assert.ok(top-5.92>4)
     }
   }
 })

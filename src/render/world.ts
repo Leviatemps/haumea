@@ -290,7 +290,7 @@ export class World {
       const z=o.s-sim.s,k=o.kind
       if(o.taken||k==='gap'||k==='breach'||z>far)continue
       // An overhead barrier must clear the camera after it passes the runner.
-      if(hazard(k)?z< -2.2||z>50:z< -prizeRear)continue
+      if(hazard(k)?z< (k==='pendulum'?-4:-2.2)||z>50:z< -prizeRear)continue
       if(trap(sim,d,o))continue
       if(o.id<0&&hazard(k)){attack(d,sim,o);continue}
       if(specialObject(sim,d,o,time,fx))continue

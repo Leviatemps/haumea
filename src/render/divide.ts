@@ -276,8 +276,11 @@ export function splitScenery(sim:Route,track:Track,b:Draw,s:number,low:boolean,f
     place('pier',at,-11.5,4.07,0,2.04,1,1.84)
     place('gate',at,-11.5,4.2)
     if(d===114){
-      place('pier',at,-26,2.4,0,1.8,1,3.8)
-      place('temple',at,-26,2,1.3,.73)
+      // Face the stairs directly across the gorge. Even the front step
+      // (19.9 local metres) stays outside the colonnade and both lanes.
+      const templeX=-30
+      place('pier',at,templeX,2.4,0,2.32,1,5.1)
+      place('temple',at,templeX,2,pi/2,.6)
     }
     for(let n=0;n<5;n++)place('vine',at-.74,-15.5+n*2,10.96,.28,.59+rand()*.45)
   }
@@ -334,7 +337,9 @@ export function trap(sim:Sim,b:Batch,o:Item){
     b.put('grate',o.s,0,3.92*u*u+.13*bounce)
   }else if(k==='pendulum'){
     const swing=(sim.seed&2?1:-1)*1.09*Math.sin(u*pi*.79)
-    b.put('pendulum',o.s,0,5.97,0,1,1,1,0,swing)
+    // Reel the weight up behind the arch only after the hit window.
+    const lift=4.4*T.MathUtils.smoothstep(sim.s-o.s,.91,3.6)
+    b.put('pendulum',o.s,0,5.97+lift,0,1,1,1,0,swing)
   }else{
     // At the bridge throat a full-width roller would overhang the narrow
     // planks. Spin on the bearings at the last full-width pair of posts.
