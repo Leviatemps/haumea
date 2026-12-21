@@ -114,6 +114,14 @@ export class Engine{
         this.original.set(m,m.material)
       }
     })
+    // A batch may have grown while a cheaper surface was active.
+    this.world.fixed.onReplace=this.world.actors.onReplace=(old,next)=>{
+      const source=this.original.get(old)
+      if(source){
+        this.original.delete(old)
+        this.original.set(next,source)
+      }
+    }
     this.configure()
     this.step('menu',0);progress(.9)
     await r.compileAsync(scene,this.camera)

@@ -632,8 +632,17 @@ export class Sim {
         const reach = this.duck ? 1.25 : 1.96
         const direct = d <= .62 && item.s >= from - .62 && dx <= .86
           && item.y >= this.y - .22 && item.y <= this.y + reach
-        const attracted = this.buffs.magnet > 0 && item.kind === 'coin' && d < 3.2
-        if (direct || attracted) this.pickup(item)
+        // Remember a valid touch during a jump or lane change, but leave the
+        // prize on screen until the runner actually crosses its position.
+        if (direct) item.inReach = true
+        if (item.kind === 'coin' && d < 3.2 && d > 0 && this.buffs.magnet > 0) {
+          const samePath = this.biome(item.s) !== 'fork' ||
+            this.path === (item.x > 0 ? 'zip' : 'bridge')
+          if (samePath) item.pullFrom ??= d
+          else item.pullFrom = undefined
+        }
+        // A pull already in flight completes even if the bonus has expired.
+        if (d <= 0 && (item.inReach || item.pullFrom !== undefined)) this.pickup(item)
         continue
       }
 

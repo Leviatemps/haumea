@@ -65,6 +65,7 @@ const frameRotation=new T.Quaternion()
 const scale=new T.Vector3(),position=new T.Vector3(),rot=new T.Quaternion(),angles=new T.Euler(),mx=new T.Matrix4(),local=new T.Matrix4()
 export class Batch {
   farCutoff=Infinity
+  onReplace?:(old:T.Mesh,next:T.Mesh)=>void
   private models=new Map<string,Part[]>()
   count=0
   constructor(readonly root:T.Object3D,readonly track:Track){}
@@ -74,16 +75,31 @@ export class Batch {
     model.traverse(o=>{
       const m=o as T.Mesh
       if(!m.isMesh)return
-      const obj=new T.InstancedMesh(m.geometry,m.material,limit)
-      obj.count=0;obj.name=id;obj.castShadow=shadow;obj.receiveShadow=receive
-      obj.instanceMatrix.setUsage(T.DynamicDrawUsage)
-      // A batch is recycled every 3 m. Don't use a stale first-frame sphere.
-      obj.frustumCulled=true
-      obj.visible=false
-      this.root.add(obj);parts.push({obj,relative:o.matrixWorld.clone()})
+      const obj=this.allocate(id,m,limit,shadow,receive)
+      parts.push({obj,relative:o.matrixWorld.clone()})
     })
     if(!parts.length)throw Error('Modèle vide '+id)
     this.models.set(id,parts)
+  }
+  private allocate(id:string,m:T.Mesh,limit:number,shadow:boolean,receive:boolean){
+    const obj=new T.InstancedMesh(m.geometry,m.material,limit)
+    obj.count=0;obj.name=id;obj.castShadow=shadow;obj.receiveShadow=receive
+    obj.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    obj.visible=false
+    this.root.add(obj)
+    return obj
+  }
+  // The initial reservation is a performance hint. Dense scenery must not
+  // silently lose its next mesh or apply its slope to the previous instance.
+  private grow(part:Part){
+    const old=part.obj
+    const next=this.allocate(old.name,old,Math.max(1,old.count*2),old.castShadow,old.receiveShadow)
+    next.instanceMatrix.array.set(old.instanceMatrix.array)
+    next.count=old.count
+    this.onReplace?.(old,next)
+    this.root.remove(old)
+    old.dispose()
+    part.obj=next
   }
   private parts(id:string){
     const parts=this.models.get(id)
@@ -107,8 +123,9 @@ export class Batch {
     }else rot.setFromEuler(angles.set(pitch,yaw-this.track.angle(s),roll,'YXZ'))
     mx.compose(position,rot,scale.set(w,h,d))
     this.count++
-    for(const {obj,relative} of this.parts(id)){
-      if(obj.count>=obj.instanceMatrix.count)continue
+    for(const part of this.parts(id)){
+      if(part.obj.count>=part.obj.instanceMatrix.count)this.grow(part)
+      const {obj,relative}=part
       obj.setMatrixAt(obj.count++,local.multiplyMatrices(mx,relative))
     }
   }

@@ -4,6 +4,7 @@ import type {Item,Sim} from '../sim'
 import {boardAge,breaks,downhillEnd,pathHeight,sideOffset,splitEnd} from '../sim/divide'
 import type {Assets} from './assets'
 import type {Batch,Track} from './track'
+import type {Torch} from './layout'
 import {Fittings} from './crossings'
 import {random} from './terrain'
 
@@ -206,12 +207,14 @@ export function splitRoad(sim:Route,track:Track,b:Draw,i:number){
   if(breaks.some(g=>g.at>=splitEnd&&d+3===g.at-g.width/2))put('takeoff',0,(y+end)*.5,(end-y)/3,0)
 }
 
-export function splitScenery(sim:Route,track:Track,b:Draw,s:number,low:boolean,fires:{s:number,x:number}[]){
+export function splitScenery(sim:Route,track:Track,b:Draw,s:number,low:boolean,fires:Torch[]){
   const start=sim.divideStart,d=s-start,base=sim.height(start)
   const rand=random(sim.seed^Math.imul(s,12347))
   const place=(id:string,at:number,x:number,y:number,yaw=0,w=1,h=w,z=w,pitch=0,roll=0)=>
     b.put(id,start+at,x-track.offset(start+at),base+y-sim.height(start+at),yaw,w,h,z,pitch,roll)
-  const height=sim.height(s)-base
+  // The cliffs, mist and cascades stay at the same elevation whichever
+  // road the runner selects. Only the local coordinate origin changes.
+  const height=d<splitEnd?pathHeight(d,-1):sim.height(s)-base
   for(const sign of [-1,1] as const){
     const wide=d>36&&d<204,wall=(wide?38:29)+rand()*5
     const high=height+8+rand()*19
@@ -243,8 +246,9 @@ export function splitScenery(sim:Route,track:Track,b:Draw,s:number,low:boolean,f
       if(d===90||d===150)place('idol',d-3,-11.5+sign*6.5,y-.56,-sign*1.4,1.52)
       if(!fallen&&d%24===6){
         const at=start+d-1.6,lx=-11.5+sign*3.32-track.offset(at)
-        b.put('lamp',at,lx,base+y-sim.height(at))
-        fires.push({s:at,x:lx})
+        const ly=base+y-sim.height(at)
+        b.put('lamp',at,lx,ly)
+        fires.push({s:at,x:lx,y:ly})
       }
       if(!low)place('bloom',d+1,x,y-.09,rand()*6,1.29)
     }

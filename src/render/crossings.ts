@@ -164,7 +164,7 @@ export function movingCrossings(sim:Sim,b:Batch,far:number){
         const at=12.25+n*.5
         if(at-p>range||at-p< -9)continue
         const weak=Math.abs(at-bridgeBreak)<1.5
-        const age=weak?(p-13-(at-bridgeBreak+1.5)*1.5)/sim.speed:(p-at-.45)/sim.speed
+        const age=sim.path==='zip'?-1:weak?(p-13-(at-bridgeBreak+1.5)*1.5)/sim.speed:(p-at-.45)/sim.speed
         const t=Math.max(0,age)
         if(t>1.15)continue
         const spin=n%2?1:-1

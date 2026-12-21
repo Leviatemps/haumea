@@ -16,6 +16,7 @@ export const RULES = {
   inputGrace: .16,
   coyoteTime: .085,
   trail: 48,
+  turnTrail: 84, // Includes the scenery extending 60 m beyond each bend.
   horizon: 216,
   duration: { magnet: 8, shield: 18, boost: 4, double: 10, star: 7 },
 } as const
@@ -32,6 +33,8 @@ export interface Item {
   x: number
   y: number
   taken: boolean
+  inReach?:boolean
+  pullFrom?:number // metres remaining when the magnet first caught this coin
   key?:boolean
   shard?:boolean
   neck?:number // lane on a short constriction
@@ -247,7 +250,7 @@ export class Course {
   extend(s: number) {
     const cutoff = s - RULES.trail
     while (this.items.length && this.items[0].s < cutoff) this.pool.push(this.items.shift()!)
-    while (this.turns.length && this.turns[0].s < cutoff) this.turns.shift()
+    while (this.turns.length && this.turns[0].s < s - RULES.turnTrail) this.turns.shift()
     while (this.start(this.next) <= s + RULES.horizon) {
       this.straight(this.next++)
     }
@@ -264,6 +267,8 @@ export class Course {
       obj.y = y
       obj.s = s
       obj.taken = false
+      obj.inReach = false
+      obj.pullFrom = undefined
       obj.key = obj.shard = false
       obj.neck=obj.passage=undefined
       this.items.push(obj)

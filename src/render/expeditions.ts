@@ -104,7 +104,7 @@ export function installExpeditions(b:Batch,d:Batch,a:Assets){
   wall.box([0,.78,0],[.5,.09,.5],0xffcc48)
   b.add('breakwater',wall.build(paint),48,false)
   b.add('switch',junction.build(paint),10,false)
-  b.add('timber',frame.build(paint),22,false)
+  b.add('timber',frame.build(paint),26,false)
   const beam=new Fittings(),barrier=new Fittings()
   beam.box([0,1.69,0],[8,.43,.48],wood)
   for(let i=-6;i<=6;i++)beam.box([i*.6,1.68,.251],[.22,.47,.03],0xffcc53,-.42)
@@ -187,7 +187,7 @@ export function installExpeditions(b:Batch,d:Batch,a:Assets){
     g.computeVertexNormals()
     d.add(name,new T.Mesh(g,paint),8,false)
   }
-  b.add('magma',lava(a),32,false,false)
+  b.add('magma',lava(a),44,false,false)
   b.add('fissure',haze(mask('disc'),0xff4205,1.15),40,false,false)
   d.add('emberRock',new T.Mesh(new T.DodecahedronGeometry(.72),new T.MeshStandardMaterial({color:0x42242a,roughness:.89,emissive:0x651001,flatShading:true})),10,true)
   const cracks=new Fittings()

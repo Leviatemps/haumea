@@ -11,12 +11,15 @@ import {crossingScenery} from './crossings'
 import {landscape,terrainSegment} from './expeditions'
 import {quality} from '../config'
 const pi=Math.PI
+// Keep the full follow-camera distance behind the runner.
+export const rearView=9
+export type Torch={s:number,x:number,y:number}
 
 // This spatial pass is independent of the WebGPU device and can be verified in Node.
 export function populate(
    anchor:number,sim:Pick<Sim,'items'|'biome'|'height'|'seed'|'place'|'divideStart'>,track:Track,
    b:Pick<Batch,'put'|'begin'|'end'|'slope'>,
-   profile:number,fires:{s:number,x:number}[]
+   profile:number,fires:Torch[]
 ){
     let segments=0
     const {far,density}=quality[profile]
@@ -51,7 +54,7 @@ export function populate(
     const turn=track.turn
     if(turn&&turn.s+halfTurn>anchor-9&&turn.s-halfTurn<anchor+far+3)b.put('curve'+turn.dir+'_'+turn.degrees,turn.s)
     const nearTurn=(s:number)=>turn&&Math.abs(turn.s-s)<halfTurn
-    for(let i=anchor-6;i<roadEnd;i+=3){
+    for(let i=anchor-rearView;i<roadEnd;i+=3){
       const s=i+1.5
       const neck=neckAt(necks,s)
       if(terrainSegment(sim,b,s,gaps.has(s),neck)||gaps.has(s))continue
@@ -100,7 +103,7 @@ export function populate(
       b.put(id,s,(x0+x1)*.5-track.offset(s),(left+right)*.5-sim.height(s))
       // Shear the section to preserve its exact projection along the road.
       if(grade||cross)b.slope(id,grade,cross)
-      if((type==='jungle'||type==='falls'||type==='temple')&&i-anchor<36){
+      if((type==='jungle'||type==='falls'||type==='temple'||type==='vault')&&i-anchor<36){
         // Apply the same shear as the paving, including the opening S bends.
         b.put('shade',s,(x0+x1)*.5-track.offset(s),(left+right)*.5-sim.height(s)+.022,0,5.34,1,2.99)
         b.slope('shade',grade*2.99,cross*2.99)
@@ -108,10 +111,10 @@ export function populate(
     }
     const torch=(s:number,x:number)=>{
       b.put('lamp',s,x,-.08)
-      fires.push({s,x})
+      fires.push({s,x,y:-.08})
     }
     const gate=(s:number)=>{
-      if(s<anchor-6)return
+      if(s<anchor-rearView)return
       b.put('gate',s)
       for(const d of [-1,1]){
         for(let i=0;i<4;i++)b.put('vine',s-1.6,d*(3.46+i*1.03),i<3?6.74:5.84,d*.24,.44+((i+1)*7%11)*.064)
@@ -119,10 +122,15 @@ export function populate(
         b.put((low||s-anchor>21)?'plantLOD':'plant',s-3.33,d*5.25,-.28,d*1.4,1.3)
       }
     }
-    for(let i=Math.floor((anchor-12)/12)*12;i<sceneryEnd;i+=12){
-      if(i+12<anchor-6)continue
+    for(let i=Math.floor((anchor-rearView)/12)*12;i<sceneryEnd;i+=12){
       segments++
       const s=i+6,t=sim.biome(s),dist=s-anchor
+      // The final pool belongs to the exit block, not to the last block
+      // of the crossing. Adjacent crossings already provide their own water.
+      const previous=sim.biome(i-1)
+      if((previous==='fork'||previous==='swing')&&t!=='fork'&&t!=='swing'){
+        b.put('river',s,0,-13-sim.height(s)+sim.height(s-12),0,78,12.02,1,-pi/2)
+      }
       if(t==='stairs'){
         if(s===loop-6||s===loop+loopLength+6){
           for(const sign of [-1,1])b.put('sunPennant',s,sign*3.45)
@@ -133,8 +141,11 @@ export function populate(
         splitScenery(sim,track,b,s,low,fires)
         continue
       }
-      if(landscape(sim,b,s,low))continue
-      if(t==='junction'&&turn){
+      const furnished=landscape(sim,b,s,low)
+      // The secret jump unlocks the first vault in a visible bend. Preserve
+      // the original cliffs and waterfall behind the newly opened hall.
+      const firstVault=t==='vault'&&s>=sim.divideStart-48&&s<sim.divideStart
+      if((!furnished&&t==='junction'||firstVault)&&turn){
         // Leave the inside of the sweeping turn open for the follow camera.
         const side=-turn.dir
         b.put('rock',s,side*21,-10,.12*side,9,22,12)
@@ -147,6 +158,7 @@ export function populate(
         }
         continue
       }
+      if(furnished)continue
       const seed=(i*1778189)^(i<144?12345:sim.seed),near=dist<(low?22:39),rich=dist<(low?14:26)
       // Leave the central silhouette clear for the guardian and its attack cues.
       if(t==='caldera'||t==='reef'||t==='quarry'||t==='grove'){
@@ -216,10 +228,7 @@ export function populate(
       if(t==='fork'||t==='swing'){
         const local=sectionOffset(sim,i)
         b.put('river',s,0,-13,0,78,12.02,1,-pi/2)
-        if(local===84){
-          b.put('mist',i,0,-9,0,26,10,1)
-          b.put('river',s+12,0,-13-sim.height(s+12)+sim.height(s),0,78,12.02,1,-pi/2)
-        }
+        if(local===84)b.put('mist',i,0,-9,0,26,10,1)
         for(const d of [-1,1]){
           const rand=random(seed^d*283)
           const height=12+rand()*18
@@ -312,7 +321,9 @@ export function populate(
             b.put('bank',ds,sign*(6.81+rand()*.36),-3.77,(rand()-.5)*.24,4.4,3.85+rand()*.13,6.42)
           }
         }
-        const arcInside=turn&&Math.abs(turn.s-s)<60&&turn.dir===sign
+        // Dressing belongs to the block, independent of which bend the
+        // moving camera currently uses for the track transform.
+        const arcInside=track.sim.turns.some(t=>Math.abs(t.s-s)<60&&t.dir===sign)
         if(!arcInside){
           const tall=9+rand()*19
           b.put('rock',s+rand()*4,sign*(bridge?33:24+rand()*6),bridge?-11:-5,(rand()-.5)*.8,11+rand()*3,bridge?tall+10:tall,17)
@@ -360,12 +371,12 @@ export function populate(
           else if(!opening&&rand()<.54)b.put('pillar',s+2,sign*4.87,-1,rand()*2,.93)
         }
         if(empty)continue
-        if(!cave&&dist>-4&&(!temple||rand()>.58)){
+        if(!cave&&(!temple||rand()>.58)){
           if(i%24===0||rand()<density)b.put((low||dist>(profile===1?12:21))?'treeLOD':'tree',s+(rand()-.5)*7,sign*(8.4+rand()*3),-.94,rand()*6.28,.75+rand()*.5)
           if(!opening||i===0||sign===-1)b.put((low||dist>(profile===1?12:21))?'palmLOD':'palm',s-2+rand()*4,sign*((i===0&&sign===-1?8:5.6)+rand()*2.2),-.53,rand()*6,.74+rand()*.46)
           if(near&&density>.66&&!arcInside)b.put((low||dist>(profile===1?12:21))?'palmLOD':'palm',s-5.67,sign*(9+rand()*4),-.62,rand()*6,.85+rand()*.6)
         }
-        if(!near||dist < -4)continue
+        if(!near)continue
         if(!cave&&dist<22){
           const flower=random(seed^sign*3141)
           const ds=s-4+flower()*6
@@ -377,10 +388,14 @@ export function populate(
         for(let n=0;n<nPlants;n++){
           const rand=random(seed^Math.imul(n+1,79451)^(sign<0?450739:0))
           const ds=i+(n+rand())*12/nPlants
-          if(ds-anchor < -3||(!rich&&n%2))continue
+          if(ds+1<anchor-rearView||(!rich&&n%2))continue
           const rot=rand()*6.28
           if(n===0||rand()<density)b.put((low||dist>(profile===1?12:21))?'plantLOD':'plant',ds,sign*(4.67+rand()*1.35),-.38,rot,(cave?.42:.85)+rand()*.66)
-          if(rich&&rand()<.46)b.put('flowers',ds+1,sign*(3.63+rand()*.6),-.21,rot,.87+rand()*.53)
+          // Switching detail must not change the random values of the fern.
+          if(rand()<.46){
+            const x=sign*(3.63+rand()*.6),size=.87+rand()*.53
+            if(rich)b.put('flowers',ds+1,x,-.21,rot,size)
+          }
           b.put((low||dist>(profile===1?12:21))?'fernLOD':'fern',ds-.45,sign*(3.65+rand()*.63),-.2,rot,.82+rand()*.69)
         }
       }

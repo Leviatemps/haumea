@@ -78,24 +78,27 @@ export class Canopy{
     const {wings,fronds,body:m}=this
     wings.visible=fronds.visible=active
     if(!active)return
+    // Recycle only behind the runner. Ease out small silhouettes before
+    // wrapping them back to the far edge of the canopy.
+    const visibility=(z:number)=>fade*(1-T.MathUtils.smoothstep(z,.5,4))*T.MathUtils.smoothstep(z,-32,-26)
     for(let i=0;i<28;i++){
       const angle=i*32.13+time*(.8+i%6*.09)
       const depth=(37+i*7.37-sim.s%36)%36
       const y=7.6-(i*11.16+time*(.76+(i%5)*.11))%8.3
       m.position.set((i%2?1:-1)*(2.1+(i*4.29)%4.4)+Math.sin(angle)*.83,
-        y+.18*Math.cos(angle*2.35),1.2-depth+.39*Math.sin(angle))
+        y+.18*Math.cos(angle*2.35),4-depth+.39*Math.sin(angle))
       m.rotation.set(.21+Math.sin(angle*2)*.7,angle,Math.sin(angle*3.1)*.57)
-      m.scale.setScalar(fade*(.45+i%5*.137)*T.MathUtils.smoothstep(y,-.3,.22))
+      m.scale.setScalar(visibility(m.position.z)*(.45+i%5*.137)*T.MathUtils.smoothstep(y,-.3,.22))
       m.updateMatrix();fronds.setMatrixAt(i,m.matrix)
     }
     fronds.instanceMatrix.needsUpdate=true
     for(let i=0;i<7;i++){
       const a=i*9.84+time*(1.71+(i%4)*.23)
       const side=i%2?-1:1
-      const z=1.32-(36+i*5.25+time*.41%35-sim.s%35)%35
+      const z=4-(36+i*5.25+time*.41%35-sim.s%35)%35
       m.position.set(side*(3.28+.5*Math.sin(a)),1.38+.32*Math.sin(2*a)+.19*Math.sin(4*a),z+.23*Math.cos(a))
       m.rotation.set(.38*Math.sin(a),a*.8,.3*Math.cos(a*1.38),'YXZ')
-      m.scale.setScalar(fade*(.78+i%3*.17));m.updateMatrix()
+      m.scale.setScalar(visibility(z)*(.78+i%3*.17));m.updateMatrix()
       for(const sign of [-1,1]){
         const flap=.22+.93*Math.sin(time*(36+i)+i*14)
         this.move.makeRotationZ(sign>0?flap:Math.PI-flap).premultiply(m.matrix)

@@ -52,16 +52,16 @@ export class PracticeDuel{
   }
   extend(s:number){
     this.route.extend(this.local(s))
-    const lo=s-48,hi=s+216
+    const lo=s-RULES.trail,turnLo=s-RULES.turnTrail,hi=s+RULES.horizon
     for(const [id,o] of this.copies)if(o.s<lo)this.copies.delete(id)
-    for(const [id,o] of this.bends)if(o.s<lo)this.bends.delete(id)
+    for(const [id,o] of this.bends)if(o.s<turnLo)this.bends.delete(id)
     for(const o of this.route.items){
       const at=this.physical(o.s)
       if(at>=lo&&at<=hi&&!this.copies.has(o.id))this.copies.set(o.id,{...o,s:at})
     }
     for(const t of this.route.turns){
       const at=this.physical(t.s)
-      if(at>=lo&&at<=hi&&!this.bends.has(t.s))this.bends.set(t.s,{...t,s:at})
+      if(at>=turnLo&&at<=hi&&!this.bends.has(t.s))this.bends.set(t.s,{...t,s:at})
     }
     this.items=Array.from(this.copies.values())
     const a=this.encounter

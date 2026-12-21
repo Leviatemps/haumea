@@ -1,5 +1,6 @@
 import {passageStart,spanLength} from '../sim/course'
 import {banks} from '../sim/relief'
+import {neckAt} from '../sim/narrow'
 import {solarLoop} from './loop'
 import {installDivide,flyingBoards,trap} from './divide'
 import {breakWidth,sideOffset,pathHeight} from '../sim/divide'
@@ -17,7 +18,8 @@ import type {Assets} from './assets'
 import {Canopy} from './canopy'
 import {Batch,Track} from './track'
 import {mask,water,haze,lagoon,ripples} from './light'
-import {populate} from './layout'
+import {populate,rearView,type Torch} from './layout'
+import {drawPrize} from './pickups'
 import {bankedCurve,causeway,escarpment,lamp,ledge,spillway} from './terrain'
 
 const pi=Math.PI
@@ -31,7 +33,7 @@ export class World {
   private last=Infinity
   private vault=-100
   private branch=0
-  private fires:{s:number,x:number}[]=[]
+  private fires:Torch[]=[]
   private wake=new Wake()
   private guardians:Guardians
   private canopy:Canopy
@@ -50,7 +52,7 @@ export class World {
     const gl=assets.gltf
     this.guardians=new Guardians(this.root,gl)
     scene.add(this.root,this.rays,this.orbs,this.panorama)
-    b.add('bloom',rosette(),36,false)
+    b.add('bloom',rosette(),52,false)
     b.add('shade',frondShade(),24,false,false)
     dynamic.add('swifts',swifts(),14,false,false)
     const soft=mask('disc'),flame=mask('fire'),shaft=mask('ray')
@@ -71,9 +73,9 @@ export class World {
       b.add(name+'LOD',low,120,false,false)
     }
     for(const group of ['obstacles','pickups'])for(const o of gl[group].scene.children){
-      dynamic.add('item_'+o.name,o,o.name==='coin'?64:16,group==='obstacles')
+      dynamic.add('item_'+o.name,o,o.name==='coin'?80:o.name==='gem'?48:16,group==='obstacles')
     }
-    for(const [name,col] of Object.entries(colors))dynamic.add('glow_'+name,haze(soft,col,name==='coin'?.56:.7),64,false,false)
+    for(const [name,col] of Object.entries(colors))dynamic.add('glow_'+name,haze(soft,col,name==='coin'?.56:.7),name==='coin'?80:64,false,false)
     for(let i=0;i<3;i++)b.add('road'+i,causeway(assets,9+i*147,'flat'),20,false)
     for(const dir of [-1,1])for(const degrees of banks)
       b.add('curve'+dir+'_'+degrees,bankedCurve(assets,dir,degrees),1,false)
@@ -111,7 +113,7 @@ export class World {
     b.add('gorgeRiver',gorgeRiver(assets),1,false,false)
     b.add('fall',water(assets,true),40,false,false)
     b.add('whitewater',whitewater(assets),24,false,false)
-    b.add('mist',haze(soft,0xace9ef,.5),32,false,false)
+    b.add('mist',haze(soft,0xace9ef,.5),48,false,false)
     b.add('lamp',lamp(assets),24,true)
     dynamic.add('ember',haze(soft,0xff8829,.97),120,false,false)
     dynamic.add('fire',haze(flame,0xff8821,1),44,false,false)
@@ -145,7 +147,7 @@ export class World {
     const tilt=track.pitch(sim.s)
     root.rotation.set(-tilt,a,0,'XYZ')
     root.position.copy(p).applyQuaternion(root.quaternion).negate()
-    const fx=settings.fx
+    const fx=settings.fx,far=quality[settings.profile].far
     const zone=sim.biome(sim.s)
     this.panorama.rotation.set(-tilt,a,0,'XYZ')
     this.panorama.material.color.setRGB(1,1,1)
@@ -171,10 +173,10 @@ export class World {
     }
     this.wake.update(sim,vehicle,menu)
     this.guardians.update(track,sim,menu)
-    animatedTerrain(sim,d,time,quality[settings.profile].far,menu,fx,vehicle)
+    animatedTerrain(sim,d,time,far,menu,fx,vehicle)
     if(!menu){
       for(let s=anchor-1.5;s>anchor-11;s-=3){
-        if(sim.biome(s)!=='bridge'||sim.items.some(o=>o.kind==='gap'&&o.s===s||
+        if(sim.biome(s)!=='bridge'||neckAt(sim.items,s)||sim.items.some(o=>o.kind==='gap'&&o.s===s||
           o.passage!==undefined&&s>=passageStart(o.s)&&s<passageStart(o.s)+spanLength))continue
         const age=Math.max(0,sim.s-s-1.65)/sim.speed
         const spin=s%6>3?1:-1
@@ -183,12 +185,12 @@ export class World {
       }
       // A crumbling colonnade beyond the rapids. The stone falls outwards.
       const temple=sim.escapeStart
-      if(!sim.arena&&sim.s>=temple-32&&sim.s<temple+58){
+      if(!sim.arena&&sim.s>=temple-far&&sim.s<temple+58){
         for(let i=4;i<48;i+=8){
           const at=temple+i,age=(sim.s-at)/sim.speed
-          if(age>.8||age< -2)continue
+          if(sim.s-at>rearView||at-sim.s>far)continue
           for(const side of [-1,1]){
-            const a=Math.max(0,age+.23)*1.6
+            const a=Math.max(0,age-.05)*1.6
             d.put('column',at,side*4.25,-a*a*2,0,.8,1.3,.8,0,-side*a)
             if(fx&&a>0)for(let j=0;j<4;j++){
               d.put('debris',at+j*.58,side*(3.7+a*j),5+j*.7-9*a*a,j,.35,.42,.43,a*5)
@@ -202,12 +204,14 @@ export class World {
       }
     }
     if(!menu){
-      movingCrossings(sim,d,quality[settings.profile].far)
-      flyingBoards(sim,d,quality[settings.profile].far)
+      movingCrossings(sim,d,far)
+      flyingBoards(sim,d,far)
     }
     if(!menu)for(const o of sim.items){
       const z=o.s-sim.s,k=o.kind
-      if(z>Math.min(quality[settings.profile].far,50)||z<(k==='rock'||k==='pillar'?-2.2:-.68)||o.taken||k==='gap'||k==='breach')continue
+      if(o.taken||k==='gap'||k==='breach'||z>far)continue
+      // An overhead barrier must clear the camera after it passes the runner.
+      if(hazard(k)?z< -2.2||z>50:z< -rearView)continue
       if(trap(sim,d,o))continue
       if(o.id<0&&hazard(k)){attack(d,sim,o);continue}
       if(specialObject(sim,d,o,time,fx))continue
@@ -240,46 +244,40 @@ export class World {
               index===0?time*1.75:-time*1.75+.26)
           }
         }
-      }else{
-        const y=o.y+.063*Math.sin(3.7*time-o.s*.66)
-        const move=k==='coin'?.91:.58
-        d.put('item_'+k,o.s,o.x,y,move*Math.sin(time*2.7-o.s*.46),1,1,1,0,.07*Math.sin(time*3+o.s))
-        if(fx)d.put('glow_'+k,o.s+.15,o.x,y,0,k==='coin'?1.43:2.1)
-      }
+      }else drawPrize(d,sim,o,time,fx,vehicle)
     }
     // The unused trail is scenery only, independent of pickups and magnet range.
-    if(!menu&&sim.s>=sim.divideStart-20&&sim.s<sim.divideStart+210){
+    if(!menu&&sim.s>=sim.divideStart-far&&sim.s<sim.divideStart+210+rearView){
       const side=sim.branch===1?-1:1
       for(const o of sim.otherTrail){
         const z=o.s-sim.s
-        if(z<-.68||z>Math.min(quality[settings.profile].far,50))continue
-        const along=o.s-sim.divideStart,k=o.kind
+        if(z< -rearView||z>far)continue
+        const along=o.s-sim.divideStart
         const x=o.x+sideOffset(along,side)-track.offset(o.s)
-        const y=o.y+.063*Math.sin(3.7*time-o.s*.66)+pathHeight(along,side)-sim.height(o.s)+sim.height(sim.divideStart)
-        d.put('item_'+k,o.s,x,y,(k==='coin'?.91:.58)*Math.sin(time*2.7-o.s*.46),1,1,1,0,.07*Math.sin(time*3+o.s))
-        if(fx)d.put('glow_'+k,o.s+.15,x,y,0,k==='coin'?1.43:2.1)
+        const y=o.y+pathHeight(along,side)-sim.height(o.s)+sim.height(sim.divideStart)
+        drawPrize(d,sim,o,time,fx,null,x,y)
       }
     }
     let lights=0
-    for(const {s,x} of this.fires){
+    for(const {s,x,y} of this.fires){
       const diff=s-sim.s
-      if(diff<-6||diff>49)continue
+      if(diff< -rearView||diff>far)continue
       const f=1+.09*Math.sin(time*16+x)+.11*Math.sin(time*24+s)
       const yaw=-Math.sign(x)*.55
-      d.put('fire',s,x,1.97,yaw,.89,1.56*f,1)
-      d.put('core',s-.06,x,1.84,yaw,.57,.97*f,1)
-      if(fx)d.put('aura',s,x,1.92,yaw,4*f,4*f,1)
+      d.put('fire',s,x,y+2.05,yaw,.89,1.56*f,1)
+      d.put('core',s-.06,x,y+1.92,yaw,.57,.97*f,1)
+      if(fx)d.put('aura',s,x,y+2,yaw,4*f,4*f,1)
       if(diff<23&&fx&&settings.profile>0){
         for(let i=0;i<8;i++){
           const a=(i*.373+time*(.57+i*.025)+s*.82)%1
           const ember=.105*(1-a)
           d.put('ember',s-.06+Math.cos(i*811+time)*a*.31,
-            x+Math.sin(i*17+time*3)*a*.4,2+1.6*a,yaw,ember,ember*1.6,ember)
+            x+Math.sin(i*17+time*3)*a*.4,y+2.08+1.6*a,yaw,ember,ember*1.6,ember)
         }
       }
       if(lights<2){
         const l=this.orbs.children[lights++] as T.PointLight
-        track.at(s,x,2.13,l.position,0).applyQuaternion(root.quaternion).add(root.position)
+        track.at(s,x,y+2.21,l.position,0).applyQuaternion(root.quaternion).add(root.position)
         l.intensity=diff<21&&fx?9*f:0
       }
     }

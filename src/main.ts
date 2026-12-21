@@ -118,7 +118,7 @@ async function boot(){
       case 'escape':audio('turn');break
       case 'pickup':
         if(k!=='coin'&&!silent)ui.pulse()
-        if(!silent)engine.sparks(k==='coin'?'coin':'bonus',event.item?.x)
+        if(!silent)engine.sparks(k==='coin'?'coin':'bonus',event.item?.pullFrom!==undefined?sim.x:event.item?.x)
         break
       case 'death':
         audio('crash');audio('roar');engine.shake();ui.pulse(true);ui.finish()

@@ -126,6 +126,8 @@ test('bonus effects, score growth, shield consumption and off-lane attraction', 
     if (kind === 'magnet') {
       game.items.push({ id: -2, kind: 'coin', s: 5, x: -RULES.lane, y: 1.8, taken: false })
       game.update(.25)
+      assert.equal(game.coins, 0)
+      game.update(.1)
       assert.equal(game.coins, 1)
     }
     if (kind === 'star' || kind === 'shield' || kind === 'boost') {
