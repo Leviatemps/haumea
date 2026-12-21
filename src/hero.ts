@@ -21,6 +21,7 @@ export class Hero {
   private air = 0
   private lean = 0
   private landing = 0
+  private recovery=.25
   private readonly armPose:THREE.Quaternion[][]=[]
   private adjustedArms=false
   readonly feet:THREE.Object3D[]=[]
@@ -159,9 +160,10 @@ export class Hero {
   }
 
   /** dt and elapsed are seconds. Positive lean points towards the right lane. */
-  update(dt: number, pose: string, speed: number, lean: number, elapsed: number, spin=0, board=0, slideLeft=.93-elapsed, raft=false) {
+  update(dt: number, pose: string, speed: number, lean: number, elapsed: number, spin=0, board=0, slideLeft=.93-elapsed, raft=false, doubleLanding=false) {
     if (pose !== this.previous) {
-      this.landing = (pose === 'run' || pose === 'idle') && (this.previous === 'jump' || this.previous === 'fall') ? .25 : 0
+      this.recovery=doubleLanding&&pose==='run'?.34:.25
+      this.landing = (pose === 'run' || pose === 'idle') && (this.previous === 'jump' || this.previous === 'fall') ? this.recovery : 0
       this.previous = pose
     }
     this.landing = Math.max(0, this.landing - dt)
@@ -183,7 +185,7 @@ export class Hero {
       case 'death': this.play('Death01', .085).timeScale = 1.6; break
       case 'victory': this.play('Yes', .15); break
       default:
-        if (this.landing > .09) this.play('Jump_Land', .071).timeScale = 1.52
+        if (this.landing > .09) this.play('Jump_Land', .071).timeScale = this.recovery>.25?1.13:1.52
         else if (speed < 6.5) this.play('Jog_Fwd_Loop', .12).timeScale = 1.37
         else {
           // Two footfalls per clip. Pitch tracks the running percussion.
@@ -210,7 +212,7 @@ export class Hero {
     this.mixer.update(dt)
     this.lean = THREE.MathUtils.damp(this.lean, clamp(lean, -1, 1), 16, dt)
     this.body.rotation.set(0,Math.PI-.29*this.lean,-.17*this.lean,'ZXY')
-    const load=Math.sin(Math.PI*this.landing/.25)
+    const load=Math.sin(Math.PI*this.landing/this.recovery)**2*(this.recovery>.25?1.45:1)
     const turn=Math.sin(Math.abs(spin)*.5)
     const twist=turn*Math.sign(spin)
     if(turn>.001){

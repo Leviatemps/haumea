@@ -1,3 +1,4 @@
+import {cameraBank,ground,loopCorrection,viewGrade} from './motion'
 import {latch,spanEnd} from '../sim/crossing'
 import * as T from 'three/webgpu'
 import {transfer} from '../sim/transfer'
@@ -20,16 +21,19 @@ export class Engine{
   readonly sun=new T.DirectionalLight(0xffe6b2,3.8)
   private tint=new T.Color()
   private sky=new T.HemisphereLight(0xe4f6ff,0xa79e72,1.05)
-  private fog=new T.FogExp2(0x7db6ab,.022)
+  private fog=new T.Fog(0x7db6ab,4,65)
   private time=0
   private x=0
   private y=0
   private crouch=0
   private pitch=0
+  private lift=0
+  private sprint=0
   private transit=0
   private slope=0
   private gorge=0
   private duck=0
+  private readonly loopAxis=new T.Vector3(1,0,0)
   private readonly bankAxis=new T.Vector3(0,0,1)
   private roll=0
   private impact=0
@@ -191,7 +195,7 @@ export class Engine{
   }
   shake(){this.impact=.12;this.distance=1.77}
   reset(menu=false){
-    this.slope=this.pitch=this.transit=this.crouch=this.gorge=this.loss=this.x=this.y=this.roll=this.impact=this.duck=0
+    this.lift=this.sprint=this.slope=this.pitch=this.transit=this.crouch=this.gorge=this.loss=this.x=this.y=this.roll=this.impact=this.duck=0
     this.guardX=this.acceleration=this.aim=0;this.flank=1;this.distance=6;this.fx.clear()
     this.blend=menu?1:0;this.world.invalidate()
   }
@@ -242,9 +246,13 @@ export class Engine{
     const elapsed=flight?vehicle.p*.78:glide?(shore<.19?.8:Math.min(.5,sim.elapsed)):sim.elapsed
     const spin=menu||riding||flight?0:sim.spinYaw
     this.hero.root.rotation.set(0,spin,bank,'ZXY')
-    this.hero.update(dt,pose,sim.speed,sim.lean,elapsed,spin,sim.dead?0:board,glide?shore:sim.slideRemaining,vehicle?.kind==='rapids')
+    this.hero.update(dt,pose,sim.speed,sim.lean,elapsed,spin,sim.dead?0:board,glide?shore:sim.slideRemaining,vehicle?.kind==='rapids',sim.time-sim.lastDoubleLanding<.14)
     const pitch=(sim.height(sim.s+1)-sim.height(sim.s-1))*.5
-    this.pitch=damp(this.pitch,glide||riding?Math.atan(pitch):0,11,dt)
+    const floor=ground(sim)
+    const planted=!menu&&!flight&&!sim.dead&&!sim.onRope&&!glide&&!riding
+    const contact=planted?1-smoothstep(sim.y,0,.55):0
+    const inclination=glide||riding?Math.atan(pitch):clamp(floor.pitch,-.39,.39)*contact
+    this.pitch=damp(this.pitch,inclination,planted?22:11,dt)
     this.hero.root.rotation.x=this.pitch
     const boarding=flight?.24*vehicle.arc:0
     const brace=riding?Math.min(.33,sim.y*.14+.22*Math.max(0,1-(vehicle.d-3)/2.3)):boarding
@@ -254,7 +262,7 @@ export class Engine{
     this.hero.root.rotation.z=lerp(bank,deckRoll,sim.dead?0:board)
     const altitude=flight?Math.max(sim.y,vehicle.jump):sim.y
     const feet=altitude+(vehicle?.seat??0)
-    const sole=feet+.018-this.crouch*.51,cs=Math.cos(bank),sn=Math.sin(bank)
+    const sole=feet+contact*floor.offset+.018-this.crouch*.51,cs=Math.cos(bank),sn=Math.sin(bank)
     this.hero.root.position.set(sim.x*cs-sole*sn,sim.x*sn+sole*cs,0)
     if(sim.onRope){
       const release=spanEnd(sim.onRope),attach=latch(sim.onRope)
@@ -276,11 +284,11 @@ export class Engine{
     this.blend=clamp(this.blend+(menu?dt:-dt)*1.6,0,1)
     const k=smoothstep(this.blend,0,1),t=this.time
     const portrait=clamp((1.22-c.aspect)*1.82,0,1)
-    const sprint=clamp((sim.speed-9)/12,0,1.28)
-    const ahead=6+sprint*2
+    const sprint=this.sprint=damp(this.sprint,clamp((sim.speed-9)/12,0,1.28),5,dt)
+    const ahead=6+sprint*3
     const curvature=world.track.angle(sim.s+ahead)-world.track.angle(sim.s)+sim.heading(sim.s+ahead)-sim.heading(sim.s)
-    this.aim=damp(this.aim,curvature,10,dt)
-    this.slope=damp(this.slope,world.track.pitch(sim.s)?0:(sim.height(sim.s+6)-sim.height(sim.s))/6,9,dt)
+    this.aim=damp(this.aim,curvature,8,dt)
+    this.slope=damp(this.slope,viewGrade(sim),9,dt)
     const grade=this.slope
     const framing=vehicle?1-smoothstep(Math.min(Math.abs(vehicle.d),Math.abs(vehicle.d-vehicle.length)),1,10):0
     this.transit=damp(this.transit,framing,8,dt)
@@ -288,11 +296,11 @@ export class Engine{
     this.gorge=damp(this.gorge,sim.crossing||sim.biome(sim.s)==='descent'?.92:0,4,dt)
     const rush=clamp(-grade*2.9+danger*.45+(sim.buffs.boost>0?.6:0),0,1.3)
     this.acceleration=damp(this.acceleration,rush*thrill,4.2,dt)
-    const fov=lerp(56+sprint*(settings.motion?10:4)+this.acceleration*5+portrait*11+narrow*6+this.gorge*5+this.transit*3,52+portrait*12,k)
+    const fov=lerp(56+sprint*(settings.motion?11:4)+this.acceleration*5*thrill+portrait*11+narrow*6+this.gorge*5+this.transit*3,52+portrait*12,k)
     const posX=lerp(this.x*(.65+.21*this.gorge)+thrill*this.impact*Math.sin(t*82),-.59+.15*Math.sin(t*.28),k)
     // Lift the view before a crest so the landing remains in sight.
     const crest=sim.coaster?Math.max(0,2*sim.height(sim.s)-sim.height(sim.s-10)-sim.height(sim.s+10)):0
-    const lift=Math.min(1.65,crest*.4)
+    const lift=this.lift=damp(this.lift,Math.min(1.65,crest*.4),10,dt)
     const posY=lerp(2.94+lift-.24*this.acceleration+this.y*(.29+this.gorge*.52)-this.duck*.38+thrill*(Math.sin(sim.time*18)*.019+this.impact*Math.cos(58*t))-grade*3,1.26+.039*Math.sin(t*.396)+portrait*.075+(riding?.34:0),k)
     const posZ=lerp(5.04-.34*this.acceleration+.48*portrait+1.15*narrow+this.duck*.25+this.transit*.62,3.74+.12*Math.cos(t*.32)+.38*portrait,k)
     const side=sim.path==='zip'&&sim.grabbed?
@@ -303,10 +311,18 @@ export class Engine{
     c.setViewOffset(innerWidth,innerHeight,-innerWidth*(.178*(1-portrait))*k,innerHeight*(.016+.015*portrait)*k,innerWidth,innerHeight)
     c.rotation.set(lerp(-.232-lift*.083+grade*.81+.02*this.duck+.011*this.y,.056-portrait*.037,k),
        lerp(-this.aim*.38-(sim.x-this.x*.65)*.049-Math.atan2(dolly,posZ),posX/6.7,k),this.roll*(1-k),'YXZ')
-    if(bank){
+    const orbit=cameraBank(sim)*.4*thrill
+    const correction=loopCorrection(sim.s-sim.loopStart)*thrill
+    if(correction){
+      c.position.y-=1
+      c.position.applyAxisAngle(this.loopAxis,correction)
+      c.position.y+=1
+      c.rotateOnWorldAxis(this.loopAxis,correction)
+    }
+    if(bank||orbit){
       // Orbit about the runner's chest. Roll only partway with the road,
       // and leave the horizon level when reduced motion is selected.
-      const orbit=bank*.4*thrill,relative=bank-orbit
+      const relative=bank-orbit
       const h=feet+.87
       c.position.x+=sim.x*(Math.cos(relative)-1)-h*Math.sin(relative)
       c.position.y+=sim.x*Math.sin(relative)+h*(Math.cos(relative)-1)
@@ -328,13 +344,15 @@ export class Engine{
     const style=sim.place(sim.s)?.style
     const warm=zone==='divide'&&sim.branch!==1||zone==='quarry'||zone==='temple'||zone==='stairs'||style==='Arcades'||style==='Terrasses'
     const cool=zone==='descent'||zone==='divide'&&sim.branch===1||zone==='reef'||style==='Gorges'||style==='Sources'||zone==='fork'||zone==='swing'||zone==='falls'||zone==='bridge'||zone==='lake'||zone==='ridge'
-    const blend=1-Math.exp(-dt*2.35)
+    const blend=1-Math.exp(-dt*2.05)
     const sky=this.scene.background as T.Color
     sky.lerp(this.tint.set(fire?0xff9749:zone==='crystal'?0x71e0ee:mine?0x443463:0x9bd3cc),blend)
     this.sun.color.lerp(this.tint.set(fire?0xff7835:zone==='crystal'?0x79ffff:mine?0xffbe72:warm?0xffbc79:cool?0xffedd2:0xffda9f),blend)
-    this.sky.intensity=damp(this.sky.intensity,mine?.74:shade?.48:1.04,3,dt)
-    this.sun.intensity=damp(this.sun.intensity,mine?1.27:shade?.37:3.85,3,dt)
-    this.fog.density=lerp(1.44/quality[settings.profile].far,.016,k)
+    this.sky.intensity=damp(this.sky.intensity,1.04-world.shade*(mine?.3:.56),4,dt)
+    this.sun.intensity=damp(this.sun.intensity,3.85-world.shade*(mine?2.58:3.48),4,dt)
+    // Reach full fog before the leading edge of the rolling scenery.
+    this.fog.far=lerp(quality[settings.profile].far,90,k)
+    this.fog.near=this.fog.far*.08
     this.fog.color.lerp(this.tint.set(fire?0xbc371c:zone==='crystal'?0x2a267b:mine?0x292041:zone==='vault'?0xeac16a:sim.zone==='rapids'?0x7ccad0:shade?0x38666a:warm?0xd89c68:cool?0x68b9cd:zone==='cliff'?0xffc28a:0x65b3a5),blend)
   }
   draw(){

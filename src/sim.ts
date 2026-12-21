@@ -82,6 +82,7 @@ export class Sim {
     if (!this.air || this.dead || t>=1) return 0
     return -this.spinDir*2*Math.PI*t*t*(3-2*t)
   }
+  lastDoubleLanding=-Infinity
   private secondFrom: number | null = null
   private duck = 0
   get slideRemaining(){return this.duck}
@@ -225,6 +226,7 @@ export class Sim {
     this.seed = seed >>> 0
     this.pressure=0
     this.bridgeClean=true
+    this.lastDoubleLanding=-Infinity
     this.secret=false
     this.vault=-100
     this.treasure=this.crystals=0
@@ -585,6 +587,7 @@ export class Sim {
       const rise=this.longJump?.rise??(this.secondFrom===null?(this.ramp?2.16:RULES.jumpHeight):1.88)
       this.y=Math.max(0,((this.secondFrom??0)+4*rise*phase)*(1-phase))
       if (phase >= 1) {
+        if(this.secondFrom!==null&&!this.diving)this.lastDoubleLanding=this.time
         this.secondFrom=null
         this.air = 0
         this.emit('land')

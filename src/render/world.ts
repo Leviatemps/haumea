@@ -1,3 +1,4 @@
+import {atmosphere} from './motion'
 import {passageStart,spanLength} from '../sim/course'
 import {banks} from '../sim/relief'
 import {neckAt} from '../sim/narrow'
@@ -29,6 +30,7 @@ export class World {
   readonly track:Track
   readonly fixed:Batch
   readonly actors:Batch
+  shade=0
   segments=0
   private last=Infinity
   private vault=-100
@@ -150,24 +152,24 @@ export class World {
     const fx=settings.fx,far=quality[settings.profile].far
     const zone=sim.biome(sim.s)
     this.panorama.rotation.set(-tilt,a,0,'XYZ')
-    this.panorama.material.color.setRGB(1,1,1)
-    if(sim.zone==='volcano'||sim.arena?.boss===2)this.panorama.material.color.setRGB(1,.41,.19)
-    if(zone==='cave'||sim.zone==='mine')this.panorama.material.color.setRGB(.14,.2,.34)
+    const {shade,fire,daylight}=atmosphere(sim)
+    this.shade=shade
+    this.panorama.material.color.setRGB(1-.86*shade,1-.8*shade-.59*fire,1-.66*shade-.81*fire)
     this.canopy.update(sim,time)
     this.orbs.visible=fx&&settings.profile>0
-    this.rays.visible=!tilt&&fx&&!sim.zone&&zone!=='cave'
+    this.rays.visible=daylight>.001&&fx
     if(this.rays.visible)this.rays.children.forEach((r,i)=>{
       const depth=(i*13+9612-sim.s%36)%36
       r.visible=(settings.profile>0||i<3)&&depth>6
       r.position.set((i*113%19)-6+Math.sin(time*.15+i)*.37,7,4-depth)
-      ;((r as T.Mesh).material as T.Material).opacity=.135*Math.min(1,Math.max(0,(depth-6)/7),(36-depth)/6)
+      ;((r as T.Mesh).material as T.Material).opacity=.135*daylight*Math.min(1,Math.max(0,(depth-6)/7),(36-depth)/6)
     })
     d.begin()
-    if(!tilt&&fx&&!sim.zone&&zone!=='cave'&&!sim.arena){
+    if(daylight>.001&&fx&&!sim.arena){
       const x=(time*4.2+20)%86-43
       for(let i=0;i<6;i++){
         const flap=.16+.5*Math.sin(time*5.2+i*11)*Math.max(0,Math.sin(time*1.6+i))
-        const size=.49+.16*Math.cos(i)
+        const size=daylight*(.49+.16*Math.cos(i))
         for(const side of [-1,1])d.put('swifts',sim.s+26+i*1.2,x-i*1.6,8.5+Math.cos(i*5)+Math.sin(time*1.42+i)*.34,1.26,size,size,size,0,side>0?flap:Math.PI-flap)
       }
     }

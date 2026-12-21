@@ -311,7 +311,14 @@ export function populate(
       // Flat water remains below the rolling road, including at the lowest dip.
       const riverY=place?sim.height(s-place.offset)-12-sim.height(s):bridge?-10:-4
       if(bridge||falls||cliff||i===0||i===12)b.put('river',s,0,riverY,0,68,12.02,1,-pi/2)
-      if(cave)b.put('rock',s,0,14,.4,14,7.3,14)
+      if(cave){
+        // A wide overhang also covers the neighbouring uphill slabs. Anchor
+        // its underside to the highest paving within its footprint.
+        const level=sim.height(s)
+        let crown=level
+        for(let d=-18;d<=18;d+=3)crown=Math.max(crown,sim.height(s+d))
+        b.put('rock',s,0,15+crown-level,.4,14,7.3,14)
+      }
       for(const sign of [-1,1]){
         const rand=random(seed^(sign>0?0xfd6521:0))
         const empty=bridge||cliff&&sign===(place&&place.variant%2?-1:1)
