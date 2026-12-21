@@ -6,6 +6,7 @@ import type {Transfer} from '../sim/transfer'
 
 // The world rebases every three metres. Restore longitudinal distance for
 // continuous sampling, wrapping at a common multiple of the wave periods.
+export const reflectedSky=uniform(new T.Color(.21,.46,.61))
 const distance=uniform(0)
 const trail=uniform(new T.Vector4())
 const contact=uniform(new T.Vector2())
@@ -64,7 +65,9 @@ function surface(a:Assets,kind:'lake'|'river'|'rapids'){
       .mul(contact.y).mul(cells.add(crest.mul(.6)))
     coverage=coverage.add(wake)
   }
-  const foam=coverage.clamp()
+  // The foam separates into streaks along the current and gathers on crests.
+  const streak=sin(p.x.mul(11).add(slopes.x.mul(7)).add(p.y.sub(flow).mul(1.7))).smoothstep(.42,.98)
+  const foam=coverage.add(streak.mul(crest.smoothstep(.48,.85)).mul(fast?.38:.085)).clamp()
   // The HDR environment and scene lights reflect off animated tangent normals.
   // A soft sky tint also keeps grazing angles readable on the low profile.
   const normals=vec3(slopes.mul(fast?.72:.42).add(.5),1)
@@ -75,7 +78,9 @@ function surface(a:Assets,kind:'lake'|'river'|'rapids'){
   const body=mix(deep,shallow,shore.mul(.63).add(crest.mul(.37)))
   mat.colorNode=mix(body,vec3(.73,.89,.87),foam)
   mat.roughnessNode=mix(crest.mul(.105).add(fast?.19:.115),.75,foam)
-  mat.emissiveNode=grazing.mul(vec3(.066,.145,.19)).add(foam.mul(.14)).add(body.mul(.13))
+  const glint=slopes.x.add(slopes.y.mul(.6)).smoothstep(.22,.53).mul(crest).mul(.64)
+  const reflection=reflectedSky.mul(grazing.add(glint).mul(foam.oneMinus()))
+  mat.emissiveNode=reflection.add(foam.mul(.13)).add(body.mul(.08))
   // Fade displacement at panel ends so even differently pitched sections meet.
   const fade=uv().y.mul(Math.PI).sin()
   const swell=sin(uv().x.mul(fast?14:82).add(uv().y.mul(8)).sub(wind.mul(2.1)))

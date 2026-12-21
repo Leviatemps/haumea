@@ -1,10 +1,11 @@
+import {weathered} from './seasons'
 import {codes} from '../sim/duels'
 import * as T from 'three/webgpu'
 import {GLTFLoader,type GLTF} from 'three/addons/loaders/GLTFLoader.js'
 import {KTX2Loader} from 'three/addons/loaders/KTX2Loader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import {HDRLoader} from 'three/addons/loaders/HDRLoader.js'
-import {positionLocal,uniform,vec3,sin} from 'three/tsl'
+import {positionLocal,positionGeometry,uniform,vec3,sin} from 'three/tsl'
 
 export const wind = uniform(0)
 export type Stone = 'slate'|'wall'|'planks'|'cliff'|'soil'|'moss'
@@ -37,6 +38,7 @@ function distantModels(models:Record<string,GLTF>,bytes:ArrayBuffer){
   return result
 }
 export class Assets{
+  jade?:T.MeshStandardMaterial
   distant:Record<string,T.Group>={}
   gltf:Record<string,GLTF>={}
   surface={} as Record<Stone,T.MeshStandardMaterial>
@@ -82,15 +84,28 @@ export class Assets{
           const mesh=o as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
           const mat=mesh.material
           if(['gate','temple','pillar','idol'].includes(name)){
-            if(!stoneLibrary.has(mat.name))stoneLibrary.set(mat.name,mat)
+            if(!stoneLibrary.has(mat.name)){
+              if(mat.name==='Calcaire'&&mat.map)mat.map=weathered(mat.map)
+              if(mat.name==='Jade'){
+                this.jade=mat
+                mat.emissive.setHex(0x27eacc)
+                mat.emissiveMap=mat.map
+                mat.emissiveIntensity=0
+              }
+              stoneLibrary.set(mat.name,mat)
+            }
             mesh.material=stoneLibrary.get(mat.name)!
           }
-          if(flora.includes(name)&&mat.isMeshStandardMaterial&&(mat.alphaTest>0||name==='plant'||name==='flowers'||name==='vine')){
+          if(flora.includes(name)&&mat.isMeshStandardMaterial){
             if(!used.has(mat)){
               const leaf=new T.MeshStandardNodeMaterial()
               T.MeshStandardMaterial.prototype.copy.call(leaf,mat)
-              const strength=name==='tree'?.007:name==='palm'?.009:.033
-              const tilt=sin(wind.mul(1.7).add(positionLocal.x.mul(1.8)).add(positionLocal.z)).mul(positionLocal.y.mul(strength))
+              const woody=name==='tree'||name==='palm'
+              const amplitude=woody?.012:.047
+              // Bend trunks and leaf bases together, then flutter only the blades.
+              const sway=sin(wind.mul(.97)).add(sin(wind.mul(2.21)).mul(.32))
+              const ripple=sin(wind.mul(4.3).add(positionGeometry.x.mul(2)).add(positionGeometry.z))
+              const tilt=sway.add(ripple.mul(mat.alphaTest>0?.29:0)).mul(positionGeometry.y.mul(amplitude))
               leaf.positionNode=positionLocal.add(vec3(tilt,0,tilt.mul(.59)))
               used.set(mat,leaf)
             }
