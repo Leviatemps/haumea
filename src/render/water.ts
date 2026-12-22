@@ -106,8 +106,8 @@ function surface(a:Assets,kind:'lake'|'river'|'rapids',tide=false){
   mat.positionNode=positionLocal.add(vec3(0,0,swell.add(chop.mul(.44)).mul(fade).mul(fast?.044:.025)))
   if(tide){
     const flood=front.smoothstep(-24,-8).mul(front.smoothstep(0,7).oneMinus())
-    const swellHeight=lip.mul(across.abs().smoothstep(3,10).mul(4.4).add(.82))
-    const rise=flood.mul(2.32).add(swellHeight).add(swell.mul(.18)).mul(envelope)
+    const swellHeight=lip.mul(across.abs().smoothstep(3,10).mul(4.4).add(.65))
+    const rise=flood.mul(2.1).add(swellHeight).add(swell.mul(.18)).mul(envelope)
     mat.positionNode=positionLocal.add(vec3(0,0,rise))
     const mesh=new T.Mesh(new T.PlaneGeometry(1,1,64,40),mat)
     mesh.geometry.boundingSphere=new T.Sphere(new T.Vector3(),.81)

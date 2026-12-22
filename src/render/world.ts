@@ -9,7 +9,7 @@ import {neckAt} from '../sim/narrow'
 import {solarLoop,loopLength,loopWidth} from './loop'
 import {installDivide,flyingBoards,trap} from './divide'
 import {breakWidth,sideOffset,pathHeight,splitEnd} from '../sim/divide'
-import {refuges} from '../sim/tides'
+import {refuges,tidalRise} from '../sim/tides'
 import {tideSurface,waveFront,waveSide,Wake,whitewater,gorgeRiver} from './water'
 import * as T from 'three/webgpu'
 import type {Transfer} from '../sim/transfer'
@@ -198,7 +198,7 @@ export class World {
         const at=sim.tideStart+start+13.5
         waveFront.value=(delta-9)*1.42
         waveSide.value=(start===111?-1:1)*(sim.seed&1?1:-1)
-        d.put('tidalWave',at,0,-4.12,0,54,54,1,-Math.PI/2)
+        d.put('tidalWave',at,0,-1.57-tidalRise(13.5),0,54,54,1,-Math.PI/2)
       }
     }
     if(fx&&!sim.arena&&settings.motion)garden(sim,d,time,settings.profile===0)

@@ -1,3 +1,4 @@
+import {tidalIndex} from "../src/sim/tides"
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Sim, RULES, hazard, type Bonus, type Item, type Kind } from '../src/sim'
@@ -224,6 +225,11 @@ test('large-scale procedural generation, seam continuity and stable object reuse
       }
       for (const obj of course.items) {
         seen.add(obj)
+        // Tidal crossings are marked by a gem, with collision on the flooded ground.
+        if(obj.s>=d&&obj.s<d+96&&obj.passage!==undefined&&obj.kind==="gem"&&course.place(obj.s)?.index===tidalIndex){
+          assert.ok(course.height(obj.s+12)>course.height(obj.s)+1.7)
+          obstacles++;spans++
+        }
         if (obj.s < d || obj.s >= d + 96 || !hazard(obj.kind)) continue
         for (const t of course.turns) assert.ok(Math.abs(t.s - obj.s) >= 24)
         if (obj.kind === 'gap') approx(obj.s % 3, 1.5)
