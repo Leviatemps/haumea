@@ -1,3 +1,4 @@
+import {Visibility} from './visibility'
 import * as spiral from '../sim/spiral'
 import * as T from 'three/webgpu'
 import {brush,deflection} from './response'
@@ -84,6 +85,8 @@ export class Batch {
   onReplace?:(old:T.Mesh,next:T.Mesh)=>void
   private models=new Map<string,Part[]>()
   private responsive:{part:Part,index:number,s:number,x:number,rest:T.Matrix4}[]=[]
+  visibility?:Visibility
+  shadows=false
   private used=0
   count=0
   constructor(readonly root:T.Object3D,readonly track:Track){}
@@ -125,6 +128,7 @@ export class Batch {
     return parts
   }
   begin(){
+    this.visibility?.clear()
     this.used=0
     this.count=0
     for(const parts of this.models.values())for(const p of parts)p.obj.count=0
@@ -199,6 +203,7 @@ export class Batch {
         obj.instanceMatrix.addUpdateRange(0,obj.count*16)
         obj.instanceMatrix.needsUpdate=true
         obj.computeBoundingSphere()
+        this.visibility?.capture(obj,this.shadows)
       }
     }
   }

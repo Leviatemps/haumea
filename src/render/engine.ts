@@ -1,3 +1,4 @@
+import {Visibility} from './visibility'
 import {length as coilLength} from '../sim/spiral'
 import {balance,bridgeLoad,deckHeight,suspended} from './response'
 import {cameraBank,ground,loopCorrection,viewGrade} from './motion'
@@ -43,6 +44,7 @@ export class Engine{
   private blend=1
   private scale=1
   private headroom=0
+  private pressure=0
   private fx!:Particles
   private lens!:Lens
   private hero!:Hero
@@ -174,17 +176,22 @@ export class Engine{
     sun.shadow.radius=Math.max(1.15,px/780)
     sun.shadow.normalBias=cheap?.045:.028
     sun.castShadow=settings.shadows
+    this.world.fixed.visibility=touch?new Visibility():undefined
+    this.world.fixed.shadows=settings.shadows
     this.world.invalidate()
-    this.headroom=0;this.scale=1;this.resize()
+    this.headroom=this.pressure=0;this.scale=1;this.resize()
   }
   adapt(fps:number){
     if(!settings.auto)return
     const before=this.scale
-    // React quickly to sustained load. Require four good samples before
-    // reallocating buffers at a larger size.
+    // Mobile samples every half second. Ignore a single moderate dip,
+    // react immediately to severe load and allow 4 s before scaling up.
     this.headroom=fps>=58?this.headroom+1:0
-    if(fps<48)this.scale=Math.max(.65,before-(fps<32?.18:.08))
-    else if(this.headroom>=4){
+    this.pressure=fps<(touch?52:48)?this.pressure+1:0
+    if(this.pressure>0&&(!touch||fps<36||this.pressure>=2)){
+      this.scale=Math.max(.65,before-(touch?(fps<36?.16:.08):(fps<32?.18:.08)))
+      this.pressure=0
+    }else if(this.headroom>=(touch?8:4)){
       this.scale=Math.min(1,before+.05)
       this.headroom=0
     }
@@ -196,8 +203,10 @@ export class Engine{
     const ratio=Math.min(quality[settings.profile].dpr,devicePixelRatio)*settings.res/100
     const budget=settings.auto&&settings.profile<3?(touch?[660000,970000,1550000]:[950000,1350000,2100000])[settings.profile]:Infinity
     const cap=soft?640/Math.max(innerWidth,innerHeight):Math.sqrt(budget/Math.max(1,innerWidth*innerHeight))
-    this.renderer.setPixelRatio(Math.min(cap,ratio)*this.scale)
-    this.renderer.setSize(innerWidth,innerHeight,false)
+    const pixelRatio=Math.min(cap,ratio)*this.scale
+    const canvas=this.renderer.domElement
+    if(canvas.width!==Math.floor(innerWidth*pixelRatio)||canvas.height!==Math.floor(innerHeight*pixelRatio)||this.renderer.getPixelRatio()!==pixelRatio)
+      this.renderer.setDrawingBufferSize(innerWidth,innerHeight,pixelRatio)
   }
   shake(){this.impact=.12;this.distance=1.77}
   reset(menu=false){
@@ -375,6 +384,7 @@ export class Engine{
   }
   draw(){
     this.renderer.info.reset()
+    this.world.fixed.visibility?.update(this.camera,this.world.root)
     if(!this.lens.draw(this.velocity))this.renderer.render(this.scene,this.camera)
   }
   sparks(kind:Burst,x?:number){this.fx.burst(kind,x)}

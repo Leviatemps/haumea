@@ -4,7 +4,7 @@ import {variedSeed,selectedMode,paths,type ModeName} from './sim/expedition'
 import {Engine} from './render/engine'
 import {Sim, type Action} from './sim'
 import {Sound} from './audio'
-import {qa,settings,storage,type Mode} from './config'
+import {qa,settings,storage,touch,type Mode} from './config'
 import {controls} from './input'
 import {UI,loading,ready,fault,type Page} from './ui/interface'
 
@@ -37,7 +37,7 @@ async function boot(){
     mode=next
     ui.display(next,page)
     dirty=true
-    previous=0
+    previous=elapsed=frames=0
     sound.update(mode,sim.speed,sim.biome(sim.s),false)
  }
  let lastRun:number|undefined
@@ -170,6 +170,11 @@ ${x.heap!==null?'Tas JS ≈ '+x.heap+' Mio  ·  ':''}Graine ${sim.seed}`
  }
  function tick(t:number){
     const raw=previous?(t-previous)*.001:0
+    // Keep the idle menu cool without throttling the first gameplay frame.
+    if(touch&&mode==='menu'&&!dirty&&previous&&raw<.032){
+      requestAnimationFrame(tick)
+      return
+    }
     previous=t
     const motion=mode==='running'||mode==='menu'&&!ui.page||mode==='dead'&&!ended
     if(motion||dirty){
@@ -179,9 +184,9 @@ ${x.heap!==null?'Tas JS ≈ '+x.heap+' Mio  ·  ':''}Graine ${sim.seed}`
        step(dt);draw(dt)
        if(motion&&raw>0){
          elapsed+=raw;frames++
-         if(elapsed>=1){
+         if(elapsed>=(touch?.5:1)){
            fps=frames/elapsed
-           if(!qa)engine.adapt(fps)
+           if(!qa&&(!touch||mode==='running'))engine.adapt(fps)
            elapsed=frames=0
          }
        }
