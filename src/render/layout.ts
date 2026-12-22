@@ -1,3 +1,4 @@
+import {tidalIndex,tidalRise} from '../sim/tides'
 import {tower,wonder,tile} from './ancients'
 import {length as coilLength} from '../sim/spiral'
 import {halfTurn} from '../sim/relief'
@@ -104,6 +105,10 @@ export function populate(
         const width=pass?constriction:neck?squeeze:()=>0
         b.put(tile(width(d),width(d+3),pass?.passage??neck?.neck??0),s)
         continue
+      }
+      if(pass&&type==='wild'){
+        const place=sim.place(s)
+        if(place?.index===tidalIndex)b.put('road0',s,0,-tidalRise(place.offset)-.1)
       }
       if(pass||(neck&&type!=='divide'&&type!=='lake')){
         const d=i-(pass?passageStart(pass.s):neckStart(neck!.s))
@@ -254,6 +259,24 @@ export function populate(
         continue
       }
       const place=t==='wild'?sim.place(s):undefined
+      if(place?.index===tidalIndex){
+        const d=place.offset,y=-tidalRise(d)
+        b.put('river',s,0,y-1.6,0,96,12.04,1,-pi/2)
+        for(const sign of [-1,1]){
+          const side=d%48===6?1:-1
+          b.put('rock',s,sign*26,y-10,sign*.2,9,13+5*Math.sin(d*.18+sign),16)
+          if(d%24===6){
+            b.put('pier',s,sign*6,y+.12,0,.4,.32,1)
+            b.put('pillar',s,sign*6,y-.54,sign*.3,1,sign===side?1.32:.72,1)
+            b.put('vine',s,sign*5.7,y+3,sign,.95)
+            if(!low)b.put('palmLOD',s,sign*7,y-.6,d,1.3)
+          }
+          if(d%96===54&&sign===side)b.put('temple',s,sign*25,y-.7,-sign*1.52,.62)
+          if(d%96===30)b.put('mist',s,sign*5,y+1.1,0,6,3,1)
+        }
+        if(d===66||d===162)b.put('gate',s)
+        continue
+      }
       if(place&&place.index<3&&Number.isFinite(spiral)){
         wonder(b,s,place.index,place.offset,low)
         continue

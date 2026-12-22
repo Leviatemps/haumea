@@ -1,3 +1,4 @@
+import {tidalIndex,tidalRise,refuges} from './tides'
 import {descent as spiralDrop} from './spiral'
 import {breaks,breakWidth,downhillEnd,jumpArc,pathHeight,plunge,splitEnd,type Path} from './divide'
 import {valley,banks,type BankAngle} from './relief'
@@ -109,6 +110,7 @@ export class Course {
   private trails:Record<Path,Item[]>={[-1]:[],1:[]}
   get otherTrail(){return this.trails[this.route===1?-1:1]}
   frontier=0
+  get tideStart(){return this.frontier+frontierLength*tidalIndex+district}
   get spiralStart(){return this.frontier+frontierLength+district+36}
   get escape(){return this.riverStart+expeditionLength}
   private serial = 0
@@ -238,6 +240,7 @@ export class Course {
       return level-(kind==='bridge'?1.25:4.2)*Math.sin(Math.PI*u)**2
     }
     if(kind==='wild'){
+      if(s>=this.tideStart&&s<this.tideStart+240)return level+tidalRise(s-this.tideStart)
       if(this.place(s)?.index===1)return level
       const u=((s-this.frontier)%frontierLength-district)/(frontierLength-district)
       const r=hash(this.seed^Math.floor((s-this.frontier)/frontierLength))
@@ -554,6 +557,23 @@ export class Course {
     const rand = () => (state = hash(state + 1)) / 0x100000000
     const choose = <T>(list: T[]) => list[Math.floor(rand() * list.length)]
     const first = start + district
+    if(first===this.tideStart){
+      // Each marker stays in the simulation even after its gem is taken.
+      const order=[-1,0,1]
+      if(state&8)order.reverse()
+      const shift=state%3
+      for(let j=0;j<3;j++){
+        const lane=order[(j+shift)%3],at=refuges[j]
+        for(let d=-12;d<=27;d+=3){
+          this.put(d===0||d===12?'gem':'coin',first+at+d,lane,.91)
+          if(!d)this.items[this.items.length-1].passage=lane
+        }
+        if(j<2){
+          for(let d=33;d<=72;d+=3)this.put(d===51?'gem':'coin',first+at+d,d<45?lane:0,.9)
+        }
+      }
+      return
+    }
     const available = end - first
     // Slots are deliberately independent. Each includes its own departure and
     // recovery margin, even when two blockers require a full two-lane crossing.

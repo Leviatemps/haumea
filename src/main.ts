@@ -17,8 +17,8 @@ async function boot(){
  const sim=new Sim(seed,startWorld==='peaks',startWorld==='classic'||startWorld==='peaks'?null:startWorld)
  const practice=codes.indexOf(params.get('gardien')??'')
  if(practice>=0)sim.select(false,null,practice)
- if((params.has('spirale')||params.has('cascades'))&&practice<0&&startWorld==='classic'){
-   sim.spiralPractice=params.has('cascades')?'cascades':true
+ if((params.has('marees')||params.has('spirale')||params.has('cascades'))&&practice<0&&startWorld==='classic'){
+   sim.spiralPractice=params.has('marees')?'marees':params.has('cascades')?'cascades':true
    sim.reset(seed)
  }
  const canvas=document.querySelector('canvas')!
@@ -57,6 +57,16 @@ async function boot(){
  function command(id:string){
     sound.unlock()
     if(!['info','sound','restart','start','enter'].includes(id))sound.play('click')
+    if(id==='marees'&&mode==='menu'){
+      sim.select(false,null)
+      sim.spiralPractice='marees'
+      const url=new URL(location.href)
+      url.search='?marees'
+      history.replaceState(null,'',url)
+      ui.refreshBest()
+      reset(false,true)
+      return
+    }
     if(id.startsWith('duel-')&&mode==='menu'){
       const boss=codes.indexOf(id.slice(5))
       if(boss<0)return
@@ -74,6 +84,7 @@ async function boot(){
       sim.select(world==='peaks',world==='classic'||world==='peaks'?null:world)
       ui.refreshBest()
       const url=new URL(location.href)
+      url.searchParams.delete('marees')
       url.searchParams.delete('spirale')
       url.searchParams.delete('cascades')
       url.searchParams.delete('gardien')

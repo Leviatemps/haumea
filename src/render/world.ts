@@ -9,7 +9,8 @@ import {neckAt} from '../sim/narrow'
 import {solarLoop,loopLength,loopWidth} from './loop'
 import {installDivide,flyingBoards,trap} from './divide'
 import {breakWidth,sideOffset,pathHeight,splitEnd} from '../sim/divide'
-import {Wake,whitewater,gorgeRiver} from './water'
+import {refuges} from '../sim/tides'
+import {tideSurface,waveFront,waveSide,Wake,whitewater,gorgeRiver} from './water'
 import * as T from 'three/webgpu'
 import type {Transfer} from '../sim/transfer'
 import {horizon,frondShade,rosette,swifts} from './valley'
@@ -94,6 +95,7 @@ export class World {
     installCrossings(b,dynamic,assets)
     installDivide(b,dynamic,assets)
     installAncients(b,assets)
+    dynamic.add('tidalWave',tideSurface(assets),1,false,false)
     dynamic.add("curtain",water(assets,true),4,false,false)
     b.add('solarLoop',solarLoop(assets),1,false)
     installExpeditions(b,dynamic,assets)
@@ -188,6 +190,17 @@ export class World {
       ;((r as T.Mesh).material as T.Material).opacity=.148*daylight*(.88+.12*Math.sin(time*.93+i))*Math.min(1,Math.max(0,(depth-6)/7),(36-depth)/6)
     })
     d.begin()
+    const tidal=sim.s-sim.tideStart
+    if(tidal>=-30&&tidal<246){
+      for(const start of refuges){
+        const delta=tidal-start
+        if(delta< -42||delta>38)continue
+        const at=sim.tideStart+start+13.5
+        waveFront.value=(delta-9)*1.42
+        waveSide.value=(start===111?-1:1)*(sim.seed&1?1:-1)
+        d.put('tidalWave',at,0,-4.12,0,54,54,1,-Math.PI/2)
+      }
+    }
     if(fx&&!sim.arena&&settings.motion)garden(sim,d,time,settings.profile===0)
     if(daylight>.001&&fx&&!sim.arena){
       for(let i=0;i<5;i++){

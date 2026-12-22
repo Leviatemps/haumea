@@ -49,17 +49,17 @@ function worlds(active:ModeName,practice:number){
     ['peaks','Défi des cimes','Pont fragile, tyrolienne et liane']
   ]
   const duels=titles.map((title,i)=>`<button class="choice" data-act="duel-${codes[i]}" aria-pressed="${practice===i}">${icon('trophy')}<span>${title}<small>${['Esquivez les crocs','Évitez les blocs','Traversez les flammes','Franchissez les vagues'][i]}</small></span>${icon('right')}</button>`).join('')
-  return `${label('Univers')}<div class="choices">${cards.map(([id,title,sub])=>`
+  return `${label('Univers')}<div class="choices"><button class="choice rapids" data-act="marees">${icon('river')}<span>Les Marées<small>Trois vagues · Rejoignez les hauteurs</small></span>${icon('right')}</button>${cards.map(([id,title,sub])=>`
     <button class="choice ${id}" data-act="choose-${id}" aria-pressed="${active===id}">
       ${icon(symbols[id])}<span>${title}<small>${sub}</small></span>${active===id?'✓':icon('right')}
     </button>`).join('')}</div><h3>Gardiens · Accès direct</h3><div class="choices">${duels}</div>${textButton('back','Retour')}`
 }
-function menuHTML(record:number,world:ModeName,practice:number,spiral:boolean|'cascades'=false){
+function menuHTML(record:number,world:ModeName,practice:number,spiral:boolean|'marees'|'cascades'=false){
   return `<section class="home">
   <nav id="tools">${circle('sound',settings.muted?'Activer le son':'Couper le son',settings.muted?'muted':'sound')}${fullscreenButton()}${circle('settings','Paramètres','settings')}</nav>
   <div class="start">
     <div class="heading">${crest}${brand}${line}</div>
-    <div class="launch">${primary('start',spiral==='cascades'?'Cascades':spiral?'Spirale':practice>=0?'Duel · '+['Serpent','Golem','Dragon','Léviathan'][practice]:world==='classic'?'Jouer':names[world])}${trophy(record)}</div>
+    <div class="launch">${primary('start',spiral==='marees'?'Marées':spiral==='cascades'?'Cascades':spiral?'Spirale':practice>=0?'Duel · '+['Serpent','Golem','Dragon','Léviathan'][practice]:world==='classic'?'Jouer':names[world])}${trophy(record)}</div>
   </div>
   <nav id="links">${textButton('worlds','Univers','path')}<i></i>${textButton('controls','Commandes','controls')}<i></i>${textButton('credits','Crédits','book')}</nav>
   </section>`
@@ -160,7 +160,7 @@ export class UI{
  private lastHint=''
  private lastBuffs=''
  private lastCoins=0
- private get key(){return this.sim.spiralPractice==='cascades'?'best_cascades':this.sim.spiralPractice?"best_spiral":this.sim.practice>=0?'duel_'+this.sim.practice:this.sim.world==='classic'?'best':'best_'+this.sim.world}
+ private get key(){return this.sim.spiralPractice==='marees'?'best_marees':this.sim.spiralPractice==='cascades'?'best_cascades':this.sim.spiralPractice?"best_spiral":this.sim.practice>=0?'duel_'+this.sim.practice:this.sim.world==='classic'?'best':'best_'+this.sim.world}
  refreshBest(){this.best=storage.read(this.key,0)}
  constructor(readonly sim:Sim){this.best=storage.read(this.key,0)}
  finish(){
@@ -238,7 +238,11 @@ export class UI{
    const place=s.place(s.s)
    const along=s.s-s.divideStart
    const bend=s.turns.find(t=>t.accepted&&Math.abs(t.s-s.s)<17)
+   const tide=s.s-s.tideStart
+   const tidal=tide>=-12&&tide<240
+   const wave=Math.max(0,Math.floor((tide+14)/96))
    const message=s.dead?'':duel?titles[duel.boss]+' · '+Math.ceil((duel.end-s.s)/duelSpeed(duel.boss))+' s':
+      tidal?(tide>231?'Marée descendante':tide-wave*96>42?'Accalmie · Suivez les pièces':'Les Marées · Vague '+(wave+1)+'/3'):
       s.victory>0?'Gardien vaincu · +3 000 pts':warning?(warning.kind==='rock'?'Éboulement · Évitez les blocs':(warning.s-s.s)/s.speed>.61?'Arbre en chute':'Sautez le tronc'):
       s.world==='classic'&&s.s>86&&s.s<106.5?'Saut parfait · Passage secret':
       s.secret&&s.s>=106.5&&s.s<119?'Passage secret · +750 pts':
@@ -411,6 +415,11 @@ export class UI{
          else word=jump?'Préparez le saut':'Préparez la glissade'
        }
      }
+   }
+   if(tidal&&passage&&!turning){
+     const delta=passage.passage!-s.lane
+     dir=delta>0?'right':delta<0?'left':undefined
+     word=delta===0?(s.s<passage.s?'Gardez cette voie':'Restez en hauteur'):passage.passage===0?'Refuge au centre':delta<0?'Montez à gauche':'Montez à droite'
    }
    if(!routes.hidden){word='';dir=undefined}
    if((word+(dir??''))!==this.lastHint){

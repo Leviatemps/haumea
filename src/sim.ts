@@ -115,7 +115,8 @@ export class Sim {
   secret=false
   get escapeStart(){return this.course.escape+this.s-this.local}
   get escapeTemple(){return !this.arena&&this.local>=this.course.escape&&this.local<this.course.escape+48}
-  spiralPractice:boolean|'cascades'=false
+  get tideStart(){return this.practice>=0?Infinity:this.course.tideStart}
+  spiralPractice:boolean|'marees'|'cascades'=false
   get spiralStart(){return this.practice>=0?Infinity:this.course.spiralStart}
   get loopStart(){return this.divideStart+444}
   get coaster(){return !this.arena&&this.course.coaster(this.local)}
@@ -260,11 +261,11 @@ export class Sim {
     this.reason = null
     this.speed = RULES.startSpeed
     if(this.spiralPractice){
-      this.s=this.spiralPractice==='cascades'?this.course.frontier+2*288+48+36:this.spiralStart-36
+      this.s=this.spiralPractice==='marees'?this.tideStart-12:this.spiralPractice==='cascades'?this.course.frontier+2*288+48+36:this.spiralStart-36
       this.course.extend(this.s)
       this.course.extend(this.s)
       this.speed=pace(this.s)
-      this.grace=2
+      this.grace=this.spiralPractice==='marees'?.45:2
     }
     this.lastTurn = undefined
     for (const k of bonusKeys) this.buffs[k] = 0

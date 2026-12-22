@@ -39,7 +39,10 @@ export class Wake {
   }
 }
 
-function surface(a:Assets,kind:'lake'|'river'|'rapids'){
+export const waveFront=uniform(0)
+export const waveSide=uniform(1)
+export function tideSurface(a:Assets){return surface(a,'river',true)}
+function surface(a:Assets,kind:'lake'|'river'|'rapids',tide=false){
   const fast=kind==='rapids',wide=kind==='river'
   const mat=new T.MeshStandardNodeMaterial({metalness:0,side:T.DoubleSide})
   const z=positionWorld.z
@@ -54,6 +57,18 @@ function surface(a:Assets,kind:'lake'|'river'|'rapids'){
   const shore=edge.add(crest.sub(.5).mul(.19)).smoothstep(fast?.65:.55,1)
   let coverage=crest.smoothstep(fast?.69:.88,.99).mul(fast?.68:.17)
     .add(shore.mul(fast?.8:.25)).mul(cells.add(.38))
+  // The crest crosses the causeway sideways. Its foamy lip breaks
+  // against the raised stones while the water drains behind it.
+  const across=uv().x.sub(.5).mul(54).mul(waveSide)
+  const long=uv().y.sub(.5).mul(54)
+  const front=across.sub(waveFront).add(sin(long.mul(.39).add(wind)).mul(.65))
+  const lip=front.abs().smoothstep(0,5).oneMinus()
+  const envelope=long.abs().smoothstep(6,23).oneMinus()
+  if(tide){
+    const surf=front.add(base.r.sub(.5).mul(1.7)).abs().smoothstep(.2,2.85).oneMinus()
+    const bubbles=cells.mul(.7).add(fine.b.mul(.45)).smoothstep(.34,.81)
+    coverage=coverage.add(surf.mul(envelope).mul(bubbles.mul(.83).add(.15)))
+  }
   if(!wide){
     const aft=z.add(contact.x.mul(.88))
     const center=mix(mix(mix(trail.x,trail.y,z.smoothstep(0,1.5)),trail.z,z.smoothstep(1.5,3)),trail.w,z.smoothstep(3,5))
@@ -78,7 +93,8 @@ function surface(a:Assets,kind:'lake'|'river'|'rapids'){
   const deep=fast?vec3(.006,.16,.19):wide?vec3(.004,.086,.102):vec3(.003,.121,.157)
   const shallow=fast?vec3(.043,.46,.39):vec3(.014,.34,.29)
   const body=mix(deep,shallow,shore.mul(.63).add(crest.mul(.37)))
-  mat.colorNode=mix(body,vec3(.73,.89,.87),foam)
+  const sea=tide?mix(body,vec3(.008,.44,.47),lip.mul(envelope).mul(.78)):body
+  mat.colorNode=mix(sea,vec3(.73,.89,.87),foam)
   mat.roughnessNode=mix(crest.mul(.105).add(fast?.19:.092),.75,foam)
   const glint=slopes.x.add(slopes.y.mul(.6)).smoothstep(.22,.53).mul(crest).mul(.64)
   const reflection=reflectedSky.mul(grazing.add(glint.mul(.58)).mul(foam.oneMinus()))
@@ -88,6 +104,15 @@ function surface(a:Assets,kind:'lake'|'river'|'rapids'){
   const swell=sin(uv().x.mul(fast?14:82).add(uv().y.mul(8)).sub(wind.mul(2.1)))
   const chop=sin(uv().x.mul(fast?27:128).sub(uv().y.mul(11)).add(wind.mul(3.1)))
   mat.positionNode=positionLocal.add(vec3(0,0,swell.add(chop.mul(.44)).mul(fade).mul(fast?.044:.025)))
+  if(tide){
+    const flood=front.smoothstep(-24,-8).mul(front.smoothstep(0,7).oneMinus())
+    const swellHeight=lip.mul(across.abs().smoothstep(3,10).mul(4.4).add(.82))
+    const rise=flood.mul(2.32).add(swellHeight).add(swell.mul(.18)).mul(envelope)
+    mat.positionNode=positionLocal.add(vec3(0,0,rise))
+    const mesh=new T.Mesh(new T.PlaneGeometry(1,1,64,40),mat)
+    mesh.geometry.boundingSphere=new T.Sphere(new T.Vector3(),.81)
+    return mesh
+  }
   return new T.Mesh(new T.PlaneGeometry(1,1,fast?12:48,fast?6:9),mat)
 }
 
