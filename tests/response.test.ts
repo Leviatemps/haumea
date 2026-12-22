@@ -82,3 +82,35 @@ test('the longer view detects a descent early without changing steady slopes',as
   road.s=14
   assert.ok(Math.abs(viewGrade(road,1)-viewGrade(road))<1e-8)
 })
+
+test('height reuse is exact and discarded even on a same-anchor branch change',()=>{
+  let h=0,calls=0
+  const track=new Track({turns:[],height:s=>{calls++;return h+s}})
+  track.set(3)
+  assert.equal(track.at(3.1).y,3.1)
+  assert.equal(track.at(3.1,2).y,3.1)
+  assert.equal(calls,1)
+  assert.equal(track.at(3.2).y,3.2)
+  h=4
+  track.set(3)
+  assert.equal(track.at(3.2).y,7.2)
+})
+
+test('moving planks upload only changed matrices and settle without further uploads',()=>{
+  const root=new T.Group(),batch=new Batch(root,new Track({turns:[],height:()=>0}))
+  batch.add('bridge',new T.Mesh(new T.BoxGeometry()),40,false)
+  batch.begin()
+  for(const s of [-9,0,3,9])batch.put('bridge',s)
+  batch.end()
+  const buffer=(root.children[0] as T.InstancedMesh).instanceMatrix
+  buffer.clearUpdateRanges()
+  batch.respond(0,0,0,.1,false)
+  assert.deepEqual(buffer.updateRanges,[{start:16,count:32}])
+  buffer.clearUpdateRanges()
+  batch.respond(0,0,0,0,false)
+  assert.deepEqual(buffer.updateRanges,[{start:16,count:32}])
+  buffer.clearUpdateRanges()
+  const version=buffer.version
+  batch.respond(0,0,1,0,false)
+  assert.equal(buffer.version,version)
+})

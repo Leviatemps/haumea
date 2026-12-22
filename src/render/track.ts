@@ -13,8 +13,21 @@ const clamp=T.MathUtils.clamp
 export class Track {
   turn?:Turn
   anchor=0
+  // Many props share a station. Compare exact distances so fractional
+  // positions never snap, and discard all heights at each layout rebuild.
+  private stations=new Float64Array(256).fill(NaN)
+  private heights=new Float64Array(256)
+  private elevation(s:number){
+    const i=(s*2)&255
+    if(this.stations[i]!==s){
+      this.stations[i]=s
+      this.heights[i]=this.sim.height(s)
+    }
+    return this.heights[i]
+  }
   constructor(readonly sim:Pick<Sim,'turns'|'height'>&Partial<Pick<Sim,'winding'|'loopStart'|'spiralStart'>>){}
   set(s:number){
+    this.stations.fill(NaN)
     this.anchor=s
     this.turn=this.sim.turns.find(t=>t.s>s-halfTurn-12&&t.s<s+138)
   }
@@ -38,13 +51,13 @@ export class Track {
   }
   at(s:number,x=0,y=0,out=new T.Vector3(),roll=this.roll(s)){
     const t=this.turn
-    let elevation=this.sim.height(s)
+    let elevation=this.elevation(s)
     const d=s-this.loop
     if(d>0&&this.anchor<=this.loop+loopLength+gorgeTail){
       if(d<loopLength){
         const f=loopFrame(d)
         x+=f.x
-        elevation=this.sim.height(this.loop)+f.y
+        elevation=this.elevation(this.loop)+f.y
         s=this.loop-f.z-y*Math.sin(f.pitch)
         y*=Math.cos(f.pitch)
       }else{
@@ -187,8 +200,20 @@ export class Batch {
         const bend=brush(s-at,side,x,time)
         m[4]+=bend*m[5];m[6]+=Math.abs(bend)*m[5]*.65
       }
+      const buffer=obj.instanceMatrix,offset=index*16
+      const a=obj.name==='bridge'?13:4,b=obj.name==='bridge'?9:6
+      if(buffer.array[offset+a]===Math.fround(m[a])&&buffer.array[offset+b]===Math.fround(m[b]))continue
       obj.setMatrixAt(index,local)
-      obj.instanceMatrix.needsUpdate=true
+      // Preserve a pending full upload on rebuild. Otherwise send only
+      // the contiguous span of nearby leaves or moving planks.
+      const range=buffer.updateRanges[0]
+      if(!range)buffer.addUpdateRange(offset,16)
+      else{
+        const end=Math.max(range.start+range.count,offset+16)
+        range.start=Math.min(range.start,offset)
+        range.count=end-range.start
+      }
+      buffer.needsUpdate=true
     }
   }
   end(){

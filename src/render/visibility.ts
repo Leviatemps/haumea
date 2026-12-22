@@ -21,12 +21,24 @@ export class Visibility {
     }
     const geo=mesh.geometry
     if(!geo.boundingBox)geo.computeBoundingBox()
+    // Affine instance matrices: transform the centre once and project
+    // the half-extents instead of transforming all eight box corners.
+    const {min,max}=geo.boundingBox!
+    const x=(min.x+max.x)*.5,y=(min.y+max.y)*.5,z=(min.z+max.z)*.5
+    const a=(max.x-min.x)*.5,b=(max.y-min.y)*.5,c=(max.z-min.z)*.5
     g.n=mesh.count
     g.source.set(data.subarray(0,g.n*16))
     for(let i=0;i<g.n;i++){
-      mesh.getMatrixAt(i,this.matrix)
+      const j=i*16
+      const cx=data[j]*x+data[j+4]*y+data[j+8]*z+data[j+12]
+      const cy=data[j+1]*x+data[j+5]*y+data[j+9]*z+data[j+13]
+      const cz=data[j+2]*x+data[j+6]*y+data[j+10]*z+data[j+14]
+      const dx=Math.abs(data[j])*a+Math.abs(data[j+4])*b+Math.abs(data[j+8])*c
+      const dy=Math.abs(data[j+1])*a+Math.abs(data[j+5])*b+Math.abs(data[j+9])*c
+      const dz=Math.abs(data[j+2])*a+Math.abs(data[j+6])*b+Math.abs(data[j+10])*c
       const box=g.boxes[i]??=new T.Box3()
-      box.copy(geo.boundingBox!).applyMatrix4(this.matrix)
+      box.min.set(cx-dx,cy-dy,cz-dz)
+      box.max.set(cx+dx,cy+dy,cz+dz)
       // Allow for leaf movement and a margin outside the screen.
       box.expandByScalar(.65+.09*(box.max.y-box.min.y))
       g.selected[i]=i
