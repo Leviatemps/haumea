@@ -291,9 +291,8 @@ test('coaster crests precede the gaps, with gradual speed changes and level join
     assert.deepEqual([240,255,294,315,384].map(h),[0,3.5,-12,-6,-25-seed%7])
     const course=new Course()
     course.reset(seed)
-    const entry=course.frontier+48
-    for(const offset of [0,864,1728]){
-      const x=entry+offset
+    for(const chapter of [0,3,6]){
+      const x=course.chapterStart(chapter)+48
       assert.ok(course.coaster(x)&&!course.coaster(x+240))
       assert.ok(course.height(x+60)>course.height(x)+6)
       assert.ok(course.height(x+180)<course.height(x)-6)

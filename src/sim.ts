@@ -440,7 +440,7 @@ export class Sim {
     const momentum=1-Math.max(-.105,Math.min(.06,grade*.16))
     this.speed = momentum * pace(Math.max(0,this.s)) * current * (this.chase?1:1+.105*wave) * rush * (this.buffs.boost > 0 ? 1.18 : 1)
     if (this.buffs.boost > 0 || this.buffs.star > 0) this.grace = invulnerability
-    if(this.practice<0)this.speed+=(tideSpeed-this.speed)*immersion(this.s-this.tideStart)
+    if(this.practice<0)this.speed+=(tideSpeed*rush-this.speed)*immersion(this.s-this.tideStart)
     if(arena)this.speed=duelSpeed(arena.boss)
     this.s += this.speed * step
     this.victory=Math.max(0,this.victory-step)
