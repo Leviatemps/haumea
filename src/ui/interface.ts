@@ -59,7 +59,7 @@ function menuHTML(record:number,world:ModeName,practice:number,spiral:boolean|'m
   <nav id="tools">${circle('sound',settings.muted?'Activer le son':'Couper le son',settings.muted?'muted':'sound')}${fullscreenButton()}${circle('settings','Paramètres','settings')}</nav>
   <div class="start">
     <div class="heading">${crest}${brand}${line}</div>
-    <div class="launch">${primary('start',spiral==='marees'?'Marées':spiral==='cascades'?'Cascades':spiral?'Spirale':practice>=0?'Duel · '+['Serpent','Golem','Dragon','Léviathan'][practice]:world==='classic'?'Jouer':names[world])}${trophy(record)}</div>
+    <div class="launch">${primary('start',spiral==='marees'?'Les Marées':spiral==='cascades'?'Cascades':spiral?'Spirale':practice>=0?'Duel · '+['Serpent','Golem','Dragon','Léviathan'][practice]:world==='classic'?'Jouer':names[world])}${trophy(record)}</div>
   </div>
   <nav id="links">${textButton('worlds','Univers','path')}<i></i>${textButton('controls','Commandes','controls')}<i></i>${textButton('credits','Crédits','book')}</nav>
   </section>`
@@ -239,10 +239,12 @@ export class UI{
    const along=s.s-s.divideStart
    const bend=s.turns.find(t=>t.accepted&&Math.abs(t.s-s.s)<17)
    const tide=s.s-s.tideStart
-   const tidal=tide>=-12&&tide<240
-   const wave=Math.max(0,Math.floor((tide+14)/96))
+   const tidal=tide>=-12&&tide<450
+   const wave=Math.min(2,Math.max(0,Math.floor((tide+12)/150)))
+   const until=66+150*wave-tide
+   const refuge=tidal&&until<=56&&until>0?s.items.find(o=>o.passage!==undefined&&Math.abs(o.s-s.s-until)<.01):undefined
    const message=s.dead?'':duel?titles[duel.boss]+' · '+Math.ceil((duel.end-s.s)/duelSpeed(duel.boss))+' s':
-      tidal?(tide>231?'Marée descendante':tide-wave*96>42?'Accalmie · Suivez les pièces':'Les Marées · Vague '+(wave+1)+'/3'):
+      tidal?(tide>393?'Temple des marées':until< -27?'Accalmie · Suivez les pièces':until>56?'La cité engloutie':['La terrasse · 1/3','Le défilé · 2/3','La grande marée · 3/3'][wave]):
       s.victory>0?'Gardien vaincu · +3 000 pts':warning?(warning.kind==='rock'?'Éboulement · Évitez les blocs':(warning.s-s.s)/s.speed>.61?'Arbre en chute':'Sautez le tronc'):
       s.world==='classic'&&s.s>86&&s.s<106.5?'Saut parfait · Passage secret':
       s.secret&&s.s>=106.5&&s.s<119?'Passage secret · +750 pts':
@@ -416,10 +418,11 @@ export class UI{
        }
      }
    }
-   if(tidal&&passage&&!turning){
-     const delta=passage.passage!-s.lane
+   if(tidal&&(refuge||passage)&&!turning){
+     const safe=refuge??passage!
+     const delta=safe.passage!-s.lane
      dir=delta>0?'right':delta<0?'left':undefined
-     word=delta===0?(s.s<passage.s?'Gardez cette voie':'Restez en hauteur'):passage.passage===0?'Refuge au centre':delta<0?'Montez à gauche':'Montez à droite'
+     word=delta===0?(s.s<safe.s?'Gardez cette voie':'Restez en hauteur'):safe.passage===0?'Refuge au centre':delta<0?'Montez à gauche':'Montez à droite'
    }
    if(!routes.hidden){word='';dir=undefined}
    if((word+(dir??''))!==this.lastHint){

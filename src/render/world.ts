@@ -10,7 +10,7 @@ import {solarLoop,loopLength,loopWidth} from './loop'
 import {installDivide,flyingBoards,trap} from './divide'
 import {breakWidth,sideOffset,pathHeight,splitEnd} from '../sim/divide'
 import {refuges,tidalRise} from '../sim/tides'
-import {tideSurface,waveFront,waveSide,Wake,whitewater,gorgeRiver} from './water'
+import {tidalPool,tideSurface,waveFront,waveSide,wavePower,Wake,whitewater,gorgeRiver} from './water'
 import * as T from 'three/webgpu'
 import type {Transfer} from '../sim/transfer'
 import {horizon,frondShade,rosette,swifts} from './valley'
@@ -95,6 +95,15 @@ export class World {
     installCrossings(b,dynamic,assets)
     installDivide(b,dynamic,assets)
     installAncients(b,assets)
+    // A darker, smoother waterline on the submerged part of the old causeway.
+    const wetRoad=causeway(assets,731,'flat')
+    const paving=wetRoad.children[1] as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
+    const stone=paving.material=paving.material.clone()
+    stone.roughness=.29
+    stone.color.setHex(0x779699)
+    b.add('wetRoad',wetRoad,22,false)
+    b.add('tidalPool',tidalPool(assets),16,false,false)
+    b.add('lagoonFloor',new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshStandardMaterial({map:assets.surface.slate.map,color:0x589583})),16,false,false)
     dynamic.add('tidalWave',tideSurface(assets),1,false,false)
     dynamic.add("curtain",water(assets,true),4,false,false)
     b.add('solarLoop',solarLoop(assets),1,false)
@@ -129,6 +138,7 @@ export class World {
     b.add('ringBasin',gorgeRiver(assets,true),1,false,false)
     b.add('fall',water(assets,true),40,false,false)
     b.add('whitewater',whitewater(assets),24,false,false)
+    dynamic.add('seaMist',haze(soft,0xe6ffff,.58),2,false,false)
     b.add('mist',haze(soft,0xace9ef,.5),48,false,false)
     b.add('lamp',lamp(assets),24,true)
     dynamic.add('ember',haze(soft,0xff8829,.97),120,false,false)
@@ -191,14 +201,36 @@ export class World {
     })
     d.begin()
     const tidal=sim.s-sim.tideStart
-    if(tidal>=-30&&tidal<246){
+    if(tidal>=-30&&tidal<450){
       for(const start of refuges){
         const delta=tidal-start
-        if(delta< -42||delta>38)continue
+        if(delta< -82||delta>62)continue
         const at=sim.tideStart+start+13.5
-        waveFront.value=(delta-9)*1.42
-        waveSide.value=(start===111?-1:1)*(sim.seed&1?1:-1)
-        d.put('tidalWave',at,0,-1.57-tidalRise(13.5),0,54,54,1,-Math.PI/2)
+        const n=refuges.indexOf(start),side=(n===1?-1:1)*(sim.seed&1?1:-1)
+        const front=(delta-10)*.94
+        waveFront.value=front
+        waveSide.value=side
+        wavePower.value=.67+n*.43
+        d.put('tidalWave',at,0,-1.59-tidalRise(start+13.5),0,84,86,1,-Math.PI/2)
+        if(fx&&Math.abs(front)<22){
+          const impact=1-T.MathUtils.smoothstep(Math.abs(Math.abs(front)-6),0,4)
+          if(impact>0){
+            const sign=side*Math.sign(front)
+            for(const z of [start-12,start+12]){
+              const at=sim.tideStart+z
+              d.put('seaMist',at,sign*6,sim.height(sim.tideStart)-sim.height(at)+1.2,0,5*impact,3.8*impact,1)
+            }
+          }
+          for(let j=0;j<(settings.profile===0?18:36);j++){
+            const phase=(time*1.45+j*.618)%1
+            const z=at+13*Math.sin(j*47)
+            const x=side*(front+phase*2+Math.sin(j*8))
+            const wall=T.MathUtils.smoothstep(Math.abs(x),3,10)
+            const size=.055*Math.sin(phase*Math.PI)*wall
+            const height=sim.height(sim.tideStart)-sim.height(z)+.88+wall*wavePower.value*3.25
+            d.put('spray',z,x,height+phase*(1-phase)*5.5,0,size,size*1.8,size)
+          }
+        }
       }
     }
     if(fx&&!sim.arena&&settings.motion)garden(sim,d,time,settings.profile===0)

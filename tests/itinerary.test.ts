@@ -41,12 +41,12 @@ test('the frontier keeps moving forward across chapters and can be replayed by s
     const titles=new Set<string>(),variants=new Set<number>()
     let previous=''
     for(let i=0;i<200;i++){
-      const d=course.frontier+288*i+48
+      const d=course.chapterStart(i)+48
       const place=course.place(d)!
       assert.equal(place.index,i)
       assert.equal(place.offset,0)
       assert.equal(course.place(d+239.9)?.title,place.title)
-      assert.equal(course.place(d+240),undefined)
+      assert.equal(course.place(d+(i===5?480:240)),undefined)
       assert.notEqual(place.style,previous)
       previous=place.style
       titles.add(place.title)

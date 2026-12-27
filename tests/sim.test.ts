@@ -200,7 +200,7 @@ test('large-scale procedural generation, seam continuity and stable object reuse
     let previousTurn = -Infinity
     let previousHazard = -Infinity
     let previousKind: Kind | undefined
-    for (let d = 0; d < 24000; d += 96) {
+    for (let d = 0; d < 24480; d += 96) {
       course.extend(d)
       assert.ok(course.items.length <= 304 && course.turns.length <= 3)
       for (let s = d; s < d + 96; s += 12) {
@@ -260,7 +260,7 @@ test('large-scale procedural generation, seam continuity and stable object reuse
       }
     }
   }
-  assert.equal(count, 32000)
+  assert.equal(count, 32640)
   // The slot following a narrow entrance is kept clear for the lane recovery.
   assert.ok(turns > 1000 && obstacles > 9600 && spans >= 3000 && obstacles + spans > 12600 && crossings === 4*16)
   assert.ok(seen.size <= 304, `pool grew to ${seen.size}`)

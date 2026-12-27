@@ -1,4 +1,4 @@
-import {tidalIndex,tidalRise,refuges} from './tides'
+import {tidalIndex,tidalRise,refuges,tideExtra} from './tides'
 import {descent as spiralDrop} from './spiral'
 import {breaks,breakWidth,downhillEnd,jumpArc,pathHeight,plunge,splitEnd,type Path} from './divide'
 import {valley,banks,type BankAngle} from './relief'
@@ -175,8 +175,14 @@ export class Course {
     this.frontier=start
   }
 
+  chapterStart(index:number){
+    return this.frontier+index*frontierLength+(index>tidalIndex?tideExtra:0)
+  }
+  private along(s:number){
+    return s-this.frontier-(s>=this.tideStart+480?tideExtra:0)
+  }
   private start(k:number){
-    return this.legs[k]?.start??this.frontier+(k-this.legs.length)*frontierLength
+    return this.legs[k]?.start??this.chapterStart(k-this.legs.length)
   }
 
   // Put duels at a junction exit so they never split a ride or a crossing.
@@ -191,7 +197,8 @@ export class Course {
 
   biome(s:number):Biome{
     if(s<0)return 'jungle'
-    if(s>=this.frontier)return (s-this.frontier)%frontierLength<district?'junction':'wild'
+    if(s>=this.tideStart&&s<this.tideStart+480)return "wild"
+    if(s>=this.frontier)return this.along(s)%frontierLength<district?'junction':'wild'
     for(let k=this.legs.length-1;k>=0;k--){
       const leg=this.legs[k]
       if(s>=leg.start)return leg.tiles[Math.floor((s-leg.start)/district)]
@@ -200,7 +207,8 @@ export class Course {
   }
 
   place(s:number){
-    const along=s-this.frontier
+    const tidal=s>=this.tideStart&&s<this.tideStart+480
+    const along=tidal?tidalIndex*frontierLength+district:this.along(s)
     if(along<0||along%frontierLength<district)return
     const index=Math.floor(along/frontierLength)
     const group=Math.floor(index/landscapes.length)
@@ -209,7 +217,7 @@ export class Course {
     const chapter=Math.floor(group/names.length)
     const variant=hash(this.seed^index)
     return {
-      index,offset:along%frontierLength-district,variant,style:landscapes[style],
+      index,offset:tidal?s-this.tideStart:along%frontierLength-district,variant,style:landscapes[style],
       title:landscapes[style]+' '+name+(chapter?' · '+(chapter+1):'')
     }
   }
@@ -217,7 +225,8 @@ export class Course {
   coaster(s:number){
     const d=s-this.divideStart
     if(d>=splitEnd&&d<downhillEnd)return true
-    const offset=s-this.frontier
+    if(s>=this.tideStart&&s<this.tideStart+480)return false
+    const offset=this.along(s)
     return offset>=0&&offset%(3*frontierLength)>=district&&offset%(3*frontierLength)<frontierLength
   }
 
@@ -240,10 +249,10 @@ export class Course {
       return level-(kind==='bridge'?1.25:4.2)*Math.sin(Math.PI*u)**2
     }
     if(kind==='wild'){
-      if(s>=this.tideStart&&s<this.tideStart+240)return level+tidalRise(s-this.tideStart)
+      if(s>=this.tideStart&&s<this.tideStart+480)return level+tidalRise(s-this.tideStart)
       if(this.place(s)?.index===1)return level
-      const u=((s-this.frontier)%frontierLength-district)/(frontierLength-district)
-      const r=hash(this.seed^Math.floor((s-this.frontier)/frontierLength))
+      const u=(this.along(s)%frontierLength-district)/(frontierLength-district)
+      const r=hash(this.seed^Math.floor(this.along(s)/frontierLength))
       if(this.coaster(s)){
         const amplitude=10+r%5
         return level+amplitude*Math.sin(2*Math.PI*u)**2*Math.cos(Math.PI*u)
@@ -564,13 +573,11 @@ export class Course {
       const shift=state%3
       for(let j=0;j<3;j++){
         const lane=order[(j+shift)%3],at=refuges[j]
-        for(let d=-12;d<=27;d+=3){
+        for(let d=-54;d<=27;d+=3){
           this.put(d===0||d===12?'gem':'coin',first+at+d,lane,.91)
           if(!d)this.items[this.items.length-1].passage=lane
         }
-        if(j<2){
-          for(let d=33;d<=72;d+=3)this.put(d===51?'gem':'coin',first+at+d,d<45?lane:0,.9)
-        }
+        for(let d=33;d<=(j===2?108:90);d+=3)this.put(d===51?'gem':'coin',first+at+d,d<45?lane:0,.9)
       }
       return
     }

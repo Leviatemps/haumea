@@ -108,7 +108,7 @@ export function populate(
       }
       if(pass&&type==='wild'){
         const place=sim.place(s)
-        if(place?.index===tidalIndex)b.put('road0',s,0,-tidalRise(place.offset)-.1)
+        if(place?.index===tidalIndex)b.put('wetRoad',s,0,-tidalRise(place.offset)-.1)
       }
       if(pass||(neck&&type!=='divide'&&type!=='lake')){
         const d=i-(pass?passageStart(pass.s):neckStart(neck!.s))
@@ -146,7 +146,9 @@ export function populate(
       if(type==='bridge'&&i<anchor)continue
       const terrace=type==='wild'?sim.place(s):undefined
       const walkway=terrace?.index===0&&terrace.offset%24<12
-      const id=type==='bridge'||walkway?'bridge':type==='stairs'?'steps':'road'+Math.abs(i/3)%3
+      const staircase=terrace?.index===tidalIndex&&terrace.offset>=330&&terrace.offset<366
+      const wetStone=terrace?.index===tidalIndex&&terrace.offset<330&&terrace.offset%150>=93&&terrace.offset%150<111
+      const id=staircase?'steps':wetStone?'wetRoad':type==='bridge'||walkway?'bridge':type==='stairs'?'steps':'road'+Math.abs(i/3)%3
       const left=sim.height(i),right=sim.height(i+3)
       const grade=(right-left)/3
       const x0=track.offset(i),x1=track.offset(i+3)
@@ -261,20 +263,26 @@ export function populate(
       const place=t==='wild'?sim.place(s):undefined
       if(place?.index===tidalIndex){
         const d=place.offset,y=-tidalRise(d)
-        b.put('river',s,0,y-1.6,0,96,12.04,1,-pi/2)
+        b.put('lagoonFloor',s,0,y-3.5,0,68,12,1,-pi/2)
+        b.put('tidalPool',s,0,y-1.6,0,108,12,1,-pi/2)
+        for(const side of [-1,1]){
+          b.put('rock',s,side*(7+2*Math.cos(d)),y-6,d*.17,3,3.8,5)
+          if(d>=396&&d<420)b.put('pier',s,side*5,.25,0,.62,.48,3)
+        }
         for(const sign of [-1,1]){
           const side=d%48===6?1:-1
           b.put('rock',s,sign*26,y-10,sign*.2,9,13+5*Math.sin(d*.18+sign),16)
-          if(d%24===6){
+          if(d%24===6||d>=186&&d<=246){
             b.put('pier',s,sign*6,y+.12,0,.4,.32,1)
             b.put('pillar',s,sign*6,y-.54,sign*.3,1,sign===side?1.32:.72,1)
             b.put('vine',s,sign*5.7,y+3,sign,.95)
-            if(!low)b.put('palmLOD',s,sign*7,y-.6,d,1.3)
+            if(!low||d%48===6)b.put('palm',s,sign*7,y-.6,d,1.15)
           }
           if(d%96===54&&sign===side)b.put('temple',s,sign*25,y-.7,-sign*1.52,.62)
           if(d%96===30)b.put('mist',s,sign*5,y+1.1,0,6,3,1)
         }
-        if(d===66||d===162)b.put('gate',s)
+        if(d===126||d===282||d===402||d===414)b.put('gate',s)
+        if(d===402)for(const side of [-1,1])b.put('idol',s,side*5,-.4,-side*1.35,1.24)
         continue
       }
       if(place&&place.index<3&&Number.isFinite(spiral)){

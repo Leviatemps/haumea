@@ -1,3 +1,4 @@
+import {immersion,tideSpeed} from './sim/tides'
 import {neckLength,neckStart,squeeze,loopSqueeze} from './sim/narrow'
 import {breakWidth,decisionEnd,downhillEnd,jumpArc,sideOffset,splitEnd} from './sim/divide'
 import {PracticeDuel,duelSpeed,dodgeDuration,actionCue} from './sim/duels'
@@ -264,7 +265,7 @@ export class Sim {
       this.s=this.spiralPractice==='marees'?this.tideStart-12:this.spiralPractice==='cascades'?this.course.frontier+2*288+48+36:this.spiralStart-36
       this.course.extend(this.s)
       this.course.extend(this.s)
-      this.speed=pace(this.s)
+      this.speed=this.spiralPractice==='marees'?tideSpeed:pace(this.s)
       this.grace=this.spiralPractice==='marees'?.45:2
     }
     this.lastTurn = undefined
@@ -439,6 +440,7 @@ export class Sim {
     const momentum=1-Math.max(-.105,Math.min(.06,grade*.16))
     this.speed = momentum * pace(Math.max(0,this.s)) * current * (this.chase?1:1+.105*wave) * rush * (this.buffs.boost > 0 ? 1.18 : 1)
     if (this.buffs.boost > 0 || this.buffs.star > 0) this.grace = invulnerability
+    if(this.practice<0)this.speed+=(tideSpeed-this.speed)*immersion(this.s-this.tideStart)
     if(arena)this.speed=duelSpeed(arena.boss)
     this.s += this.speed * step
     this.victory=Math.max(0,this.victory-step)

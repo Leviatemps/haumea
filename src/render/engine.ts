@@ -1,3 +1,4 @@
+import {immersion} from '../sim/tides'
 import {Visibility} from './visibility'
 import {length as coilLength} from '../sim/spiral'
 import {balance,bridgeLoad,deckHeight,suspended} from './response'
@@ -332,10 +333,11 @@ export class Engine{
     const side=sim.path==='zip'&&sim.grabbed?
       smoothstep(sim.progress,13,22)*(1-smoothstep(sim.progress,81,89))*2.4:0
     const dolly=side+thrill*(.89*this.transit*(1-this.gorge)+this.aim*.59)
-    c.position.set(posX-dolly,posY+this.transit*.2,posZ)
+    const panorama=immersion(sim.s-sim.tideStart)*thrill*(1-k)
+    c.position.set(posX-dolly,posY+this.transit*.2+1.32*panorama,posZ+1.65*panorama)
     c.fov=fov
     c.setViewOffset(innerWidth,innerHeight,-innerWidth*(.178*(1-portrait))*k,innerHeight*(.016+.015*portrait)*k,innerWidth,innerHeight)
-    c.rotation.set(lerp(-.232-vista*.061+thrill*sprint*.017+reveal*.102-lift*.083+grade*.81+.02*this.duck+.011*this.y,.056-portrait*.037,k),
+    c.rotation.set(lerp(-.232-.085*panorama-vista*.061+thrill*sprint*.017+reveal*.102-lift*.083+grade*.81+.02*this.duck+.011*this.y,.056-portrait*.037,k),
        lerp(-this.aim*.38-(sim.x-this.x*.65)*.049-Math.atan2(dolly,posZ),posX/6.7,k),this.roll*(1-k),'YXZ')
     const orbit=cameraBank(sim)*.4*thrill
     const correction=loopCorrection(sim.s-sim.loopStart)*thrill

@@ -55,14 +55,14 @@ test('the long spans alternate between two and three distinct lanes per frontier
     const starts=()=>c.items.filter(o=>o.passage!==undefined)
     assert.deepEqual(starts().filter(o=>o.s>=192).map(o=>passageStart(o.s)),[411,486])
     for(let n=0;n<12;n++){
-      const start=c.frontier+288*n+48
+      const start=c.chapterStart(n)+48
       c.extend(start)
-      const spans=starts().filter(o=>o.s>=start&&o.s<start+240)
+      const spans=starts().filter(o=>o.s>=start&&o.s<start+(n===5?480:240))
       assert.equal(spans.length,2+n%2)
       assert.equal(new Set(spans.map(o=>o.passage)).size,spans.length)
       for(let j=1;j<spans.length;j++)assert.ok(spans[j].s-spans[j-1].s>=96)
       for(const span of spans){
-        assert.ok(passageStart(span.s)+27<=start+240)
+        assert.ok(passageStart(span.s)+27<=start+(n===5?480:240))
         assert.ok(!c.items.some(o=>o.s>span.s&&o.s<span.s+40&&['pillar','rock','root','log','branch','gap','gate'].includes(o.kind)))
       }
     }

@@ -41,8 +41,10 @@ export class Wake {
 
 export const waveFront=uniform(0)
 export const waveSide=uniform(1)
+export const wavePower=uniform(1)
+export function tidalPool(a:Assets){return surface(a,'river',false,true)}
 export function tideSurface(a:Assets){return surface(a,'river',true)}
-function surface(a:Assets,kind:'lake'|'river'|'rapids',tide=false){
+function surface(a:Assets,kind:'lake'|'river'|'rapids',tide=false,pool=false){
   const fast=kind==='rapids',wide=kind==='river'
   const mat=new T.MeshStandardNodeMaterial({metalness:0,side:T.DoubleSide})
   const z=positionWorld.z
@@ -59,15 +61,20 @@ function surface(a:Assets,kind:'lake'|'river'|'rapids',tide=false){
     .add(shore.mul(fast?.8:.25)).mul(cells.add(.38))
   // The crest crosses the causeway sideways. Its foamy lip breaks
   // against the raised stones while the water drains behind it.
-  const across=uv().x.sub(.5).mul(54).mul(waveSide)
-  const long=uv().y.sub(.5).mul(54)
-  const front=across.sub(waveFront).add(sin(long.mul(.39).add(wind)).mul(.65))
-  const lip=front.abs().smoothstep(0,5).oneMinus()
-  const envelope=long.abs().smoothstep(6,23).oneMinus()
+  const across=uv().x.sub(.5).mul(84).mul(waveSide)
+  const long=uv().y.sub(.5).mul(86)
+  const front=across.sub(waveFront).add(sin(long.mul(.22).add(wind.mul(.75))).mul(1.13))
+    .add(sin(long.mul(.61).sub(wind.mul(1.1))).mul(.38)).add(long.mul(.13))
+  const ocean=sin(across.mul(.55).sub(wind.mul(1.3)).add(long.mul(.17))).mul(.18)
+    .add(sin(across.mul(.29).add(long.mul(.45)).sub(wind.mul(.73))).mul(.12))
+    .add(sin(long.mul(.87).sub(wind.mul(1.63))).mul(.055))
+  const lip=front.smoothstep(-10,0).mul(front.smoothstep(0,4).oneMinus())
+  const envelope=long.abs().smoothstep(9,37).oneMinus()
   if(tide){
     const surf=front.add(base.r.sub(.5).mul(1.7)).abs().smoothstep(.2,2.85).oneMinus()
-    const bubbles=cells.mul(.7).add(fine.b.mul(.45)).smoothstep(.34,.81)
-    coverage=coverage.add(surf.mul(envelope).mul(bubbles.mul(.83).add(.15)))
+    const bubbles=cells.mul(.78).add(fine.b.mul(.48)).smoothstep(.38,.82)
+    const lace=front.smoothstep(-14,-3).mul(front.smoothstep(-3,1).oneMinus()).mul(bubbles.pow(3))
+    coverage=coverage.mul(.2).add(surf.mul(envelope).mul(bubbles.mul(.83).add(.15))).add(lace.mul(envelope))
   }
   if(!wide){
     const aft=z.add(contact.x.mul(.88))
@@ -85,7 +92,7 @@ function surface(a:Assets,kind:'lake'|'river'|'rapids',tide=false){
   const foam=coverage.add(streak.mul(crest.smoothstep(.48,.85)).mul(fast?.38:.085)).clamp()
   // The HDR environment and scene lights reflect off animated tangent normals.
   // A soft sky tint also keeps grazing angles readable on the low profile.
-  const normals=vec3(slopes.mul(fast?.72:.42).add(.5),1)
+  const normals=vec3(slopes.mul(fast?.72:tide||pool?.26:.42).add(.5),1)
   const waveNormal=normalMap(normals)
   mat.normalNode=waveNormal
   // Use the same wave normals for sky reflections and direct sunlight.
@@ -93,23 +100,33 @@ function surface(a:Assets,kind:'lake'|'river'|'rapids',tide=false){
   const deep=fast?vec3(.006,.16,.19):wide?vec3(.004,.086,.102):vec3(.003,.121,.157)
   const shallow=fast?vec3(.043,.46,.39):vec3(.014,.34,.29)
   const body=mix(deep,shallow,shore.mul(.63).add(crest.mul(.37)))
-  const sea=tide?mix(body,vec3(.008,.44,.47),lip.mul(envelope).mul(.78)):body
+  const depthTint=mix(vec3(.006,.32,.28),vec3(.002,.047,.115),positionWorld.x.abs().smoothstep(3,24))
+  const sea=tide?mix(depthTint,vec3(.012,.49,.42),lip.mul(envelope).mul(.9)):pool?depthTint:body
   mat.colorNode=mix(sea,vec3(.73,.89,.87),foam)
   mat.roughnessNode=mix(crest.mul(.105).add(fast?.19:.092),.75,foam)
   const glint=slopes.x.add(slopes.y.mul(.6)).smoothstep(.22,.53).mul(crest).mul(.64)
-  const reflection=reflectedSky.mul(grazing.add(glint.mul(.58)).mul(foam.oneMinus()))
+  const reflection=reflectedSky.mul(grazing.add(glint.mul(tide||pool?.3:.58)).mul(foam.oneMinus()))
   mat.emissiveNode=reflection.add(foam.mul(.13)).add(body.mul(.08))
   // Fade displacement at panel ends so even differently pitched sections meet.
   const fade=uv().y.mul(Math.PI).sin()
   const swell=sin(uv().x.mul(fast?14:82).add(uv().y.mul(8)).sub(wind.mul(2.1)))
   const chop=sin(uv().x.mul(fast?27:128).sub(uv().y.mul(11)).add(wind.mul(3.1)))
   mat.positionNode=positionLocal.add(vec3(0,0,swell.add(chop.mul(.44)).mul(fade).mul(fast?.044:.025)))
+  if(tide||pool){
+    mat.transparent=true
+    mat.forceSinglePass=true
+    mat.depthWrite=false
+    const alpha=positionWorld.x.abs().smoothstep(4,21).mul(.36).add(.59)
+    mat.opacityNode=tide?envelope.mul(across.abs().smoothstep(29,40).oneMinus()).mul(front.abs().smoothstep(15,27).oneMinus()).mul(foam.add(.84).clamp()):alpha
+  }
   if(tide){
     const flood=front.smoothstep(-24,-8).mul(front.smoothstep(0,7).oneMinus())
-    const swellHeight=lip.mul(across.abs().smoothstep(3,10).mul(4.4).add(.65))
-    const rise=flood.mul(2.1).add(swellHeight).add(swell.mul(.18)).mul(envelope)
-    mat.positionNode=positionLocal.add(vec3(0,0,rise))
-    const mesh=new T.Mesh(new T.PlaneGeometry(1,1,64,40),mat)
+    const offshore=across.abs().smoothstep(3.35,10)
+    const swellHeight=lip.mul(offshore.mul(wavePower).mul(3.8).add(.62))
+    const rise=flood.mul(2.08).add(swellHeight).add(ocean.mul(.75)).mul(envelope)
+    const curl=lip.pow(2).mul(offshore).mul(waveSide).mul(wavePower).mul(.024)
+    mat.positionNode=positionLocal.add(vec3(curl,0,rise))
+    const mesh=new T.Mesh(new T.PlaneGeometry(1,1,98,48),mat)
     mesh.geometry.boundingSphere=new T.Sphere(new T.Vector3(),.81)
     return mesh
   }
