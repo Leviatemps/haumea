@@ -1,4 +1,5 @@
 import {tidalIndex,tidalRise} from '../sim/tides'
+import {valleyEnd,valleyLength,valleyWidth} from './water'
 import {tower,wonder,tile} from './ancients'
 import {length as coilLength} from '../sim/spiral'
 import {halfTurn} from '../sim/relief'
@@ -45,8 +46,14 @@ export function populate(
     const valley=sim.divideStart===192&&sim.biome(0)==='jungle'
     const waterline=-5.4
     if(valley&&anchor<192){
-      const center=66
-      b.put('valleyPool',center,-track.offset(center),waterline-sim.height(center),0,88,192,1,-pi/2)
+      const center=valleyEnd-valleyLength/2
+      b.put('valleyPool',center,-track.offset(center),waterline-sim.height(center),0,valleyWidth,valleyLength,1,-pi/2)
+      // Close the entire downstream edge below the road. These deep
+      // banks reach the gorge bed and do not depend on the secret hall.
+      if(sceneryEnd>=valleyEnd-12){
+        b.put('ruinBank',valleyEnd,0,-10,0,11,7.8,6,0,0,-1)
+        for(const side of [-1,1])b.put('ruinBank',valleyEnd,side*11.5,-11.2,0,11,11.4,8)
+      }
     }
     // Extend the lagoon along its own tangent through both quarter-turns.
     // Lower the water under the banked deck and keep it through the turn

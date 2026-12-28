@@ -1,12 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three/webgpu'
-import {Wake,water,lagoon,whitewater,gorgeRiver,lagoonFloor,tidalPool,tideSurface} from '../src/render/water'
+import {Wake,water,lagoon,whitewater,gorgeRiver,valleyPool,lagoonFloor,tidalPool,tideSurface} from '../src/render/water'
 import type {Assets} from '../src/render/assets'
 import {Sim} from '../src/sim'
 import {Batch,Track} from '../src/render/track'
 import {populate} from '../src/render/layout'
 import {quality} from '../src/config'
+import {escarpment} from '../src/render/terrain'
 
 test('wake follows distance travelled and clears on restart',()=>{
   const trail=new Wake()
@@ -27,7 +28,7 @@ for(const forceWebGL of [true,false])test('instanced water shaders '+(forceWebGL
   const assets={waves:new T.Texture(),surface:{slate:{map:new T.Texture()}}} as unknown as Assets
   const renderer=new T.WebGPURenderer({canvas:{} as HTMLCanvasElement,forceWebGL})
   renderer.hasFeature=()=>false
-  for(const mesh of [water(assets,false),water(assets,true),lagoon(assets,false),lagoon(assets,true),whitewater(assets),gorgeRiver(assets),gorgeRiver(assets,true),lagoonFloor(assets),tidalPool(assets),tideSurface(assets)]){
+  for(const mesh of [water(assets,false),water(assets,true),lagoon(assets,false),lagoon(assets,true),whitewater(assets),gorgeRiver(assets),gorgeRiver(assets,true),valleyPool(assets),lagoonFloor(assets),tidalPool(assets),tideSurface(assets)]){
     const object=new T.InstancedMesh(mesh.geometry,mesh.material,4)
     const backend=renderer.backend as unknown as {createNodeBuilder(o:T.Object3D,r:T.WebGPURenderer):T.NodeBuilder}
     const builder=backend.createNodeBuilder(object,renderer)
@@ -164,6 +165,52 @@ test('the four rapid drops join both reaches and a single basin spans the exit t
       const pools=surfaces(game,anchor,profile).filter(t=>t.id==='river')
       assert.equal(pools.length,1)
       assert.equal(pools[0].s,216)
+    }
+  }
+})
+
+test('the opening pool ends in solid rock before the exposed bend, even without the secret hall',()=>{
+  const assets={waves:new T.Texture(),surface:{soil:new T.MeshBasicMaterial()}} as unknown as Assets
+  const mesh=valleyPool(assets)
+  const {position,uv}=mesh.geometry.attributes
+  const rim:T.Vector3[]=[]
+  for(let i=0;i<position.count;i++){
+    if(uv.getY(i)===1)rim.push(new T.Vector3().fromBufferAttribute(position,i))
+  }
+  assert.ok(rim.length>2)
+  for(const seed of [2,10])for(const detail of [18,32]){
+    const game=new Sim(seed),track=new Track(game),root=new T.Group(),batch=new Batch(root,track)
+    batch.add('valleyPool',mesh,1,false)
+    batch.add('ruinBank',escarpment(assets,437,detail,12),3,false)
+    batch.add('gorgeRiver',new T.Mesh(new T.PlaneGeometry()),1,false)
+    const matrix=(id:string)=>{
+      const object=root.getObjectByName(id) as T.InstancedMesh
+      assert.equal(object.count,1)
+      const m=new T.Matrix4()
+      object.getMatrixAt(0,m)
+      return m
+    }
+    for(const vault of [-100,144])for(const anchor of [144,165,174,189]){
+      game.vault=vault
+      populate(anchor,game,track,{begin(){batch.begin()},end(){batch.end()},slope(){},
+        put(id,...args){if(root.getObjectByName(id))batch.put(id,...args)}
+      },detail===18?0:3,[])
+      const surface=matrix('valleyPool'),below=matrix('gorgeRiver').invert()
+      const bank=root.getObjectByName('ruinBank')!
+      const ray=new T.Raycaster()
+      for(const point of rim){
+        const edge=point.clone().applyMatrix4(surface)
+        near(edge.z,anchor-144)
+        ray.set(new T.Vector3(edge.x,5,edge.z),new T.Vector3(0,-1,0))
+        const rock=ray.intersectObject(bank)[0]
+        assert.ok(rock&&rock.point.y>edge.y+.05,'unsupported rim at '+edge.x)
+        const bed=edge.applyMatrix4(below)
+        assert.ok(Math.abs(bed.x)<.5&&Math.abs(bed.y)<.5)
+      }
+      for(let d=144;d<=192;d+=3){
+        const p=track.at(d).applyMatrix4(below)
+        assert.ok(Math.abs(p.x)<.5&&Math.abs(p.y)<.5)
+      }
     }
   }
 })

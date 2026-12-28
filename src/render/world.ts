@@ -10,7 +10,7 @@ import {solarLoop,loopLength,loopWidth} from './loop'
 import {installDivide,flyingBoards,trap} from './divide'
 import {breakWidth,sideOffset,pathHeight,splitEnd} from '../sim/divide'
 import {refuges,tidalRise} from '../sim/tides'
-import {lagoonFloor,tidalPool,tideSurface,waveFront,waveSide,wavePower,Wake,whitewater,gorgeRiver} from './water'
+import {lagoonFloor,tidalPool,tideSurface,waveFront,waveSide,wavePower,Wake,whitewater,gorgeRiver,valleyPool} from './water'
 import * as T from 'three/webgpu'
 import type {Transfer} from '../sim/transfer'
 import {horizon,frondShade,rosette,swifts} from './valley'
@@ -135,7 +135,7 @@ export class World {
     b.add('bank',escarpment(assets,437,light?18:32),84,false)
     b.add('ruinBank',escarpment(assets,437,light?18:32,12),16,false)
     b.add('river',water(assets,false),16,false,false)
-    b.add('valleyPool',gorgeRiver(assets),1,false,false)
+    b.add('valleyPool',valleyPool(assets),1,false,false)
     b.add('gorgeRiver',gorgeRiver(assets),1,false,false)
     b.add('ringBasin',gorgeRiver(assets,true),1,false,false)
     b.add('fall',water(assets,true),40,false,false)

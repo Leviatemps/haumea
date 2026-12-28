@@ -154,6 +154,24 @@ export function lagoon(a:Assets,chute:boolean){
   return surface(a,chute?'rapids':'lake')
 }
 
+// The upstream pool ends inside the rocky sill before the first turn.
+// Narrow the actual mesh so even an opaque surface has no overhang.
+export const valleyEnd=144
+export const valleyLength=174
+export const valleyWidth=88
+export function valleyPool(a:Assets){
+  const mesh=gorgeRiver(a)
+  // Keep the water opaque at the foot of the falls until it meets rock.
+  mesh.material.opacityNode=coastFade()
+  const {position,uv}=mesh.geometry.attributes
+  for(let i=0;i<position.count;i++){
+    const u=uv.getY(i)
+    const width=T.MathUtils.lerp(valleyWidth,28,T.MathUtils.smoothstep(u,.76,1))
+    position.setX(i,position.getX(i)*width/valleyWidth)
+  }
+  return mesh
+}
+
 // From high above the fork, the sky can be seen between the cliffs.
 // Blend the river into that backdrop before the camera's far clip plane.
 export function gorgeRiver(a:Assets,ring=false){

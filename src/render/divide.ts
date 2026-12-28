@@ -292,9 +292,12 @@ export function spanRig(sim:Route,track:Track,b:Draw,anchor:number,far:number){
   const start=sim.divideStart
   // The river below both paths is level. Draw it across the whole gorge
   // so its edge never cuts across the distant bridge pier on a short view.
-  if(anchor+far+2>start&&anchor<=start+downhillEnd+12){
-    const mid=start+downhillEnd/2
-    b.put('gorgeRiver',mid,-track.offset(mid),sim.height(start)+water-sim.height(mid),0,144,downhillEnd,1,-pi/2)
+  // Cover the approach in the outgoing frame too. The river now runs
+  // under the entire quarter-turn, including the inside of a mirrored bend.
+  const approach=72
+  if(anchor+far+2>start-approach&&anchor<=start+downhillEnd+12){
+    const mid=start+(downhillEnd-approach)/2
+    b.put('gorgeRiver',mid,-track.offset(mid),sim.height(start)+water-sim.height(mid),0,144,downhillEnd+approach,1,-pi/2)
   }
   if(!bridgeVisible(anchor-start,far))return
   for(const d of [70,170]){
