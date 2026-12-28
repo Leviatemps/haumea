@@ -84,17 +84,6 @@ async function boot(){
       reset(false,true)
       return
     }
-    if(id.startsWith('duel-')&&mode==='menu'){
-      const boss=codes.indexOf(id.slice(5))
-      if(boss<0)return
-      sim.select(false,null,boss)
-      const url=new URL(location.href)
-      url.search='?v=15&gardien='+codes[sim.practice]
-      history.replaceState(null,'',url)
-      ui.refreshBest()
-      reset(false,true)
-      return
-    }
     if(id.startsWith('choose-')){
       const world=id.slice(7) as ModeName
       if(mode!=='menu'||!(world in paths))return

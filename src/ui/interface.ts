@@ -1,6 +1,6 @@
 import {breakWidth,jumpArc} from '../sim/divide'
 import {bridgeBreak,launch} from '../sim/crossing'
-import {titles,codes,duelSpeed,telegraph,actionCue} from '../sim/duels'
+import {titles,duelSpeed,telegraph,actionCue} from '../sim/duels'
 import {names,type ModeName,region} from '../sim/expedition'
 import {hazard} from '../sim'
 import {settings,quality,storage,touch,type Mode} from '../config'
@@ -39,7 +39,7 @@ function bindStats(id:string,value:string){
  const e=EL(id)
  if(e&&e.textContent!==value)e.textContent=value
 }
-function worlds(active:ModeName,practice:number){
+function worlds(active:ModeName){
   const symbols:Record<ModeName,Glyph>={mine:'crystal',rapids:'river',volcano:'peak',classic:'trail',peaks:'path'}
   const cards:[ModeName,string,string][]=[
     ['mine','Mine de cristal','Wagonnet, rails brisés et cristaux à récolter'],
@@ -48,11 +48,10 @@ function worlds(active:ModeName,practice:number){
     ['classic','Classique','Tous les univers depuis la jungle'],
     ['peaks','Défi des cimes','Pont fragile, tyrolienne et liane']
   ]
-  const duels=titles.map((title,i)=>`<button class="choice" data-act="duel-${codes[i]}" aria-pressed="${practice===i}">${icon('trophy')}<span>${title}<small>${['Esquivez les crocs','Évitez les blocs','Traversez les flammes','Franchissez les vagues'][i]}</small></span>${icon('right')}</button>`).join('')
   return `${label('Univers')}<div class="choices"><button class="choice rapids" data-act="marees">${icon('river')}<span>Les Marées<small>Trois vagues · Rejoignez les hauteurs</small></span>${icon('right')}</button>${cards.map(([id,title,sub])=>`
     <button class="choice ${id}" data-act="choose-${id}" aria-pressed="${active===id}">
       ${icon(symbols[id])}<span>${title}<small>${sub}</small></span>${active===id?'✓':icon('right')}
-    </button>`).join('')}</div><h3>Gardiens · Accès direct</h3><div class="choices">${duels}</div>${textButton('back','Retour')}`
+    </button>`).join('')}</div>${textButton('back','Retour')}`
 }
 function menuHTML(record:number,world:ModeName,practice:number,spiral:boolean|'marees'|'cascades'=false){
   return `<section class="home">
@@ -169,7 +168,7 @@ export class UI{
      if(!home)this.hud()
      return
    }
-   const content=page==='worlds'?worlds(this.sim.world,this.sim.practice):page==='settings'?configHTML():page==='controls'?instructions(this.sim.peaks):
+   const content=page==='worlds'?worlds(this.sim.world):page==='settings'?configHTML():page==='controls'?instructions(this.sim.peaks):
      mode==='pause'?`${crest}${label('Pause')}${primary('resume','Reprendre')}${textButton('restart','Recommencer','again')}${textButton('settings','Paramètres','settings')}${textButton('menu','Menu principal')}`:
      gameOver(this.sim,this.best,this.record)
    ui.innerHTML=`<section class="veil"><div class="panel ${page||mode}">${page?circle('back','Fermer','close'):''}${content}</div></section>`
