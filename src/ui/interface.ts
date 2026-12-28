@@ -99,7 +99,7 @@ function configHTML(){
    const [name,min,max,step]=ranges[key]
    return `<label>${name}<span><input id="${key}" type="range" min="${min}" max="${max}" step="${step}" value="${settings[key]}"><output>${settings[key]} %</output></span></label>`
  }
- return `${label('Paramètres')}<div class="settings">
+ return `${label('Paramètres')}<div class="settings"><small class="offline">Jeu hors connexion prêt ✓</small>
     <label>Qualité graphique<select id="profile">${quality.map((o,i)=>`<option value="${i}" ${settings.profile===i?'selected':''}>${o.title}</option>`).join('')}</select></label>
     ${input('res')}
     ${(Object.keys(options) as (keyof typeof options)[]).filter(k=>k!=='haptics'||typeof navigator.vibrate==='function').map(k=>`<label>${options[k]}<input id="${k}" type="checkbox" role="switch" ${settings[k]?'checked':''}></label>`).join('')}

@@ -253,3 +253,12 @@ ${x.heap!==null?'Tas JS ≈ '+x.heap+' Mio  ·  ':''}Graine ${sim.seed}`
  if(!manual)requestAnimationFrame(tick)
 }
 boot().catch(fault)
+
+// Register only in built releases. Keep playing if private mode denies storage.
+if(!import.meta.url.endsWith(".ts")&&'serviceWorker' in navigator && location.protocol!=='file:'){
+  window.addEventListener('load',()=>{
+    navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{
+      document.documentElement.dataset.offline='ready'
+    }).catch(()=>{document.documentElement.dataset.offline='failed'})
+  })
+}
