@@ -1,5 +1,5 @@
 import {mobileRate} from './render/pacing'
-import {fluidPreset} from './config'
+import {fluidPreset,hdPreset} from './config'
 import {codes} from './sim/duels'
 import {transfer} from './sim/transfer'
 import {variedSeed,selectedMode,paths,type ModeName} from './sim/expedition'
@@ -98,8 +98,8 @@ async function boot(){
       return
     }
     switch(id){
-      case 'fluid':
-        Object.assign(settings,fluidPreset)
+      case 'hd': case 'fluid':
+        Object.assign(settings,id==='hd'?hdPreset:fluidPreset)
         engine.configure()
         save()
         display(mode,'settings')
@@ -233,6 +233,11 @@ ${x.heap!==null?'Tas JS ≈ '+x.heap+' Mio  ·  ':''}Graine ${sim.seed}`
    }else{
      Object.assign(settings,{[el.id]:Number(el.value)})
      if(el.nextElementSibling?.tagName==='OUTPUT')el.nextElementSibling.textContent=el.value+' %'
+   }
+   if(el.id in hdPreset){
+     settings.hd=false
+     const hd=document.querySelector<HTMLButtonElement>('[data-act=hd]')
+     if(hd){hd.disabled=false;hd.textContent='Haute définition mobile'}
    }
    if(el.id==='music'||el.id==='sfx')setAudio()
    else if(el.id==='haptics')vibrate(14)

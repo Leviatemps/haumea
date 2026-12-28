@@ -102,7 +102,8 @@ function configHTML(){
    return `<label>${name}<span><input id="${key}" type="range" min="${min}" max="${max}" step="${step}" value="${settings[key]}"><output>${settings[key]} %</output></span></label>`
  }
  return `${label('Paramètres')}<div class="settings"><small class="offline">Jeu hors connexion prêt ✓</small>
-    <button class="text" style="color:#ffdc84" data-act="fluid" ${fluid?'disabled':''}>Priorité fluidité${fluid?' ✓':''}</button>
+    <button class="text" style="color:#8ef0ce;width:100%" data-act="hd" ${settings.hd?'disabled':''}>Haute définition mobile${settings.hd?' ✓':''}</button>
+    <button class="text" style="color:#ffdc84;width:100%" data-act="fluid" ${fluid?'disabled':''}>Priorité fluidité${fluid?' ✓':''}</button>
     <label>Qualité graphique<select id="profile">${quality.map((o,i)=>`<option value="${i}" ${settings.profile===i?'selected':''}>${o.title}</option>`).join('')}</select></label>
     ${input('res')}
     ${(Object.keys(options) as (keyof typeof options)[]).filter(k=>k!=='haptics'||typeof navigator.vibrate==='function').map(k=>`<label>${options[k]}<input id="${k}" type="checkbox" role="switch" ${settings[k]?'checked':''}></label>`).join('')}

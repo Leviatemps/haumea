@@ -10,8 +10,9 @@ export const storage={
  write(key:string,value:unknown){try{localStorage.setItem('echo_'+key,JSON.stringify(value))}catch{/* restricted storage */}}
 }
 export const touch=typeof matchMedia!=='undefined'&&(matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0)
-const defaults={pad:touch,haptics:touch&&typeof navigator.vibrate==='function',motion:!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches,profile:touch?(navigator.hardwareConcurrency<=4?0:1):navigator.hardwareConcurrency<=2?1:2,res:100,auto:true,shadows:!touch,fx:true,blur:false,music:56,sfx:75,muted:false,sensitivity:60}
-export const fluidPreset={profile:0,res:80,auto:true,shadows:false,fx:false,blur:false}
+const defaults={hd:false,pad:touch,haptics:touch&&typeof navigator.vibrate==='function',motion:!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches,profile:touch?(navigator.hardwareConcurrency<=4?0:1):navigator.hardwareConcurrency<=2?1:2,res:100,auto:true,shadows:!touch,fx:true,blur:false,music:56,sfx:75,muted:false,sensitivity:60}
+export const hdPreset={hd:true,profile:2,res:100,auto:true,shadows:false,fx:true,blur:false}
+export const fluidPreset={hd:false,profile:0,res:80,auto:true,shadows:false,fx:false,blur:false}
 export type Settings=typeof defaults
 export const settings:Settings={...defaults,...storage.read('options',{})}
 export const qa = new URLSearchParams(globalThis.location?.search).has('qa')

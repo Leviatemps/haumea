@@ -1,3 +1,4 @@
+import {HdPacing} from './pacing'
 import {immersion} from '../sim/tides'
 import {Visibility} from './visibility'
 import {length as coilLength} from '../sim/spiral'
@@ -43,6 +44,7 @@ export class Engine{
   private roll=0
   private impact=0
   private blend=1
+  private hd=new HdPacing()
   private scale=1
   private headroom=0
   private pressure=0
@@ -190,11 +192,25 @@ export class Engine{
     this.world.fixed.visibility=touch?new Visibility():undefined
     this.world.fixed.shadows=settings.shadows
     this.world.invalidate()
+    this.hd=new HdPacing()
+    this.world.reduceEffects=false
+    if(!this.software)for(const surface of [this.assets.surface.slate,this.assets.surface.planks]){
+      const map=surface.map
+      const samples=settings.hd?16:8
+      if(map&&map.anisotropy!==samples){map.anisotropy=samples;map.needsUpdate=true}
+    }
     this.headroom=this.pressure=0;this.scale=1;this.resize()
   }
   adapt(fps:number){
     if(!settings.auto)return
     const before=this.scale
+    if(settings.hd){
+      this.hd.sample(fps)
+      this.world.reduceEffects=this.hd.level>0
+      this.scale=this.hd.scale
+      if(this.scale!==before)this.resize()
+      return
+    }
     // Mobile samples every half second. Ignore a single moderate dip,
     // react immediately to severe load and allow 6 s before scaling up.
     this.headroom=fps>=58?this.headroom+1:0
@@ -211,8 +227,8 @@ export class Engine{
   resize(){
     this.camera.aspect=innerWidth/innerHeight
     const soft=this.software&&settings.auto&&settings.profile===0
-    const ratio=Math.min(quality[settings.profile].dpr,devicePixelRatio)*settings.res/100
-    const budget=settings.auto&&settings.profile<3?(touch?[660000,970000,1550000]:[950000,1350000,2100000])[settings.profile]:Infinity
+    const ratio=settings.hd?devicePixelRatio:Math.min(quality[settings.profile].dpr,devicePixelRatio)*settings.res/100
+    const budget=settings.hd?3600000:settings.auto&&settings.profile<3?(touch?[660000,970000,1550000]:[950000,1350000,2100000])[settings.profile]:Infinity
     const cap=soft?640/Math.max(innerWidth,innerHeight):Math.sqrt(budget/Math.max(1,innerWidth*innerHeight))
     const pixelRatio=Math.min(cap,ratio)*this.scale
     const canvas=this.renderer.domElement

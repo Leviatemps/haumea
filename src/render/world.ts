@@ -31,6 +31,7 @@ import {bankedCurve,causeway,escarpment,lamp,ledge,spillway} from './terrain'
 const pi=Math.PI
 const colors={coin:0xffae29,shield:0x28ddff,magnet:0xff5e37,double:0xd08bff,boost:0xff660f,star:0xf9cd3a,gem:0x25ffcf}
 export class World {
+  reduceEffects=false
   readonly root=new T.Group()
   readonly track:Track
   readonly fixed:Batch
@@ -178,12 +179,12 @@ export class World {
       this.last=anchor
     }
     const sag=deckHeight(sim,load)
-    this.fixed.respond(sim.s,sim.x,time,load,settings.fx&&settings.motion)
+    this.fixed.respond(sim.s,sim.x,time,load,settings.fx&&!this.reduceEffects&&settings.motion)
     const a=track.angle(sim.s)+sim.heading(sim.s),p=track.at(sim.s,0,0,this.centre)
     const tilt=track.pitch(sim.s)
     root.rotation.set(-tilt,a,0,'XYZ')
     root.position.copy(p).applyQuaternion(root.quaternion).negate()
-    const fx=settings.fx,far=quality[settings.profile].far
+    const fx=settings.fx&&!this.reduceEffects,far=quality[settings.profile].far
     const zone=sim.biome(sim.s)
     this.panorama.rotation.set(-tilt,a,0,'XYZ')
     const {shade,fire,daylight}=atmosphere(sim)
