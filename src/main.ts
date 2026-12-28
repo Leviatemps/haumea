@@ -125,7 +125,7 @@ async function boot(){
       case 'resume': if(mode==='pause')display('running');break
       case 'enter': if(!ui.page){if(mode==='menu'||mode==='dead')reset(false,mode==='menu');else if(mode==='pause')togglePause()}break
       case 'escape': case 'pause': togglePause();break
-      case 'worlds': case 'controls': case 'credits': case 'settings': display(mode,id);break
+      case 'worlds': case 'controls': case 'settings': display(mode,id);break
       case 'back': display(mode);break
       case 'sound': settings.muted=!settings.muted;save();ui.refreshIcons();setAudio();sound.unlock();sound.play('click');break
       case 'full':

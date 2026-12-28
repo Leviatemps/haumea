@@ -13,7 +13,6 @@ const glyphs = {
  play:'<path d="M6 3.5L20 12 6 20.5Z" fill="currentColor"/>',
  trophy:'<path d="M6 3h12l-1 7c-.8 5-9 5-10 0ZM6 5H2c0 3 .3 6 6 6m10-6h4q0 6-6 6M12 14c0 4 0 5-4 5m4-5c0 4 0 5 4 5m-9 2h10"/>',
  controls:'<path d="M8 6c-3-1-4.9 0-5.8 4.7L1 16q-.1 5 3.8 2.6L8 16h8l3.1 2.6q4 2.4 3.8-2.6l-1.3-5.6C20.8 6 19 5 16 6Q12 7.3 8 6Z"/><path d="M5 11h4m-2-2v4m9.2-1.2h.1m2-2h.1" stroke-width="2.1"/>',
- book:'<path d="M2.5 4c3-.8 6.5 0 9.5 2 3-2 6.5-2.8 9.5-2v14c-3-.8-6.5 0-9.5 2-3-2-6.5-2.8-9.5-2Zm9.5 2v14"/>',
  close:'<path d="M5 5l14 14m0-14L5 19"/>',
  coin:'<circle cx="12" cy="12" r="10.6" fill="#cd8323" stroke="#ffe190"/><circle cx="12" cy="12" r="8" fill="#edae34" stroke="#915414" stroke-width="1"/><path d="M12 5l5 7-5 7-5-7Z" fill="#fff09f" stroke="#995317" stroke-width=".8"/>',
  path:'<path d="M2 19L10 5l4 7 3-4 5 11Zm4-7 4 1 4-1"/>',

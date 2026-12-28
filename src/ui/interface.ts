@@ -34,7 +34,7 @@ export function fault(err:unknown){
   <a class="text" href="./?gl">Réessayer sous WebGL 2</a><small id="issue"></small></section></main>`
   EL('issue').textContent=String(err).slice(0,200)
 }
-export type Page='worlds'|'settings'|'credits'|'controls'|''
+export type Page='worlds'|'settings'|'controls'|''
 function bindStats(id:string,value:string){
  const e=EL(id)
  if(e&&e.textContent!==value)e.textContent=value
@@ -61,7 +61,7 @@ function menuHTML(record:number,world:ModeName,practice:number,spiral:boolean|'m
     <div class="heading">${crest}${brand}${line}</div>
     <div class="launch">${primary('start',spiral==='marees'?'Les Marées':spiral==='cascades'?'Cascades':spiral?'Spirale':practice>=0?'Duel · '+['Serpent','Golem','Dragon','Léviathan'][practice]:world==='classic'?'Jouer':names[world])}${trophy(record)}</div>
   </div>
-  <nav id="links">${textButton('worlds','Univers','path')}<i></i>${textButton('controls','Commandes','controls')}<i></i>${textButton('credits','Crédits','book')}</nav>
+  <nav id="links">${textButton('worlds','Univers','path')}<i></i>${textButton('controls','Commandes','controls')}</nav>
   </section>`
 }
 function pad(){
@@ -144,19 +144,6 @@ function instructions(peaks:boolean){
   <div class="keys">${rows.map(([name,key,alt])=>`<div>${name}<span>${alt}</span><kbd>${key}</kbd></div>`).join('')}</div>
   ${textButton('back','Retour')}`
 }
-function credits(){
-  return `${crest}${label('Crédits')}
-  <div class="story">
-    <p>Iskar a dérobé le cœur solaire. Un gardien ailé s’éveille, et les anciens chemins ne cessent de changer.</p>
-    <h3>Hauméa</h3>
-    <p>Personnage, décors, créature et musique adaptés ou créés pour ce jeu.</p>
-    <h3>Ressources</h3>
-    <p>Quaternius · Poly Haven · VSCO 2 CE<br>Enregistrements de terrain sous licence CC0<br>Cinzel et Montserrat sous licence SIL OFL</p>
-    <h3>Technologies</h3>
-    <p>Three.js · Blender · Web Audio · Vite</p>
-    <a target="_blank" rel="noopener" href="./ASSETS.md">Sources et licences</a>
-  </div>${textButton('back','Retour')}`
-}
 export class UI{
  page:Page=''
  best:number
@@ -182,7 +169,7 @@ export class UI{
      if(!home)this.hud()
      return
    }
-   const content=page==='worlds'?worlds(this.sim.world,this.sim.practice):page==='settings'?configHTML():page==='controls'?instructions(this.sim.peaks):page==='credits'?credits():
+   const content=page==='worlds'?worlds(this.sim.world,this.sim.practice):page==='settings'?configHTML():page==='controls'?instructions(this.sim.peaks):
      mode==='pause'?`${crest}${label('Pause')}${primary('resume','Reprendre')}${textButton('restart','Recommencer','again')}${textButton('settings','Paramètres','settings')}${textButton('menu','Menu principal')}`:
      gameOver(this.sim,this.best,this.record)
    ui.innerHTML=`<section class="veil"><div class="panel ${page||mode}">${page?circle('back','Fermer','close'):''}${content}</div></section>`
