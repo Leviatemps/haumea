@@ -223,7 +223,7 @@ export function populate(
         continue
       }
       if(furnished)continue
-      const seed=(i*1778189)^(i<144?12345:sim.seed),near=dist<(low?22:39),rich=dist<(low?14:26)
+      const seed=(i*1778189)^(i<144?12345:sim.seed),near=dist<Math.min(far-6,57),rich=dist<Math.min(far-15,45)
       // Leave the central silhouette clear for the guardian and its attack cues.
       if(t==='caldera'||t==='reef'||t==='quarry'||t==='grove'){
         const lava=t==='caldera',sea=t==='reef'
@@ -478,7 +478,7 @@ export function populate(
           for(const ds of [s-3,s+3]){
             if(i%48===0&&ds===s-3||i%48===36&&ds===s+3)continue
             b.put('pillar',ds,sign*4.68,-.29,-sign*.16,1.06,1.39+rand()*.54,1.06)
-            if(dist<(low?22:38)&&(!low||ds<s))b.put('roots',ds,sign*4.68,.04,ds,.94,1.31,.94)
+            if(near&&(!low||ds<s))b.put('roots',ds,sign*4.68,.04,ds,.94,1.31,.94)
             if(near)b.put('vine',ds-.8,sign*4.2,8.2,0,1.15)
           }
           if(i%48===24||cave)torch(s,sign*3.22)
@@ -497,7 +497,7 @@ export function populate(
           if(near&&density>.66&&!arcInside)b.put((low||dist>(profile===1?12:21))?'palmLOD':'palm',s-5.67,sign*(9+rand()*4),-.62,rand()*6,.85+rand()*.6)
         }
         if(!near||dist<= -rearView-6)continue
-        if(!cave&&dist<22){
+        if(!cave&&rich){
           const flower=random(seed^sign*3141)
           const ds=s-4+flower()*6
           b.put('bloom',ds,sign*3.59,-.085,flower()*6,.91+flower()*.41)

@@ -207,3 +207,23 @@ test('opening river stays level and foam meets both cascades on every profile',(
   }
   assert.equal(openings.size,4)
 })
+
+test('mobile opening prepares foliage ahead of the runner and retains it on approach',()=>{
+  for(const profile of [0,1]){
+    const sim=new Sim(1370),track=new Track(sim)
+    const foliage=(anchor:number)=>{
+      const result=new Set<string>()
+      populate(anchor,sim,track,{
+        begin(){},end(){},slope(){},
+        put(id,s,x){
+          if(s>=26&&s<36&&/^(plant|fern|flowers|bloom)/.test(id))
+            result.add([id.replace('LOD',''),s,x].join('/'))
+        }
+      },profile,[])
+      return result
+    }
+    const ahead=foliage(0),near=foliage(21)
+    assert.ok(quality[profile].far>=51&&near.size>0)
+    assert.deepEqual(ahead,near)
+  }
+})

@@ -1,5 +1,5 @@
 export const quality = [
-  { title: 'Basse', far: 39, density: .55, dpr: 1, shadows: 512 },
+  { title: 'Basse', far: 51, density: .55, dpr: 1, shadows: 512 },
   { title: 'Moyenne', far: 65, density: .76, dpr: 1.25, shadows: 1024 },
   { title: 'Haute', far: 84, density: .91, dpr: 1.6, shadows: 2048 },
   { title: 'Ultra', far: 102, density: 1, dpr: 2, shadows: 3072 }

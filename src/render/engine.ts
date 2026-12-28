@@ -390,8 +390,9 @@ export class Engine{
     const sunbreak=(.27*Math.sin(sim.s*.136)+.14*Math.sin(sim.s*.318))*(1-world.shade)
     this.sun.intensity=damp(this.sun.intensity,3.72+sunbreak-world.shade*(mine?2.58:3.48),4,dt)
     // Reach full fog before the leading edge of the rolling scenery.
-    this.fog.far=lerp(quality[settings.profile].far,90,k)
-    this.fog.near=this.fog.far*.08
+    const horizon=quality[settings.profile].far
+    this.fog.far=lerp(horizon,Math.min(horizon,90),k)
+    this.fog.near=this.fog.far*(settings.profile<2?.16:.08)
     this.fog.color.lerp(this.tint.set(fire?0xbc371c:zone==='crystal'?0x2a267b:mine?0x292041:zone==='vault'?0xeac16a:sim.zone==='rapids'?0x7ccad0:shade?0x38666a:warm?0xd89c68:cool?0x68b9cd:zone==='cliff'?0xffc28a:0x8dbfb4),blend)
   }
   draw(){
