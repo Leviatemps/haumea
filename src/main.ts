@@ -1,3 +1,5 @@
+import {mobileRate} from './render/pacing'
+import {fluidPreset} from './config'
 import {codes} from './sim/duels'
 import {transfer} from './sim/transfer'
 import {variedSeed,selectedMode,paths,type ModeName} from './sim/expedition'
@@ -30,14 +32,14 @@ async function boot(){
  const engine=new Engine(sim,canvas,!adapter||(!qa&&!!adapter.info?.isFallbackAdapter))
  const sound=new Sound()
  let mode:Mode='menu',deathTime=0,ended=false
- let dirty=true,previous=0,fps=0,frames=0,elapsed=0
+ let slow=0,dirty=true,previous=0,fps=0,frames=0,elapsed=0
  const setAudio=()=>sound.set(settings.music/100,settings.sfx/100,settings.muted)
  const save=()=>storage.write('options',settings)
  const display=(next:Mode,page:Page='')=>{
     mode=next
     ui.display(next,page)
     dirty=true
-    previous=elapsed=frames=0
+    previous=elapsed=frames=slow=0
     sound.update(mode,sim.speed,sim.biome(sim.s),false)
  }
  let lastRun:number|undefined
@@ -96,6 +98,12 @@ async function boot(){
       return
     }
     switch(id){
+      case 'fluid':
+        Object.assign(settings,fluidPreset)
+        engine.configure()
+        save()
+        display(mode,'settings')
+        break
       case 'start': reset(false,true);break
       case 'restart': reset(false);break
       case 'menu': reset(true);break
@@ -195,10 +203,11 @@ ${x.heap!==null?'Tas JS ≈ '+x.heap+' Mio  ·  ':''}Graine ${sim.seed}`
        step(dt);draw(dt)
        if(motion&&raw>0){
          elapsed+=raw;frames++
+         if(raw>.027)slow++
          if(elapsed>=(touch?.5:1)){
            fps=frames/elapsed
-           if(!qa&&(!touch||mode==='running'))engine.adapt(fps)
-           elapsed=frames=0
+           if(!qa&&(!touch||mode==='running'))engine.adapt(touch?mobileRate(fps,slow):fps)
+           elapsed=frames=slow=0
          }
        }
     }
@@ -226,6 +235,11 @@ ${x.heap!==null?'Tas JS ≈ '+x.heap+' Mio  ·  ':''}Graine ${sim.seed}`
    if(el.id==='music'||el.id==='sfx')setAudio()
    else if(el.id==='haptics')vibrate(14)
    else if(el.id!=='sensitivity'&&el.id!=='pad'&&el.id!=='motion'){engine.configure();dirty=true}
+   const preset=document.querySelector<HTMLButtonElement>('[data-act=fluid]')
+   if(preset&&el.id in fluidPreset){
+     preset.disabled=false
+     preset.textContent='Priorité fluidité'
+   }
    save()
  })
  window.addEventListener('pagehide',e=>{

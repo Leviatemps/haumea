@@ -166,6 +166,7 @@ export class Engine{
     const cheap=settings.profile===0
     this.scene.environment=cheap?null:this.assets.environment
     this.original.forEach((v,m)=>{m.material=cheap?this.surface(v as T.MeshStandardMaterial):v})
+    if(touch&&cheap)this.renderer.samples=0
     this.renderer.shadowMap.type=cheap?T.BasicShadowMap:T.PCFShadowMap
     const {sun}=this
     const px=settings.auto&&settings.profile===2?1024:quality[settings.profile].shadows
@@ -186,13 +187,13 @@ export class Engine{
     if(!settings.auto)return
     const before=this.scale
     // Mobile samples every half second. Ignore a single moderate dip,
-    // react immediately to severe load and allow 4 s before scaling up.
+    // react immediately to severe load and allow 6 s before scaling up.
     this.headroom=fps>=58?this.headroom+1:0
     this.pressure=fps<(touch?52:48)?this.pressure+1:0
     if(this.pressure>0&&(!touch||fps<36||this.pressure>=2)){
       this.scale=Math.max(.65,before-(touch?(fps<36?.16:.08):(fps<32?.18:.08)))
       this.pressure=0
-    }else if(this.headroom>=(touch?8:4)){
+    }else if(this.headroom>=(touch?12:4)){
       this.scale=Math.min(1,before+.05)
       this.headroom=0
     }

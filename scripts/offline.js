@@ -5,7 +5,19 @@ const prefix='haumea:'+scope+':'
 const name=prefix+version
 const paths=new Set(files.map(path=>new URL(path,scope).href))
 self.addEventListener('install',event=>{
-  event.waitUntil(caches.open(name).then(cache=>cache.addAll([...paths].map(url=>new Request(url,{cache:'no-cache'})))))
+  event.waitUntil((async()=>{
+    const cache=await caches.open(name)
+    const pending=paths.values()
+    async function download(){
+      for(const url of pending){
+        const response=await fetch(url,{cache:'no-cache',priority:'low'})
+        if(!response.ok)throw Error('Missing asset: '+url)
+        await cache.put(url,response)
+      }
+    }
+    // Installation only succeeds when all three queues have drained.
+    await Promise.all([download(),download(),download()])
+  })())
 })
 self.addEventListener('activate',event=>{
   event.waitUntil((async()=>{

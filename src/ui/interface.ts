@@ -94,12 +94,15 @@ function gameOver(s:Sim,best:number,record:boolean){
    ${record?'<div class="record fresh">'+icon('trophy')+' Nouveau record</div>':trophy(best)}
    ${primary('restart','Rejouer','again')}${textButton('menu','Menu principal')}`
 }
+import {fluidPreset} from '../config'
 function configHTML(){
+ const fluid=(Object.keys(fluidPreset) as (keyof typeof fluidPreset)[]).every(k=>settings[k]===fluidPreset[k])
  const input=(key:keyof typeof ranges)=>{
    const [name,min,max,step]=ranges[key]
    return `<label>${name}<span><input id="${key}" type="range" min="${min}" max="${max}" step="${step}" value="${settings[key]}"><output>${settings[key]} %</output></span></label>`
  }
  return `${label('Paramètres')}<div class="settings"><small class="offline">Jeu hors connexion prêt ✓</small>
+    <button class="text" style="color:#ffdc84" data-act="fluid" ${fluid?'disabled':''}>Priorité fluidité${fluid?' ✓':''}</button>
     <label>Qualité graphique<select id="profile">${quality.map((o,i)=>`<option value="${i}" ${settings.profile===i?'selected':''}>${o.title}</option>`).join('')}</select></label>
     ${input('res')}
     ${(Object.keys(options) as (keyof typeof options)[]).filter(k=>k!=='haptics'||typeof navigator.vibrate==='function').map(k=>`<label>${options[k]}<input id="${k}" type="checkbox" role="switch" ${settings[k]?'checked':''}></label>`).join('')}
