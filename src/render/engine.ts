@@ -133,6 +133,15 @@ export class Engine{
       }
     }
     this.configure()
+    // The title scene omits pickups, hazards and the pursuing guardian.
+    // Compile their actual render paths behind the loader at zero game time.
+    if(touch){
+      this.reset(false)
+      this.step('running',0)
+      await r.compileAsync(scene,this.camera)
+      this.draw()
+      this.reset(true)
+    }
     this.step('menu',0);progress(.9)
     await r.compileAsync(scene,this.camera)
     progress(.97);this.draw()

@@ -84,7 +84,7 @@ export class Sound {
 
   /** Must be called directly from a pointer or keyboard event. */
   unlock(): void {
-    if (!window.AudioContext) return
+    if (this.muted || !window.AudioContext) return
     if (!this.env) {
       let ctx: AudioContext
       try {
@@ -106,16 +106,39 @@ export class Sound {
     if (ctx) void (document.hidden ? ctx.suspend() : ctx.resume()).catch(() => undefined)
   }
 
-  private async load(ctx: AudioContext) {
-    const decode = async (file: string) => {
-      try {
-        const response = await fetch('./assets/audio/' + file)
-        if (!response.ok) throw new Error(String(response.status))
-        return await ctx.decodeAudioData(await response.arrayBuffer())
-      } catch (error) {
-        console.warn('Lecture audio impossible', file, error)
-      }
+  private prepared=new Map<string,Promise<AudioBuffer|undefined>>()
+
+  private decode(ctx:BaseAudioContext,file:string){
+    const cached=this.prepared.get(file)
+    if(cached)return cached
+    const job=fetch('./assets/audio/'+file)
+      .then(response=>{
+        if(!response.ok)throw new Error(String(response.status))
+        return response.arrayBuffer()
+      })
+      .then(bytes=>ctx.decodeAudioData(bytes))
+      .catch(error=>{
+        this.prepared.delete(file)
+        console.warn('Lecture audio impossible',file,error)
+        return undefined
+      })
+    this.prepared.set(file,job)
+    return job
+  }
+
+  // Decode before the first gesture without opening an output device.
+  async prepare(){
+    if(this.muted||!window.OfflineAudioContext)return
+    let ctx:OfflineAudioContext
+    try{ctx=new OfflineAudioContext(2,1,32000)}catch{return}
+    for(const file of ['echos.wav','foret.mp3','chutes.mp3','monume.mp3']){
+      if(this.env)return
+      await this.decode(ctx,file)
     }
+  }
+
+  private async load(ctx: AudioContext) {
+    const decode=(file:string)=>this.decode(ctx,file)
     const loop = (track: Track, buffer: AudioBuffer | undefined, at: number) => {
       if (!buffer || !this.env || ctx.state === 'closed') return
       const source = ctx.createBufferSource()

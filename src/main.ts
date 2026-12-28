@@ -112,7 +112,7 @@ async function boot(){
       case 'escape': case 'pause': togglePause();break
       case 'worlds': case 'controls': case 'credits': case 'settings': display(mode,id);break
       case 'back': display(mode);break
-      case 'sound': settings.muted=!settings.muted;save();ui.refreshIcons();setAudio();sound.play('click');break
+      case 'sound': settings.muted=!settings.muted;save();ui.refreshIcons();setAudio();sound.unlock();sound.play('click');break
       case 'full':
         if(document.fullscreenEnabled){
           const action=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
@@ -214,7 +214,9 @@ ${x.heap!==null?'Tas JS ≈ '+x.heap+' Mio  ·  ':''}Graine ${sim.seed}`
     requestAnimationFrame(tick)
  }
  setAudio()
+ const primed=touch?sound.prepare():undefined
  await engine.init(loading)
+ if(primed)await Promise.race([primed,new Promise(resolve=>setTimeout(resolve,750))])
  display('menu');ready()
  controls(canvas,command,move)
  document.addEventListener('fullscreenchange',()=>ui.refreshIcons())
