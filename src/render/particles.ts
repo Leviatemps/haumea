@@ -17,6 +17,8 @@ export class Particles{
    this.cloud=new T.InstancedMesh(sprite.geometry,sprite.material,this.particles.length)
    this.cloud.frustumCulled=false
    this.cloud.instanceMatrix.setUsage(T.DynamicDrawUsage)
+   // The colour attribute is otherwise created on the first burst.
+   this.cloud.setColorAt(0,new T.Color())
    this.cloud.count=0;scene.add(this.cloud)
  }
  clear(){

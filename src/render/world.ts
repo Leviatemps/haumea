@@ -168,7 +168,12 @@ export class World {
       this.orbs.add(l)
     }
   }
-  invalidate(){this.last=Infinity}
+  invalidate(){
+    this.last=Infinity
+    // Keep the light count stable during temporary HD slowdowns. We can
+    // turn off the torch intensities without rebuilding all lit pipelines.
+    this.orbs.visible=settings.fx&&settings.profile>0
+  }
   update(time:number,menu:boolean,vehicle:Transfer,feet:T.Object3D[],load=0){
     const {sim,actors:d,root,track}=this
     const anchor=Math.floor(sim.s/3)*3
@@ -193,7 +198,6 @@ export class World {
     if(this.assets.jade)this.assets.jade.emissiveIntensity=.24*shade
     daylightSky(this.panorama.material.color,shade,fire)
     this.canopy.update(sim,time)
-    this.orbs.visible=fx&&settings.profile>0
     this.rays.visible=daylight>.001&&fx
     if(this.rays.visible)this.rays.children.forEach((r,i)=>{
       const depth=(i*13+9612-sim.s%36)%36

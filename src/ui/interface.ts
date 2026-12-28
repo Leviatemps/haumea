@@ -21,7 +21,7 @@ const fullscreen=()=>document.fullscreenElement?'exitfull':'full'
 const fullscreenButton=()=>document.fullscreenEnabled?circle('full',document.fullscreenElement?'Quitter le plein écran':'Plein écran',fullscreen()):''
 export function loading(progress:number){
   EL('progress').style.width=progress*100+'%'
-  EL('status').textContent=(progress<.85?'Exploration de la cité':progress<.97?'Préparation de la lumière':'Ouverture des portes')+'  ·  '+Math.round(progress*100)+' %'
+  EL('status').textContent=(progress<.85?'Exploration de la cité':progress<.97?'Préparation des décors':'Ouverture des portes')+'  ·  '+Math.round(progress*100)+' %'
 }
 export function ready(){
   EL('loader').classList.add('vanish')
@@ -186,6 +186,11 @@ export class UI{
      mode==='pause'?`${crest}${label('Pause')}${primary('resume','Reprendre')}${textButton('restart','Recommencer','again')}${textButton('settings','Paramètres','settings')}${textButton('menu','Menu principal')}`:
      gameOver(this.sim,this.best,this.record)
    ui.innerHTML=`<section class="veil"><div class="panel ${page||mode}">${page?circle('back','Fermer','close'):''}${content}</div></section>`
+ }
+ preparation(){
+   ui.innerHTML=`<section class="veil"><div class="panel">${crest}${line}<p role="status">Préparation des décors · <span id="preparation">0 %</span></p></div></section>`
+   const value=EL('preparation')
+   return (fraction:number)=>{value.textContent=Math.round(fraction*100)+' %'}
  }
  refreshIcons(){
    const audio=document.querySelector<HTMLButtonElement>('[data-act="sound"]')

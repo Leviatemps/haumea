@@ -11,6 +11,7 @@
     "test:browser": "node tests/browser.mjs",
     "test:audio": "node scripts/audio/check.mjs",
     "test:live": "node tests/live.mjs",
+    "test:transitions": "node tests/transitions.mjs",
     "test:webgpu": "node tests/webgpu.mjs",
     "captures": "node tests/captures.mjs"
   },

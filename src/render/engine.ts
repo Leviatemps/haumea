@@ -1,3 +1,4 @@
+import {prepareCourse} from './prepare'
 import {HdPacing} from './pacing'
 import {immersion} from '../sim/tides'
 import {Visibility} from './visibility'
@@ -135,19 +136,35 @@ export class Engine{
       }
     }
     this.configure()
-    // The title scene omits pickups, hazards and the pursuing guardian.
-    // Compile their actual render paths behind the loader at zero game time.
-    if(touch){
-      this.reset(false)
-      this.step('running',0)
-      await r.compileAsync(scene,this.camera)
-      this.draw()
-      this.reset(true)
-    }
-    this.step('menu',0);progress(.9)
+    this.reset(false)
+    this.step('running',0)
+    await this.prepare(f=>progress(.85+.1*f))
+    if(touch)this.draw()
+    this.reset(true)
+    this.step('menu',0);progress(.96)
     await r.compileAsync(scene,this.camera)
     progress(.97);this.draw()
     progress(1)
+  }
+  private prepared=''
+  private lighting(){
+    return [settings.profile===0,settings.shadows,settings.profile>0&&settings.fx].join('/')
+  }
+  get needsPreparation(){return this.lighting()!==this.prepared}
+  async prepare(progress:(fraction:number)=>void){
+    const r=this.renderer
+    // ACES renders to a linear HDR buffer first. Compiling against a bare
+    // canvas instead creates incompatible WebGPU pipelines at first use.
+    const target=new T.RenderTarget(4,4,{type:r.getColorBufferType(),colorSpace:T.LinearSRGBColorSpace,samples:r.samples})
+    const previous=r.getRenderTarget()
+    try{
+      r.setRenderTarget(target)
+      await prepareCourse(this.scene,this.guard,()=>r.compileAsync(this.scene,this.camera),progress)
+      this.prepared=this.lighting()
+    }finally{
+      r.setRenderTarget(previous)
+      target.dispose()
+    }
   }
   private isSoftware(){
     if(this.backend==='WebGPU'){

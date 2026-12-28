@@ -56,7 +56,20 @@ async function boot(){
     if(mode==='running')display('pause')
     else if(mode==='pause')display('running')
  }
+ // Apply graphics changes as a group when leaving the options screen.
+ // The animation loop must not render the temporary compilation state.
+ let preparing=false
  function command(id:string){
+    if(preparing)return
+    if(ui.page==='settings'&&['back','escape','pause','restart'].includes(id)&&engine.needsPreparation){
+      preparing=true
+      engine.prepare(ui.preparation()).then(()=>{
+        preparing=false
+        if(id==='restart')reset(false)
+        else display(mode)
+      }).catch(fault)
+      return
+    }
     sound.unlock()
     if(!['info','sound','restart','start','enter'].includes(id))sound.play('click')
     if(id==='marees'&&mode==='menu'){
@@ -196,7 +209,7 @@ ${x.heap!==null?'Tas JS ≈ '+x.heap+' Mio  ·  ':''}Graine ${sim.seed}`
     }
     previous=t
     const motion=mode==='running'||mode==='menu'&&!ui.page||mode==='dead'&&!ended
-    if(motion||dirty){
+    if(!preparing&&(motion||dirty)){
        // A hidden tab pauses explicitly. A long first shader compile cannot
        // use up the reaction window ahead of the first obstacle.
        const dt=Math.max(0,Math.min(.125,raw))

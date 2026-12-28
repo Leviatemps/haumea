@@ -2,7 +2,7 @@ import * as T from 'three/webgpu'
 
 // Three culls an entire instanced batch as one sphere. On portrait screens
 // many off-camera trees and buildings would still reach the vertex shader.
-const scenery=/^(gate|idol|temple|pillar|tree|palm|plant|vine|flowers|rock|roots|ruinBank|pier)(Far|LOD)?$/
+const scenery=/^(gate|idol|temple|pillar|tree|palm|plant|vine|flowers|rock|bank|roots|ruinBank|pier|seam|glimmer|mist|timber|lamp|fissure|breakwater)(Far|LOD)?$/
 type Group={mesh:T.InstancedMesh,boxes:T.Box3[],source:Float32Array,selected:Int32Array,n:number}
 export class Visibility {
   private cache=new WeakMap<T.InstancedMesh,Group>()

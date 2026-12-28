@@ -152,6 +152,7 @@ npm test
 npx playwright install chromium
 npm run test:audio
 npm run build
+npm run test:transitions
 npm run preview
 ```
 
@@ -171,6 +172,7 @@ npm run captures
 - `tests/rush.mjs` couvre les courbes, le dévers, une poursuite, la disposition des bonus et les appels simulés aux vibrations en mode tactile.
 - `tests/transfers.mjs` suit les embarquements et les sorties en portrait et en paysage, ainsi que la collecte des trois cristaux.
 - `tests/expeditions.mjs` vérifie le sélecteur, les commandes tactiles des trois univers, les trésors et la première poursuite. `SHOTS` indique le dossier des captures. Pour tester un départ avec WebGPU, utilisez `UNIVERSE=mine`, `UNIVERSE=volcan` ou `UNIVERSE=rapides` avec `npm run test:webgpu`.
+- `test:transitions` lance son propre serveur après la compilation. Il vérifie sur 46 images réparties sur 4 km que WebGL 2 ne crée aucun nouveau programme graphique en course. La durée de soumission affichée exclut l’attente du GPU. Seul un essai en temps réel sur le téléphone permet de mesurer sa fluidité.
 - `test:browser` utilise des événements clavier et tactiles Chromium et une horloge contrôlée. Il couvre aussi les redémarrages et six minutes de simulation. `REPORT` permet d’écrire le relevé JSON.
 - `test:live` utilise l’URL de jeu ordinaire, le clavier et la cadence réelle de l’onglet avec les réglages automatiques. `SAMPLES` règle le nombre d’intervalles. Les performances sont propres à la machine.
 - `test:webgpu` cible le banc Chromium Linux avec Vulkan logiciel. Il lit la texture WebGPU avant présentation et vérifie qu’elle contient une image. Pour tester la voie de post-traitement sous Linux, utiliser `PROFILE=3 BLUR=1 OUTPUT=screenshots/webgpu-ultra.png npm run test:webgpu`. Ces options de test ne sont pas nécessaires pour jouer.
