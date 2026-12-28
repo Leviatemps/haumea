@@ -23,3 +23,28 @@ export class HdPacing {
     }
   }
 }
+
+// A phone can alternate between one and two refresh intervals under load.
+// At 120 Hz that produces an uneven 8/17 ms rhythm even above 60 fps.
+// Only pace a run after repeated misses. Keep elapsed time and inputs intact.
+export class MobileCadence {
+  private fast=0
+  private missed=0
+  private samples=0
+  private pacing=false
+  reset(){
+    this.samples=this.fast=this.missed=0
+    this.pacing=false
+  }
+  defer(seconds:number){
+    if(seconds<=0)return false
+    if(this.pacing)return seconds<.0095
+    if(seconds<.0095)this.fast++
+    else if(seconds>.013)this.missed++
+    if(++this.samples===30){
+      this.pacing=this.fast>=5&&this.missed>=5
+      this.samples=this.fast=this.missed=0
+    }
+    return false
+  }
+}

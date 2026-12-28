@@ -1,4 +1,4 @@
-import {mobileRate} from './render/pacing'
+import {MobileCadence,mobileRate} from './render/pacing'
 import {fluidPreset,hdPreset} from './config'
 import {codes} from './sim/duels'
 import {transfer} from './sim/transfer'
@@ -33,6 +33,7 @@ async function boot(){
  const sound=new Sound()
  let mode:Mode='menu',deathTime=0,ended=false
  let slow=0,dirty=true,previous=0,fps=0,frames=0,elapsed=0
+ const cadence=new MobileCadence()
  const setAudio=()=>sound.set(settings.music/100,settings.sfx/100,settings.muted)
  const save=()=>storage.write('options',settings)
  const display=(next:Mode,page:Page='')=>{
@@ -40,6 +41,7 @@ async function boot(){
     ui.display(next,page)
     dirty=true
     previous=elapsed=frames=slow=0
+    cadence.reset()
     sound.update(mode,sim.speed,sim.biome(sim.s),false)
  }
  let lastRun:number|undefined
@@ -203,7 +205,8 @@ ${x.heap!==null?'Tas JS ≈ '+x.heap+' Mio  ·  ':''}Graine ${sim.seed}`
  function tick(t:number){
     const raw=previous?(t-previous)*.001:0
     // Keep the idle menu cool without throttling the first gameplay frame.
-    if(touch&&mode==='menu'&&!dirty&&previous&&raw<.032){
+    if(touch&&!dirty&&previous&&(mode==='menu'&&raw<.032||
+       mode==='running'&&settings.auto&&cadence.defer(raw))){
       requestAnimationFrame(tick)
       return
     }

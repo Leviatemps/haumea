@@ -100,6 +100,7 @@ svg.icon{display:inline-block;width:1.32em;height:1.32em;align-self:center;flex-
 #status{font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--gold)}
 #tip{position:absolute;bottom:6%;padding:0 1em;color:#d7e1d7;font-size:clamp(12px,1vw,16px)}
 /* In-game readouts */
+#flash{opacity:0;pointer-events:none}
 .hud{background:linear-gradient(#030f0bc2,transparent 20%,transparent 85%,#04110850);text-shadow:0 2px 5px #02110d;animation:reveal .22s}
 .tally{position:absolute;top:max(env(safe-area-inset-top),calc(var(--gap)*.75));left:max(env(safe-area-inset-left),var(--gap));display:grid;gap:.1rem}
 .score,.cash,.distance{display:flex;align-items:center;gap:.57em}

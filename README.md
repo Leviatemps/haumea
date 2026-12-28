@@ -1,6 +1,6 @@
 # Hauméa
 
-[Jouer en ligne](https://echoes-iskar-kingdom.bakerondo.chatgpt.site/?v=15) · **Version 15** · Clavier et écran tactile
+[Jouer en ligne](https://leviatemps.github.io/haumea/) · Clavier et écran tactile
 
 Une course traverse une seule fois les Rapides, la Mine de cristal et le Volcan. L’ordre des expéditions change entre deux parties, sauf si vous fixez la graine avec le paramètre `seed`. Si vous choisissez un départ direct, la suite de l’itinéraire tient compte du lieu déjà traversé. Chaque grande traversée, y compris le pont ou la tyrolienne, la liane, la corniche et le lac, apparaît une seule fois.
 
@@ -15,6 +15,12 @@ Chaque course commence avec trois cœurs. Sautez au-dessus de la brèche à 106 
 Iskar emporte le cœur solaire de la cité. Le gardien à plumes se réveille. Suivez les pièces jusqu’au pont, sautez au-dessus du vide et suivez la flèche au premier virage.
 
 Le jeu est un endless runner 3D en français. Il fonctionne côté navigateur avec Three.js r180, WebGPU ou WebGL 2, TypeScript strict, Vite et Web Audio. Il n’exige ni compte, ni clé, ni abonnement. Les ressources et les polices sont locales. Privilégiez un navigateur récent avec l’accélération graphique activée.
+
+## Fluidité sur téléphone
+
+Dans **Paramètres**, laissez **Fluidité et résolution auto** activé pour adapter le rendu pendant la course. Sur un écran 120 Hz, si le jeu alterne souvent entre des images de 8 et 17 ms, il vise une image toutes les deux actualisations pour stabiliser la cadence. Une pause ou une nouvelle partie relance la mesure. La vitesse du personnage reste identique.
+
+Le mode **Haute définition mobile** privilégie la netteté. Si les ralentissements persistent, **Priorité fluidité** réduit les effets et la résolution de départ. Le filtrage des décors hors champ fonctionne dans les deux modes.
 
 ## Démarrer avec les sources
 

@@ -10,7 +10,7 @@ import {brand,crest,line,icon,circle,primary,type Glyph} from './art'
 const fmt=new Intl.NumberFormat('fr-FR')
 const num=(n:number)=>fmt.format(Math.floor(n))
 const bonusName:Record<Bonus,string>={double:'Score doublé',star:'Invincibilité',magnet:'Aimant',boost:'Accélération',shield:'Bouclier'}
-const options={pad:'Boutons tactiles',motion:'Caméra dynamique',haptics:'Vibrations',shadows:'Ombres',fx:'Effets lumineux',blur:'Flou de vitesse',auto:'Résolution adaptative'}
+const options={pad:'Boutons tactiles',motion:'Caméra dynamique',haptics:'Vibrations',shadows:'Ombres',fx:'Effets lumineux',blur:'Flou de vitesse',auto:touch?'Fluidité et résolution auto':'Résolution adaptative'}
 const ranges={res:['Résolution',50,100,5],music:['Musique',0,100,1],sfx:['Effets sonores',0,100,1],sensitivity:['Sensibilité tactile',5,100,5]} as const
 const EL=(id:string)=>document.getElementById(id)!
 const ui=EL('ui')
@@ -208,7 +208,11 @@ export class UI{
  }
  pulse(hurt=false){
    if(!settings.fx)return
-   EL('flash')?.animate([{boxShadow:'inset 0 0 18vmin '+(hurt?'#cb331eab':'#ffd37063')},{boxShadow:'inset 0 0 0 transparent'}],{duration:hurt?560:260})
+   const flash=EL('flash')
+   if(!flash)return
+   // Rasterize the glow once instead of repainting a full-screen blur each frame.
+   flash.style.boxShadow='inset 0 0 18vmin '+(hurt?'#cb331eab':'#ffd37063')
+   flash.animate([{opacity:1},{opacity:0}],{duration:hurt?560:260})
  }
  hud(){
    const s=this.sim
@@ -272,11 +276,12 @@ export class UI{
       s.zone==='volcano'?(s.biome(s.s)==='eruption'?'Éruption':'Flanc du volcan'):s.zone==='mine'?(s.biome(s.s)==='crystal'?(s.crystals===3?'3 cristaux · +500 pts':'Mine de cristal · '+s.crystals+'/3'):'Galerie des rails'):s.zone==='rapids'?(s.biome(s.s)==='torrent'?'Grand torrent':'Rapides'):
       place&&place.offset<56?place.title:
       approaching==='mine'?'Wagonnet · Saut automatique':approaching==='rapids'?'Radeau · Saut automatique':''
-   banner.hidden=!message
+   if(banner.hidden===Boolean(message))banner.hidden=!message
    bindStats('event',message)
    banner.classList.toggle('danger',!!warning||s.danger>0||s.zone==='volcano')
    const routes=EL('routes')
-   routes.hidden=s.dead||!(s.choosing&&!s.branch||crossing==='fork'&&!s.path)
+   const hideRoutes=s.dead||!(s.choosing&&!s.branch||crossing==='fork'&&!s.path)
+   if(routes.hidden!==hideRoutes)routes.hidden=hideRoutes
    if(!routes.hidden){
      const key=s.choosing?'divide':'cimes'
      if(routes.dataset.choice!==key){

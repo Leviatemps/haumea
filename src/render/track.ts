@@ -1,4 +1,4 @@
-import {Visibility} from './visibility'
+import {Visibility,type MotionBuffer} from './visibility'
 import * as spiral from '../sim/spiral'
 import * as T from 'three/webgpu'
 import {brush,deflection} from './response'
@@ -90,7 +90,7 @@ export class Track {
   }
 }
 
-type Part={obj:T.InstancedMesh,relative:T.Matrix4}
+type Part={obj:T.InstancedMesh,relative:T.Matrix4,motion?:MotionBuffer}
 const frameRotation=new T.Quaternion()
 const scale=new T.Vector3(),position=new T.Vector3(),rot=new T.Quaternion(),angles=new T.Euler(),mx=new T.Matrix4(),local=new T.Matrix4()
 export class Batch {
@@ -203,7 +203,14 @@ export class Batch {
       }
       const buffer=obj.instanceMatrix,offset=index*16
       const a=obj.name==='bridge'?13:4,b=obj.name==='bridge'?9:6
-      if(buffer.array[offset+a]===Math.fround(m[a])&&buffer.array[offset+b]===Math.fround(m[b]))continue
+      // Responsive leaves retain stable indices even after visibility compacts the draw list.
+      const source=part.motion?.source??buffer.array
+      if(source[offset+a]===Math.fround(m[a])&&source[offset+b]===Math.fround(m[b]))continue
+      if(part.motion){
+        local.toArray(source,offset)
+        part.motion.dirty[index]=1
+        continue
+      }
       obj.setMatrixAt(index,local)
       // Preserve a pending full upload on rebuild. Otherwise send only
       // the contiguous span of nearby leaves or moving planks.
@@ -222,14 +229,15 @@ export class Batch {
       const {part,index,rest}=this.responsive[i]
       part.obj.getMatrixAt(index,rest)
     }
-    for(const parts of this.models.values())for(const {obj} of parts){
+    for(const parts of this.models.values())for(const part of parts){
+      const {obj}=part
       obj.visible=obj.count>0
       if(obj.visible){
         obj.instanceMatrix.clearUpdateRanges()
         obj.instanceMatrix.addUpdateRange(0,obj.count*16)
         obj.instanceMatrix.needsUpdate=true
         obj.computeBoundingSphere()
-        this.visibility?.capture(obj,this.shadows)
+        part.motion=this.visibility?.capture(obj,this.shadows)
       }
     }
   }

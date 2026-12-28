@@ -1,3 +1,5 @@
+import {foliageBounds} from './visibility'
+import {touch} from '../config'
 import * as T from 'three/webgpu'
 
 // Three builds an individual pipeline for each instanced mesh. A normal
@@ -17,6 +19,7 @@ export async function prepareCourse(scene:T.Scene,guard:T.Object3D,compile:()=>P
       mesh.frustumCulled=false
       if(!mesh.geometry.boundingSphere)mesh.geometry.computeBoundingSphere()
       if(!mesh.geometry.boundingBox)mesh.geometry.computeBoundingBox()
+      if(touch)foliageBounds(mesh)
     }
     // Yield to the loader between groups on devices without parallel
     // compilation. Keep the same camera and material identities throughout.
