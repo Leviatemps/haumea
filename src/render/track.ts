@@ -118,6 +118,7 @@ export class Batch {
   private allocate(id:string,m:T.Mesh,limit:number,shadow:boolean,receive:boolean){
     const obj=new T.InstancedMesh(m.geometry,m.material,limit)
     obj.count=0;obj.name=id;obj.castShadow=shadow;obj.receiveShadow=receive
+    obj.renderOrder=m.renderOrder
     obj.instanceMatrix.setUsage(T.DynamicDrawUsage)
     obj.visible=false
     this.root.add(obj)

@@ -20,7 +20,7 @@ export type Torch={s:number,x:number,y:number}
 
 // This spatial pass is independent of the WebGPU device and can be verified in Node.
 export function populate(
-   anchor:number,sim:Pick<Sim,'items'|'biome'|'height'|'seed'|'place'|'divideStart'>,track:Track,
+   anchor:number,sim:Pick<Sim,'items'|'biome'|'height'|'seed'|'place'|'divideStart'>&Partial<Pick<Sim,'tideStart'>>,track:Track,
    b:Pick<Batch,'put'|'begin'|'end'|'slope'>,
    profile:number,fires:Torch[]
 ){
@@ -46,7 +46,30 @@ export function populate(
     const waterline=-5.4
     if(valley&&anchor<192){
       const center=66
-      b.put('river',center,-track.offset(center),waterline-sim.height(center),0,88,192,1,-pi/2)
+      b.put('valleyPool',center,-track.offset(center),waterline-sim.height(center),0,88,192,1,-pi/2)
+    }
+    // Extend the lagoon along its own tangent through both quarter-turns.
+    // Lower the water under the banked deck and keep it through the turn
+    // even after the last straight tile is behind the follow camera.
+    const tide=sim.tideStart??Infinity,turnMargin=48+rearView
+    if(anchor+far+turnMargin>=tide&&anchor<=tide+480+turnMargin){
+      for(const sign of [1,-1]){
+        const edge=sign===1?tide:tide+480
+        if(anchor+far+turnMargin<edge||anchor>edge+turnMargin)continue
+        const reach=54,drop=reach*.15
+        const length=Math.hypot(reach,drop),pitch=-pi/2+sign*Math.atan(drop/reach)
+        b.put('lagoonFloor',edge,0,-3.5-drop/2,0,108,length,1,pitch,0,sign*reach/2)
+        b.put('tidalPool',edge,0,-1.6-drop/2,0,108,length,1,pitch,0,sign*reach/2)
+        // The inside bank separates the shallow lagoon from the deeper
+        // valley beyond. Keep the rocks well inside the 26.7 m turn radius.
+        const bend=track.turn
+        if(bend&&bend.s===edge-sign*24){
+          const side=bend.dir
+          b.put('rock',edge,side*27,-10,.22,10,9,7,0,0,sign*17)
+          b.put('rock',edge,side*20,-8.5,-.4,6,6,5,0,0,sign*21)
+          b.put('rock',edge,side*33,-9,.45,6,8,5,0,0,sign*20)
+        }
+      }
     }
     const loop=sim.divideStart+444
     if(anchor+far+3>=loop&&anchor<=loop+loopLength+gorgeTail){
@@ -182,14 +205,15 @@ export function populate(
     }
     // Large props can reach beyond the 12 m block that owns them.
     // Keep an extra block behind the camera through bends and steep drops.
-    for(let i=Math.max(-12,Math.floor((anchor-rearView)/12)*12-12);i<sceneryEnd;i+=12){
+    const sceneryStart=Math.max(-12,Math.floor((anchor-rearView)/12)*12-12)
+    for(let i=sceneryStart;i<sceneryEnd;i+=12){
       segments++
       const s=i+6,t=sim.biome(s),dist=s-anchor
       // The final pool belongs to the exit block, not to the last block
       // of the crossing. Adjacent crossings already provide their own water.
       const previous=sim.biome(i-1)
       if((previous==='fork'||previous==='swing')&&t!=='fork'&&t!=='swing'){
-        b.put('river',s,0,-13-sim.height(s)+sim.height(s-12),0,78,12.02,1,-pi/2)
+        b.put('river',s,0,-13-sim.height(s)+sim.height(s-12),0,78,12,1,-pi/2)
       }
       if(t==='stairs'){
         if(s===loop-6||s===loop+loopLength+6){
@@ -205,7 +229,7 @@ export function populate(
         splitScenery(sim,track,b,s,low,fires)
         continue
       }
-      const furnished=landscape(sim,b,s,low)
+      const furnished=landscape(sim,b,s,low,i===sceneryStart)
       // The secret jump unlocks the first vault in a visible bend. Preserve
       // the original cliffs and waterfall behind the newly opened hall.
       const firstVault=t==='vault'&&s>=sim.divideStart-48&&s<sim.divideStart
@@ -227,7 +251,7 @@ export function populate(
       // Leave the central silhouette clear for the guardian and its attack cues.
       if(t==='caldera'||t==='reef'||t==='quarry'||t==='grove'){
         const lava=t==='caldera',sea=t==='reef'
-        if(lava||sea)b.put(lava?'magma':'river',s,0,lava?-2.4:-1.64,0,66,12.02,1,-pi/2)
+        if(lava||sea)b.put(lava?'magma':'river',s,0,lava?-2.4:-1.64,0,66,lava?12.02:12,1,-pi/2)
         for(const sign of [-1,1]){
           const rand=random(seed^sign*831)
           const h=12+12*rand()
@@ -263,7 +287,7 @@ export function populate(
       const place=t==='wild'?sim.place(s):undefined
       if(place?.index===tidalIndex){
         const d=place.offset,y=-tidalRise(d)
-        b.put('lagoonFloor',s,0,y-3.5,0,68,12,1,-pi/2)
+        b.put('lagoonFloor',s,0,y-3.5,0,108,12,1,-pi/2)
         b.put('tidalPool',s,0,y-1.6,0,108,12,1,-pi/2)
         for(const side of [-1,1]){
           b.put('rock',s,side*(7+2*Math.cos(d)),y-6,d*.17,3,3.8,5)
@@ -319,7 +343,7 @@ export function populate(
       }
       if(t==='fork'||t==='swing'){
         const local=sectionOffset(sim,i)
-        b.put('river',s,0,-13,0,78,12.02,1,-pi/2)
+        b.put('river',s,0,-13,0,78,12,1,-pi/2)
         if(local===84)b.put('mist',i,0,-9,0,26,10,1)
         for(const d of [-1,1]){
           const rand=random(seed^d*283)
@@ -348,21 +372,23 @@ export function populate(
           b.put('quay',i+10.5)
           for(const side of [-1,1])b.put('ripples',i+9,side*2,.03,0,3.8,2.4,1,-pi/2)
         }
-        if(high)b.put('river',s,0,-15,0,82,12.1,1,-pi/2)
-        else if(chute){
+        // The narrow ridge overlooks the same lake as the spillway. Use
+        // its downstream elevation and width on both sides of the join.
+        const lakeY=sim.height(i-local+(high?144:48))-sim.height(s)
+        b.put('lake',s,0,lakeY+.001,0,82,12,1,-pi/2)
+        if(chute){
           for(let j=i;j<i+12;j+=6){
             const grade=(sim.height(j)-sim.height(j+6))/6
-            b.put('chute',j+3,0,.001,0,6.42,6*Math.hypot(1,grade)+.012,1,-pi/2-Math.atan(grade))
+            b.put('chute',j+3,0,.001,0,6.42,6*Math.hypot(1,grade),1,-pi/2-Math.atan(grade))
           }
           if(local===36)for(const side of [-1,1]){
             b.put('fall',i+11,side*4.8,-1,-side*1.35,5,12,1,-.12)
             b.put('mist',i+12,side*3,.32,0,5,2)
           }
-          b.put('lake',s,0,.001-sim.height(s)+sim.height(i-local+48),0,76,12,1,-pi/2)
-        }else b.put('lake',s,0,.001,0,76,12,1,-pi/2)
+        }
         for(const d of [-1,1]){
           const rand=random(seed^d*77)
-          const base=high?-15:sim.height(i-local+48)-sim.height(s)-.8
+          const base=high?-15:lakeY-.8
           const tall=high?11+rand()*12:9+rand()*17
           b.put('rock',s,d*(22+rand()*6),base,.3*d,10,tall,12)
           b.put('rock',s+3,d*(high?13:16),base,d*rand(),5,high?7+rand()*7:3+rand()*3,7)
@@ -410,8 +436,15 @@ export function populate(
       if(t==='temple'&&i%48===36)gate(i+7)
       // Flat water remains below the rolling road, including at the lowest dip.
       const basin=valley&&i>=0&&i<144
-      const riverY=basin?waterline-sim.height(s):place?sim.height(s-place.offset)-12-sim.height(s):bridge?-10:-4
-      if(!basin&&(bridge||falls||cliff||i===0||i===12))b.put('river',s,0,riverY,0,68,12.02,1,-pi/2)
+      const hasRiver=bridge||falls||cliff||opening
+      let level=waterline
+      if(!basin&&hasRiver){
+        // Road dips reach 4.2 m. All panels share a datum below the
+        // lowest paving, independent of the height of their own station.
+        const start=s-(place?.offset??sectionOffset(sim,s))
+        level=sim.height(start)-(place?12:bridge?10:7)
+        b.put('river',s,0,level-sim.height(s),0,68,12,1,-pi/2)
+      }
       if(cave){
         // A wide overhang also covers the neighbouring uphill slabs. Anchor
         // its underside to the highest paving within its footprint.
@@ -445,13 +478,14 @@ export function populate(
             b.put('rock',s,x+sign*6,-7,.14,6,24,10)
             // Match both curtains to the same impact height, even where
             // the second one starts 3.1 m farther along the slope.
-            const foot=basin?riverY:-.1
-            const second=basin?waterline-sim.height(s+3.1):-1.7
-            b.put('fall',s,x,place?riverY/2:foot,-sign*1.16,9,place?26-riverY:25.9,1,-.11)
-            b.put('fall',s+3.1,x*.97,second,-sign*1.27,5.1,26,1,-.085)
+            const riverY=level-sim.height(s)
+            const center=basin?level:level-riverY/2
+            const span=26-(basin?0:riverY)
+            b.put('fall',s,x,center-sim.height(s),-sign*1.16,9,span,1,-.11)
+            b.put('fall',s+3.1,x*.97,center-sim.height(s+3.1),-sign*1.27,5.1,span,1,-.085)
             b.put('whitewater',s,x,riverY+.05,0,6,11,1,-pi/2)
-            b.put('mist',s,x,basin?riverY+1:-3,-sign*1.1,21,14,1)
-            b.put('mist',s-3,x,basin?waterline+2-sim.height(s-3):-2,-sign*.92,14,12,1)
+            b.put('mist',s,x,riverY+1,-sign*1.1,21,14,1)
+            b.put('mist',s-3,x,level+2-sim.height(s-3),-sign*.92,14,12,1)
           }
         }
         if(bridge){

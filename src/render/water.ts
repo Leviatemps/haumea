@@ -7,6 +7,8 @@ import type {Transfer} from '../sim/transfer'
 // The world rebases every three metres. Restore longitudinal distance for
 // continuous sampling, wrapping at a common multiple of the wave periods.
 const reflectedSky=uniform(new T.Color(0x80b9ce))
+const wrap=1200
+const streakRate=2*Math.PI*325/wrap
 const distance=uniform(0)
 const trail=uniform(new T.Vector4())
 const contact=uniform(new T.Vector2())
@@ -15,7 +17,7 @@ export class Wake {
   private samples=new Float32Array(14)
   private cursor=0
   update(sim:Sim,vehicle:Transfer,menu:boolean){
-    distance.value=sim.s%1200
+    distance.value=sim.s%wrap
     const raft=vehicle?.kind==='rapids'
     const x=raft?vehicle.x:sim.x
     const speed=sim.speed
@@ -42,6 +44,16 @@ export class Wake {
 export const waveFront=uniform(0)
 export const waveSide=uniform(1)
 export const wavePower=uniform(1)
+// The inside of a banked turn reveals the side of the lagoon. Fade
+// the bottom and surface together into the water beyond the bend.
+const coastFade=()=>uv().x.sub(.5).abs().smoothstep(.31,.5).oneMinus()
+export function lagoonFloor(a:Assets){
+  const mat=new T.MeshStandardNodeMaterial({map:a.surface.slate.map,color:0x589583,transparent:true,depthWrite:false})
+  mat.opacityNode=coastFade()
+  const mesh=new T.Mesh(new T.PlaneGeometry(1,1),mat)
+  mesh.renderOrder=-3
+  return mesh
+}
 export function tidalPool(a:Assets){return surface(a,'river',false,true)}
 export function tideSurface(a:Assets){return surface(a,'river',true)}
 function surface(a:Assets,kind:'lake'|'river'|'rapids',tide=false,pool=false){
@@ -88,7 +100,7 @@ function surface(a:Assets,kind:'lake'|'river'|'rapids',tide=false,pool=false){
     coverage=coverage.add(wake)
   }
   // The foam separates into streaks along the current and gathers on crests.
-  const streak=sin(p.x.mul(11).add(slopes.x.mul(7)).add(p.y.sub(flow).mul(1.7))).smoothstep(.42,.98)
+  const streak=sin(p.x.mul(11).add(slopes.x.mul(7)).add(p.y.sub(flow).mul(streakRate))).smoothstep(.42,.98)
   const foam=coverage.add(streak.mul(crest.smoothstep(.48,.85)).mul(fast?.38:.085)).clamp()
   // The HDR environment and scene lights reflect off animated tangent normals.
   // A soft sky tint also keeps grazing angles readable on the low profile.
@@ -117,7 +129,7 @@ function surface(a:Assets,kind:'lake'|'river'|'rapids',tide=false,pool=false){
     mat.forceSinglePass=true
     mat.depthWrite=false
     const alpha=positionWorld.x.abs().smoothstep(4,21).mul(.36).add(.59)
-    mat.opacityNode=tide?envelope.mul(across.abs().smoothstep(29,40).oneMinus()).mul(front.abs().smoothstep(15,27).oneMinus()).mul(foam.add(.84).clamp()):alpha
+    mat.opacityNode=tide?envelope.mul(across.abs().smoothstep(29,40).oneMinus()).mul(front.abs().smoothstep(15,27).oneMinus()).mul(foam.add(.84).clamp()):alpha.mul(coastFade())
   }
   if(tide){
     const flood=front.smoothstep(-24,-8).mul(front.smoothstep(0,7).oneMinus())
@@ -127,10 +139,15 @@ function surface(a:Assets,kind:'lake'|'river'|'rapids',tide=false,pool=false){
     const curl=lip.pow(2).mul(offshore).mul(waveSide).mul(wavePower).mul(.024)
     mat.positionNode=positionLocal.add(vec3(curl,0,rise))
     const mesh=new T.Mesh(new T.PlaneGeometry(1,1,98,48),mat)
+    // Transparent batches change centre when the scenery streams. Draw
+    // the sea before the moving wave, then the foam and spray on top.
+    mesh.renderOrder=-1
     mesh.geometry.boundingSphere=new T.Sphere(new T.Vector3(),.81)
     return mesh
   }
-  return new T.Mesh(new T.PlaneGeometry(1,1,fast?12:48,fast?6:9),mat)
+  const mesh=new T.Mesh(new T.PlaneGeometry(1,1,fast?12:48,fast?6:9),mat)
+  if(pool)mesh.renderOrder=-2
+  return mesh
 }
 
 export function lagoon(a:Assets,chute:boolean){
@@ -142,10 +159,11 @@ export function lagoon(a:Assets,chute:boolean){
 export function gorgeRiver(a:Assets,ring=false){
   const mesh=surface(a,'river')
   const mat=mesh.material
+  mesh.renderOrder=-2
   mat.transparent=true
   mat.depthWrite=false
   mat.forceSinglePass=true
-  const sides=uv().x.sub(.5).abs().smoothstep(.31,.5).oneMinus()
+  const sides=coastFade()
   // At the apex the camera sees the entire basin, including its near edge.
   const end=ring?uv().y.sub(.5).abs().smoothstep(.14,.46).oneMinus():uv().y.smoothstep(.88,1).oneMinus()
   const depth=positionView.z.negate().smoothstep(ring?24:75,ring?58:182)

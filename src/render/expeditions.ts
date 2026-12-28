@@ -228,7 +228,7 @@ export function terrainSegment(sim:Route,b:Layout,s:number,gap:boolean,neck?:Ite
   }
   if(area==='rapids'){
     const phase=(s%48+48)%48
-    b.put('fastWater',s,0,waterline(phase),0,11,3.012,1,-pi/2)
+    b.put('fastWater',s,0,waterline(phase),0,11,3,1,-pi/2)
     if(phase===31.5){
       const edge=s+1.5
       b.put('fastWater',edge,0,waterline(33)+1.2,0,11,2.44,1)
@@ -242,7 +242,7 @@ export function terrainSegment(sim:Route,b:Layout,s:number,gap:boolean,neck?:Ite
   return area==='volcano'
 }
 
-export function landscape(sim:Route,b:Layout,s:number,low:boolean){
+export function landscape(sim:Route,b:Layout,s:number,low:boolean,firstVisible:boolean){
   const kind=sim.biome(s),area=region(kind),phase=(s%48+48)%48
   const next=region(sim.biome(s+6))
   const previous=region(sim.biome(s-6.1))
@@ -274,7 +274,7 @@ export function landscape(sim:Route,b:Layout,s:number,low:boolean){
     b.put('timber',s-4)
     if(!low)b.put('timber',s+2)
     b.put('rock',s,0,10,.18,12,4.6,13)
-    b.put('river',s,0,-6,0,31,12.02,1,-pi/2)
+    b.put('river',s,0,-6,0,31,12,1,-pi/2)
     if(sim.items.some(o=>o.s>=s-6&&o.s<s+6&&(o.kind==='pillar'||o.kind==='rock')))b.put('switch',s-9)
     b.put('glimmer',s-4,0,4.45,0,2.4,2.4)
   }
@@ -282,7 +282,11 @@ export function landscape(sim:Route,b:Layout,s:number,low:boolean){
   if(area==='rapids'&&phase===30)b.put('launch',s+1.5,0,waterline(31.5))
   if(hall){
     if(phase===6||phase===42)b.put('gate',s)
-    if(approach==='torrent')b.put('river',s,0,-6,0,62,12.02,1,-pi/2)
+    if(approach==='torrent'){
+      // A single basin under the banked turn. Four tangent rectangles
+      // left wedges of sky on the outside and overlapped on the inside.
+      if(phase===6||firstVisible)b.put('river',s-phase+24,0,-6,0,78,78,1,-pi/2)
+    }
     else if(approach==='eruption')b.put('magma',s,0,-4,0,62,12.02,1,-pi/2)
     else b.put('rock',s,0,13,.4,14,5,14)
   }

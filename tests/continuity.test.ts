@@ -194,7 +194,7 @@ test('opening river stays level and foam meets both cascades on every profile',(
       populate(anchor,game,track,{begin(){},end(){},slope(){},put(id,s,x=0,y=0){
         if(s>=144)return
         const level=y+game.height(s)
-        if(id==='river'){
+        if(id==='valleyPool'){
           pools++
           assert.ok(Math.abs(level+5.4)<1e-6)
           assert.ok(Math.abs(x+track.offset(s))<1e-6)

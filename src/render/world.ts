@@ -10,7 +10,7 @@ import {solarLoop,loopLength,loopWidth} from './loop'
 import {installDivide,flyingBoards,trap} from './divide'
 import {breakWidth,sideOffset,pathHeight,splitEnd} from '../sim/divide'
 import {refuges,tidalRise} from '../sim/tides'
-import {tidalPool,tideSurface,waveFront,waveSide,wavePower,Wake,whitewater,gorgeRiver} from './water'
+import {lagoonFloor,tidalPool,tideSurface,waveFront,waveSide,wavePower,Wake,whitewater,gorgeRiver} from './water'
 import * as T from 'three/webgpu'
 import type {Transfer} from '../sim/transfer'
 import {horizon,frondShade,rosette,swifts} from './valley'
@@ -104,7 +104,7 @@ export class World {
     stone.color.setHex(0x779699)
     b.add('wetRoad',wetRoad,22,false)
     b.add('tidalPool',tidalPool(assets),16,false,false)
-    b.add('lagoonFloor',new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshStandardMaterial({map:assets.surface.slate.map,color:0x589583})),16,false,false)
+    b.add('lagoonFloor',lagoonFloor(assets),16,false,false)
     dynamic.add('tidalWave',tideSurface(assets),1,false,false)
     dynamic.add("curtain",water(assets,true),4,false,false)
     b.add('solarLoop',solarLoop(assets),1,false)
@@ -128,13 +128,14 @@ export class World {
     b.add('chute',lagoon(assets,true),10,false,false)
     b.add('ripples',ripples(),32,false,false)
     dynamic.add('ripples',ripples(),12,false,false)
-    b.add('lake',lagoon(assets,false),10,false,false)
+    b.add('lake',lagoon(assets,false),14,false,false)
     b.add('steps',causeway(assets,311,'stairs'),34,false)
     const light=touch&&settings.auto&&settings.profile<2
     b.add('rock',escarpment(assets,714,light?16:32),90,false)
     b.add('bank',escarpment(assets,437,light?18:32),84,false)
     b.add('ruinBank',escarpment(assets,437,light?18:32,12),16,false)
     b.add('river',water(assets,false),16,false,false)
+    b.add('valleyPool',gorgeRiver(assets),1,false,false)
     b.add('gorgeRiver',gorgeRiver(assets),1,false,false)
     b.add('ringBasin',gorgeRiver(assets,true),1,false,false)
     b.add('fall',water(assets,true),40,false,false)
