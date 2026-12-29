@@ -1,3 +1,5 @@
+import {swifts} from './swifts'
+import {flotilla} from './boats'
 import {afternoon,atmosphere,fabricLight,sunward} from './daylight'
 import {runnerShadow} from './shadow'
 import {streetLife} from './life'
@@ -42,7 +44,9 @@ export async function view(canvas:HTMLCanvasElement){
  const dome=sky(scene,sunward)
  const light=afternoon(scene,renderer,touch,settings.shadows)
  const air=settings.fx?atmosphere(scene,touch,settings.motion):null
- const life=streetLife(scene),scenery=city(scene,!settings.shadows&&settings.fx),florins=treasure(scene,false),seals=treasure(scene,true)
+ const birds=settings.fx&&settings.motion?swifts(scene):null
+ const boats=flotilla(scene,settings.fx)
+ const life=streetLife(scene),scenery=city(scene,!settings.shadows&&settings.fx,touch,settings.motion),florins=treasure(scene,false),seals=treasure(scene,true)
  const {hero,flutter}=await player
  fabricLight(hero.root)
  scene.add(hero.root)
@@ -64,7 +68,9 @@ export async function view(canvas:HTMLCanvasElement){
    hero.root.rotation.y=g.yaw
    flutter(t,menu?.14:1)
    shadow(g)
-   scenery(s,t);life(s,t,x+g.x);florins(g,t);seals(g,t)
+   scenery(s,t);life(s,t,x+g.x,b);florins(g,t);seals(g,t)
+   birds?.(s,t)
+   boats(s,settings.motion?g.time:0)
    light(s,b)
    air?.(s,t,x,level(s,b),renderer.getPixelRatio())
    const portrait=camera.aspect<.87

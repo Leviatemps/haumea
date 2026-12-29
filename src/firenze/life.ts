@@ -1,6 +1,8 @@
 import * as T from 'three'
-import {ease} from './course'
+import {center,ease,level,type Branch} from './course'
 import {ground} from './roofs'
+
+export const terraces=[[-1,4],[1,19],[-1,36],[1,110],[-1,137],[1,467],[-1,525],[1,566]]
 
 // All villagers and birds use a few shared draws, including the moving limbs.
 export function streetLife(scene:T.Scene){
@@ -32,7 +34,12 @@ export function streetLife(scene:T.Scene){
    b.setMatrixAt(b.count,mat);b.setColorAt(b.count++,color.setHex(c))
  }
  const cream=0xffe6bf,brass=0xd79842,leather=0x66341f
- const actors:{x:number,s:number,i:number,side:number}[]=[]
+ const actors:{x:number,s:number,i:number,side:number,balcony?:number}[]=[]
+ for(const [index,[side,s]] of terraces.entries()){
+   for(const k of [0,1]){
+     actors.push({x:side*(5.78+.22*k),s:s-3+3*k,i:index+k+1,side,balcony:ground(s,4)-.28})
+   }
+ }
  for(let i=0;i<15;i++){
    const s=219+i*8
    actors.push({x:-7.76,s:s+2.6,i,side:-1})
@@ -44,23 +51,29 @@ export function streetLife(scene:T.Scene){
    const d=a.s-s
    if(d< -7||d>52)return
    const {i,side}=a
-   const near=ease(10-d+i%4,0,9)*(1-ease(-d,0,4))*(1-ease(Math.abs(px-a.x),3.7,9))
-   const x=a.x+side*.39*near
+   const balcony=a.balcony!==undefined
+   const near=ease(10-d+i%4,0,9)*(1-ease(-d,0,4))*(balcony?1:1-ease(Math.abs(px-a.x),3.7,9))
+   const x=a.x+side*(balcony?-.08:.39)*near
    const female=i%2===0,skin=[0xd39363,0xe9a97b,0xb96e48][i%3]
    const cloth=gowns[i%gowns.length],hair=i%3?0x412316:0x704024
    const look=T.MathUtils.clamp(Math.atan2(px-x,Math.max(d,.2)),-1.32,1.32)
    const facing=-side*1.17*(1-near)+look*near
    const scale=.94+(i%4)*.03
-   body.position.set(x,-11,-a.s);body.scale.setScalar(scale)
+   body.position.set(x,a.balcony??-11,-a.s);body.scale.setScalar(scale)
    body.rotation.set(0,facing,side*near*.055);body.updateMatrix()
    torso.copy(body.matrix)
-   part(round,0x624735,0,.012,0,.39,.015,.255)
+   if(!balcony)part(round,0x624735,0,.012,0,.39,.015,.255)
    if(female)part(skirt,cloth,0,0,0,1,1,.91)
    part(tunic,cloth,0,0,0,1,1,.72)
+   if(balcony&&d>22){
+     part(round,skin,0,1.585,0,.133,.178,.128)
+     part(round,female?cream:hair,0,1.69,0,.145,.116,.148)
+     return
+   }
    part(round,leather,0,1,0,.204,.062,.157)
    part(box,brass,0,1,.16,.047,.03,.008)
    part(round,cream,0,1.408,.05,.17,.052,.125)
-   if(female)part(round,cream,0,.59,.22,.187,.417,.052,-.22)
+   if(female&&!balcony)part(round,cream,0,.59,.22,.187,.417,.052,-.22)
    const sway=.03*Math.sin(t*2+i)
    for(const k of [-1,1]){
      if(!female){
@@ -68,7 +81,7 @@ export function streetLife(scene:T.Scene){
        part(cylinder,0x513a36,k*.107,.43,offset,.092,.325,.094)
        part(round,leather,k*.11,.12,offset+.035,.102,.136,.154)
      }
-     const wave=k===-side?near*(i%3===0?.37:1):0
+     const wave=k===-side?near*(balcony?1.26+.18*Math.sin(t*7+i):i%3===0?.37:1):0
      const elbowY=1.09+wave*.18
      part(round,cream,k*.24,1.24+wave*.065,.075,.088,.212,.104,-.42,0,k*(.22+wave*.55))
      part(round,cloth,k*.224,1.341,.021,.103,.119,.113)
@@ -77,7 +90,9 @@ export function streetLife(scene:T.Scene){
      part(cylinder,cream,k*(.271+wave*.09),(handY+elbowY)*.5,(handZ+.13)*.5,.063,.151,.068,1.57-angle)
      part(round,skin,k*(.27+wave*.09),handY,handZ,.057,.082,.054,-.31)
    }
-   if(female){
+   if(balcony){
+     part(round,brass,0,1.36,.172,.037,.047,.014)
+   }else if(female){
      part(round,0x8e532b,0,1.07,.343,.215,.146,.148)
      part(round,0xc2833b,0,1.136,.343,.218,.088,.15)
      for(let j=0;j<4;j++)part(round,j%2?0xa9a13b:0xecad31,(j-1.5)*.084,1.216+.022*Math.sin(j),.345,.052,.059,.054)
@@ -114,16 +129,16 @@ export function streetLife(scene:T.Scene){
    }
  }
  const flocks=[8,42,97,145,214,238,270,303,352,468,513,573]
- function birds(s:number,t:number,px:number){
+ function birds(s:number,t:number,branch:Branch){
    for(const at of flocks){
      const dist=at-s
      if(dist>34||dist< -10)continue
      for(let i=0;i<5;i++){
        const side=i%2?1:-1
-       const x=side*(1.14+.26*i)+(at===270||at===303?(px<0?-5:5):0)
+       const station=at+i*.49
+       const x=side*(1.14+.26*i)+center(station,branch)
        const a=ease(10-dist-i*.68,0,16),b=ease(a,0,.22)
-       body.position.set(x+side*6.4*a,ground(at,x)+.16+a*4.4+.041*b*Math.sin(t*14+i),-at-i*.49-4*a)
-       if(at===270||at===303)body.position.y+=px>0?2.45:0
+       body.position.set(x+side*6.4*a,ground(station,x)+level(station,branch)-level(station)+.16+a*4.4+.041*b*Math.sin(t*14+i),-at-i*.49-4*a)
        body.rotation.set(.41*b,Math.PI-side*(.48+a*.58),0)
        body.scale.setScalar(.91);body.updateMatrix()
        const c=i%3?0x677381:0xb8b3a5
@@ -139,10 +154,10 @@ export function streetLife(scene:T.Scene){
      }
    }
  }
- return (s:number,t:number,x:number)=>{
+ return (s:number,t:number,x:number,branch:Branch=0)=>{
    for(const b of batches)b.count=0
    for(const a of actors)trader(a,s,t,x)
-   birds(s,t,x)
+   birds(s,t,branch)
    for(const b of batches){
      b.visible=b.count>0
      if(!b.visible)continue

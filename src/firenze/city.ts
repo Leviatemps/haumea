@@ -1,3 +1,5 @@
+import {terraces} from './life'
+import {silk,type Cloth} from './silk'
 import {pavement} from './pavement'
 import {brickwork,smoke,type Flue} from './hearth'
 import {arno} from './arno'
@@ -11,7 +13,8 @@ const pi=Math.PI
 const milk=0xffefd7,jade=0x465e54,rose=0xb65a43,ochre=0xc28b5b,coal=0x443938,wood=0x895032,gold=0xffbd47
 const wall=[0xe9ac77,0xffdda1,0xe4b98e,0xd18a58,0xffdfbb]
 type Instance={matrix:T.Matrix4,tint:number,finish:number}
-export function city(scene:T.Scene,bake:boolean){
+export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean){
+ const fabrics:Cloth[]=[]
  const shade=bake?pavement():null
  const rng=random(803),showTiles=roofs(scene,shade?.receive)
  const cube=new T.BoxGeometry(),ball=new T.SphereGeometry(.5,8,6),cone=new T.ConeGeometry(.5,1,8)
@@ -101,9 +104,17 @@ export function city(scene:T.Scene,bake:boolean){
  function loggia(side:number,s:number){
    const x=side*5.06,y=ground(s,4)-.66
    if(side>0)shade?.project(x+2.09,s,5.86,10,4.52,4.97)
+   // Crossarms grow from the columns and stop outside the playable lanes.
+   for(const at of s===4?[s-1.5,s+4.5]:[s+4.5]){
+     const pole=x-side*.9
+     box(pole,y+3.26,at,2.24,.076,.082,wood)
+     add('ball',pole-side*1.14,y+3.26,at,.165,.165,.165,gold)
+     fabrics.push({x:pole-side*.17,y:y+3.25,s:at,w:1.55,h:2.5,pattern:s<100?(side===1?0:1):s<200?2:3})
+   }
    const c=0xeed1a0
    box(x+side*2.56,y-7,s,5.75,14,9.3,0xffedde,5)
    box(x+side*2.45,y,s,5.68,.37,9.51,c,2)
+   box(x+side*.94,y+.28,s,1.14,.2,9.3,c,2)
    box(x+side*.04,y+.47,s,.47,.86,9.3,c,2)
    box(x+side*.04,y+.929,s,.66,.136,9.56,0xffdeaa)
    for(let i=0;i<4;i++){
@@ -112,7 +123,7 @@ export function city(scene:T.Scene,bake:boolean){
      for(const [w,u] of [[.62,.99],[.53,2.95],[.68,3.1],[.81,3.23]])box(x,y+u,a,w,.139,w,0xffdeaa)
      if(i!==3){
        add('arcade',x,y+3.26,a+1.5,3,1.51,.465,c,2,0,pi/2)
-       pot(x-side*.12,y+1,a+.94,.83);pot(x,y+1,a+1.8,.58)
+       pot(x-side*.12,y+1,a+.56,.75);pot(x,y+1,a+2.42,.58)
      }
    }
    for(let j=0;j<10;j++)box(x+side*1.87,y+4.78,s-4.5+j,5.24,.21,.23,wood)
@@ -125,7 +136,6 @@ export function city(scene:T.Scene,bake:boolean){
      }
    }
  }
- const terraces=[[-1,4],[1,19],[-1,36],[1,110],[-1,137],[1,467],[-1,525],[1,566]]
  for(const [d,s] of terraces)loggia(d,s)
  function house(x:number,y:number,s:number,w:number,d:number,close:boolean){
    const h=Math.min(17,y+21)
@@ -367,11 +377,9 @@ export function city(scene:T.Scene,bake:boolean){
  for(let s=5;s<584;s+=5+Math.floor(rng()*8)){
    if(s>150&&s<457||gaps.some(o=>Math.abs(o.s-s)<3))continue
    const x=(rng()<.5?1:-1)*(3.22+rng()*.73)
-   if(rng()<.73)stack(x,ground(s,x)-.22,s)
+   if(rng()<.73&&!fabrics.some(o=>Math.abs(o.x-x)<1.5&&Math.abs(o.s-s)<1.2))stack(x,ground(s,x)-.22,s)
  }
  // Lines of hand-dyed laundry over side terraces, outside the jump envelope.
- const sheets:T.Mesh<T.PlaneGeometry,T.MeshLambertMaterial>[]=[]
- const linen=[milk,0xf4d39c,0x8e4533,0x558089].map(color=>new T.MeshLambertMaterial({color,side:T.DoubleSide}))
  for(const [side,s] of [[1,6],[-1,22],[1,34],[-1,54],[1,124],[-1,473],[1,515],[-1,557]]){
    const x=4.25*side,y=ground(s,3)-.32
    box(x,y-5.06,s,1.5,10,6.6,0xffe6c1,6)
@@ -383,11 +391,7 @@ export function city(scene:T.Scene,bake:boolean){
      box(x,y+h,s+z,.04,.04,.785,0x5c4027,0,Math.atan(.072*z))
      if(k===2||k===5)continue
      const w=.59+herbRng()*.12,l=.87+herbRng()*.64
-     const fabric=new T.PlaneGeometry(w,l,6,6)
-     const mesh=new T.Mesh(fabric,linen[(k+s)%4])
-     mesh.position.set(x,y+h-l/2,-s-z);mesh.rotation.y=pi/2
-     mesh.userData={at:s+z};mesh.receiveShadow=true
-     sheets.push(mesh);scene.add(mesh)
+     fabrics.push({x,y:y+h,s:s+z,w,h:l,side:true,pattern:k%2?7:6,dye:[milk,0xf4d39c,0x9c5844,0x658e98][(k+s)%4],slope:.072*z*w/l})
      for(const clip of [-1,1])box(x,y+h,s+z+clip*.232,.07,.159,.05,wood)
    }
    pot(x-side*.32,y+.113,s+2.18,.83)
@@ -450,7 +454,8 @@ export function city(scene:T.Scene,bake:boolean){
    for(let j=0;j<16;j++){
      const dx=(j-7.5)*.5,h=-5.97+.036*dx*dx
      box(-5+dx,h,s,.534,.03,.046,wood,0,0,0,Math.atan(.072*dx))
-     add('gable',-5+dx,h,s,.411,.51+.11*(j%2),.034,[0xa02c28,0xffe6bb,0xbd8635,0x316574][j%4],0,0,0,pi)
+     const height=.51+.11*(j%2)
+     fabrics.push({x:-5+dx,y:h,s,w:.411,h:height,pennant:true,pattern:[4,6,7,5][j%4],slope:.072*dx*.411/height})
    }
  }
  const shops:{x:number,height:number,facade:number}[]=[]
@@ -477,7 +482,7 @@ export function city(scene:T.Scene,bake:boolean){
    post(8.05,s,-11,4.14,.135)
    add('ball',8.05,-6.8,s,.22,.24,.22,gold)
    box(8.05,-7.03,s+.58,.086,.091,1.38,wood)
-   box(8.05,-7.84,s+.63,.065,1.53,1.21,milk,8)
+   fabrics.push({x:8.05,y:-7.04,s:s+.63,w:1.21,h:1.53,side:true,pattern:0})
  }
  for(const side of [-1,1]){
    for(let j=0;j<4;j++){
@@ -488,12 +493,6 @@ export function city(scene:T.Scene,bake:boolean){
      box(x,-9.984,a,1.26,.15,8.17,milk)
      for(const e of [-1,1])pot(x,-9.9,a+e*2.7,.84)
    }
- }
- for(let i=0;i<6;i++){
-   const x=14+rng()*29,s=225+i*28
-   add('ball',x,-16.77,s,2,.97,5,0x643b1c)
-   post(x,s,-16.77,3,.069)
-   box(x+.56,-14.9,s,1.11,1.52,.045,milk)
  }
  for(const side of [-1,1]){
    for(let i=0;i<5;i++){
@@ -546,10 +545,8 @@ export function city(scene:T.Scene,bake:boolean){
      box(x,y+3.22,s,6.63,.13,.16,wood)
      for(let i=-2;i<=2;i++){
        const a=x+i*1.23
-       box(a,y+2.18,s,1.22,2,.069,i===0?milk:i%2?0xa82d27:0xd9a949,i===0?8:0)
-       box(a,y+1.2,s-.02,1.22,.09,.087,gold)
-       for(const dx of [-.544,.544])box(a+dx,y+2.18,s-.044,.027,1.96,.025,0xf7cb75)
-       for(const h of [1.32,3.05])box(a,y+h,s-.044,1.22,.033,.021,0xf6dca5)
+       const pattern=i===0?0:Math.abs(i)===1?(s<200?4:5):(s<200?3:1)
+       fabrics.push({x:a,y:y+3.18,s,w:1.225,h:2,pattern,gate:true})
      }
    }
    if(o.kind==='gap')for(const d of [-1,1])for(const side of [-1,1]){
@@ -574,20 +571,10 @@ export function city(scene:T.Scene,bake:boolean){
    return {mesh,s,gate,geo,flat}
  })
  const river=arno(scene,shops),wisps=smoke(scene,sources)
+ const breeze=silk(scene,fabrics,mobile)
  return (s:number,time:number)=>{
    showTiles(s);wisps(s,time)
-   for(const sheet of sheets){
-     const dist=sheet.userData.at-s
-     sheet.visible=dist> -8&&dist<84
-     if(!sheet.visible||dist>27)continue
-     const {position:p,uv}=sheet.geometry.attributes
-     for(let i=0;i<p.count;i++){
-       const u=uv.getX(i),v=1-uv.getY(i)
-       p.setZ(i,.033*Math.cos(u*11+time*2)+v*(.18+.157*Math.sin(time*3+dist+s-v*3+u*1.5)))
-     }
-     p.needsUpdate=true
-     sheet.geometry.computeVertexNormals()
-   }
+   breeze(s,motion?time:0)
    for(const b of blocks){
      b.mesh.visible=b.s>s-36&&(b.s<s+172||s>=112&&s<290&&b.s>=340&&b.s<=460)
      if(b.flat&&b.mesh.visible)b.mesh.geometry=b.s-s>58?b.flat:b.geo
