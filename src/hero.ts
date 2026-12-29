@@ -42,7 +42,8 @@ export class Hero {
   private transition = 0
   private readonly from = new Map<THREE.AnimationAction, number>()
 
-  constructor(gltf: GLTF) {
+  constructor(gltf: GLTF, showCharm=true) {
+    this.charm.visible=showCharm
     this.body = gltf.scene
     this.spine=this.body.getObjectByName('spine_01')!
     this.root.add(this.body)

@@ -62,6 +62,7 @@ async function boot(){
  // The animation loop must not render the temporary compilation state.
  let preparing=false
  function command(id:string){
+   if(id==='firenze'){location.assign('./?univers=firenze');return}
     if(preparing)return
     if(ui.page==='settings'&&['back','escape','pause','restart'].includes(id)&&engine.needsPreparation){
       preparing=true
@@ -278,7 +279,9 @@ ${x.heap!==null?'Tas JS ≈ '+x.heap+' Mio  ·  ':''}Graine ${sim.seed}`
  }
  if(!manual)requestAnimationFrame(tick)
 }
-boot().catch(fault)
+if(new URLSearchParams(location.search).get('univers')==='firenze'){
+ import('./firenze/game').then(m=>m.start()).catch(fault)
+}else boot().catch(fault)
 
 // Register only in built releases. Keep playing if private mode denies storage.
 if(!import.meta.url.endsWith(".ts")&&'serviceWorker' in navigator && location.protocol!=='file:'){

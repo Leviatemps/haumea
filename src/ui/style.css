@@ -320,3 +320,5 @@ kbd{font:600 13px Montserrat,Arial,sans-serif;display:inline-block;padding:4px 8
 }
 
 .offline{display:none}html[data-offline="ready"] .offline{display:block;color:#9be7ce;text-align:center;padding:.5em}
+.choice.firenze{--accent:#ffdc91;background:linear-gradient(108deg,#7f3529,#282641 80%);border-color:#e4b46a88}
+.choice.firenze b{font:1.75em Georgia,serif;color:var(--accent)}

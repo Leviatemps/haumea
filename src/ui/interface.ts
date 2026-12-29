@@ -48,7 +48,7 @@ function worlds(active:ModeName){
     ['classic','Classique','Tous les univers depuis la jungle'],
     ['peaks','Défi des cimes','Pont fragile, tyrolienne et liane']
   ]
-  return `${label('Univers')}<div class="choices"><button class="choice rapids" data-act="marees">${icon('river')}<span>Les Marées<small>Trois vagues · Rejoignez les hauteurs</small></span>${icon('right')}</button>${cards.map(([id,title,sub])=>`
+  return `${label('Univers')}<div class="choices"><button class="choice firenze" data-act="firenze"><b aria-hidden="true">⚜</b><span>Firenze<small>Florence, 1480 · Le messager des toits</small></span>${icon('right')}</button><button class="choice rapids" data-act="marees">${icon('river')}<span>Les Marées<small>Trois vagues · Rejoignez les hauteurs</small></span>${icon('right')}</button>${cards.map(([id,title,sub])=>`
     <button class="choice ${id}" data-act="choose-${id}" aria-pressed="${active===id}">
       ${icon(symbols[id])}<span>${title}<small>${sub}</small></span>${active===id?'✓':icon('right')}
     </button>`).join('')}</div>${textButton('back','Retour')}`
@@ -63,7 +63,7 @@ function menuHTML(record:number,world:ModeName,practice:number,spiral:boolean|'m
   <nav id="links">${textButton('worlds','Univers','path')}<i></i>${textButton('controls','Commandes','controls')}</nav>
   </section>`
 }
-function pad(){
+export function pad(){
   if(!settings.pad)return ''
   const key=(a:Action,title:string)=>`<button class="disc" data-move="${a}" aria-label="${title}">${icon(a)}</button>`
   return `<div class="pad"><div>${key('left','Gauche')}${key('right','Droite')}</div><div>${key('down','Glisser')}${key('up','Sauter')}</div></div>`
