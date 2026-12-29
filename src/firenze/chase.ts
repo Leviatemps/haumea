@@ -1,0 +1,68 @@
+import * as T from 'three'
+import {ease,type Dispatch} from './course'
+
+// All camera and cloth state is visual. Never delay the actual lane change.
+export class Chase {
+ private previous?:Dispatch
+ private station=0
+ private airborne=false
+ private lastX=0
+ lane=0
+ bank=0
+ lift=0
+ crouch=0
+ impact=0
+ age=1
+ update(g:Dispatch,dt:number){
+   const reset=this.previous!==g||g.s<this.station||g.s-this.station>3
+   const air=g.jumpTime>0
+   if(reset){
+     this.lane=this.lastX=g.x
+     this.lift=g.y
+     this.bank=0;this.age=1;this.crouch=0
+   }else if(dt>0){
+     this.age=this.airborne&&!air?0:this.age+dt
+     this.lane=T.MathUtils.damp(this.lane,g.x,14,dt)
+     const steering=T.MathUtils.clamp((g.x-this.lastX)/(11*dt),-1,1)
+     this.bank=T.MathUtils.damp(this.bank,steering,13,dt)
+     this.lift=T.MathUtils.damp(this.lift,g.y,16,dt)
+     this.crouch=T.MathUtils.damp(this.crouch,g.slide>0?1:0,12,dt)
+   }
+   this.impact=ease(this.age,0,.065)*(1-ease(this.age,.065,.28))
+   this.previous=g;this.station=g.s;this.airborne=air;this.lastX=g.x
+ }
+}
+
+// One reusable puff per touchdown, anchored to the landing surface.
+export function touchdown(scene:T.Scene){
+ const geo=new T.BufferGeometry(),p=new T.BufferAttribute(new Float32Array(18*3),3)
+ geo.setAttribute('position',p)
+ const mat=new T.ShaderMaterial({
+   transparent:true,depthWrite:false,uniforms:{life:{value:0}},
+   vertexShader:`uniform float life;
+   void main(){
+     vec4 v=modelViewMatrix*vec4(position,1.);
+     gl_Position=projectionMatrix*v;
+     gl_PointSize=clamp((16.+life*31.)/max(1.,-v.z),2.,18.);
+   }`,
+   fragmentShader:`uniform float life;
+   void main(){
+     float r=length(gl_PointCoord-.5);
+     gl_FragColor=vec4(.98,.78,.52,.45*(1.-smoothstep(.03,.5,r))*(1.-life));
+   }`
+ })
+ const dust=new T.Points(geo,mat)
+ dust.frustumCulled=false;scene.add(dust)
+ return (age:number,root:T.Group)=>{
+   dust.visible=age<.34
+   if(!dust.visible)return
+   if(age===0)dust.position.copy(root.position)
+   const f=age/.34
+   mat.uniforms.life.value=f
+   for(let i=0;i<p.count;i++){
+     const a=i*2.4,r=.08+(.44+.1*(i%4))*f
+     p.setXYZ(i,r*Math.cos(a),.045+f*(1-f)*(.46+.25*(i%5)),r*Math.sin(a)+.21*f)
+   }
+   p.needsUpdate=true
+ }
+}

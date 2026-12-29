@@ -130,7 +130,7 @@ export async function courier(){
  const pos=cloth.attributes.position,uv=cloth.attributes.uv
  // The collar follows the spine but the fabric hangs in gravity space
  // instead of rotating rigidly up with every stride.
- function flutter(t:number,wind:number){
+ function flutter(t:number,wind:number,bank:number,spin:number){
    back.getWorldPosition(cape.position)
    hero.root.worldToLocal(cape.position)
    const hang=Math.min(.836,Math.max(.21,cape.position.y-.15))
@@ -139,8 +139,8 @@ export async function courier(){
      const wave=Math.sin(t*8-v*5+u*1.6)
      const fold=Math.sin(9*u+v*1.7+t*2.7)*(.019+.048*v)
      const lift=v*v*wind
-     pos.setXYZ(i,u*(.228+.213*v)+v*(.106+.178*wind)+lift*.055*wave,
-       -hang*v+.18*lift+.079*v*wave+.066*u*v+.04*fold,
+     pos.setXYZ(i,u*(.228+.213*v)+v*(.106+.178*wind)+lift*.055*wave-v*v*(.32*bank+.37*spin),
+       -hang*v+(.18+.19*Math.abs(spin))*lift+.079*v*wave+.066*u*v+.04*fold,
        .111+Math.sin(v*2.53)*.245+v*(.112+.35*wind)-.055*u*u+fold)
    }
    pos.needsUpdate=true

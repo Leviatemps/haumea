@@ -1,3 +1,4 @@
+import {Chase,touchdown} from './chase'
 import {swifts} from './swifts'
 import {flotilla} from './boats'
 import {afternoon,atmosphere,fabricLight,sunward} from './daylight'
@@ -50,6 +51,7 @@ export async function view(canvas:HTMLCanvasElement){
  const {hero,flutter}=await player
  fabricLight(hero.root)
  scene.add(hero.root)
+ const chase=new Chase(),dust=settings.fx&&settings.motion?touchdown(scene):null
  const shadow=runnerShadow(scene,hero.root)
  const resize=(scale=1)=>{
    camera.aspect=innerWidth/innerHeight
@@ -66,7 +68,13 @@ export async function view(canvas:HTMLCanvasElement){
    hero.update(dt,pose,g.speed,g.lane-g.x/laneWidth,g.slide?.86-g.slide:g.jumpTime,g.yaw,0,g.slide)
    hero.root.position.set(x+g.x,foot+g.y,-s)
    hero.root.rotation.y=g.yaw
-   flutter(t,menu?.14:1)
+   chase.update(g,dt)
+   const motion=settings.motion&&!menu
+   const bank=motion?chase.bank:0
+   const impact=motion?chase.impact:0
+   dust?.(chase.age,hero.root)
+   const wind=menu?.14:motion?.79+.28*s/600+.18*chase.lift-.29*impact:1
+   flutter(t,wind,bank,motion?Math.sin(g.yaw*.5):0)
    shadow(g)
    scenery(s,t);life(s,t,x+g.x,b);florins(g,t);seals(g,t)
    birds?.(s,t)
@@ -74,10 +82,14 @@ export async function view(canvas:HTMLCanvasElement){
    light(s,b)
    air?.(s,t,x,level(s,b),renderer.getPixelRatio())
    const portrait=camera.aspect<.87
-   const z=portrait?4.36:5.35
+   const lane=motion?chase.lane:g.x
+   const lift=motion?chase.lift:g.y
+   const slide=motion?chase.crouch:0
+   const z=(portrait?4.36:5.35)+(motion?.33*s/600+.09*lift:0)
    const rise=(level(s+4,b)-level(s-4,b))/8
-   camera.position.set(center(s-z,b)+g.x*.52,y+2.56+g.y*.29-rise*z,-s+z)
-   camera.lookAt(center(s+7,b)+g.x*.25,level(s+7,b)+1.04+ridge(s)*.72+g.y*.17,-s-7)
+   camera.position.set(center(s-z,b)+lane*.52,y+2.56+lift*.32-rise*z-.105*impact-.31*slide,-s+z)
+   camera.lookAt(center(s+7,b)+lane*.25+bank*.16,level(s+7,b)+1.04+ridge(s)*.72+lift*.21-.15*slide,-s-7)
+   camera.rotateZ(-bank*(portrait?.012:.022))
    if(menu){
      camera.position.set(portrait?-.65:-1.64,1.72,portrait?3.4:4.08)
      camera.lookAt(portrait?1.24:-.92,portrait?2.54:1.75,-10)
