@@ -14,8 +14,17 @@ export const level=(s:number,path:Branch=0)=>
   -11*ease(s,154,209)+11*ease(s,388,452)+
   (path===1?2.45*ease(s,247,268)*(1-ease(s,305,326)):0)
 export const district=(s:number,b:Branch)=>s<105?'Santa Maria del Fiore':s<164?'Piazza della Signoria':s<220?'La descente':s<340?(b===1?'Les quais de l’Arno':'Le marché'):s<388?'Ponte Vecchio':s<454?'Les échafaudages':s<554?'Oltrarno':'Palais du Lys'
+// Shared by the rig, camera, input windows and simulation. The downhill
+// cable has a shallow sag and a clear run-out before the fork.
+export const wire={start:158,offer:150.5,launch:159,close:160.8,catch:164,trick:181,release:193,land:202,end:207}
+export const skyFlorins=[166,169,172,175,178,181,184,187,190]
+export function cableY(s:number){
+ const u=(s-wire.catch)/(wire.end-wire.catch)
+ return 3.4-8.1*u-1.42*u*(1-u)
+}
+export const hangingY=(s:number)=>cableY(s)-2.40-level(s)
 export type Kind='crate'|'linen'|'chimney'|'gap'|'florin'|'seal'
-export type Item={s:number,branch:Branch,kind:Kind,lane:number,done:boolean}
+export type Item={s:number,branch:Branch,kind:Kind,lane:number,done:boolean,aerial?:boolean}
 export function makeRoute(){
  const items:Item[]=[]
  const put=(s:number,kind:Kind,lane=0,branch:Branch=0)=>items.push({s,kind,lane,branch,done:false})
@@ -36,6 +45,7 @@ export function makeRoute(){
  stretch(250,325,-1,[[255,'linen'],[275,'crate'],[291,'seal',1],[310,'linen'],[325,'crate']])
  stretch(250,325,1,[[256,'crate'],[279,'gap'],[295,'seal',-1],[313,'chimney',0],[325,'linen']])
  stretch(358,598,0,[[363,'crate'],[383,'linen'],[406,'crate'],[428,'chimney',0],[451,'gap'],[473,'linen'],[493,'crate'],[510,'seal',1],[529,'chimney',-1],[551,'gap'],[576,'linen']])
+ for(const s of skyFlorins)items.push({s,kind:'florin',lane:0,branch:0,done:false,aerial:true})
  return items.sort((a,b)=>a.s-b.s)
 }
 
@@ -60,16 +70,38 @@ export class Dispatch {
  seals=0
  branch:Branch=0
  items=makeRoute()
+ tookWire=false
+ trick=false
+ private takeoff=wire.launch
+ get offered(){return !this.jumpTime&&!this.tookWire&&this.s>=wire.offer&&this.s<=wire.close}
+ get flying(){return this.tookWire&&this.s>=this.takeoff&&this.s<wire.land}
+ get onWire(){return this.tookWire&&this.s>=wire.catch&&this.s<wire.release}
+ get canTrick(){return this.onWire&&!this.trick&&this.s>=wire.trick}
+ get bonus(){return this.trick&&this.s>=wire.land?250:0}
+ get grip(){
+   return this.tookWire?ease(this.s,wire.catch-1.8,wire.catch)*(1-ease(this.s,wire.release,wire.release+1.2)):0
+ }
  get speed(){return 9+this.s*.009}
  get choosing(){return this.s>=197&&this.s<fork}
  get ended(){return !this.hearts||this.s>=finish}
- get score(){return Math.floor(this.s)*5+this.coins*10+this.seals*500+Number(this.s>=finish)*1000}
+ get score(){return Math.floor(this.s)*5+this.coins*10+this.seals*500+this.bonus+Number(this.s>=finish)*1000}
  get next(){
    return this.items.find(o=>!o.done&&o.kind!=='florin'&&o.kind!=='seal'&&o.s>=this.s&&(!o.branch||o.branch===this.branch))
  }
- get yaw(){return this.direction*2*Math.PI*ease(this.spin,0,.62)}
+ get yaw(){return this.trick&&this.flying?Math.PI*2*ease(this.s,wire.release+1,wire.land-.4):this.direction*2*Math.PI*ease(this.spin,0,.62)}
  input(action:Action){
    if(this.ended)return
+   if(action==='up'&&this.offered){
+     this.tookWire=true;this.takeoff=Math.max(wire.launch,this.s)
+     this.lane=this.side=this.direction=0
+     this.slide=0
+     return
+   }
+   if(this.tookWire&&this.s<wire.land){
+     if(action==='up'&&this.canTrick)this.trick=true
+     if(this.choosing&&(action==='left'||action==='right'))this.branch=this.lane=action==='left'?-1:1
+     return
+   }
    if(action==='left'||action==='right'){
      const side=action==='left'?-1:1
      if(this.choosing){this.branch=side;this.lane=side;return}
@@ -101,7 +133,19 @@ export class Dispatch {
    this.x+=(laneWidth*aim-this.x)*(1-Math.exp(-15*dt))
    this.slide=Math.max(0,this.slide-dt)
    this.invulnerable=Math.max(0,this.invulnerable-dt)
-   if(this.jumpTime){
+   if(this.flying){
+     this.jumpTime=(this.s-this.takeoff)/this.speed
+     if(this.s<wire.catch){
+       const u=(this.s-this.takeoff)/(wire.catch-this.takeoff)
+       this.y=hangingY(wire.catch)*u*(2-u)
+     }else if(this.onWire)this.y=hangingY(this.s)
+     else{
+       const u=(this.s-wire.release)/(wire.land-wire.release)
+       this.y=hangingY(this.s)*(1-u*u)
+     }
+   }else if(this.tookWire&&before<wire.land&&this.s>=wire.land){
+     this.jumpTime=this.y=0
+   }else if(this.jumpTime){
      if(this.diving&&!this.second)this.jumpTime=Math.max(this.jumpTime,.86-this.jumpTime)
      this.jumpTime+=dt*(this.diving?2.45:1)
      this.spin+=dt
@@ -120,7 +164,8 @@ export class Dispatch {
      const dx=Math.abs(o.lane*laneWidth-this.x)
      if(o.kind==='florin'||o.kind==='seal'){
        if(d<-.8){o.done=true;continue}
-       if(dx<.96&&this.y<1.6){
+       if(o.aerial ? !this.onWire : this.flying)continue
+       if(dx<.96&&(o.aerial||this.y<1.6)){
          if(o.kind==='seal')this.seals++
          else this.coins++
          o.done=true
@@ -129,6 +174,7 @@ export class Dispatch {
      }
      if(d>(o.kind==='gap'?1:.45))continue
      if(d<-(o.kind==='gap'?1:.45)){o.done=true;continue}
+     if(this.onWire)continue
      const hit=o.kind==='chimney'?dx<1.02:o.kind==='linen'?!this.slide:o.kind==='gap'?this.y<.08:this.y<.8
      if(hit){
        o.done=true

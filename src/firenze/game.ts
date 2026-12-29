@@ -3,7 +3,7 @@ import {settings,storage,qa,touch,type Mode} from '../config'
 import {pad,loading,ready} from '../ui/interface'
 import {icon,circle} from '../ui/art'
 import {MobileCadence,HdPacing} from '../render/pacing'
-import {Dispatch,district,finish} from './course'
+import {Dispatch,district,finish,wire} from './course'
 import {view} from './view'
 import './firenze.css'
 
@@ -20,6 +20,8 @@ export async function start(){
  loading(.97)
  let g=new Dispatch(),mode:Mode='menu',time=0,last=0
  const manual=qa&&new URLSearchParams(location.search).get('qa')!=='live'
+ const rehearsalStart=134,rehearsalEnd=211
+ let rehearsal=new URLSearchParams(location.search).get('essai')==='tyrolienne'
  let best=storage.read('best_firenze',0)
  const music=new Audio()
  // Load the installed PWA's copy even when the network is unavailable.
@@ -39,29 +41,33 @@ export async function start(){
  window.addEventListener('resize',resize)
  function screen(state:Mode){
    mode=state;last=0;cadence.reset()
-   if(mode==='dead'&&!qa&&g.score>best){best=g.score;storage.write('best_firenze',best)}
+   if(mode==='dead'&&!rehearsal&&!qa&&g.score>best){best=g.score;storage.write('best_firenze',best)}
    audio()
    if(mode==='running'){
      ui.innerHTML=`<section class="fi-run">
        <header><div><strong id="meters"></strong><small id="district"></small></div>
-       <div class="fi-loot"><b id="health"></b><span>${icon('coin')} <span id="florins"></span>　⚜ <span id="seals"></span>/3</span></div>
+       <div class="fi-loot"><b id="health"></b><span>${icon('coin')} <span id="florins"></span>${rehearsal?'':'　⚜ <span id="seals"></span>/3'}</span></div>
        ${circle('pause','Pause','pause')}</header>
        <div class="fi-line"><div id="distanceBar"></div></div>
+       <div id="fiTrick"></div>
        ${pad()}<aside id="fiCue"></aside>
        <div id="fork" hidden><button data-move="left">← Marché</button><button data-move="right">Quais →</button></div>
      </section>`
      counters()
    }else{
      const start=mode==='menu',pause=mode==='pause',win=g.s>=finish
-     const heading=start?'Firenze':pause?'Pause':win?'Lettre livrée':'Lettre perdue'
+     const heading=start?'Firenze':pause?'Pause':rehearsal?(!g.hearts?'Chute':g.trick?'360° réussi':g.tookWire?'Traversée réussie':'Arrivée à pied'):win?'Lettre livrée':'Lettre perdue'
      ui.innerHTML=`<section class="fi-page ${start?'fi-title':''}">
        <nav>${sound()}</nav><article>
        <div class="fi-place"><span>⚜</span> Florence · 1480${start?' · WIP':''}</div>
        <h1>${heading}</h1>
-       ${start?`<h2>Le messager des toits</h2><p>Portez la lettre au palais du Lys.<br>600 m de course · 3 sceaux à trouver</p>`
-       :`<p>${Math.floor(g.s)} m · ${g.coins} florin${g.coins>1?'s':''} · ${g.seals}/3 sceaux<br>${g.score} points${g.branch?' · '+(g.branch===1?'Quais':'Marché'):''}</p>`}
-       ${best?`<small>Record · ${best} points</small>`:''}
-       <button class="fi-play" data-act="${pause?'resume':'restart'}">${icon('play')} ${start?'Partir':pause?'Reprendre':'Rejouer'}</button>
+       ${rehearsal&&!pause?`<h2>La tyrolienne de l’Arno</h2><p>${start?'Glissez sous la tenture, puis sautez au signal.<br>Sur le câble, sautez à nouveau au signal pour le 360°.':g.bonus?'Figure réussie · +250 points en course':'Sautez au premier signal pour saisir la poignée.<br>Au second, sautez pour faire un 360°.'}</p>`
+       :start?`<h2>Le messager des toits</h2><p>Portez la lettre au palais du Lys.<br>600 m de course · 3 sceaux à trouver</p>`
+       :`<p>${Math.floor(g.s)} m · ${g.coins} florin${g.coins>1?'s':''}${rehearsal?'':' · '+g.seals+'/3 sceaux'}<br>${g.score} points${g.branch?' · '+(g.branch===1?'Quais':'Marché'):''}</p>`}
+       ${g.bonus&&!rehearsal?'<small>360° sur l’Arno · +250 points</small>':''}
+       ${best&&!rehearsal?`<small>Record · ${best} points</small>`:''}
+       <button class="fi-play" data-act="${pause?'resume':'restart'}">${icon('play')} ${start?(rehearsal?'Essayer':'Partir'):pause?'Reprendre':'Rejouer'}</button>
+       ${pause?'':`<button class="fi-switch" data-act="switch">${rehearsal?'Course complète':'Essai · Tyrolienne'}</button>`}
        ${pause?'<button class="fi-back" data-act="restart">Recommencer</button>':''}
        <button class="fi-back" data-act="home">← Hauméa</button>
        </article>
@@ -90,21 +96,39 @@ export async function start(){
    }
    if(id==='pause'&&mode==='running')screen('pause')
    if(id==='resume'&&mode==='pause')screen('running')
-   if(id==='restart'){g=new Dispatch();screen('running')}
+   if(id==='switch'&&(mode==='menu'||mode==='dead')){
+     rehearsal=!rehearsal;g=new Dispatch()
+     const url=new URL(location.href)
+     if(rehearsal)url.searchParams.set('essai','tyrolienne')
+     else url.searchParams.delete('essai')
+     history.replaceState(history.state,'',url)
+     screen('menu');return
+   }
+   if(id==='restart'){
+     g=new Dispatch()
+     if(rehearsal)g.s=rehearsalStart
+     screen('running')
+   }
  }
  function counters(){
    const write=(id:string,str:string)=>{const node=el(id);if(node.textContent!==str)node.textContent=str}
    write('meters',Math.floor(g.s)+' m')
-   write('district',district(g.s,g.branch))
-   write('florins',String(g.coins));write('seals',String(g.seals))
+   write('district',g.onWire?'Tyrolienne de l’Arno':rehearsal?'Entraînement':district(g.s,g.branch))
+   write('florins',String(g.coins));if(!rehearsal)write('seals',String(g.seals))
    write('health','♥'.repeat(g.hearts)+'♡'.repeat(3-g.hearts))
-   el('distanceBar').style.transform='scaleX('+g.s/finish+')'
+   const progress=rehearsal?(g.s-rehearsalStart)/(rehearsalEnd-rehearsalStart):g.s/finish
+   el('distanceBar').style.transform='scaleX('+Math.min(1,progress)+')'
+   write('fiTrick',g.bonus&&g.s<218?'360° · +250':'')
    const fork=el('fork')
-   fork.hidden=!g.choosing
+   fork.hidden=rehearsal||!g.choosing
    if(g.choosing)fork.dataset.route=String(g.branch)
    const o=g.next
    let cue=''
    if(g.invulnerable>.72)cue='Cœur perdu'
+   else if(g.offered)cue='↑ Sautez · Tyrolienne'
+   else if(g.tookWire&&g.s<wire.catch)cue='Accroche automatique'
+   else if(g.canTrick)cue='↑ Sautez · 360°'
+   else if(g.tookWire&&g.s<wire.release)cue=g.trick?'360° à la sortie':'Préparez le 360°'
    else if(!g.choosing&&o&&(o.s-g.s)/g.speed<1.6){
      const soon=(o.s-g.s)/g.speed<.77
      if(o.kind==='linen')cue=soon?'↓ Glissez':'↓ Tenture'
@@ -122,7 +146,7 @@ export async function start(){
      const hearts=g.hearts
      g.update(dt)
      if(hearts>g.hearts&&settings.haptics&&!manual)navigator.vibrate?.(45)
-     if(g.ended){screen('dead');return}
+     if(g.ended||rehearsal&&g.s>=rehearsalEnd){screen('dead');return}
      counters()
    }
    time+=dt

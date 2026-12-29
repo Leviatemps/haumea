@@ -1,3 +1,4 @@
+import {hoist} from './hoist'
 import {Chase,touchdown} from './chase'
 import {swifts} from './swifts'
 import {flotilla} from './boats'
@@ -10,7 +11,7 @@ import {settings,touch,quality} from '../config'
 import {city} from './city'
 import {courier} from './courier'
 import {paint,sky} from './paint'
-import {center,level,laneWidth,type Dispatch} from './course'
+import {center,level,laneWidth,hangingY,wire,ease,type Dispatch} from './course'
 
 function treasure(scene:T.Scene,seal:boolean){
  const map=paint(128,128,p=>{
@@ -28,7 +29,8 @@ function treasure(scene:T.Scene,seal:boolean){
    for(const o of g.items){
      if(o.s>g.s+74)break
      if(o.done||o.s<g.s-.84||o.kind!==(seal?'seal':'florin'))continue
-     m.position.set(center(o.s,o.branch)+o.lane*laneWidth,level(o.s,o.branch)+ridge(o.s)-fall(o.s,o.lane*laneWidth)+(seal?1.32:.91)+.07*Math.sin(time*4+o.s),-o.s)
+     const altitude=o.aerial?hangingY(o.s):0
+     m.position.set(center(o.s,o.branch)+o.lane*laneWidth,level(o.s,o.branch)+altitude+ridge(o.s)-fall(o.s,o.lane*laneWidth)+(seal?1.32:.91)+.07*Math.sin(time*4+o.s),-o.s)
      m.scale.setScalar(seal?.81:.39)
      m.rotation.y=.72*Math.sin(time*3+o.s*.38)
      m.updateMatrix();tokens.setMatrixAt(count++,m.matrix)
@@ -52,6 +54,7 @@ export async function view(canvas:HTMLCanvasElement){
  fabricLight(hero.root)
  scene.add(hero.root)
  const chase=new Chase(),dust=settings.fx&&settings.motion?touchdown(scene):null
+ const pulley=hoist(scene)
  const shadow=runnerShadow(scene,hero.root)
  const resize=(scale=1)=>{
    camera.aspect=innerWidth/innerHeight
@@ -64,10 +67,12 @@ export async function view(canvas:HTMLCanvasElement){
  resize()
  function draw(g:Dispatch,dt:number,t:number,menu:boolean){
    const b=g.branch,s=g.s,x=center(s,b),y=level(s,b)+ridge(s),foot=y-fall(s,g.x)
-   const pose=menu?'idle':!g.hearts?'death':g.ended?'victory':g.invulnerable>.91?'hit':g.slide?'slide':g.jumpTime?'jump':'run'
+   const pose=menu?'idle':!g.hearts?'death':g.ended?'victory':g.invulnerable>.91?'hit':g.slide?'slide':g.onWire?'zip':g.jumpTime?'jump':'run'
    hero.update(dt,pose,g.speed,g.lane-g.x/laneWidth,g.slide?.86-g.slide:g.jumpTime,g.yaw,0,g.slide)
    hero.root.position.set(x+g.x,foot+g.y,-s)
    hero.root.rotation.y=g.yaw
+   pulley(g)
+   if(g.grip>0)hero.grip(g.grip)
    chase.update(g,dt)
    const motion=settings.motion&&!menu
    const bank=motion?chase.bank:0
@@ -85,10 +90,13 @@ export async function view(canvas:HTMLCanvasElement){
    const lane=motion?chase.lane:g.x
    const lift=motion?chase.lift:g.y
    const slide=motion?chase.crouch:0
-   const z=(portrait?4.36:5.35)+(motion?.33*s/600+.09*lift:0)
+   const glide=g.tookWire?ease(s,wire.launch-1,wire.catch+3)*(1-ease(s,wire.release-1,wire.land+2)):0
+   const z=(portrait?4.36:5.35)+(motion?.33*s/600+.09*lift+.64*glide:0)
    const rise=(level(s+4,b)-level(s-4,b))/8
-   camera.position.set(center(s-z,b)+lane*.52,y+2.56+lift*.32-rise*z-.105*impact-.31*slide,-s+z)
-   camera.lookAt(center(s+7,b)+lane*.25+bank*.16,level(s+7,b)+1.04+ridge(s)*.72+lift*.21-.15*slide,-s-7)
+   // With a centred camera, stay below the cable throughout the descent.
+   const followHeight=.32+(motion?.41:.18)*glide
+   camera.position.set(center(s-z,b)+lane*.52-(motion?glide*(portrait?.72:1.55):0),y+2.56+lift*followHeight-rise*z-.105*impact-.31*slide,-s+z)
+   camera.lookAt(center(s+7,b)+lane*.25+bank*.16,level(s+7,b)+1.04+ridge(s)*.72+lift*(.21+.53*glide)-.15*slide,-s-7)
    camera.rotateZ(-bank*(portrait?.012:.022))
    if(menu){
      camera.position.set(portrait?-.65:-1.64,1.72,portrait?3.4:4.08)
