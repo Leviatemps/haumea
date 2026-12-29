@@ -190,7 +190,7 @@ export class Hero {
         if (this.landing > .09) this.play('Jump_Land', .071).timeScale = this.recovery>.25?1.13:1.52
         else if (speed < 6.5) this.play('Jog_Fwd_Loop', .12).timeScale = 1.37
         else {
-          // Two footfalls per clip. Pitch tracks the running percussion.
+          // Two footfalls per clip. Follow the length of the diagonal stride during lane changes.
           const sprint = this.play('Sprint_Loop', .105)
           sprint.timeScale = clamp(3.2 + (speed - 9) * .12, 3.1, 4.75) * sprint.getClip().duration / 2
         }
@@ -217,7 +217,8 @@ export class Hero {
     const balance=pose==='run'?this.footing:0
     const counter=balance*Math.sin(this.flutter*.39)
     this.body.rotation.set(0,Math.PI-.29*this.lean,-.19*this.lean+.046*counter,'ZXY')
-    const load=Math.sin(Math.PI*this.landing/this.recovery)**2*(this.recovery>.25?1.45:1)
+    const phase=1-this.landing/this.recovery
+    const load=smooth(phase,0,.29)*(1-smooth(phase,.29,1))*(this.recovery>.25?1.45:1)
     const turn=Math.sin(Math.abs(spin)*.5)
     const twist=turn*Math.sign(spin)
     if(turn>.001){

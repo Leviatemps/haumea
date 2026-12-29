@@ -38,12 +38,14 @@ export function controls(canvas:HTMLCanvasElement,command:(id:string)=>void,move
     canvas.setPointerCapture(e.pointerId)
   })
   const swipe=(e:PointerEvent)=>{
-    if(!start||start.id!==e.pointerId||e.timeStamp-start.t>700)return
+    if(!start||start.id!==e.pointerId)return
+    if(e.timeStamp-start.t>700){start=undefined;return}
     const dx=e.clientX-start.x,dy=e.clientY-start.y
     const threshold=Math.min(innerWidth,innerHeight,500)*.001*(100-.8*settings.sensitivity)
     const major=Math.max(Math.abs(dx),Math.abs(dy))
     const diagonal=Math.min(Math.abs(dx),Math.abs(dy))>.82*major
-    if(major>=Math.max(13,threshold)*(diagonal&&e.type!=='pointerup'?1.32:1)){
+    const flick=!diagonal&&major/Math.max(1,e.timeStamp-start.t)>.55
+    if(major>=Math.max(13,threshold*(flick ? .76 : 1))*(diagonal&&e.type!=='pointerup'?1.32:1)){
       start=undefined
       move(Math.abs(dx)>Math.abs(dy)?dx>0?'right':'left':dy>0?'down':'up')
     }

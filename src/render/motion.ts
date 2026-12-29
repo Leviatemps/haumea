@@ -52,3 +52,13 @@ export function atmosphere(sim:Pick<Sim,'s'|'biome'|'loopStart'>){
   const daylight=(1-shade-fire-weight('rapids','torrent'))*smoothstep(Math.max(-d,d-loopLength),0,9)
   return {shade,fire,daylight}
 }
+
+// Open the view along the final arc and ease back after the exit apron.
+export function exitView(d:number){
+  return smoothstep(d,loopLength-16,loopLength-2)*(1-smoothstep(d,loopLength+3,loopLength+19))
+}
+
+// Preview the bend without steering the camera past a tight corner.
+export function turnPreview(near:number,far:number){
+  return clamp(near*.68+far*.32,-.54,.54)
+}

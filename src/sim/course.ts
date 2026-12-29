@@ -15,8 +15,8 @@ export const RULES = {
   jumpTime: .86,
   slideTime: .88,
   rollTime: .68,
-  inputGrace: .16,
-  coyoteTime: .085,
+  inputGrace: .2,
+  coyoteTime: .105,
   trail: 48,
   turnTrail: 84, // Includes the scenery extending 60 m beyond each bend.
   horizon: 216,

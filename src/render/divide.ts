@@ -337,11 +337,11 @@ export function trap(sim:Sim,b:Batch,o:Item){
   const u=T.MathUtils.smoothstep(eta,.43,1.8)
   if(k==='grate'){
     const bounce=Math.max(0,1-Math.abs(eta-.57)/.14)
-    b.put('grate',o.s,0,3.92*u*u+.13*bounce)
+    b.put('grate',o.s,0,3.92*u*u+.13*bounce+3.9*T.MathUtils.smoothstep(sim.s-o.s,.91,2.2))
   }else if(k==='pendulum'){
     const swing=(sim.seed&2?1:-1)*1.09*Math.sin(u*pi*.79)
     // Reel the weight up behind the arch only after the hit window.
-    const lift=4.4*T.MathUtils.smoothstep(sim.s-o.s,.91,3.6)
+    const lift=4.4*T.MathUtils.smoothstep(sim.s-o.s,.91,2.75)
     b.put('pendulum',o.s,0,5.97+lift,0,1,1,1,0,swing)
   }else{
     // At the bridge throat a full-width roller would overhang the narrow

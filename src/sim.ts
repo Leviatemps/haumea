@@ -64,6 +64,8 @@ export class Sim {
   private fraction = 0
   private points = 0
   private laneVelocity = 0
+  // Account for lateral travel without speeding up the simulation.
+  get strideSpeed(){return Math.min(this.speed+4,Math.hypot(this.speed,this.laneVelocity))}
   private air = 0
   private sideAt = -Infinity
   private sideDir = 0
@@ -340,10 +342,14 @@ export class Sim {
         this.emit('lane')
       }
     } else if (this.gliding) {
+      if(action==='up'&&(96-this.section)/this.speed<.12)this.buffer=.16
+      if(action==='down')this.buffer=0
       return
     } else if (action === 'up') {
       if(this.air>0){
         if(this.secondFrom===null&&!this.diving)this.jump(this.y)
+        // A tap within the last six simulation ticks queues a ground jump.
+        else if(!this.diving&&!this.arena&&this.air>=RULES.jumpTime-.05)this.buffer=.06
         return
       }
       if (this.duck > 0 && this.elapsed < .18) this.buffer = RULES.inputGrace
@@ -580,13 +586,13 @@ export class Sim {
     // Exact integration of a critically damped spring, preserving velocity on reversals.
     const goal=this.lane*RULES.lane+this.current
     const delta = this.x - goal
-    const omega = 29 + Math.min(3, (this.speed-9)*.25)
+    const omega = 30 + Math.min(3, (this.speed-9)*.25)
     const decay = Math.exp(-omega * step)
     const temp = (this.laneVelocity + omega * delta) * step
     this.x = goal + (delta + temp) * decay
     this.laneVelocity = (this.laneVelocity - omega * temp) * decay
     const steer=this.s<136||this.biome(this.s)==='divide'?(this.heading(this.s+4)-this.heading(this.s-4))*1.65:0
-    this.lean = clamp(this.laneVelocity / 19+steer)
+    this.lean = clamp(Math.tanh(this.laneVelocity / 18)+steer)
     for (const t of this.turns) {
       const d = Math.abs(t.s - this.s)
       if (d < halfTurn) this.lean = clamp(this.lean + .32 * t.dir * Math.cos(d * Math.PI / (2*halfTurn)))
@@ -613,7 +619,7 @@ export class Sim {
       if (this.duck === 0) this.change('run')
     } else if (this.pose === 'hit' && this.elapsed >= .18) this.change('run')
     if (this.buffer > 0) {
-      if (!this.air && (!this.duck || this.elapsed >= .18)) this.jump()
+      if (!this.air && !this.gliding && (!this.duck || this.elapsed >= .18)) this.jump()
       else this.buffer -= step
     }
   }
@@ -690,7 +696,7 @@ export class Sim {
         if (Math.abs(d) < 1.28 && !this.air) {
           unsupported = true
           this.unsupported += step
-          if (this.unsupported >= RULES.coyoteTime) this.impact('gap')
+          if (this.unsupported >= Math.min(RULES.coyoteTime,2.1/this.speed)) this.impact('gap')
         }
       } else if (item.kind === 'rock' || item.kind === 'pillar' || item.kind==='pendulum') {
         if(item.kind==='rock'&&item.id>=0&&!this.zone&&this.secondFrom!==null&&this.y>2.1)continue
