@@ -18,15 +18,16 @@ export function ground(s:number,x:number){
 
 // A tapered clay pantile with a projecting lip, open channel and baked
 // occlusion around the overlap. Its local +X axis points down the roof.
-function pantile(distant=false){
+export function pantile(distant=false,chipped=false){
  const pos:number[]=[],uv:number[]=[],rgb:number[]=[],index:number[]=[]
- const n=distant?4:6
+ const n=distant?3:5
  const courses=distant?[[0,.006,.58],[.25,.012,1],[1,.035,.91]]:[[0,.006,.56],[.09,.009,.92],[.94,.035,1],[1,.033,.89],[1,-.002,.46]]
  courses.forEach(([u,h,c],i)=>{
    for(let j=0;j<=n;j++){
      const a=j/n,z=(a-.5)*(.328+u*.013)
      const y=Math.pow(Math.sin(Math.PI*a),.82)*.077
-     pos.push(.486*u,y+h,z)
+     const chip=chipped&&u>.93&&j===1?.072:0
+     pos.push(.486*u-chip,y+h-chip*.26,z)
      uv.push(u,a)
      const ao=c*(.78+y*3)
      rgb.push(ao,ao,ao)
@@ -58,21 +59,43 @@ export function roofs(scene:T.Scene){
    p.fillStyle=patina;p.fillRect(0,0,256,192)
  },39)
  const mat=new T.MeshLambertMaterial({map:clay,vertexColors:true,side:T.DoubleSide})
- const shape=pantile(),far=pantile(true),temp=new T.Object3D()
+ const wear=random(173)
+ const worn=paint(256,192,p=>{
+   p.drawImage(clay.image,0,0)
+   for(let j=0;j<2;j++){
+     p.beginPath()
+     p.moveTo(257,38+j*89)
+     for(let i=1;i<=13;i++)p.lineTo(257-i*11,38+j*89+Math.sin(i*.68)*15+wear()*14)
+     p.strokeStyle='#4b2218af';p.lineWidth=2;p.stroke()
+   }
+   for(let i=0;i<620;i++){
+     const x=wear()*256,y=wear()*192
+     if(y>32+18*Math.sin(x*.064)&&y<144+24*Math.cos(x*.04)&&x>39)continue
+     p.fillStyle=['#354024aa','#7881379a','#a7aa579e','#60451db0'][i%4]
+     p.beginPath();p.arc(x,y,wear()*10,0,7);p.fill()
+   }
+ },15)
+ const aged=new T.MeshLambertMaterial({map:worn,vertexColors:true,side:T.DoubleSide})
+ const shape=pantile(),chip=pantile(false,true),far=pantile(true),temp=new T.Object3D()
  const shades=[0xc56443,0xc96a49,0xc98058,0xb05d47,0xdf875c,0xbd6042,0xdf966e,0xc96642]
  const gaps=makeRoute().filter(o=>o.kind==='gap')
  const groups:{at:number,mesh:T.InstancedMesh}[]=[]
  for(let a=-12;a<584;a+=8){
    if(a>=154&&a+8<=452)continue
-   const mesh=new T.InstancedMesh(shape,mat,24*21)
+   const clean=new T.InstancedMesh(shape,mat,24*21)
+   const weathered=new T.InstancedMesh(chip,aged,24*21)
+   clean.count=weathered.count=0
    const tile=(x:number,y:number,s:number,rx:number,ry:number,rz:number,sx:number,sz:number)=>{
+     const edge=Math.abs(x)>2.7
+     const moss=wear()<(edge?.21+.15*Math.sin(s*1.7+x):.042)
+     const mesh=moss?weathered:clean
+     const wobble=x===0?0:(wear()-.5)*.045
      temp.position.set(x,y,-s)
-     temp.rotation.set(rx,ry,rz,'XYZ')
+     temp.rotation.set(rx,ry+wobble,rz,'XYZ')
      temp.scale.set(sx,.86+rng()*.23,sz);temp.updateMatrix()
      mesh.setMatrixAt(mesh.count,temp.matrix)
-     mesh.setColorAt(mesh.count++,new T.Color(shades[Math.floor(rng()*shades.length)]))
+     mesh.setColorAt(mesh.count++,new T.Color(shades[Math.floor(rng()*shades.length)]).multiplyScalar(moss?.78:1))
    }
-   mesh.count=0
    for(let j=0;j<24;j++){
      const s=a+(j+.5)/3
      if(s>=584||s>154&&s<452||gaps.some(o=>Math.abs(o.s-s)<1))continue
@@ -87,14 +110,17 @@ export function roofs(scene:T.Scene){
      }
      tile(0,ridge(s)-.091,s+.17,pitch,-Math.PI/2,0,.736,1.14)
    }
-   mesh.receiveShadow=true;mesh.computeBoundingSphere()
-   scene.add(mesh);groups.push({at:a+4,mesh})
+   for(const mesh of [clean,weathered]){
+     if(!mesh.count)continue
+     mesh.receiveShadow=true;mesh.computeBoundingSphere()
+     scene.add(mesh);groups.push({at:a+4,mesh})
+   }
  }
  return (s:number)=>{
    for(const g of groups){
      g.mesh.visible=g.at>=s-10&&g.at<s+62
      // Retain every tile and its colour beyond the near field.
-     if(g.mesh.visible)g.mesh.geometry=g.at-s>18?far:shape
+     if(g.mesh.visible)g.mesh.geometry=g.at-s>18?far:g.mesh.material===aged?chip:shape
    }
  }
 }

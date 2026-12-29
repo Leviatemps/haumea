@@ -1,12 +1,15 @@
+import {brickwork,smoke,type Flue} from './hearth'
 import {arno} from './arno'
 import {ground,ridge,fall,roofs} from './roofs'
 import * as T from 'three'
-import {facade,marble,masonry,paint,paving,random,tiles} from './paint'
+import {belfry,chapel,cupolaPanel} from './inlay'
+import {plasterMaterial,palazzo,ironwork} from './houses'
+import {masonry,paint,paving,random,tiles} from './paint'
 import {center,level,makeRoute,type Branch} from './course'
 const pi=Math.PI
 const milk=0xffefd7,jade=0x465e54,rose=0xb65a43,ochre=0xc28b5b,coal=0x443938,wood=0x895032,gold=0xffbd47
 const wall=[0xe9ac77,0xffdda1,0xe4b98e,0xd18a58,0xffdfbb]
-type Instance={matrix:T.Matrix4,tint:number}
+type Instance={matrix:T.Matrix4,tint:number,finish:number}
 export function city(scene:T.Scene){
  const rng=random(803),showTiles=roofs(scene)
  const cube=new T.BoxGeometry(),ball=new T.SphereGeometry(.5,8,6),cone=new T.ConeGeometry(.5,1,8)
@@ -21,23 +24,27 @@ export function city(scene:T.Scene){
  const gable=new T.ExtrudeGeometry(triangle,{depth:1,bevelEnabled:false})
  gable.translate(0,0,-.5)
  const leaf=new T.OctahedronGeometry(.5),fruit=new T.IcosahedronGeometry(.5,0)
- const geometry={cube,ball,cone,drum,arcade,gable,leaf,fruit}
+ const street=palazzo(),rail=new T.PlaneGeometry()
+ const geometry={street,rail,cube,ball,cone,drum,arcade,gable,leaf,fruit}
  const roof=tiles(),stone=masonry(),boards=masonry(true)
  const road=roof.clone();road.repeat.set(.4,.25);road.needsUpdate=true
  const walk=boards.clone();walk.repeat.y=.375
- const mats=[null,roof,stone,boards,...[0,1,2,3].map(facade),paint(256,256,p=>{
+ const mats=[null,roof,stone,boards,null,null,null,null,paint(256,256,p=>{
    p.fillStyle='#ffedcc';p.fillRect(0,0,256,256)
    p.fillStyle='#af2530';p.font='210px serif';p.textAlign='center';p.fillText('⚜',128,200)
- }),road,paving(),walk,marble()].map(map=>new T.MeshLambertMaterial({map}))
+ }),road,paving(),walk,chapel(),cupolaPanel(),belfry(),ironwork(),brickwork()].map(map=>new T.MeshLambertMaterial({map}))
+ const plaster=plasterMaterial()
+ mats[15].alphaTest=.4;mats[15].side=T.DoubleSide
  const chunks=new Map<string,{geo:T.BufferGeometry,mat:T.MeshLambertMaterial,items:Instance[],s:number,gate:number}>()
  let gate=0
  const temp=new T.Object3D()
  function add(kind:keyof typeof geometry,x:number,y:number,s:number,w:number,h:number,d:number,tint:number,tex=0,rx=0,ry=0,rz=0){
-   const zone=Math.floor(s/40),key=(gate?'gate'+gate:zone)+'_'+kind+'_'+tex
+   const facade=tex>=4&&tex<=7
+   const zone=Math.floor(s/40),key=(gate?'gate'+gate:zone)+'_'+kind+'_'+(facade?'wall':tex)
    let batch=chunks.get(key)
-   if(!batch){batch={geo:geometry[kind],mat:gate?mats[tex].clone():mats[tex],items:[],s:zone*40+20,gate};chunks.set(key,batch)}
+   if(!batch){batch={geo:geometry[kind],mat:facade?plaster:gate?mats[tex].clone():mats[tex],items:[],s:zone*40+20,gate};chunks.set(key,batch)}
    temp.position.set(x,y,-s);temp.rotation.set(rx,ry,rz,'YXZ');temp.scale.set(w,h,d);temp.updateMatrix()
-   batch.items.push({matrix:temp.matrix.clone(),tint})
+   batch.items.push({matrix:temp.matrix.clone(),tint,finish:tex-4})
  }
  const box=(x:number,y:number,s:number,w:number,h:number,d:number,c:number,tex=0,rx=0,ry=0,rz=0)=>add('cube',x,y,s,w,h,d,c,tex,rx,ry,rz)
  function post(x:number,s:number,y:number,h:number,w=.14,c=wood){box(x,y+h/2,s,w,h,w,c)}
@@ -50,14 +57,21 @@ export function city(scene:T.Scene){
    }
    box(x,y+rise+.12,s,.34,.25,d+.58,rose)
  }
+ const sources:Flue[]=[]
  function stack(x:number,y:number,s:number){
-   box(x,y+.74,s,.78,1.56,.84,0xca7951,2)
+   box(x,y+.74,s,.78,1.56,.84,0xffffff,16)
    box(x,y+.23,s,.92,.28,.96,0xab6446,2)
-   box(x,y+1.35,s,.87,.083,.9,0xc1896c)
-   box(x,y+1.53,s,.99,.15,1.03,ochre)
-   box(x,y+1.78,s,.66,.36,.71,coal)
-   for(const d of [-1,1])box(x+d*.34,y+1.78,s,.12,.43,.83,ochre)
-   roofTop(x,y+2,s,1,.96)
+   box(x,y+1.32,s,.86,.074,.9,0xc1896c)
+   box(x,y+1.44,s,.92,.13,.98,0x793d2e)
+   box(x,y+1.53,s,.99,.09,1.03,0xe9bf91)
+   box(x,y+1.78,s,.61,.41,.69,0x231e21)
+   for(const d of [-1,1]){
+     box(x+d*.34,y+1.78,s,.12,.43,.83,ochre)
+     box(x,y+1.79,s+d*.38,.092,.42,.11,ochre)
+     box(x+d*.255,y+2.104,s,.59,.109,1.07,0xd18a56,9,0,0,-d*.32)
+   }
+   box(x,y+2.22,s,.15,.13,1.13,0xb45639)
+   if(!gate&&Math.sin(s*3+x)>.05)sources.push({x,y:y+2.18,s})
  }
  function cypress(x:number,y:number,s:number,h:number){
    post(x,s,y,h*.4,.26)
@@ -68,16 +82,16 @@ export function city(scene:T.Scene){
    add('cone',x,y+h*.84,s,h*.111,h*.48,h*.115,0x465f2d)
  }
  const herbRng=random(2453)
- function pot(x:number,y:number,s:number,scale:number){
+ function pot(x:number,y:number,s:number,scale:number,small=false){
    const h=scale
    add('drum',x,y+h*.247,s,.49*h,.49*h,.49*h,0xb85731)
    add('drum',x,y+h*.434,s,.61*h,.103*h,.61*h,0xd58455)
    add('drum',x,y+h*.49,s,.51*h,.04*h,.51*h,0x563320)
-   for(let j=0;j<21;j++){
+   for(let j=0;j<(small?9:21);j++){
      const a=j*2.39,d=.28*herbRng(),l=.27+herbRng()*.49
      const dx=Math.cos(a)*d*h,dz=Math.sin(a)*d*h
      add('leaf',x+dx,y+h*(.48+l*.36),s+dz,.15*h,h*l,.126*h,[0x536720,0x38551c,0x729331,0x879a3b][j%4],0,0,a,-d*3)
-     if(j%4===0)add('ball',x+dx*1.6,y+h*(.5+l*.72),s+dz*1.6,.105*h,.126*h,.105*h,j%3?0xd54738:0xffc457)
+     if(j%4===0)add('leaf',x+dx*1.6,y+h*(.5+l*.72),s+dz*1.6,.105*h,.126*h,.105*h,j%3?0xd54738:0xffc457)
    }
  }
  function loggia(side:number,s:number){
@@ -110,33 +124,66 @@ export function city(scene:T.Scene){
  for(const [d,s] of terraces)loggia(d,s)
  function house(x:number,y:number,s:number,w:number,d:number,close:boolean){
    const h=Math.min(17,y+21)
-   box(x,y-h/2,s,w,h,d,0xffffff,4+Math.floor(rng()*4))
+   const finish=4+Math.floor(rng()*4)
+   const detailed=close&&x!==0
+   // Rotate one corner mesh to serve both sides of the street.
+   if(detailed&&x>0)add('street',x,y-h/2,s,d,h,w,0xffffff,finish,0,-pi/2)
+   else add(detailed?'street':'cube',x,y-h/2,s,w,h,d,0xffffff,finish)
    if(y-h> -20)box(x,(y-h-21)*.5,s,w,y-h+21,d,ochre,2)
    box(x,y-.16,s,w+.43,.32,d+.34,0x754533)
    roofTop(x,y,s,w+.7,d+.4)
    if(close){
      box(x,y-h*.51,s,w+.26,.21,d+.28,0xffdbac)
      if(rng()<.64)stack(x+w*.28,y+w*.046,s+1)
-     if(rng()<.48){
-       const side=-Math.sign(x),a=x+side*(w*.5+.52)
-       box(a,y-3.68,s,1.26,.21,d*.58,milk)
-       box(a+side*.53,y-2.85,s,.1,.11,d*.58,coal)
-       for(let dz=-d*.28;dz<d*.29;dz+=.37)post(a+side*.53,s+dz,y-3.68,.82,.055,coal)
-       for(let i=-1;i<=1;i++)add('ball',a+side*.45,y-3.1,s+i*.55,.66,.73,.77,i===0?0xc3342e:0x5c772e)
+     const balcony=rng()<.48
+     if(!detailed)return
+     const side=-Math.sign(x),edge=x+side*w*.5
+     // Stone sills and cornices line up with the window reveals even where
+     // building heights change on the descent to the river.
+     for(const row of [0,192]){
+       for(const col of [-156,0,156]){
+         const z=s+col*d/512
+         for(const [dy,width,thick,c] of [[146,96,.12,0xecc99c],[21,101,.15,0xffdbad],[27,90,.085,0x936748]]){
+           const cy=y-h*(row+dy)/768
+           box(edge,cy,z,.38,thick,d*width/512,c)
+           box(x+col*w/512,cy,s-d*.5,w*width/512,thick,.36,c)
+         }
+       }
+     }
+     if(balcony){
+       const a=edge+side*.49,front=edge+side*1.03,base=y-148*h/768
+       const len=d*.78
+       box(a,base,s,1.21,.19,len,milk,2)
+       box(front,base-.12,s,.17,.12,len,ochre)
+       add('rail',front,base+.58,s,len,.99,1,0xffffff,15,0,side*pi/2)
+       for(const end of [-1,1]){
+         const z=s+end*(len*.5-.05)
+         box(a,base+.99,z,1.1,.07,.07,coal)
+         for(let j=0;j<=5;j++)post(edge+side*j*.207,z,base,1.06,.06,coal)
+         box(a,base-.48,z-end*.46,.14,1.31,.19,ochre,0,0,0,-side*.87)
+         pot(a,base+.095,z-end*.45,.91,true)
+         pot(a,base+.095,z-end*1.07,.59,true)
+       }
+       box(front,base+1.07,s,.092,.084,len,coal)
      }
    }
  }
  function tower(x:number,s:number,y:number,h:number,w:number,marble=false){
    const top=y+h
-   box(x,top-h/2,s,w,h,w,marble?milk:0xc39a77,2)
+   box(x,top-h/2,s,w,h,w,marble?0xffffff:0xc39a77,marble?14:2)
    for(let i=0;i<5;i++){
      const a=y+h*(i+.5)/5
-     box(x,a+h*.095,s,w+.31,.23,w+.31,marble?jade:ochre)
-     for(const side of [-1,1]){
-       if(marble){
-         box(x+side*w*.47,a,s,w*.087,h/5,w+.08,jade)
-         box(x+side*w*.47,a,s,w*.045,h/5,w+.16,milk)
+     if(marble){
+       const ledge=y+h*i/5
+       for(const [dy,width,depth,c] of [[0,.5,.16,jade],[.16,.65,.16,milk],[.33,.24,.14,rose]])
+         box(x,ledge+dy,s,w+width,depth,w+width,c)
+       for(const u of [-1,1])for(const v of [-1,1]){
+         const cx=x+u*w*.482,cs=s+v*w*.482
+         add('drum',cx,a,cs,.56,h/5,.56,milk)
+         add('drum',cx,ledge+.56,cs,.63,.24,.63,jade)
        }
+     }else for(const side of [-1,1]){
+       if(side===1)box(x,a+h*.095,s,w+.31,.23,w+.31,ochre)
        for(let j=-1;j<=1;j++){
          const at=j*w*.227
          box(x+at,a,s+side*w*.51,w*.127,h*.095,.1,coal)
@@ -146,18 +193,16 @@ export function city(scene:T.Scene){
      }
    }
    if(marble){
-     for(let i=0;i<5;i++){
-       const at=y+h*i/5
-       for(const side of [-1,1]){
-         for(let j=-1;j<=1;j++){
-           const a=j*w*.227
-           add('ball',x+a,at+h*.145,s+side*w*.51,w*.13,w*.17,.11,coal)
-           add('ball',x+side*w*.51,at+h*.145,s+a,.11,w*.17,w*.13,coal)
-           box(x+a,at+h*.025,s+side*w*.515,.46,.46,.1,rose,0,0,0,pi/4)
-           box(x+side*w*.515,at+h*.025,s+a,.1,.46,.46,rose,0,pi/2,pi/4)
-         }
-       }
-       box(x,at+.14,s,w+.4,.12,w+.4,milk)
+     box(x,top-.46,s,w+.55,.18,w+.55,jade)
+     box(x,top+.39,s,w+1,.19,w+1,jade)
+     for(const side of [-1,1])for(let i=-6;i<=6;i++){
+       const off=i*w/12
+       box(x+side*(w/2+.24),top+.71,s+off,.16,.53,.14,milk)
+       box(x+off,top+.71,s+side*(w/2+.24),.14,.53,.16,milk)
+     }
+     for(const side of [-1,1]){
+       box(x+side*(w/2+.24),top+.98,s,.2,.16,w+.82,milk)
+       box(x,top+.98,s+side*(w/2+.24),w+.82,.16,.2,milk)
      }
    }
    box(x,top,s,w+.83,.59,w+.83,milk)
@@ -178,19 +223,18 @@ export function city(scene:T.Scene){
    for(const y of [5,7,8,12,12.6,13])oct(y,.28,r+.23,y===12.6?milk:jade)
    for(let i=0;i<8;i++){
      const a=i*pi/4,dx=Math.sin(a),dz=-Math.cos(a)
-     const face=(offset:number,y:number,w:number,h:number,c:number)=>{
-       box(x+r*.932*dx+offset*Math.cos(a),y,s+r*.932*dz+offset*Math.sin(a),w,h,.22,c,0,0,a)
+     const panel=(y:number,h:number,tex:number)=>{
+       box(x+r*.938*dx,y,s+r*.938*dz,8.48,h,.19,0xffffff,tex,0,a)
      }
-     for(const k of [-1,1]){
-       face(k*3.93,6,.45,13,jade);face(k*2.9,10,.24,4,rose)
-       face(k*1.6,10,.12,3,rose)
-     }
-     box(x+r*.944*dx,.48,s+r*.944*dz,8.52,12.41,.2,0xffffff,12,0,a)
-     for(let j=-4;j<=4;j++)face(j*.82,7.53,.39,.7,j%2?jade:rose)
-     for(const [size,depth,c] of [[3.5,0,jade],[3,.13,milk],[2.46,.21,coal]]){
-       add('ball',x+(r*.94+depth)*dx,10,s+(r*.94+depth)*dz,size,size,.32,c,0,0,a)
+     panel(.48,12.41,12);panel(9.78,5.23,13)
+     const angle=a+pi/8
+     for(const [radius,width,c] of [[11,.71,jade],[11.17,.43,milk]])
+       add('drum',x+radius*Math.sin(angle),3.5,s-radius*Math.cos(angle),width,18.6,width,c)
+     for(let j=-5;j<=5;j++){
+       box(x+r*.954*dx+j*.74*Math.cos(a),12.54,s+r*.954*dz+j*.74*Math.sin(a),.28,.45,.34,milk,0,0,a)
      }
    }
+   oct(12.88,.27,r+.7,milk)
    const radius=(t:number)=>r*(1-.89*t**1.67)
    const profile=Array.from({length:21},(_,i)=>new T.Vector2(radius(i/20),.7*i))
    const map=roof.clone();map.repeat.set(10,4)
@@ -207,14 +251,16 @@ export function city(scene:T.Scene){
      const ax=x+side*7.04,as=s-8.5
      add('drum',ax,-3.3,as,6.7,14,6.7,milk)
      add('drum',ax,3.8,as,7,.35,7,jade)
-     add('ball',ax,4,as,6.88,5.48,6.88,rose)
+     add('ball',ax,4,as,6.88,5.48,6.88,0xffd0b6,1)
+     add('drum',ax,4,as,7.27,.19,7.27,milk)
      post(ax,as,6.51,.94,.33,milk)
      for(let j=0;j<8;j++){
        const a=j*pi/4+pi/8
        box(ax+3.12*Math.sin(a),-.3,as-3.12*Math.cos(a),2.52,7.57,.14,0xffffff,12,0,a)
+       add('drum',ax+3.35*Math.sin(a-pi/8),-.36,as-3.35*Math.cos(a-pi/8),.24,8.25,.24,milk)
      }
    }
-   oct(27.1,.61,1.94,milk);oct(28.55,2.5,1.22,coal)
+   oct(26.87,.24,2.1,jade);oct(27.1,.41,1.94,milk);oct(29.93,.26,1.78,milk);oct(28.55,2.5,1.22,coal)
    for(let i=0;i<8;i++)post(x+Math.cos(i*pi/4)*1.21,s+Math.sin(i*pi/4)*1.21,27,3,.32,milk)
    add('cone',x,31,s,3.54,3,3.54,milk);post(x,s,32,1.68,.12,gold)
    add('ball',x,32.74,s,.92,.92,.92,gold)
@@ -250,6 +296,20 @@ export function city(scene:T.Scene){
      if(row===0&&monument&&d===1&&i<106)continue
      house(d*(x+rng()*3),y,i,10+rng()*3,9.8,false)
      if(row===2&&rng()<.28)tower(d*(x+5),i,y-2,9+rng()*7,4.3)
+   }
+ }
+ // Narrow paved streets at the base of the roof canyons. The raised
+ // bridge and open water keep their existing beds below the quay.
+ for(const [a,b] of [[-24,154],[452,606]]){
+   for(let t=a;t<b;t+=10){
+     box(0,-14.25,t,43,.5,10,0xa9a2a3,10)
+     for(const side of [-1,1]){
+       box(5.04*side,-13.93,t,1.25,.25,10,0xb69c81,2)
+       if(t%3===0){
+         box(4.96*side,-11,t,1.56,.13,4,0xb56141,0,0,0,-side*.19)
+         for(const z of [-1.85,1.85])post(5.66*side,t+z,-13.86,2.77,.1)
+       }
+     }
    }
  }
  // Leave an opening through every layer at each jump.
@@ -492,15 +552,22 @@ export function city(scene:T.Scene){
  }
  const lowBall=new T.IcosahedronGeometry(.5,0)
  const blocks=[...chunks.values()].map(({geo,mat,items,s,gate})=>{
+   let flat:T.BufferGeometry|undefined
+   if(mat===plaster){
+     const offsets=new T.InstancedBufferAttribute(new Float32Array(items.length*2),2)
+     items.forEach(({finish},i)=>offsets.setXY(i,(finish%2)*.5,(1-(finish>>1))*.5))
+     if(geo===street)flat=cube.clone().setAttribute('wallOffset',offsets)
+     geo=geo.clone().setAttribute('wallOffset',offsets)
+   }
    const mesh=new T.InstancedMesh(geo,mat,items.length)
    items.forEach((v,i)=>{mesh.setMatrixAt(i,v.matrix);mesh.setColorAt(i,new T.Color(v.tint))})
    mesh.computeBoundingSphere();mesh.receiveShadow=mesh.castShadow=true;scene.add(mesh)
    if(gate)mat.transparent=true
-   return {mesh,s,gate,geo}
+   return {mesh,s,gate,geo,flat}
  })
- const river=arno(scene,shops)
+ const river=arno(scene,shops),wisps=smoke(scene,sources)
  return (s:number,time:number)=>{
-   showTiles(s)
+   showTiles(s);wisps(s,time)
    for(const sheet of sheets){
      const dist=sheet.userData.at-s
      sheet.visible=dist> -8&&dist<84
@@ -515,6 +582,7 @@ export function city(scene:T.Scene){
    }
    for(const b of blocks){
      b.mesh.visible=b.s>s-36&&(b.s<s+172||s>=112&&s<290&&b.s>=340&&b.s<=460)
+     if(b.flat&&b.mesh.visible)b.mesh.geometry=b.s-s>58?b.flat:b.geo
      if(b.geo===ball&&b.mesh.visible)b.mesh.geometry=b.s-s>46?lowBall:ball
      // Clear the sight line between the follow camera and the runner only
      // once the obstacle has passed behind the runner.

@@ -1,0 +1,178 @@
+import * as T from 'three'
+import {paint,random} from './paint'
+
+// All elevations use the same coordinates as the plaster maps. Inset the
+// first two storeys on the approach and street sides. Keep the same UVs
+// on the flat distant mesh so the panes and shutters never change places.
+export function palazzo(){
+ const pos:number[]=[],uv:number[]=[],indices:number[]=[]
+ for(let i=0;i<4;i++){
+   const a=i*Math.PI/2,c=Math.cos(a),s=Math.sin(a)
+   const vertex=(x:number,y:number,d:number,u=x,v=y)=>{
+     const l=x/512-.5
+     pos.push(l*c+(.5+d)*s,.5-y/768,-l*s+(.5+d)*c)
+     uv.push(u/512,1-v/768)
+   }
+   function quad(points:number[][]){
+     const n=pos.length/3
+     for(const [x,y,z,u,v] of points)vertex(x,y,z,u,v)
+     indices.push(n,n+1,n+2,n,n+2,n+3)
+   }
+   const rect=(x:number,y:number,w:number,h:number,z=0)=>
+     quad([[x,y,z],[x,y+h,z],[x+w,y+h,z],[x+w,y,z]])
+   if(i!==0&&i!==1){rect(0,0,512,768);continue}
+   let top=0
+   for(const y of [34,226]){
+     rect(0,top,512,y-top)
+     let left=0
+     for(const x of [66,222,378]){
+       rect(left,y,x-left,108)
+       const a=x+68,b=y+108,z=-.034
+       rect(x,y,68,108,z)
+       // Bevels sample a narrow strip of the stone window surround.
+       quad([[x,y,0],[x,b,0],[x,b,z,x-6,b],[x,y,z,x-6,y]])
+       quad([[a,y,z,a+6,y],[a,b,z,a+6,b],[a,b,0],[a,y,0]])
+       quad([[x,y,0],[x,y,z,x,y-4],[a,y,z,a,y-4],[a,y,0]])
+       quad([[x,b,z,x,b+6],[x,b,0],[a,b,0],[a,b,z,a,b+6]])
+       left=a
+     }
+     rect(left,y,512-left,108)
+     top=y+108
+   }
+   rect(0,top,512,768-top)
+ }
+ const geo=new T.BufferGeometry()
+ geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+ geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+ geo.setIndex(indices);geo.computeVertexNormals()
+ return geo
+}
+
+export function ironwork(){
+ return paint(512,128,p=>{
+   p.strokeStyle='#281e21';p.lineWidth=5
+   for(const y of [6,17,110,122])p.strokeRect(0,y,512,1)
+   for(let x=0;x<512;x+=64){
+     p.fillStyle='#2d2424';p.fillRect(x,0,5,128)
+     for(const sign of [-1,1]){
+       p.save();p.translate(x+34,64);p.scale(sign,1)
+       p.beginPath();p.moveTo(0,48);p.bezierCurveTo(-2,20,25,11,21,-24)
+       p.bezierCurveTo(18,-51,-7,-37,4,-21);p.stroke()
+       p.restore()
+     }
+     p.fillStyle='#bc8c49';p.beginPath();p.arc(x+34,52,5,0,7);p.fill()
+   }
+ })
+}
+
+export function patina(p:CanvasRenderingContext2D,k:number){
+ const r=random(403+k*67)
+ for(let i=0;i<750;i++){
+   const x=r()*512,y=r()*768,a=4+r()*36
+   const g=p.createRadialGradient(x,y,0,x,y,a)
+   g.addColorStop(0,r()<.5?'#5c32201d':'#fff7dd2b');g.addColorStop(1,'#e1ba8600')
+   p.fillStyle=g;p.fillRect(x-a,y-a,a*2,a*2)
+ }
+ for(let i=0;i<30;i++){
+   const x=r()*512,y=r()*768
+   p.strokeStyle='#64351f60';p.lineWidth=.85+r()
+   p.beginPath();p.moveTo(x,y)
+   for(let n=1;n<14;n++)p.lineTo(x+Math.sin(n*.6)*4+r()*5+n*(i%2?1:-1),y+n*3)
+   p.stroke()
+ }
+ // Patches of worn limewash exposing staggered bricks.
+ for(let i=0;i<15;i++){
+   p.save()
+   const x=r()*512,y=r()*768
+   p.beginPath()
+   for(let n=0;n<32;n++){
+     const a=n*Math.PI/16,d=9+r()*17
+     p.lineTo(x+Math.cos(a)*d*1.6,y+Math.sin(a)*d)
+   }
+   p.closePath();p.strokeStyle='#ead4af';p.lineWidth=3;p.stroke();p.clip()
+   p.fillStyle='#87684e';p.fillRect(x-50,y-35,100,70)
+   for(let j=0;j<7;j++)for(let q=-3;q<=2;q++){
+     p.fillStyle=r()<.5?'#bb7452':'#cf976b'
+     p.fillRect(x+q*24+(j%2)*12,y-35+10*j,22,8)
+   }
+   p.restore()
+ }
+ for(let y=0;y<768;y+=192){
+   for(let i=0;i<125;i++){
+     p.fillStyle='#4b2e2214';p.fillRect(r()*512,y,2+r()*13,64*r()**3)
+   }
+ }
+}
+export function facade(k:number){
+ const r=random(68+k)
+ return paint(512,768,p=>{
+   const rect=(c:string,x:number,y:number,w:number,h:number)=>{p.fillStyle=c;p.fillRect(x,y,w,h)}
+   rect(['#eac99b','#d3905b','#ffddaa','#e2a76e'][k],0,0,512,768)
+   for(let i=0;i<5000;i++)rect(r()<.5?'#57240208':'#fff4c008',r()*512,r()*768,r()*33,r()*20)
+   patina(p,k)
+   for(const x of [0,487])for(let i=0;i<24;i++){
+     rect('#9e7b5b88',x,i*32,26,31)
+     rect('#ffefc880',x,i*32,26,2)
+   }
+   for(let j=0;j<4;j++){
+     const y=j*192+34
+     rect('#73503288',0,y-34,512,10);rect('#ffe4b9',0,y-34,512,3)
+     for(const x of [66,222,378]){
+       rect('#462e2699',x-11,y-11,99,15)
+       rect('#fff0c7',x-15,y-16,98,6)
+       rect('#916750',x-10,y-10,88,124);rect('#edd0a4',x-6,y-6,80,120)
+       const glow=p.createLinearGradient(x,y,x+62,y+100)
+       glow.addColorStop(0,'#1c1c24');glow.addColorStop(.59,'#453329');glow.addColorStop(1,r()<.4?'#d08d54':'#715444')
+       p.fillStyle=glow;p.fillRect(x,y,68,108)
+       rect('#261c1b',x+5,y+76,60,8)
+       rect('#19191b',x+46,y+56,9,20)
+       if(r()<.73)for(const d of [-1,1]){
+         p.save();p.translate(x+(d===1?0:68),y);p.scale(d,1)
+         for(let m=0;m<4;m++){
+           p.fillStyle=['#a9704c','#d2a179','#754231','#be8966'][m]
+           p.beginPath();p.moveTo(0,0);p.lineTo(27-m*5,0)
+           p.quadraticCurveTo(19-m*4,32,8-m,68);p.lineTo(18-m*4,104);p.lineTo(0,104);p.fill()
+         }
+         p.restore()
+       }
+       rect('#32211c',x+32,y,4,108);rect('#241f1b',x,y+34,68,4)
+       rect('#ebc696',x+32,y,1,108)
+       const open=r()<.78
+       for(const side of [-1,1]){
+         const l=x+34+side*(open?54:17)-16
+         rect('#36312688',l+5,y+5,33,111);rect(['#30483d','#6d3022','#526357','#673b2a'][k],l,y,32,108)
+         for(let n=0;n<16;n++){
+           rect('#120f1266',l+3,y+6+n*6,26,2)
+           rect('#efdda74a',l+3,y+8+n*6,26,1)
+         }
+         for(const yy of [9,92])rect('#292122',l+1,y+yy,30,4)
+       }
+       rect('#57382380',x-8,y+119,99,10);rect('#a37c58',x-12,y+108,92,12);rect('#f7deb0',x-12,y+108,92,4)
+       if(r()<.25)for(let n=0;n<48;n++)rect(r()<.2?'#b52e25':'#445228',x+r()*67,y+93+r()*14,8,7)
+     }
+   }
+   const shade=p.createLinearGradient(0,0,0,768)
+   shade.addColorStop(0,'#472d2099');shade.addColorStop(.05,'#51332100');shade.addColorStop(.6,'#51332112');shade.addColorStop(1,'#351c1488')
+   p.fillStyle=shade;p.fillRect(0,0,512,768)
+ },22)
+}
+
+// A shared atlas lets all four finishes in a block go through one draw.
+// The narrow inset keeps neighbouring plaster colours out of the window UVs.
+export function plasterMaterial(){
+ const map=paint(1024,1536,p=>{
+   for(let i=0;i<4;i++){
+     const tile=facade(i)
+     p.drawImage(tile.image,(i%2)*512,(i>>1)*768)
+     tile.dispose()
+   }
+ })
+ const mat=new T.MeshLambertMaterial({map})
+ mat.onBeforeCompile=shader=>{
+   shader.vertexShader='attribute vec2 wallOffset;\n'+shader.vertexShader.replace(
+     '#include <uv_vertex>',
+     '#include <uv_vertex>\n vMapUv = clamp(vMapUv, vec2(0.003), vec2(0.997)) * 0.5 + wallOffset;'
+   )
+ }
+ return mat
+}

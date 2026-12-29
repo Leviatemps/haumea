@@ -54,39 +54,6 @@ export function masonry(wood=false){
    }
  },33)
 }
-export function facade(k:number){
- const r=random(68+k)
- return paint(512,768,p=>{
-   const rect=(c:string,x:number,y:number,w:number,h:number)=>{p.fillStyle=c;p.fillRect(x,y,w,h)}
-   rect(['#eac99b','#d3905b','#ffddaa','#e2a76e'][k],0,0,512,768)
-   for(let i=0;i<5000;i++)rect(r()<.5?'#57240208':'#fff4c008',r()*512,r()*768,r()*33,r()*20)
-   for(const x of [0,487])for(let i=0;i<24;i++){
-     rect('#9e7b5b88',x,i*32,26,31)
-     rect('#ffefc880',x,i*32,26,2)
-   }
-   for(let j=0;j<4;j++){
-     const y=j*192+34
-     rect('#73503288',0,y-34,512,10);rect('#ffe4b9',0,y-34,512,3)
-     for(const x of [66,222,378]){
-       rect('#7e563d',x-8,y-6,84,124);rect('#f2d5a9',x-6,y-5,80,120)
-       rect('#2b2924',x,y,68,108)
-       for(let a=0;a<2;a++)for(let b=0;b<3;b++)
-         rect(r()<.17?'#9b7955':'#47413b',x+3+a*32,y+4+b*34,29,30)
-       const open=r()<.67
-       for(const side of [-1,1]){
-         const l=x+34+side*(open?52:17)-16
-         rect('#36312688',l+5,y+5,33,111);rect(k%2?'#743e26':'#38483c',l,y,32,108)
-         for(let n=0;n<15;n++)rect('#efdda72e',l+3,y+6+n*7,26,2)
-       }
-       rect('#57382380',x-8,y+119,99,10);rect('#a37c58',x-12,y+108,92,12);rect('#f7deb0',x-12,y+108,92,4)
-       if(r()<.25)for(let n=0;n<48;n++)rect(r()<.2?'#b52e25':'#445228',x+r()*67,y+93+r()*14,8,7)
-     }
-   }
-   const shade=p.createLinearGradient(0,0,0,768)
-   shade.addColorStop(0,'#472d2099');shade.addColorStop(.05,'#51332100');shade.addColorStop(.6,'#51332112');shade.addColorStop(1,'#351c1488')
-   p.fillStyle=shade;p.fillRect(0,0,512,768)
- },22)
-}
 export function sky(scene:T.Scene){
  const tex=paint(2048,1024,p=>{
    const r=random(19),g=p.createLinearGradient(0,120,0,552)
@@ -114,29 +81,6 @@ export function sky(scene:T.Scene){
  dome.renderOrder=-5
  scene.add(dome)
  return dome
-}
-
-// Polychrome inlay on the lower walls of the octagonal drum.
-export function marble(){
- return paint(512,768,p=>{
-   p.fillStyle='#ffefd6';p.fillRect(0,0,512,768)
-   for(const [w,c] of [[11,'#385548'],[6,'#fffae5'],[2,'#aa6549']] as const){
-     p.lineWidth=w;p.strokeStyle=c
-     for(const x of [32,254])p.strokeRect(x,64,222,652)
-     for(const x of [60,196,282,418])p.strokeRect(x,90,30,601)
-     for(const y of [22,44,734,746])p.strokeRect(0,y,512,2)
-     for(const x of [142,364]){
-       for(const y of [175,569,642]){
-         p.beginPath();p.moveTo(x,y-38);p.lineTo(x+32,y);p.lineTo(x,y+38);p.lineTo(x-32,y);p.closePath()
-         p.stroke()
-       }
-       p.beginPath();p.moveTo(x-42,510);p.lineTo(x-42,305);p.quadraticCurveTo(x-42,268,x,227)
-       p.quadraticCurveTo(x+42,268,x+42,305);p.lineTo(x+42,510);p.closePath()
-       p.fillStyle='#322b2d';p.fill();p.stroke()
-       p.fillStyle='#c59564';p.fillRect(x-2,271,4,236);p.fillRect(x-42,317,84,5)
-     }
-   }
- },21)
 }
 
 // A panel is two metres long. Join the course boundaries exactly and vary
