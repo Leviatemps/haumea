@@ -25,7 +25,7 @@ test('Firenze follows a dodge and absorbs a double jump once, including on slow 
 
 test('A delivery preserves the current jump, camera smoothing and last heart',()=>{
  const g=new Dispatch(),camera=new Chase()
- g.s=598;g.hearts=1
+ g.s=4998;g.hearts=1
  camera.update(g,0)
  g.input('up')
  for(let i=0;i<12;i++){
@@ -35,5 +35,5 @@ test('A delivery preserves the current jump, camera smoothing and last heart',()
  assert.equal(g.deliveries,1)
  assert.equal(g.hearts,1)
  assert.ok(g.y>1&&camera.lift>0&&camera.lift<g.y)
- assert.ok(g.distance>600&&g.score>=4000)
+ assert.ok(g.distance>5000&&g.score>=30000)
 })

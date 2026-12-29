@@ -1,10 +1,10 @@
 import * as T from 'three'
-import {level,offset} from './course'
+import {center,level,offset} from './course'
 
 // Each bird banks into its own ellipse, alternating short beats and glides.
 // The body and both swept wings share one dynamic buffer across the city.
 export function swifts(scene:T.Scene){
- const groups=[30,57,127,183,241,308,348,412,488,542,582]
+ const groups=[30,57,127,183,241,308,348,412,488,542,582,698,935,1030,1330,1565,1720,1911,2060,2280,2395,2690,2850,2970,3125,3300,3560,3820,3900,3940,4120,4380,4540,4860]
  const points=new T.BufferAttribute(new Float32Array(groups.length*5*24*3),3)
  points.setUsage(T.DynamicDrawUsage)
  const geo=new T.BufferGeometry()
@@ -27,7 +27,7 @@ export function swifts(scene:T.Scene){
        const rx=3.25+.41*i,rz=5+i*.53
        const x=rx*Math.cos(phase),z=rz*Math.sin(phase)
        const y=level(at)+8.4+i*.67+1.23*Math.sin(phase*2+i)
-       m.position.set(x+(at>=241&&at<=348?8:0),y,z-station)
+       m.position.set(x+center(at)+(at>=241&&at<=348?8:0),y,z-station)
        const beat=Math.sin(t*26+i)*Math.max(0,Math.sin(phase*2.7))*.32
        m.rotation.set(-.15*Math.cos(phase*2+i),Math.atan2(-rx*Math.sin(phase),rz*Math.cos(phase)),.38+.25*Math.sin(phase),'YXZ')
        m.updateMatrix()

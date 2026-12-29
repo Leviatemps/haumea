@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Dispatch,finish,center,level,fork} from '../src/firenze/course'
+import {Dispatch,finish,forks,kmh,center,level,fork} from '../src/firenze/course'
 
 for(const branch of [-1,1] as const)for(const fps of [30,60]){
- test('Firenze completes with three seals and no damage via '+(branch===1?'Arno':'market')+' at '+fps+' fps',()=>{
+ test('Firenze crosses the prologue with three seals and no damage via '+(branch===1?'Arno':'market')+' at '+fps+' fps',()=>{
    const g=new Dispatch()
    let last=0
-   while(!g.ended&&!g.deliveries&&g.time<80){
+   while(!g.ended&&g.s<600&&g.time<80){
      const n=g.next
      if(g.choosing){
        if(!g.branch)g.input(branch===1?'right':'left')
@@ -22,8 +22,8 @@ for(const branch of [-1,1] as const)for(const fps of [30,60]){
      g.update(1/fps)
      assert.equal(g.hearts,3,'Damage at '+g.s)
    }
-   assert.equal(g.deliveries,1)
-   assert.ok(g.distance>=finish&&g.distance<finish+1)
+   assert.equal(g.deliveries,0)
+   assert.ok(g.distance>=600&&g.distance<601)
    assert.equal(g.branch,0)
    assert.equal(g.seals,3)
    assert.ok(g.coins>80)
@@ -69,11 +69,11 @@ test('Both branches meet the main course with the same position and grade',()=>{
  }
 })
 
-test('Ten deliveries without stopping, alternating quays, market, zipline and ground',()=>{
+for(const fps of [20,60])test('Two full 5 km deliveries, all forks and speed cap at '+fps+' fps',()=>{
  const g=new Dispatch()
  let last=0,score=0,previous=0
  const patterns=new Set<string>()
- while(g.deliveries<10&&!g.ended&&g.time<500){
+ while(g.deliveries<2&&!g.ended&&g.time<840){
    const lap=g.deliveries,n=g.next
    if(g.choosing)g.input(lap%2?'left':'right')
    else if(lap%2&&(g.offered||g.canTrick))g.input('up')
@@ -86,22 +86,40 @@ test('Ten deliveries without stopping, alternating quays, market, zipline and gr
      }
    }
    const distance=g.distance
-   g.update(1/30)
-   assert.ok(g.distance>distance&&g.distance-distance<.53)
-   assert.ok(g.speed>=previous&&g.speed<=15.61)
+   g.update(1/fps)
+   assert.ok(g.distance>distance&&g.distance-distance<19/fps)
+   assert.ok(g.speed>=previous&&g.speed<=68/3.6)
    previous=g.speed
    assert.ok(g.score>=score)
    score=g.score
    if(lap!==g.deliveries){
-     assert.equal(g.seals,3*g.deliveries)
+     assert.equal(g.seals,g.deliveries*g.items.filter(o=>o.kind==='seal'&&o.branch!==1).length)
      assert.equal(g.branch,0)
      assert.equal(g.hearts,3)
      patterns.add(g.items.filter(o=>o.kind==='crate').map(o=>o.s).join(','))
    }
  }
- assert.equal(g.deliveries,10)
- assert.equal(g.spins,5)
- assert.ok(patterns.size>6)
- g.update(30)
+ assert.equal(g.deliveries,2,"Stopped at "+g.distance)
+ assert.equal(g.spins,1)
+ assert.ok(patterns.size===2)
+ g.lane=0;g.update(30)
  assert.ok(g.ended&&g.hearts===0)
+})
+
+test('Every sector adds 3 km/h and all six junctions reconnect at grade',()=>{
+ assert.equal(finish,5000)
+ for(let i=0;i<=12;i++)assert.equal(kmh(i*500),32+i*3)
+ assert.equal(kmh(10000),68)
+ assert.equal(forks.length,6)
+ for(const f of forks)for(const at of [f.at,f.at+134]){
+   assert.equal(center(at,-1),center(at,1))
+   assert.equal(level(at,-1),level(at,1))
+ }
+ const g=new Dispatch()
+ g.s=4999.95
+ const score=g.score
+ g.update(.01)
+ assert.equal(g.score-score,5005)
+ assert.equal(g.deliveries,1)
+ assert.equal(g.hearts,3)
 })

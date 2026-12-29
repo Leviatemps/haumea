@@ -27,7 +27,9 @@ function treasure(scene:T.Scene,seal:boolean){
  return (g:Dispatch,time:number)=>{
    let count=0
    for(let shift=0;shift<=finish&&shift<=g.s+74;shift+=finish){
-   for(const o of shift?g.upcoming:g.items){
+   const items=shift?g.upcoming:g.items
+   for(let i=shift?0:g.firstVisible;i<items.length;i++){
+     const o=items[i]
      if(o.s+shift>g.s+74)break
      if(o.done||o.s+shift<g.s-.84||o.kind!==(seal?'seal':'florin'))continue
      const altitude=o.aerial?hangingY(o.s):0
@@ -72,7 +74,7 @@ export async function view(canvas:HTMLCanvasElement){
    const pose=menu?'idle':!g.hearts?'death':g.ended?'victory':g.invulnerable>.91?'hit':g.slide?'slide':g.onWire?'zip':g.jumpTime?'jump':'run'
    hero.update(dt,pose,g.speed,g.lane-g.x/laneWidth,g.slide?.86-g.slide:g.jumpTime,g.yaw,0,g.slide)
    hero.root.position.set(x+g.x,foot+g.y,-s)
-   hero.root.rotation.y=g.yaw
+   hero.root.rotation.y=g.yaw-Math.atan((center(s+1,b)-center(s-1,b))/2)
    pulley(g)
    if(g.grip>0)hero.grip(g.grip)
    chase.update(g,dt)
@@ -89,7 +91,7 @@ export async function view(canvas:HTMLCanvasElement){
    light(s,b)
    air?.(s,t,x,level(s,b),renderer.getPixelRatio())
    const portrait=camera.aspect<.87
-   const lane=motion?chase.lane:g.x
+   const lane=motion?T.MathUtils.lerp(chase.lane,g.x,portrait?.58:0):g.x
    const lift=motion?chase.lift:g.y
    const slide=motion?chase.crouch:0
    const glide=g.tookWire?ease(s,wire.launch-1,wire.catch+3)*(1-ease(s,wire.release-1,wire.land+2)):0
@@ -97,8 +99,8 @@ export async function view(canvas:HTMLCanvasElement){
    const rise=(level(s+4,b)-level(s-4,b))/8
    // With a centred camera, stay below the cable throughout the descent.
    const followHeight=.32+(motion?.41:.18)*glide
-   camera.position.set(center(s-z,b)+lane*.52-(motion?glide*(portrait?.72:1.55):0),y+2.56+lift*followHeight-rise*z-.105*impact-.31*slide,-s+z)
-   camera.lookAt(center(s+7,b)+lane*.25+bank*.16,level(s+7,b)+1.04+ridge(s)*.72+lift*(.21+.53*glide)-.15*slide,-s-7)
+   camera.position.set(center(s-z,b)+lane*(portrait?.78:.52)-(motion?glide*(portrait?.72:1.55):0),y+2.56+lift*followHeight-rise*z-.105*impact-.31*slide,-s+z)
+   camera.lookAt(center(s+7,b)+lane*(portrait?.55:.25)+bank*.16,level(s+7,b)+1.04+ridge(s)*.72+lift*(.21+.53*glide)-.15*slide,-s-7)
    camera.rotateZ(-bank*(portrait?.012:.022))
    if(menu){
      camera.position.set(portrait?-.65:-1.64,1.72,portrait?3.4:4.08)

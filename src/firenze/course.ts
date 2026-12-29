@@ -1,6 +1,6 @@
 import type {Action} from '../sim'
 
-export const finish=600
+export const finish=5000
 export const fork=220
 export const laneWidth=1.95
 export type Branch=-1|0|1
@@ -8,12 +8,48 @@ export const ease=(s:number,a:number,b:number)=>{
  const t=Math.max(0,Math.min(1,(s-a)/(b-a)))
  return t*t*(3-2*t)
 }
-export const split=(s:number)=>ease(s,fork,248)*(1-ease(s,326,354))
-export const center=(s:number,path:Branch)=>split(s)*path*5
-export const level=(s:number,path:Branch=0)=>
-  -11*ease(s,154,209)+11*ease(s,388,452)+
-  (path===1?2.45*ease(s,247,268)*(1-ease(s,305,326)):0)
-export const district=(s:number,b:Branch)=>s<105?'Santa Maria del Fiore':s<164?'Piazza della Signoria':s<220?'La descente':s<340?(b===1?'Les quais de l’Arno':'Le marché'):s<388?'Ponte Vecchio':s<454?'Les échafaudages':s<554?'Oltrarno':'Palais du Lys'
+export const districts=['Toits de Florence','Les artisans','Grand marché','Quais de l’Arno','Jardins des Médicis','Les remparts','Les bâtisseurs','Montée du Duomo','Grande descente','Palais de la Seigneurie']
+export const sector=(s:number)=>Math.min(9,Math.max(0,Math.floor(s/500)))
+export const forks=[
+ {at:fork,left:'Marché',right:'Quais'},
+ {at:1110,left:'Échoppes',right:'Galerie'},
+ {at:1630,left:'Rive',right:'Pontons'},
+ {at:2160,left:'Cyprès',right:'Arcades'},
+ {at:2690,left:'Tour',right:'Rempart'},
+ {at:3650,left:'Corniche',right:'Poutres'}
+]
+export const junction=(s:number)=>forks.find(f=>s>=f.at-32&&s<f.at+134)
+export function split(s:number){
+ const f=junction(s)
+ return f?ease(s,f.at,f.at+28)*(1-ease(s,f.at+106,f.at+134)):0
+}
+// Each grade levels off before the next hill. Both ends of the circuit
+// meet at zero elevation and heading, including the camera's look-ahead.
+const grades=[[600,0],[720,7],[825,2],[905,6],[1000,0],[1430,0],[1520,-9],[1950,-9],
+ [2040,0],[2400,0],[2570,13],[2800,11],[2890,16],[3040,3],[3170,13],[3300,1],[3430,8],
+ [3500,5],[3640,22],[3810,29],[3970,45],[4130,13],[4200,18],[4320,-4],[4440,4],[4520,0],[5000,0]]
+export function level(s:number,path:Branch=0){
+ if(s<=600)return -11*ease(s,154,209)+11*ease(s,388,452)+
+   (path===1?2.45*ease(s,247,268)*(1-ease(s,305,326)):0)
+ let i=1
+ while(i<grades.length&&s>grades[i][0])i++
+ if(i===grades.length)return 0
+ const [a,y]=grades[i-1],[b,z]=grades[i]
+ const f=path?junction(s):undefined
+ const rise=f&&path===1?(f.at===1630?-1.4:3)*ease(s,f.at+30,f.at+62)*(1-ease(s,f.at+74,f.at+104)):0
+ return y+(z-y)*ease(s,a,b)+rise
+}
+export function center(s:number,path:Branch=0){
+ const curve=s>600&&s<finish?ease(s,600,700)*(1-ease(s,4880,finish))*
+   (5*Math.sin(s*.023)+3*Math.sin(s*.041)+6*Math.sin(s*.009)):0
+ return curve+(path?split(s)*path*5:0)
+}
+export function district(s:number,b:Branch){
+ const f=b&&junction(s)
+ if(f&&s>=f.at&&s<f.at+106)return b===1?f.right:f.left
+ return districts[sector(s)]
+}
+export const kmh=(distance:number)=>Math.min(68,32+distance*.006)
 // Shared by the rig, camera, input windows and simulation. The downhill
 // cable has a shallow sag and a clear run-out before the fork.
 export const wire={start:158,offer:150.5,launch:159,close:160.8,catch:164,trick:181,release:193,land:202,end:207}
@@ -54,6 +90,30 @@ export function makeRoute(lap=0){
  stretch(250,325,-1,[[255,'linen'],[275,'crate'],[291,'seal',1],[310,'linen'],[325,'crate']])
  stretch(250,325,1,[[256,'crate'],[279,'gap'],[295,'seal',-1],[313,'chimney',0],[325,'linen']])
  stretch(358,598,0,[[363,'crate'],[383,'linen'],[406,'crate'],[428,'chimney',0],[451,'gap'],[473,'linen'],[493,'crate'],[510,'seal',1],[529,'chimney',-1],[551,'gap'],[576,'linen']])
+ // Hand-authored rhythms. J = jump, L = slide, G = gap, C = dodge, S = seal.
+ const patterns=['','JCLSJGLCJ','LJCJSLLC','CGJSLGJC','LCSCLJLC','GCJGLSCJ','CLGJCSGL','JLCLGSJC','GJSLGJCL','JLCJGLSC']
+ const kinds:Record<string,Kind>={J:'crate',G:'gap',L:'linen',C:'chimney',S:'seal'}
+ for(let k=1;k<=9;k++){
+   const start=k===1?600:k*500,end=(k+1)*500
+   const obstacles:[number,Kind,number?][]=[]
+   const f=forks.find(f=>f.at>=start&&f.at<end)
+   const rhythm=patterns[k]
+   for(let i=0,at=start+25;at<end-17;i++,at+=20+(k*7+i*11)%10){
+     if(f&&at>f.at-58&&at<f.at+142)continue
+     const kind=kinds[rhythm[i%rhythm.length]]
+     // Gaps align with the edges of two-metre paving panels.
+     obstacles.push([kind==='gap'?at+(1-at%2):at,kind,kind==='seal'||kind==='chimney'?(k+i*2)%3-1:0])
+   }
+   if(!f)stretch(start,end,0,obstacles)
+   else{
+     stretch(start,f.at,0,obstacles.filter(([at])=>at<f.at))
+     for(const side of [-1,1] as const){
+       const a=f.at
+       stretch(a+14,a+119,side,[[a+39,side===1?'crate':'linen'],[a+65,'seal',side],[a+91,side===1?'gap':'chimney',0]])
+     }
+     stretch(f.at+134,end,0,obstacles.filter(([at])=>at>f.at))
+   }
+ }
  for(const o of items){
    if((o.kind==='crate'||o.kind==='linen')&&swapGate(o.s,lap))o.kind=o.kind==='crate'?'linen':'crate'
    if(o.kind==='seal'&&lap){
@@ -101,12 +161,19 @@ export class Dispatch {
  get grip(){
    return this.tookWire?ease(this.s,wire.catch-1.8,wire.catch)*(1-ease(this.s,wire.release,wire.release+1.2)):0
  }
- get speed(){return 9+Math.min(this.distance,finish)*.009+Math.min(1.2,Math.max(0,this.distance-finish)*.001)}
- get choosing(){return this.s>=197&&this.s<fork}
+ private cursor=0
+ get firstVisible(){return this.cursor}
+ get speed(){return kmh(this.distance)/3.6}
+ get choice(){const f=junction(this.s);return f&&this.s<f.at&&this.s>=f.at-(f.at===fork?23:32)?f:undefined}
+ get choosing(){return !!this.choice}
  get ended(){return !this.hearts}
- get score(){return Math.floor(this.distance)*5+this.coins*10+this.seals*500+this.bonus+this.deliveries*1000+this.spins*250}
+ get score(){return Math.floor(this.distance)*5+this.coins*10+this.seals*500+this.bonus+this.deliveries*5000+this.spins*250}
  get next(){
-   return this.items.find(o=>!o.done&&o.kind!=='florin'&&o.kind!=='seal'&&o.s>=this.s&&(!o.branch||o.branch===this.branch))
+   for(let i=this.cursor;i<this.items.length;i++){
+     const o=this.items[i]
+     if(!o.done&&o.kind!=='florin'&&o.kind!=='seal'&&o.s>=this.s&&(!o.branch||o.branch===this.branch))return o
+   }
+   return undefined
  }
  get yaw(){return this.trick&&this.flying?Math.PI*2*ease(this.s,wire.release+1,wire.land-.4):this.direction*2*Math.PI*ease(this.spin,0,.62)}
  input(action:Action){
@@ -151,13 +218,15 @@ export class Dispatch {
      if(this.trick)this.spins++
      this.trick=this.tookWire=false
      this.branch=0
-     this.items=this.upcoming
+     this.cursor=0;this.items=this.upcoming
      this.upcoming=makeRoute(this.deliveries+1)
    }
    this.time+=dt
-   if(before<fork&&this.s>=fork){this.branch||=this.lane>0?1:-1;this.lane=0}
+   const f=junction(this.s)
+   if(!f)this.branch=0
+   if(f&&before<f.at&&this.s>=f.at){this.branch||=this.lane>0?1:-1;this.lane=0}
    // Keep the courier on the chosen side until the paths separate.
-   const carry=this.s>=fork?this.branch*(1-ease(this.s,fork,238)):0
+   const carry=f&&this.s>=f.at?this.branch*(1-ease(this.s,f.at,f.at+18)):0
    const aim=this.lane===0?carry:this.lane
    this.x+=(laneWidth*aim-this.x)*(1-Math.exp(-15*dt))
    this.slide=Math.max(0,this.slide-dt)
@@ -186,7 +255,9 @@ export class Dispatch {
        this.second=this.diving=false
      }
    }
-   for(const o of this.items){
+   while(this.cursor<this.items.length&&this.items[this.cursor].s<this.s-1.1)this.cursor++
+   for(let i=this.cursor;i<this.items.length;i++){
+     const o=this.items[i]
      const d=o.s-this.s
      if(d>1)break
      if(o.done||o.branch&&o.branch!==this.branch)continue

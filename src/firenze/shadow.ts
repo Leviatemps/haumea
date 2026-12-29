@@ -61,7 +61,7 @@ export function runnerShadow(scene:T.Scene,root:T.Group){
      const z=!gap?rows[j]:s>gap?Math.min(rows[j],s-gap-1):Math.max(rows[j],s-gap+1)
      const a=s-z,h=level(a,b)+ridge(a)-y
      const separate=a>=248&&a<326
-     const offset=x-(separate?center(a,b):0),bias=.046+roofWeight(a)*.033
+     const offset=x-(separate||a>=600?center(a,b):0),bias=.046+roofWeight(a)*.033
      const grade=fall(a,1)
      const width=a<154||a>=452&&a<584?4.51:a<210||a>=388?3.55:
        separate?(b===1?3.31:5.48):8.6

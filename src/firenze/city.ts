@@ -8,7 +8,7 @@ import * as T from 'three'
 import {belfry,chapel,cupolaPanel} from './inlay'
 import {plasterMaterial,palazzo,ironwork} from './houses'
 import {masonry,paint,paving,random,tiles} from './paint'
-import {center,level,makeRoute,offset,swapGate,type Branch} from './course'
+import {finish,sector,junction,split,center,level,makeRoute,offset,swapGate,type Branch} from './course'
 const pi=Math.PI
 const milk=0xffefd7,jade=0x465e54,rose=0xb65a43,ochre=0xc28b5b,coal=0x443938,wood=0x895032,gold=0xffbd47
 const wall=[0xe9ac77,0xffdda1,0xe4b98e,0xd18a58,0xffdfbb]
@@ -42,6 +42,8 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean){
  const plaster=plasterMaterial()
  mats[15].alphaTest=.4;mats[15].side=T.DoubleSide
  const chunks=new Map<string,{geo:T.BufferGeometry,mat:T.MeshLambertMaterial,items:Instance[],s:number,gate:number,alternate:boolean|undefined}>()
+ let baseHeight=0
+ let shear:number[]|null=null
  let gate=0,alternate:boolean|undefined
  const temp=new T.Object3D()
  function add(kind:keyof typeof geometry,x:number,y:number,s:number,w:number,h:number,d:number,tint:number,tex=0,rx=0,ry=0,rz=0){
@@ -49,7 +51,8 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean){
    const zone=Math.floor(s/40),key=(gate?'gate'+gate+'_'+alternate:zone)+'_'+kind+'_'+(facade?'wall':tex)
    let batch=chunks.get(key)
    if(!batch){batch={geo:geometry[kind],mat:facade?plaster:gate?mats[tex].clone():mats[tex],items:[],s:zone*40+20,gate,alternate};chunks.set(key,batch)}
-   temp.position.set(x,y,-s);temp.rotation.set(rx,ry,rz,'YXZ');temp.scale.set(w,h,d);temp.updateMatrix()
+   temp.position.set(x,y+baseHeight,-s);temp.rotation.set(rx,ry,rz,'YXZ');temp.scale.set(w,h,d);temp.updateMatrix()
+   if(shear){temp.matrix.elements[8]=shear[0];temp.matrix.elements[9]=shear[1]}
    batch.items.push({matrix:temp.matrix.clone(),tint,finish:tex-4})
  }
  const box=(x:number,y:number,s:number,w:number,h:number,d:number,c:number,tex=0,rx=0,ry=0,rz=0)=>add('cube',x,y,s,w,h,d,c,tex,rx,ry,rz)
@@ -228,7 +231,8 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean){
      }
      box(x,top+1.5,s,w*.62,3,w*.62,0xc99565)
      add('cone',x,top+4,s,w,2.4,w,rose)
-     post(x,s,top+5,2,.08,coal)
+     post(x,s,top+4.75,2.25,.17,coal)
+     add('ball',x,top+7,s,.36,.36,.36,gold)
    }
  }
  function duomo(x:number,s:number){
@@ -254,7 +258,7 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean){
    const profile=Array.from({length:21},(_,i)=>new T.Vector2(radius(i/20),.7*i))
    const map=roof.clone();map.repeat.set(10,4)
    const shell=new T.Mesh(new T.LatheGeometry(profile,8,pi/8),new T.MeshLambertMaterial({map,color:0xdf956d}))
-   shell.position.set(x,base,-s);shell.castShadow=shell.receiveShadow=true;scene.add(shell)
+   shell.position.set(x,base+baseHeight,-s);shell.castShadow=shell.receiveShadow=true;scene.add(shell)
    for(let i=0;i<20;i++){
      const a=i/20,b=(i+1)/20
      for(let j=0;j<8;j++){
@@ -508,6 +512,110 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean){
  }
  add('arcade',0,4.55,591,9.65,3,1.42,milk,2)
 
+ // Approach the cathedral again from the high corniche.
+ const summit=3935,cupolaX=center(summit)-17.5
+ baseHeight=level(summit)-9
+ const summitDome=duomo(cupolaX,summit)
+ baseHeight=0
+ box(cupolaX,0,summit,21,48,21,milk,2)
+ // Beyond the prologue, each deck is sheared along its longitudinal axis.
+ // Exact endpoint heights keep the surface closed on curves and gradients.
+ const extendedGaps=new Set(gaps.map(o=>o.s+':'+o.branch))
+ function deck(a:number,b:Branch,width:number,texture:number,rail:boolean){
+   const s=a+1
+   if(extendedGaps.has(s+':'+b))return
+   const x0=center(a,b),x1=center(a+2,b),x=(x0+x1)/2
+   const y0=level(a,b),y1=level(a+2,b),y=(y0+y1)/2
+   const k=sector(s),timber=texture===11
+   shear=[x0-x1,y0-y1]
+   box(x,y-.19,s,width,.38,2.008,0xffffff,texture)
+   if(!timber)box(x,y-9.37,s,width-.18,18,2,0xd1a481,2)
+   for(const d of [-1,1]){
+     const edge=x+d*(width/2-.09)
+     box(edge,y+.018,s,.18,.072,2.018,timber?ochre:k===9?jade:milk)
+     if(rail){
+       box(edge,y+.84,s,.114,.13,2.02,timber?wood:ochre)
+       if(a%4===0){
+         shear=null
+         post(x0+d*(width/2-.09),a,y0-.35,1.34,.16,timber?wood:milk)
+         shear=[x0-x1,y0-y1]
+       }
+     }
+   }
+   shear=null
+   if(timber&&a%8===0)for(const d of [-1,1])post(x0+d*(width/2-.32),a,y0-31,30.74,.35)
+ }
+ for(let a=600;a<finish;a+=2){
+   const k=sector(a),f=junction(a)
+   const planks=k===1||k===6||k===8&&a<4350
+   const tex=planks?11:k===7||k===8?9:10
+   if(f&&a>=f.at+28&&a<f.at+106){
+     deck(a,-1,7,tex,true)
+     deck(a,1,7,11,true)
+   }else{
+     const wide=k===2||k===4||k===9
+     const width=7.1+10*Math.max(split(a),split(a+2))
+     deck(a,0,Math.max(width,wide?15:7.1),tex,!wide&&(!f||split(a)===0&&split(a+2)===0))
+   }
+ }
+ // Landmark silhouettes and roadside furniture use the original city atlas.
+ for(let s=605;s<finish;s+=10){
+   const k=sector(s),y=level(s),x=center(s),i=(s-605)/10
+   const forkSpace=5*Math.max(split(s-6),split(s+6))
+   const spacious=k===2||k===4||k===9
+   for(const d of [-1,1]){
+     const edge=x+d*(spacious?6.1+forkSpace:4.7+forkSpace)
+     const far=x+d*(16+forkSpace+rng()*6)
+     if(d===-1&&Math.abs(s-summit)<21)continue
+     const bank=k===3&&d===1
+     const open=k===5||k===7||k===8
+     const h=bank?-8:open?y-8:y+1
+     house(bank?49:far,h+rng()*9,s,9+rng()*4,9.78,false)
+     if(i%7===0&&!bank)tower(far+d*8,s,y-12,20+rng()*18,5,i%3===0)
+     if(k===1||k===6){
+       if(i%3!==0){
+         for(const z of [-3,3])post(edge,s+z,y-16,23,.32)
+         for(const height of [-2,2,5])box(edge,y+height,s,.42,.3,7.3,wood,3)
+         box(edge,y+1,s,.24,.2,9,ochre,0,.76)
+         if(k===6){
+           box(edge+d*2,y+7,s,6,.42,.36,wood)
+           post(edge+d*4,s,y+2,5,.08)
+           box(edge+d*4,y+1.6,s,1.52,1,1.3,ochre,3)
+         }else fabrics.push({x:edge,y:y+4.9,s,w:4,h:2.6,side:true,pattern:i%6})
+       }
+     }
+     if(k===2&&forkSpace===0){
+       if(i%3!==0)stall(edge,s,y,i+(d===1?2:0))
+       else pot(edge,y,s,1.5)
+     }
+     if(k===3&&!bank)house(edge-5,y+5+rng()*5,s,8,9.9,false)
+     if(k===4&&forkSpace===0){
+       cypress(edge,y,s,5+rng()*5)
+       box(edge,y+.48,s,1.6,.96,8,0x537239)
+       for(const z of [-4,4])pot(edge,y,s+z,1.45)
+       if(i%4===0)tower(edge+d*6,s,y-8,15,4,true)
+     }
+     if(k===5){
+       box(edge,y-9,s,2.3,19,10.05,0xdcaf8c,2)
+       for(let j=-4;j<=4;j+=2)box(edge,y+1.39,s,2.25,.84,1.08,0xffdbad,2)
+       if(i%6===0)tower(edge+d*4,s,y-15,25,5.6)
+     }
+     if(k===7&&d===1&&i%5===0)tower(edge+5,s,y-24,38,7.5,true)
+     if(k===8&&i%3===0)house(edge+d*5,y-3,s,8,9,false)
+     if(k===9&&s<4980){
+       box(edge,y+3.45,s,1,6.9,1,milk,2)
+       for(const h of [.28,6.6])box(edge,y+h,s,1.42,.55,1.45,ochre)
+       add('arcade',edge,6.9,s+5,10,3,1,milk,2,0,pi/2)
+       fabrics.push({x:edge-d*.56,y:6.25,s,w:2.5,h:3.66,side:true,pattern:i%2?0:1})
+       pot(edge-d*.94,0,s,1.4)
+     }
+   }
+   if(k===9&&i%4===0&&s<4970){
+     add('arcade',x,6.91,s,12.7,3.55,1.22,milk,2)
+     box(x,10.66,s,14.1,.42,1.6,rose)
+     box(x,9.39,s,1.83,1.83,.12,milk,8)
+   }
+ }
  // Obstacles are drawn at their actual collision station.
  for(const base of makeRoute()){
    if(base.kind==='florin'||base.kind==='seal')continue
@@ -553,9 +661,16 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean){
          fabrics.push({x:a,y:y+3.18,s,w:1.225,h:2,pattern,gate:true,alternate})
        }
      }
+     if(o.kind==='gap'&&s>600){
+       // Painted approach marks align with the local grade.
+       for(const side of [-1,1])for(const back of [2,3]){
+         const at=s-back
+         box(center(at,o.branch)+side*.52,level(at,o.branch)+.095,at,1.31,.16,.34,back===3?0x982825:gold,0,-side*.54)
+       }
+     }
      if(o.kind==='gap')for(const d of [-1,1])for(const side of [-1,1]){
        const at=s+d*1.09
-       box(x+side*1.7,level(at,o.branch)+ridge(at)-fall(at,1.7),at,3.51,.072,.2,gold,0,0,0,-side*Math.atan(fall(at,1)))
+       box(center(at,o.branch)+side*1.7,level(at,o.branch)+ridge(at)-fall(at,1.7),at,3.51,.072,.2,gold,0,0,0,-side*Math.atan(fall(at,1)))
      }
    }
  }
@@ -571,31 +686,53 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean){
    }
    const mesh=new T.InstancedMesh(geo,mat,items.length)
    items.forEach((v,i)=>{mesh.setMatrixAt(i,v.matrix);mesh.setColorAt(i,new T.Color(v.tint))})
-   mesh.computeBoundingSphere();mesh.receiveShadow=mesh.castShadow=true;scene.add(mesh)
+   mesh.computeBoundingSphere();mesh.receiveShadow=mesh.castShadow=true
+   mesh.matrixAutoUpdate=false
    if(gate)mat.transparent=true
    return {mesh,s,gate,geo,flat,alternate}
  })
+ // Only traverse visible 40 m batches each frame.
+ const zones=new Map<number,{root:T.Group,parts:typeof blocks}>()
+ for(const b of blocks){
+   let zone=zones.get(b.s)
+   if(!zone){
+     const root=new T.Group()
+     root.visible=false;root.matrixAutoUpdate=false;scene.add(root)
+     zone={root,parts:[]};zones.set(b.s,zone)
+   }
+   zone.parts.push(b);zone.root.add(b.mesh)
+ }
  const river=arno(scene,shops),wisps=smoke(scene,sources)
  const breeze=silk(scene,fabrics,mobile)
  return (s:number,time:number,lap=0)=>{
    dome.position.z=-84-offset(84,s)
+   dome.visible=-dome.position.z-s<164&&-dome.position.z-s> -30
+   summitDome.visible=summit-s<155&&summit-s> -30
    showTiles(s);wisps(s,time)
    breeze(s,motion?time:0,lap)
-   for(const b of blocks){
-     const acrossRiver=s>=112&&s<290&&b.s>=340&&b.s<=460
-     const shift=acrossRiver?0:offset(b.s,s)
-     b.mesh.position.z=-shift
-     const ahead=b.s+shift-s
-     b.mesh.visible=ahead> -36&&(ahead<172||acrossRiver)
-     if(b.flat&&b.mesh.visible)b.mesh.geometry=ahead>58?b.flat:b.geo
-     if(b.geo===ball&&b.mesh.visible)b.mesh.geometry=ahead>46?lowBall:ball
-     // Clear the sight line between the follow camera and the runner only
-     // once the obstacle has passed behind the runner.
-     if(b.gate&&b.mesh.visible){
-       if(b.alternate!==undefined&&b.alternate!==swapGate(b.gate,lap+Math.sign(shift))){b.mesh.visible=false;continue}
-       const behind=s-b.gate-shift
-       b.mesh.visible=behind<1.6
-       b.mesh.material.opacity=Math.min(1,(1.6-behind)/1.1)
+   for(const [at,{root,parts}] of zones){
+     const acrossRiver=s>=112&&s<290&&at>=340&&at<=460
+     const shift=acrossRiver?0:offset(at,s)
+     const ahead=at+shift-s
+     const visible=ahead> -36&&(ahead<172||acrossRiver)
+     root.visible=visible
+     if(!visible)continue
+     if(root.position.z!==-shift){
+       root.position.z=-shift
+       root.updateMatrix()
+     }
+     for(const b of parts){
+       b.mesh.visible=true
+       if(b.flat)b.mesh.geometry=ahead>58?b.flat:b.geo
+       if(b.geo===ball)b.mesh.geometry=ahead>46?lowBall:ball
+       // Clear the sight line between the follow camera and the runner only
+       // once the obstacle has passed behind the runner.
+       if(b.gate){
+         if(b.alternate!==undefined&&b.alternate!==swapGate(b.gate,lap+Math.sign(shift))){b.mesh.visible=false;continue}
+         const behind=s-b.gate-shift
+         b.mesh.visible=behind<1.6
+         b.mesh.material.opacity=Math.min(1,(1.6-behind)/1.1)
+       }
      }
    }
    river(s,time)

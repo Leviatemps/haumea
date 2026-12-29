@@ -8,7 +8,7 @@ for(const fps of [20,30,60,120])for(const side of [-1,1] as const){
  test('Zipline to '+(side===1?'the Arno':'the market')+' with all three seals at '+fps+' fps',()=>{
    const g=new Dispatch()
    let last=0,airCoins=0,rotated=false
-   while(!g.ended&&!g.deliveries&&g.time<70){
+   while(!g.ended&&g.s<600&&g.time<70){
      const n=g.next
      if(g.choosing){
        if(!g.branch)g.input(side===1?'right':'left')
@@ -32,15 +32,15 @@ for(const fps of [20,30,60,120])for(const side of [-1,1] as const){
      if(g.yaw>5.9&&g.flying)rotated=true
      assert.ok(g.y>=0)
    }
-   assert.equal(g.deliveries,1)
-   assert.ok(g.distance>=finish&&g.distance<finish+1)
+   assert.equal(g.deliveries,0)
+   assert.ok(g.distance>=600&&g.distance<601)
    assert.equal(g.hearts,3)
    assert.equal(g.seals,3)
    assert.equal(g.branch,0)
    assert.equal(airCoins,skyFlorins.length)
    assert.ok(rotated)
-   assert.equal(g.spins,1)
-   assert.equal(g.score,5750+10*g.coins)
+   assert.equal(g.bonus,250)
+   assert.equal(g.score,4750+10*g.coins)
  })
 }
 

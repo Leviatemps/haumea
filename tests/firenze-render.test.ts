@@ -35,7 +35,7 @@ test('Street life stays within the render pools on both routes and resets on rep
      }
    }
  }
- update(600,60,0)
+ update(5000,60,0)
  const incoming=batches.map(b=>b.count)
  update(0,60,0)
  assert.deepEqual(batches.map(b=>b.count),incoming)

@@ -75,7 +75,10 @@ export function arno(scene:T.Scene,shops:{x:number,height:number,facade:number}[
  })
  const water=new T.Mesh(new T.PlaneGeometry(90,344),material)
  water.rotation.x=-Math.PI/2;water.position.set(44,-16.74,-299);scene.add(water)
+ const quay=new T.Mesh(new T.PlaneGeometry(112,620),material)
+ quay.rotation.x=-Math.PI/2;quay.position.set(17,-12.7,-1750);scene.add(quay)
  return (s:number,time:number)=>{
+   quay.visible=s>=1280&&s<2070
    water.visible=s>=24&&s<=445
    material.uniforms.clock.value=time
  }
