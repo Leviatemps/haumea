@@ -1,3 +1,4 @@
+import {afternoon,atmosphere,fabricLight,sunward} from './daylight'
 import {runnerShadow} from './shadow'
 import {streetLife} from './life'
 import {fall,ridge} from './roofs'
@@ -38,20 +39,12 @@ export async function view(canvas:HTMLCanvasElement){
  const renderer=new T.WebGLRenderer({canvas,antialias:!touch,powerPreference:'high-performance'})
  const camera=new T.PerspectiveCamera(56,1,.09,350)
  const scene=new T.Scene()
- scene.fog=new T.Fog(0xc8bcac,44,190)
- const dome=sky(scene)
- const sun=new T.DirectionalLight(0xffe0b0,3.45)
- scene.add(sun,sun.target,new T.HemisphereLight(0xd3e0ff,0xffc79d,1.61))
- renderer.shadowMap.enabled=settings.shadows
- renderer.shadowMap.type=T.PCFShadowMap
- renderer.shadowMap.autoUpdate=false
- sun.castShadow=true
- Object.assign(sun.shadow.camera,{left:-33,right:33,top:33,bottom:-33,near:.1,far:132})
- sun.shadow.camera.updateProjectionMatrix()
- sun.shadow.mapSize.setScalar(touch?1024:2048)
- sun.shadow.bias=-.00032;sun.shadow.normalBias=.035
- const life=streetLife(scene),scenery=city(scene),florins=treasure(scene,false),seals=treasure(scene,true)
+ const dome=sky(scene,sunward)
+ const light=afternoon(scene,renderer,touch,settings.shadows)
+ const air=settings.fx?atmosphere(scene,touch,settings.motion):null
+ const life=streetLife(scene),scenery=city(scene,!settings.shadows&&settings.fx),florins=treasure(scene,false),seals=treasure(scene,true)
  const {hero,flutter}=await player
+ fabricLight(hero.root)
  scene.add(hero.root)
  const shadow=runnerShadow(scene,hero.root)
  const resize=(scale=1)=>{
@@ -63,7 +56,6 @@ export async function view(canvas:HTMLCanvasElement){
    renderer.setSize(innerWidth,innerHeight,false)
  }
  resize()
- let anchor=-100
  function draw(g:Dispatch,dt:number,t:number,menu:boolean){
    const b=g.branch,s=g.s,x=center(s,b),y=level(s,b)+ridge(s),foot=y-fall(s,g.x)
    const pose=menu?'idle':!g.hearts?'death':g.ended?'victory':g.invulnerable>.91?'hit':g.slide?'slide':g.jumpTime?'jump':'run'
@@ -73,12 +65,8 @@ export async function view(canvas:HTMLCanvasElement){
    flutter(t,menu?.14:1)
    shadow(g)
    scenery(s,t);life(s,t,x+g.x);florins(g,t);seals(g,t)
-   // Cache city shadows while the runner stays inside the same stretch.
-   if(Math.abs(anchor-s)>10){
-     anchor=s
-     sun.position.set(-44,y+32,-s-46);sun.target.position.set(0,y,-s-16)
-     renderer.shadowMap.needsUpdate=true
-   }
+   light(s,b)
+   air?.(s,t,x,level(s,b),renderer.getPixelRatio())
    const portrait=camera.aspect<.87
    const z=portrait?4.36:5.35
    const rise=(level(s+4,b)-level(s-4,b))/8

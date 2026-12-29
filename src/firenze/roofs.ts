@@ -41,7 +41,7 @@ export function pantile(distant=false,chipped=false){
  g.setIndex(index);g.computeVertexNormals()
  return g
 }
-export function roofs(scene:T.Scene){
+export function roofs(scene:T.Scene,receive?:(mat:T.MeshLambertMaterial)=>void){
  const rng=random(371)
  const clay=paint(256,192,p=>{
    p.fillStyle='#ffecdb';p.fillRect(0,0,256,192)
@@ -76,6 +76,7 @@ export function roofs(scene:T.Scene){
    }
  },15)
  const aged=new T.MeshLambertMaterial({map:worn,vertexColors:true,side:T.DoubleSide})
+ receive?.(mat);receive?.(aged)
  const shape=pantile(),chip=pantile(false,true),far=pantile(true),temp=new T.Object3D()
  const shades=[0xc56443,0xc96a49,0xc98058,0xb05d47,0xdf875c,0xbd6042,0xdf966e,0xc96642]
  const gaps=makeRoute().filter(o=>o.kind==='gap')

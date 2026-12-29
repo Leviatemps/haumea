@@ -14,7 +14,7 @@
 .fi-play svg.icon{width:.9em;height:1em}
 .fi-back{display:block;margin:auto;padding:1em;color:#ffe1a0;text-shadow:inherit}
 .fi-page footer{position:absolute;bottom:max(4%,env(safe-area-inset-bottom));left:0;right:0;text-align:center;letter-spacing:.065em;background:linear-gradient(90deg,transparent,#1a132ac7,transparent);padding:.75em 0}
-.fi-run header{display:flex;gap:clamp(10px,2.4vw,36px);align-items:center;background:linear-gradient(#171021df,#20193480,transparent);padding:max(12px,env(safe-area-inset-top)) max(4%,env(safe-area-inset-right)) 22px max(4%,env(safe-area-inset-left))}
+.fi-run header{display:flex;gap:clamp(10px,2.4vw,36px);align-items:center;background:linear-gradient(#15122bc2,#21193058,transparent);padding:max(12px,env(safe-area-inset-top)) max(4%,env(safe-area-inset-right)) 22px max(4%,env(safe-area-inset-left))}
 .fi-run strong{display:block;font:800 clamp(22px,3vw,40px)/1.2 var(--display)}
 .fi-run small{display:block;letter-spacing:.06em}
 .fi-loot{margin-left:auto;text-align:right;font-size:clamp(13px,1.4vw,22px);color:#ffe59c;white-space:nowrap}

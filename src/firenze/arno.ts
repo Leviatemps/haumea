@@ -1,3 +1,4 @@
+import {sunward,horizon} from './daylight'
 import * as T from 'three'
 import {paint} from './paint'
 
@@ -23,7 +24,7 @@ export function arno(scene:T.Scene,shops:{x:number,height:number,facade:number}[
  })
  bridge.wrapS=bridge.wrapT=T.ClampToEdgeWrapping
  const material=new T.ShaderMaterial({
-   uniforms:{clock:{value:0},bridge:{value:bridge}},
+   uniforms:{sunward:{value:sunward},haze:{value:new T.Color(horizon)},clock:{value:0},bridge:{value:bridge}},
    vertexShader:`varying vec3 wp;
    void main(){
      wp=(modelMatrix*vec4(position,1.)).xyz;
@@ -31,32 +32,43 @@ export function arno(scene:T.Scene,shops:{x:number,height:number,facade:number}[
    }`,
    fragmentShader:`varying vec3 wp;
    uniform float clock;
+   uniform vec3 sunward,haze;
    uniform sampler2D bridge;
    void main(){
      vec2 q=wp.xz;
-     float t=clock*.72;
-     float r1=sin(q.y*4.1+sin(q.x*1.6+t)*2.1+t);
-     float r2=sin(q.y*7.9+q.x*1.54-t*1.2);
-     float r3=sin(q.y*20.+q.x*2.6+sin(q.x*5.-t)+t*2.);
-     float f=r1*.47+r2*.34+r3*.19;
+     float t=clock*.53;
      vec3 eye=wp-cameraPosition;
      float dist=length(eye);
-     vec3 ray=reflect(eye,vec3(0.,1.,0.));
-     vec3 col=mix(vec3(.015,.102,.107),vec3(.21,.426,.413),.45+f*.23);
-     float fresnel=pow(1.-ray.y/dist,3.);
-     col=mix(col,vec3(.51,.68,.776),.62*fresnel);
+     vec3 v=eye/dist;
+     // Suppress sub-pixel waves in the distance to avoid flashing streaks.
+     float footprint=max(length(dFdx(q)),length(dFdy(q)));
+     float swell=sin(q.y*1.22+sin(q.x*.74+t)*1.6+t);
+     float ripple=sin(q.y*4.15+q.x*.64+sin(q.x*1.83-t)*1.4-t*.85)*(1.-smoothstep(.2,1.1,footprint));
+     float fine=sin(q.y*11.7-q.x*2.7+sin(q.x*4.+t)+t*1.36);
+     float f=.52*swell+.32*ripple
+             +.16*fine*(1.-smoothstep(.09,.45,footprint));
+     vec3 normal=normalize(vec3(.021*ripple+.012*swell,1.,.069*f));
+     vec3 ray=reflect(v,normal);
+     float fresnel=pow(1.-clamp(-dot(v,normal),0.,1.),4.);
+     float azimuth=dot(normalize(v.xz),normalize(sunward.xz));
+     float halo=pow(max(0.,azimuth),14.);
+     vec3 sky=mix(vec3(.30,.54,.67),vec3(1.,.68,.34),halo*.69);
+     vec3 col=mix(vec3(.016,.098,.103),vec3(.065,.265,.255),.65+f*.23);
+     col=mix(col,sky,.18+.72*fresnel);
      float back=q.y < -368. ? -373.35 : -362.65;
      float k=(back-q.y)/min(-.001,ray.z);
      vec2 hit=vec2(q.x-8.5,0.)+ray.xy*k;
-     hit+=vec2(r2*.56+f*.38,f*1.91+r3*.45)*smoothstep(0.,6.,abs(q.y-back));
+     // Keep the arches attached at the waterline and broaden their
+     // reflections with distance from the masonry.
      vec4 face=texture2D(bridge,hit/vec2(60.,16.));
-     if(k>0. && hit.x>0. && hit.x<60. && hit.y<16.){
-       col=mix(col,face.rgb*vec3(.84,.9,1.)+.017,face.a*(.78+.12*f));
-     }
-     float glint=exp(-pow(abs(q.x-20.+sin(q.y*.48)*3.)*.117,2.));
-     col+=vec3(1.,.72,.38)*glint*(.125+smoothstep(.59,.92,f)*2.25);
-     col*=.48+.52*smoothstep(3.,7.,abs(q.y+368.));
-     col=mix(col,vec3(.578,.503,.412),smoothstep(39.,184.,dist));
+     float mask=step(0.,k)*step(0.,hit.x)*step(hit.x,60.)*step(0.,hit.y)*step(hit.y,16.)*face.a;
+     col=mix(col,face.rgb*vec3(.78,.89,1.)+vec3(.014,.042,.054),mask*(.67+.21*fresnel));
+     float glint=max(0.,dot(ray,sunward));
+     float band=pow(glint,48.)*.18+pow(glint,390.)*(.46+smoothstep(.05,.69,f));
+     col+=vec3(1.,.68,.28)*band*(1.-mask*.9);
+     col*=.37+.63*smoothstep(3.,8.,abs(q.y+368.));
+     col*=.66+.34*smoothstep(7.,13.,q.x);
+     col=mix(col,haze,smoothstep(25.,178.,-eye.z));
      gl_FragColor=vec4(col,1.);
      #include <colorspace_fragment>
    }`

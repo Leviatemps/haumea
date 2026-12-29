@@ -2,9 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {ground,roofWeight,ridge,fall,pantile} from '../src/firenze/roofs'
-import {laneWidth,level} from '../src/firenze/course'
+import {center,Dispatch,laneWidth,level} from '../src/firenze/course'
 import {streetLife} from '../src/firenze/life'
+import {runnerShadow} from '../src/firenze/shadow'
 import {palazzo} from '../src/firenze/houses'
+import {afternoon,castX,castZ,exposure,sunward} from '../src/firenze/daylight'
 
 test('Firenze roofs meet the scaffolding and palace smoothly in all three lanes',()=>{
  for(const s of [154,452,584]){
@@ -75,5 +77,71 @@ test('Chipped tiles preserve roof coverage and the distant mesh uses fewer trian
    assert.ok(tile.boundingBox!.max.x>=.457)
    assert.ok(tile.boundingBox!.max.z-tile.boundingBox!.min.z>=1/3)
    assert.ok(tile.attributes.normal.array.every(Number.isFinite))
+ }
+})
+
+test('Firenze stays in daylight with gradual exposure changes on both itineraries',()=>{
+ for(const b of [-1,1]){
+   let previous=exposure(0,b)
+   for(let i=1;i<=6000;i++){
+     const s=i/10,light=exposure(s,b)
+     assert.ok(light.sun>3.3&&light.sun<5&&light.sky>1.5&&light.bounce>.4)
+     for(const key of ['sun','sky','bounce'] as const)assert.ok(Math.abs(light[key]-previous[key])<.02)
+     if(s<=220||s>=354)assert.deepEqual(light,exposure(s,0))
+     previous=light
+   }
+ }
+ assert.ok(exposure(280,-1).sun<exposure(280,1).sun)
+})
+
+test('Firenze projected shadows align with the sun across cached shadow updates',()=>{
+ for(const mobile of [false,true]){
+   const scene=new T.Scene(),renderer={shadowMap:{}} as unknown as T.WebGLRenderer
+   const update=afternoon(scene,renderer,mobile,true)
+   const sun=scene.children.find(o=>o instanceof T.DirectionalLight&&o.castShadow) as T.DirectionalLight
+   const u=new T.Vector3().crossVectors(sun.shadow.camera.up,sunward).normalize()
+   const v=new T.Vector3().crossVectors(sunward,u)
+   const pitch=(sun.shadow.camera.right-sun.shadow.camera.left)/sun.shadow.mapSize.x
+   for(let s=0;s<600;s+=10){
+     update(s,1)
+     const dir=sun.position.clone().sub(sun.target.position).normalize()
+     assert.ok(dir.distanceTo(sunward)<1e-10)
+     assert.ok(Math.hypot(dir.x+castX*dir.y,dir.z+castZ*dir.y)<1e-10)
+     for(const axis of [u,v]){
+       const grid=sun.target.position.dot(axis)/pitch
+       assert.ok(Math.abs(grid-Math.round(grid))<1e-9)
+     }
+     assert.equal(renderer.shadowMap.needsUpdate,true)
+     renderer.shadowMap.needsUpdate=false
+     update(s+9,1)
+     assert.equal(renderer.shadowMap.needsUpdate,false)
+   }
+ }
+})
+
+test('The courier shadow stops at each roof and walkway gap, then recovers its full length',()=>{
+ const scene=new T.Scene(),hero=new T.Group(),g=new Dispatch()
+ for(const name of ['Head','neck_01','pelvis','lowerarm_l','hand_l','lowerarm_r','hand_r','calf_l','foot_l','calf_r','foot_r']){
+   const node=new T.Object3D()
+   node.name=name;hero.add(node)
+ }
+ const update=runnerShadow(scene,hero)
+ const mesh=scene.children[0] as T.Mesh
+ const p=mesh.geometry.attributes.position
+ for(const gap of g.items.filter(o=>o.kind==='gap')){
+   g.branch=gap.branch
+   for(const delta of [-1.01,0,1.01,3,4.5,7]){
+     g.s=gap.s+delta
+     hero.position.set(center(g.s,g.branch),level(g.s,g.branch),-g.s)
+     update(g)
+     assert.equal(mesh.visible,delta!==0)
+     if(!mesh.visible)continue
+     let longest=0
+     for(let i=0;i<p.count;i++){
+       assert.ok(Math.sign(delta)*(delta-p.getZ(i))>=.99999)
+       longest=Math.max(longest,p.getZ(i))
+     }
+     if(delta===7)assert.ok(longest>4.9)
+   }
  }
 })

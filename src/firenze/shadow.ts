@@ -1,3 +1,4 @@
+import {castX,castZ} from './daylight'
 import * as T from 'three'
 import {center,level,ease,makeRoute,type Dispatch} from './course'
 import {ridge,fall,roofWeight} from './roofs'
@@ -32,18 +33,20 @@ export function runnerShadow(scene:T.Scene,root:T.Group){
        d=min(d,limb(bone[i],bone[i+1],.095));
      }
      float contact=.63*max(0.,1.-length(q*vec2(1.38,1.66)));
-     gl_FragColor=vec4(.076,.043,.125,strength*max(contact,.43*(1.-smoothstep(-.075,.096,d))));
+     gl_FragColor=vec4(.055,.042,.118,strength*max(contact,.48*(1.-smoothstep(-.085,.11+.039*max(q.y,0.),d))));
    }`
  })
- const geo=new T.PlaneGeometry(4.5,4,12,10)
- geo.rotateX(-Math.PI/2);geo.translate(1,0,.7)
+ const widthX=5.3,axisX=-1.32
+ const geo=new T.PlaneGeometry(widthX,6,12,10)
+ geo.rotateX(-Math.PI/2);geo.translate(axisX,0,1.94)
  const mesh=new T.Mesh(geo,material)
- mesh.renderOrder=1;scene.add(mesh)
+ mesh.frustumCulled=false;mesh.renderOrder=1;scene.add(mesh)
  const p=geo.attributes.position,v=new T.Vector3()
+ const rows=Array.from({length:11},(_,j)=>p.getZ(j*13))
  const gaps=makeRoute().filter(o=>o.kind==='gap')
  return (g:Dispatch)=>{
    const s=g.s,b=g.branch,x=root.position.x
-   const gap=gaps.find(o=>Math.abs(o.s-s)<3.8&&(!o.branch||o.branch===b))?.s
+   const gap=gaps.find(o=>Math.abs(o.s-s)<6&&(!o.branch||o.branch===b))?.s
    mesh.visible=!gap||Math.abs(gap-s)>1
    if(!mesh.visible)return
    const y=root.position.y-g.y
@@ -51,15 +54,21 @@ export function runnerShadow(scene:T.Scene,root:T.Group){
    root.updateMatrixWorld(true)
    nodes.forEach((node,i)=>{
      v.setFromMatrixPosition(node.matrixWorld).sub(root.position)
-     points[i].set(v.x+v.y*1.05,v.z+v.y*.78)
+     points[i].set(v.x+v.y*castX,v.z+v.y*castZ)
    })
    for(let j=0;j<=10;j++){
-     const a=s-p.getZ(j*13),h=level(a,b)+ridge(a)-y
-     const offset=x-center(a,b),bias=.046+roofWeight(a)*.033
+     // Clip the long silhouette at the lip of the missing two-metre panel.
+     const z=!gap?rows[j]:s>gap?Math.min(rows[j],s-gap-1):Math.max(rows[j],s-gap+1)
+     const a=s-z,h=level(a,b)+ridge(a)-y
+     const separate=a>=248&&a<326
+     const offset=x-(separate?center(a,b):0),bias=.046+roofWeight(a)*.033
      const grade=fall(a,1)
+     const width=a<154||a>=452&&a<584?4.51:a<210||a>=388?3.55:
+       separate?(b===1?3.31:5.48):8.6
      for(let k=0;k<=12;k++){
        const i=j*13+k
-       p.setY(i,h-Math.abs(offset+p.getX(i))*grade+bias)
+       const local=T.MathUtils.clamp(offset+axisX+widthX*(k/12-.5),-width,width)
+       p.setXYZ(i,local-offset,h-Math.abs(local)*grade+bias,z)
      }
    }
    material.uniforms.strength.value=(1-ease(g.y,.03,1.4))*(gap?ease(Math.abs(gap-s),1,3.8):1)

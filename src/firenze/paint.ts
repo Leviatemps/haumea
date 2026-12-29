@@ -54,29 +54,46 @@ export function masonry(wood=false){
    }
  },33)
 }
-export function sky(scene:T.Scene){
+export function sky(scene:T.Scene,sun:T.Vector3){
  const tex=paint(2048,1024,p=>{
-   const r=random(19),g=p.createLinearGradient(0,120,0,552)
-   for(const [v,c] of [[0,'#214993'],[.62,'#609ada'],[.82,'#a8c9ea'],[.94,'#ffdeaf'],[1,'#ffcf97']] as const)g.addColorStop(v,c)
+   const r=random(19),g=p.createLinearGradient(0,175,0,524)
+   for(const [v,c] of [[0,'#1c518f'],[.46,'#468bcc'],[.68,'#85bfde'],[.84,'#ffdea4'],[.97,'#ffbe77'],[1,'#eed0af']] as const)g.addColorStop(v,c)
    p.fillStyle=g;p.fillRect(0,0,2048,1024)
-   for(let i=0;i<110;i++){
-     const x=r()*2048,y=305+r()*167
-     p.save();p.translate(x,y);p.scale(1,.1);p.rotate(r()*.35)
-     const glow=p.createRadialGradient(0,0,0,0,0,100)
-     glow.addColorStop(0,'#fff7dd88');glow.addColorStop(1,'#fff0c800')
-     p.fillStyle=glow;p.fillRect(-100,-100,200,200);p.restore()
+   const sx=2048*(1+Math.atan2(sun.z,-sun.x)/(2*Math.PI)),sy=1024*(.5-Math.asin(sun.y)/Math.PI)
+   function glow(x:number,y:number,d:number,stops:[number,string][]){
+     const glow=p.createRadialGradient(x,y,0,x,y,d)
+     for(const [at,col] of stops)glow.addColorStop(at,col)
+     p.fillStyle=glow;p.fillRect(x-d,y-d,d*2,d*2)
    }
-   for(let i=0;i<3;i++){
-     p.fillStyle=['#a2afbf','#888e99','#697671'][i]
-     p.beginPath();p.moveTo(0,1024)
-     for(let x=0;x<=2048;x++)p.lineTo(x,471+14*i+Math.sin(.034*x+i)*5+Math.sin(.014*x+3*i)*10+Math.sin(.081*x+i)*2+r()*2)
+   glow(sx,sy,234,[[0,'#fff9c9'],[.25,'#ffdc87d0'],[.63,'#ffb36650'],[1,'#ffbe8300']])
+   for(let i=0;i<64;i++){
+     const x=r()*2048,y=308+r()*146
+     p.save();p.translate(x,y);p.rotate(r()*.088-.04);p.scale(1,.16)
+     for(let j=0;j<16;j++){
+       const xx=(r()-.5)*155,yy=(r()-.5)*42,d=18+r()*49
+       glow(xx,yy,d,[[0,'#fff9e948'],[.42,'#fff4dc24'],[1,'#ffeeb800']])
+     }
+     p.restore()
+   }
+   glow(sx,sy,80,[[0,'#fffff7'],[.10,'#fffcdc'],[.16,'#fff6b8bf'],[.49,'#ffe8a76a'],[1,'#ffdb7b00']])
+   p.fillStyle='#fffef0';p.beginPath();p.arc(sx,sy,7,0,7);p.fill()
+   for(let i=0;i<4;i++){
+     const hill=(x:number)=>459+14*i+Math.sin(.034*x+i)*5+Math.sin(.014*x+3*i)*10+Math.sin(.081*x+i)*1.8
+     const bank=p.createLinearGradient(0,449+14*i,0,487+14*i)
+     bank.addColorStop(0,['#99889a','#8e8382','#696e70','#5f6858'][i]);bank.addColorStop(1,'#efd1ac')
+     p.fillStyle=bank;p.beginPath();p.moveTo(0,1024)
+     for(let x=0;x<=2048;x++)p.lineTo(x,hill(x)+r()*1.7)
      p.lineTo(2048,1024);p.fill()
+     for(let j=0;j<280;j++){
+       const x=2048*r(),y=hill(x),h=r()*4+i
+       p.beginPath();p.ellipse(x,y-h*.28,.6+i*.11,h*.52,0,0,7);p.fill()
+     }
    }
-   const haze=p.createLinearGradient(0,430,0,521)
-   haze.addColorStop(0,'#f8e6cc00');haze.addColorStop(.48,'#ffe9c434')
-   haze.addColorStop(.89,'#d7c6a9c2');haze.addColorStop(1,'#c8bcac')
-   p.fillStyle=haze;p.fillRect(0,430,2048,594)
- },4)
+   const haze=p.createLinearGradient(0,431,0,520)
+   haze.addColorStop(0,'#ffdeac00');haze.addColorStop(.52,'#ffdeae65')
+   haze.addColorStop(1,'#efd1ac')
+   p.fillStyle=haze;p.fillRect(0,431,2048,593)
+ },3)
  const dome=new T.Mesh(new T.SphereGeometry(290,64,32),new T.MeshBasicMaterial({map:tex,side:T.BackSide,depthWrite:false,fog:false}))
  dome.renderOrder=-5
  scene.add(dome)

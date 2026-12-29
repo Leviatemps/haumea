@@ -1,3 +1,4 @@
+import {pavement} from './pavement'
 import {brickwork,smoke,type Flue} from './hearth'
 import {arno} from './arno'
 import {ground,ridge,fall,roofs} from './roofs'
@@ -10,8 +11,9 @@ const pi=Math.PI
 const milk=0xffefd7,jade=0x465e54,rose=0xb65a43,ochre=0xc28b5b,coal=0x443938,wood=0x895032,gold=0xffbd47
 const wall=[0xe9ac77,0xffdda1,0xe4b98e,0xd18a58,0xffdfbb]
 type Instance={matrix:T.Matrix4,tint:number,finish:number}
-export function city(scene:T.Scene){
- const rng=random(803),showTiles=roofs(scene)
+export function city(scene:T.Scene,bake:boolean){
+ const shade=bake?pavement():null
+ const rng=random(803),showTiles=roofs(scene,shade?.receive)
  const cube=new T.BoxGeometry(),ball=new T.SphereGeometry(.5,8,6),cone=new T.ConeGeometry(.5,1,8)
  const drum=new T.CylinderGeometry(.5,.5,1,8)
  const arch=new T.Shape()
@@ -33,6 +35,7 @@ export function city(scene:T.Scene){
    p.fillStyle='#ffedcc';p.fillRect(0,0,256,256)
    p.fillStyle='#af2530';p.font='210px serif';p.textAlign='center';p.fillText('⚜',128,200)
  }),road,paving(),walk,chapel(),cupolaPanel(),belfry(),ironwork(),brickwork()].map(map=>new T.MeshLambertMaterial({map}))
+ for(const i of [9,10,11])shade?.receive(mats[i])
  const plaster=plasterMaterial()
  mats[15].alphaTest=.4;mats[15].side=T.DoubleSide
  const chunks=new Map<string,{geo:T.BufferGeometry,mat:T.MeshLambertMaterial,items:Instance[],s:number,gate:number}>()
@@ -59,6 +62,7 @@ export function city(scene:T.Scene){
  }
  const sources:Flue[]=[]
  function stack(x:number,y:number,s:number){
+   if(!gate&&Math.abs(x)<4.2)shade?.project(x,s,.86,.92,0,1.95)
    box(x,y+.74,s,.78,1.56,.84,0xffffff,16)
    box(x,y+.23,s,.92,.28,.96,0xab6446,2)
    box(x,y+1.32,s,.86,.074,.9,0xc1896c)
@@ -96,6 +100,7 @@ export function city(scene:T.Scene){
  }
  function loggia(side:number,s:number){
    const x=side*5.06,y=ground(s,4)-.66
+   if(side>0)shade?.project(x+2.09,s,5.86,10,4.52,4.97)
    const c=0xeed1a0
    box(x+side*2.56,y-7,s,5.75,14,9.3,0xffedde,5)
    box(x+side*2.45,y,s,5.68,.37,9.51,c,2)
@@ -371,6 +376,7 @@ export function city(scene:T.Scene){
    const x=4.25*side,y=ground(s,3)-.32
    box(x,y-5.06,s,1.5,10,6.6,0xffe6c1,6)
    box(x,y,s,1.65,.23,6.76,0xbb6e43,3)
+   if(side>0)shade?.project(x,s,.12,5.3,1.61,2.64,127)
    for(const d of [-1,1])post(x,s+d*3,y,3.4,.109)
    for(let k=0;k<8;k++){
      const z=k*.75-2.625,h=3+z*z*.036
@@ -387,6 +393,7 @@ export function city(scene:T.Scene){
    pot(x-side*.32,y+.113,s+2.18,.83)
  }
  function stall(x:number,s:number,y:number,n:number){
+   shade?.project(x,s,2.62,4.01,2.28,2.82,106)
    const red=[0xa63826,0x39686b,0xb07419,0x7f3638][n%4],f=x< -4?1:-1
    for(const a of [-1,1])for(const b of [-1,1])post(x+a*.89,s+b*1.78,y,2.81-f*a*.16,.096)
    for(let i=0;i<9;i++){
@@ -550,6 +557,7 @@ export function city(scene:T.Scene){
      box(x+side*1.7,level(at,o.branch)+ridge(at)-fall(at,1.7),at,3.51,.072,.2,gold,0,0,0,-side*Math.atan(fall(at,1)))
    }
  }
+ shade?.finish()
  const lowBall=new T.IcosahedronGeometry(.5,0)
  const blocks=[...chunks.values()].map(({geo,mat,items,s,gate})=>{
    let flat:T.BufferGeometry|undefined
