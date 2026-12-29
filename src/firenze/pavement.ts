@@ -38,7 +38,7 @@ export function pavement(){
      shader.uniforms.streetShade={value:map}
      shader.vertexShader='varying vec2 streetUV;\n'+shader.vertexShader.replace('#include <project_vertex>',`
        #include <project_vertex>
-       vec4 wp=modelMatrix*instanceMatrix*vec4(transformed,1.);
+       vec4 wp=instanceMatrix*vec4(transformed,1.);
        streetUV=vec2((wp.x+12.)/24.,(16.-wp.z)/640.);
      `)
      shader.fragmentShader='varying vec2 streetUV; uniform sampler2D streetShade;\n'+shader.fragmentShader.replace('#include <lights_fragment_end>',`

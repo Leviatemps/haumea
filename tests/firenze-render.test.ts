@@ -36,8 +36,9 @@ test('Street life stays within the render pools on both routes and resets on rep
    }
  }
  update(600,60,0)
- assert.equal(batches.filter(b=>b.visible).length,0)
- update(0,0,0)
+ const incoming=batches.map(b=>b.count)
+ update(0,60,0)
+ assert.deepEqual(batches.map(b=>b.count),incoming)
  assert.ok(batches.some(b=>b.visible))
  const wave=(x:number)=>{
    update(260,13,x)

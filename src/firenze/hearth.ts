@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {offset} from './course'
 import {paint,random} from './paint'
 
 export type Flue={x:number,y:number,s:number}
@@ -22,13 +23,13 @@ export function smoke(scene:T.Scene,sources:Flue[]){
  return (s:number,time:number)=>{
    mesh.count=0
    for(const f of sources){
-     const dist=f.s-s
+     const dist=f.s+offset(f.s,s)-s
      if(dist>72||dist< -6)continue
      const fade=Math.min(1,(72-dist)/18,(dist+6)/3)
      for(let i=0;i<5;i++){
        const t=(time*.226+i*.2+f.s*.37)%1
        const scale=fade*(.6+t*2.7)*Math.min(t*12,1,(1-t)*4)
-       tmp.position.set(f.x+t*(.26+Math.sin(time+f.s+t*4)*.26)+1.2*t*t,f.y+t*3.1,-f.s-t*.6)
+       tmp.position.set(f.x+t*(.26+Math.sin(time+f.s+t*4)*.26)+1.2*t*t,f.y+t*3.1,-s-dist-t*.6)
        tmp.rotation.z=t*2+f.s
        tmp.scale.set(scale,scale*1.35,1);tmp.updateMatrix()
        mesh.setMatrixAt(mesh.count++,tmp.matrix)

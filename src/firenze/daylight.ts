@@ -12,7 +12,7 @@ export function exposure(s:number,branch:number){
  const plaza=window(96,115,148,165)
  const river=window(148,185,392,444)
  const shade=window(29,55,86,111)+window(207,233,324,349)*(1-(branch===1?split(s):0))+
-   window(448,469,482,504)+window(563,583,610,625)
+   window(448,469,482,504)+window(563,583,590,600)
  return {sun:4.22+.24*plaza+.30*river-.76*shade,sky:1.55+.16*shade,bounce:.62+.22*shade-.19*river}
 }
 

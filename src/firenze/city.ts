@@ -8,7 +8,7 @@ import * as T from 'three'
 import {belfry,chapel,cupolaPanel} from './inlay'
 import {plasterMaterial,palazzo,ironwork} from './houses'
 import {masonry,paint,paving,random,tiles} from './paint'
-import {center,level,makeRoute,type Branch} from './course'
+import {center,level,makeRoute,offset,swapGate,type Branch} from './course'
 const pi=Math.PI
 const milk=0xffefd7,jade=0x465e54,rose=0xb65a43,ochre=0xc28b5b,coal=0x443938,wood=0x895032,gold=0xffbd47
 const wall=[0xe9ac77,0xffdda1,0xe4b98e,0xd18a58,0xffdfbb]
@@ -41,14 +41,14 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean){
  for(const i of [9,10,11])shade?.receive(mats[i])
  const plaster=plasterMaterial()
  mats[15].alphaTest=.4;mats[15].side=T.DoubleSide
- const chunks=new Map<string,{geo:T.BufferGeometry,mat:T.MeshLambertMaterial,items:Instance[],s:number,gate:number}>()
- let gate=0
+ const chunks=new Map<string,{geo:T.BufferGeometry,mat:T.MeshLambertMaterial,items:Instance[],s:number,gate:number,alternate:boolean|undefined}>()
+ let gate=0,alternate:boolean|undefined
  const temp=new T.Object3D()
  function add(kind:keyof typeof geometry,x:number,y:number,s:number,w:number,h:number,d:number,tint:number,tex=0,rx=0,ry=0,rz=0){
    const facade=tex>=4&&tex<=7
-   const zone=Math.floor(s/40),key=(gate?'gate'+gate:zone)+'_'+kind+'_'+(facade?'wall':tex)
+   const zone=Math.floor(s/40),key=(gate?'gate'+gate+'_'+alternate:zone)+'_'+kind+'_'+(facade?'wall':tex)
    let batch=chunks.get(key)
-   if(!batch){batch={geo:geometry[kind],mat:facade?plaster:gate?mats[tex].clone():mats[tex],items:[],s:zone*40+20,gate};chunks.set(key,batch)}
+   if(!batch){batch={geo:geometry[kind],mat:facade?plaster:gate?mats[tex].clone():mats[tex],items:[],s:zone*40+20,gate,alternate};chunks.set(key,batch)}
    temp.position.set(x,y,-s);temp.rotation.set(rx,ry,rz,'YXZ');temp.scale.set(w,h,d);temp.updateMatrix()
    batch.items.push({matrix:temp.matrix.clone(),tint,finish:tex-4})
  }
@@ -280,14 +280,15 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean){
    add('cone',x,31,s,3.54,3,3.54,milk);post(x,s,32,1.68,.12,gold)
    add('ball',x,32.74,s,.92,.92,.92,gold)
    box(x,33.6,s,.85,.1,.1,gold)
+   return shell
  }
- duomo(15.7,84);tower(-10.8,73,-9,34,5.6,true)
+ const dome=duomo(15.7,84);tower(-10.8,73,-9,34,5.6,true)
  tower(-13,163,-12,33,5.5)
  tower(-14,357,-15,28,5)
  tower(14,490,-8,26,4.2,true)
  tower(-12,592,-10,31,5.7)
  // A tiled city on both sides, with an open river corridor on the east.
- for(let i=-18;i<680;i+=10)for(const d of [-1,1]){
+ for(let i=2;i<580;i+=10)for(const d of [-1,1]){
    const river=d===1&&i>181&&i<417
    const road=level(i)
    const monument=i>=57&&i<=101||i>=143&&i<=173||i>339&&i<374||i>471&&i<503||i>575&&i<610
@@ -358,7 +359,7 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean){
      }
    }
  }
- for(let a=-12;a<624;a+=2){
+ for(let a=0;a<600;a+=2){
    if(a>=220&&a<354){
      // Both paths start on a single paved quay. The raised walkway splits
      // off only where the two lanes have enough physical clearance.
@@ -496,67 +497,71 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean){
  }
  for(const side of [-1,1]){
    for(let i=0;i<5;i++){
-     const s=588+i*6
+     const s=572+i*6
      box(side*5.28,3.4,s,1,6.8,1,milk,2)
      box(side*5.28,6.65,s,1.38,.55,1.4,ochre)
      if(i<4)add('arcade',side*5.28,6.9,s+3,6,3,.95,milk,2,0,pi/2)
      cypress(side*8,0,s,8)
    }
-   box(side*4,2.26,603,1.66,4.55,1.5,milk,2)
-   box(side*3.94,3.54,601.98,1.23,1.75,.09,milk,8)
+   box(side*4,2.26,591,1.66,4.55,1.5,milk,2)
+   box(side*3.94,3.54,589.98,1.23,1.75,.09,milk,8)
  }
- add('arcade',0,4.55,603,9.65,3,1.42,milk,2)
- house(0,12,620,24,12,true)
- box(0,3.2,613.85,4,6.4,.33,wood,3)
+ add('arcade',0,4.55,591,9.65,3,1.42,milk,2)
+
  // Obstacles are drawn at their actual collision station.
- for(const o of makeRoute()){
-   const x=center(o.s,o.branch)+o.lane*1.95,y=level(o.s,o.branch)+ridge(o.s),s=o.s
-   gate=o.s
-   if(o.kind==='chimney'){
-     if(s<154||s>=452)stack(x,y-fall(s,x)-.08,s)
-     else{
-       // A lashed pair of cargo barrels has the same lane footprint on timber.
-       const pitch=Math.atan((level(s+1,o.branch)-level(s-1,o.branch))*.5)
-       box(x,y+.094,s,1.32,.2,1.14,wood,3,pitch)
-       for(let j=0;j<2;j++){
-         const h=y+.68+j*.99
-         add('drum',x,h,s,1.08,.99,1.08,0xe29d5a,3)
-         for(const dy of [-.38,.38])add('drum',x,h+dy,s,1.135,.098,1.135,0x453533)
-         for(const side of [-1,1])box(x+side*.24,h,s-.55,.072,1,.061,0xc49b61)
+ for(const base of makeRoute()){
+   if(base.kind==='florin'||base.kind==='seal')continue
+   const variable=(base.kind==='crate'||base.kind==='linen')&&base.s!==149&&base.s!==191
+   for(alternate of variable?[false,true]:[undefined]){
+     const o=alternate?{...base,kind:base.kind==='crate'?'linen':'crate'}:base
+     const x=center(o.s,o.branch)+o.lane*1.95,y=level(o.s,o.branch)+ridge(o.s),s=o.s
+     gate=o.s
+     if(o.kind==='chimney'){
+       if(s<154||s>=452)stack(x,y-fall(s,x)-.08,s)
+       else{
+         // A lashed pair of cargo barrels has the same lane footprint on timber.
+         const pitch=Math.atan((level(s+1,o.branch)-level(s-1,o.branch))*.5)
+         box(x,y+.094,s,1.32,.2,1.14,wood,3,pitch)
+         for(let j=0;j<2;j++){
+           const h=y+.68+j*.99
+           add('drum',x,h,s,1.08,.99,1.08,0xe29d5a,3)
+           for(const dy of [-.38,.38])add('drum',x,h+dy,s,1.135,.098,1.135,0x453533)
+           for(const side of [-1,1])box(x+side*.24,h,s-.55,.072,1,.061,0xc49b61)
+         }
+         box(x,y+1.17,s-.61,.48,.48,.08,0xedc169,0,0,0,pi/4)
+         box(x,y+1.17,s-.66,.33,.33,.074,0x882c20,0,0,0,pi/4)
        }
-       box(x,y+1.17,s-.61,.48,.48,.08,0xedc169,0,0,0,pi/4)
-       box(x,y+1.17,s-.66,.33,.33,.074,0x882c20,0,0,0,pi/4)
      }
-   }
-   if(o.kind==='crate'){
-     for(let i=-2;i<=2;i++){
-       const a=x+i*1.23,y=level(s,o.branch)+ridge(s)-fall(s,i*1.23)
-       box(a,y+.42,s,1.18,.84,.83,0xebb979,3)
-       for(const d of [-1,1]){
-         box(a+d*.52,y+.43,s-.43,.09,.83,.09,wood)
-         box(a,y+.44,s-.46,1.23,.093,.07,0xffd692,0,0,0,d*.54)
+     if(o.kind==='crate'){
+       for(let i=-2;i<=2;i++){
+         const a=x+i*1.23,y=level(s,o.branch)+ridge(s)-fall(s,i*1.23)
+         box(a,y+.42,s,1.18,.84,.83,0xebb979,3)
+         for(const d of [-1,1]){
+           box(a+d*.52,y+.43,s-.43,.09,.83,.09,wood)
+           box(a,y+.44,s-.46,1.23,.093,.07,0xffd692,0,0,0,d*.54)
+         }
+         box(a,y+.86,s,1.2,.09,.94,0xffc15e)
+         for(const dx of [-.49,.49])for(const dy of [.13,.72])add('drum',a+dx,y+dy,s-.516,.062,.025,.062,coal,0,pi/2)
        }
-       box(a,y+.86,s,1.2,.09,.94,0xffc15e)
-       for(const dx of [-.49,.49])for(const dy of [.13,.72])add('drum',a+dx,y+dy,s-.516,.062,.025,.062,coal,0,pi/2)
      }
-   }
-   if(o.kind==='linen'){
-     for(const d of [-1,1])post(x+d*3.16,s,y-fall(s,3.16)-.09,3.57+fall(s,3.16),.14)
-     box(x,y+3.22,s,6.63,.13,.16,wood)
-     for(let i=-2;i<=2;i++){
-       const a=x+i*1.23
-       const pattern=i===0?0:Math.abs(i)===1?(s<200?4:5):(s<200?3:1)
-       fabrics.push({x:a,y:y+3.18,s,w:1.225,h:2,pattern,gate:true})
+     if(o.kind==='linen'){
+       for(const d of [-1,1])post(x+d*3.16,s,y-fall(s,3.16)-.09,3.57+fall(s,3.16),.14)
+       box(x,y+3.22,s,6.63,.13,.16,wood)
+       for(let i=-2;i<=2;i++){
+         const a=x+i*1.23
+         const pattern=i===0?0:Math.abs(i)===1?(s<200?4:5):(s<200?3:1)
+         fabrics.push({x:a,y:y+3.18,s,w:1.225,h:2,pattern,gate:true,alternate})
+       }
      }
-   }
-   if(o.kind==='gap')for(const d of [-1,1])for(const side of [-1,1]){
-     const at=s+d*1.09
-     box(x+side*1.7,level(at,o.branch)+ridge(at)-fall(at,1.7),at,3.51,.072,.2,gold,0,0,0,-side*Math.atan(fall(at,1)))
+     if(o.kind==='gap')for(const d of [-1,1])for(const side of [-1,1]){
+       const at=s+d*1.09
+       box(x+side*1.7,level(at,o.branch)+ridge(at)-fall(at,1.7),at,3.51,.072,.2,gold,0,0,0,-side*Math.atan(fall(at,1)))
+     }
    }
  }
  shade?.finish()
  const lowBall=new T.IcosahedronGeometry(.5,0)
- const blocks=[...chunks.values()].map(({geo,mat,items,s,gate})=>{
+ const blocks=[...chunks.values()].map(({geo,mat,items,s,gate,alternate})=>{
    let flat:T.BufferGeometry|undefined
    if(mat===plaster){
      const offsets=new T.InstancedBufferAttribute(new Float32Array(items.length*2),2)
@@ -568,21 +573,27 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean){
    items.forEach((v,i)=>{mesh.setMatrixAt(i,v.matrix);mesh.setColorAt(i,new T.Color(v.tint))})
    mesh.computeBoundingSphere();mesh.receiveShadow=mesh.castShadow=true;scene.add(mesh)
    if(gate)mat.transparent=true
-   return {mesh,s,gate,geo,flat}
+   return {mesh,s,gate,geo,flat,alternate}
  })
  const river=arno(scene,shops),wisps=smoke(scene,sources)
  const breeze=silk(scene,fabrics,mobile)
- return (s:number,time:number)=>{
+ return (s:number,time:number,lap=0)=>{
+   dome.position.z=-84-offset(84,s)
    showTiles(s);wisps(s,time)
-   breeze(s,motion?time:0)
+   breeze(s,motion?time:0,lap)
    for(const b of blocks){
-     b.mesh.visible=b.s>s-36&&(b.s<s+172||s>=112&&s<290&&b.s>=340&&b.s<=460)
-     if(b.flat&&b.mesh.visible)b.mesh.geometry=b.s-s>58?b.flat:b.geo
-     if(b.geo===ball&&b.mesh.visible)b.mesh.geometry=b.s-s>46?lowBall:ball
+     const acrossRiver=s>=112&&s<290&&b.s>=340&&b.s<=460
+     const shift=acrossRiver?0:offset(b.s,s)
+     b.mesh.position.z=-shift
+     const ahead=b.s+shift-s
+     b.mesh.visible=ahead> -36&&(ahead<172||acrossRiver)
+     if(b.flat&&b.mesh.visible)b.mesh.geometry=ahead>58?b.flat:b.geo
+     if(b.geo===ball&&b.mesh.visible)b.mesh.geometry=ahead>46?lowBall:ball
      // Clear the sight line between the follow camera and the runner only
      // once the obstacle has passed behind the runner.
      if(b.gate&&b.mesh.visible){
-       const behind=s-b.gate
+       if(b.alternate!==undefined&&b.alternate!==swapGate(b.gate,lap+Math.sign(shift))){b.mesh.visible=false;continue}
+       const behind=s-b.gate-shift
        b.mesh.visible=behind<1.6
        b.mesh.material.opacity=Math.min(1,(1.6-behind)/1.1)
      }

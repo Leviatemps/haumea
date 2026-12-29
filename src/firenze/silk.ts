@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {swapGate,offset,finish} from './course'
 import {paint} from './paint'
 
 // One woven atlas. The same bolts of cloth appear on the houses, on the
@@ -70,7 +71,7 @@ function brocade(){
 
 export type Cloth={
  x:number,y:number,s:number,w:number,h:number,pattern:number,
- side?:boolean,gate?:boolean,pennant?:boolean,dye?:number,slope?:number
+ side?:boolean,gate?:boolean,alternate?:boolean,pennant?:boolean,dye?:number,slope?:number
 }
 export function silk(scene:T.Scene,pieces:Cloth[],mobile:boolean,atlas:T.Texture=brocade()){
  const geo=new T.PlaneGeometry(1,1,mobile?8:14,mobile?4:7)
@@ -122,16 +123,25 @@ export function silk(scene:T.Scene,pieces:Cloth[],mobile:boolean,atlas:T.Texture
    return {...o,matrix:node.matrix.clone(),color:new T.Color(o.dye??0xffffff)}
  })
  let lower=Infinity,upper=-Infinity
- return (s:number,t:number)=>{
+ let previous=-1
+ return (s:number,t:number,lap=0)=>{
+   if(previous!==lap){lower=Infinity;previous=lap}
    clock.value=t;station.value=s
    if(s>=lower&&s<upper)return
-   lower=-Infinity;upper=Infinity
+   lower=s<finish/2?-Infinity:finish/2;upper=s<finish/2?finish/2:Infinity
    let i=0
    for(const o of entries){
-     const start=o.s-110,end=o.s+(o.gate?1.6:10)
+     // Invalidate the cached range when the nearest copy changes.
+     const boundary=o.s<finish/2?o.s+finish/2:o.s-finish/2
+     if(s<boundary)upper=Math.min(upper,boundary)
+     else lower=Math.max(lower,boundary)
+     const shift=offset(o.s,s)
+     const start=o.s+shift-110,end=o.s+shift+(o.gate?1.6:10)
      if(s<start){upper=Math.min(upper,start);continue}
      if(s>=end){lower=Math.max(lower,end);continue}
      lower=Math.max(lower,start);upper=Math.min(upper,end)
+     if(o.gate&&o.alternate!==undefined&&o.alternate!==swapGate(o.s,lap+Math.sign(shift)))continue
+     o.matrix.elements[14]=-o.s-shift
      mesh.setMatrixAt(i,o.matrix);mesh.setColorAt(i,o.color)
      bolt.setXYZW(i++,o.pattern,Number(!!o.gate),Number(!!o.pennant),o.slope??0)
    }

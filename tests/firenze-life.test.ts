@@ -46,7 +46,7 @@ test('Silk batches survive jumps in distance and retain the obstacle until it ha
    const mesh=scene.children[0] as T.InstancedMesh
    for(const s of [0,48.9,49,49.5,50.59,50.61,71,102,142,252,600,0,600,252,52,48]){
      update(s,1)
-     const active=pieces.filter(p=>p.s-s<=110&&s<p.s+(p.gate?1.6:10))
+     const active=pieces.map(p=>({...p,s:p.s+(s===600?600:0)})).filter(p=>p.s-s<=110&&s<p.s+(p.gate?1.6:10))
      assert.equal(mesh.count,active.length)
      assert.equal(mesh.visible,active.length>0)
      for(const [i,p] of active.entries()){

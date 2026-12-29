@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {level} from './course'
+import {level,offset} from './course'
 
 // Each bird banks into its own ellipse, alternating short beats and glides.
 // The body and both swept wings share one dynamic buffer across the city.
@@ -20,13 +20,14 @@ export function swifts(scene:T.Scene){
  return (s:number,t:number)=>{
    n=0
    for(const at of groups){
-     if(at<s-16||at>s+112)continue
+     const station=at+offset(at,s)
+     if(station<s-16||station>s+112)continue
      for(let i=0;i<5;i++){
        const phase=at*.54+i*1.17+t*(.74+.05*i)
        const rx=3.25+.41*i,rz=5+i*.53
        const x=rx*Math.cos(phase),z=rz*Math.sin(phase)
        const y=level(at)+8.4+i*.67+1.23*Math.sin(phase*2+i)
-       m.position.set(x+(at>=241&&at<=348?8:0),y,z-at)
+       m.position.set(x+(at>=241&&at<=348?8:0),y,z-station)
        const beat=Math.sin(t*26+i)*Math.max(0,Math.sin(phase*2.7))*.32
        m.rotation.set(-.15*Math.cos(phase*2+i),Math.atan2(-rx*Math.sin(phase),rz*Math.cos(phase)),.38+.25*Math.sin(phase),'YXZ')
        m.updateMatrix()

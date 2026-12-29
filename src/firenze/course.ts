@@ -25,7 +25,16 @@ export function cableY(s:number){
 export const hangingY=(s:number)=>cableY(s)-2.40-level(s)
 export type Kind='crate'|'linen'|'chimney'|'gap'|'florin'|'seal'
 export type Item={s:number,branch:Branch,kind:Kind,lane:number,done:boolean,aerial?:boolean}
-export function makeRoute(){
+// Keep the next neighbourhood within the camera's fog range, including
+// the last few metres behind the runner as the local origin rolls over.
+export function offset(at:number,s:number){
+ return at-s<= -finish/2?finish:at-s>finish/2?-finish:0
+}
+export function swapGate(at:number,lap:number){
+ if(!lap||at===149||at===191)return false
+ return ((Math.imul(at+17,lap*37+71)>>>3)%11)<5
+}
+export function makeRoute(lap=0){
  const items:Item[]=[]
  const put=(s:number,kind:Kind,lane=0,branch:Branch=0)=>items.push({s,kind,lane,branch,done:false})
  function stretch(start:number,end:number,branch:Branch,obstacles:[number,Kind,number?][]){
@@ -45,6 +54,13 @@ export function makeRoute(){
  stretch(250,325,-1,[[255,'linen'],[275,'crate'],[291,'seal',1],[310,'linen'],[325,'crate']])
  stretch(250,325,1,[[256,'crate'],[279,'gap'],[295,'seal',-1],[313,'chimney',0],[325,'linen']])
  stretch(358,598,0,[[363,'crate'],[383,'linen'],[406,'crate'],[428,'chimney',0],[451,'gap'],[473,'linen'],[493,'crate'],[510,'seal',1],[529,'chimney',-1],[551,'gap'],[576,'linen']])
+ for(const o of items){
+   if((o.kind==='crate'||o.kind==='linen')&&swapGate(o.s,lap))o.kind=o.kind==='crate'?'linen':'crate'
+   if(o.kind==='seal'&&lap){
+     o.lane=((o.lane+1+lap*(o.s===110?1:2))%3)-1
+     for(const coin of items)if(coin.kind==='florin'&&coin.branch===o.branch&&Math.abs(coin.s-o.s)<8)coin.lane=o.lane
+   }
+ }
  for(const s of skyFlorins)items.push({s,kind:'florin',lane:0,branch:0,done:false,aerial:true})
  return items.sort((a,b)=>a.s-b.s)
 }
@@ -69,7 +85,11 @@ export class Dispatch {
  coins=0
  seals=0
  branch:Branch=0
+ deliveries=0
+ spins=0
+ get distance(){return this.deliveries*finish+this.s}
  items=makeRoute()
+ upcoming=makeRoute(1)
  tookWire=false
  trick=false
  private takeoff=wire.launch
@@ -81,10 +101,10 @@ export class Dispatch {
  get grip(){
    return this.tookWire?ease(this.s,wire.catch-1.8,wire.catch)*(1-ease(this.s,wire.release,wire.release+1.2)):0
  }
- get speed(){return 9+this.s*.009}
+ get speed(){return 9+Math.min(this.distance,finish)*.009+Math.min(1.2,Math.max(0,this.distance-finish)*.001)}
  get choosing(){return this.s>=197&&this.s<fork}
- get ended(){return !this.hearts||this.s>=finish}
- get score(){return Math.floor(this.s)*5+this.coins*10+this.seals*500+this.bonus+Number(this.s>=finish)*1000}
+ get ended(){return !this.hearts}
+ get score(){return Math.floor(this.distance)*5+this.coins*10+this.seals*500+this.bonus+this.deliveries*1000+this.spins*250}
  get next(){
    return this.items.find(o=>!o.done&&o.kind!=='florin'&&o.kind!=='seal'&&o.s>=this.s&&(!o.branch||o.branch===this.branch))
  }
@@ -124,7 +144,16 @@ export class Dispatch {
  }
  private advance(dt:number){
    const before=this.s
-   this.s=Math.min(finish,this.s+dt*this.speed)
+   this.s+=dt*this.speed
+   if(this.s>=finish){
+     this.s-=finish
+     this.deliveries++
+     if(this.trick)this.spins++
+     this.trick=this.tookWire=false
+     this.branch=0
+     this.items=this.upcoming
+     this.upcoming=makeRoute(this.deliveries+1)
+   }
    this.time+=dt
    if(before<fork&&this.s>=fork){this.branch||=this.lane>0?1:-1;this.lane=0}
    // Keep the courier on the chosen side until the paths separate.

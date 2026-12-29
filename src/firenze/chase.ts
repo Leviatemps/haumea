@@ -14,7 +14,7 @@ export class Chase {
  impact=0
  age=1
  update(g:Dispatch,dt:number){
-   const reset=this.previous!==g||g.s<this.station||g.s-this.station>3
+   const reset=this.previous!==g||g.distance<this.station||g.distance-this.station>3
    const air=g.jumpTime>0
    if(reset){
      this.lane=this.lastX=g.x
@@ -29,7 +29,7 @@ export class Chase {
      this.crouch=T.MathUtils.damp(this.crouch,g.slide>0?1:0,12,dt)
    }
    this.impact=ease(this.age,0,.065)*(1-ease(this.age,.065,.28))
-   this.previous=g;this.station=g.s;this.airborne=air;this.lastX=g.x
+   this.previous=g;this.station=g.distance;this.airborne=air;this.lastX=g.x
  }
 }
 

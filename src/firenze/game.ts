@@ -46,7 +46,7 @@ export async function start(){
    if(mode==='running'){
      ui.innerHTML=`<section class="fi-run">
        <header><div><strong id="meters"></strong><small id="district"></small></div>
-       <div class="fi-loot"><b id="health"></b><span>${icon('coin')} <span id="florins"></span>${rehearsal?'':'　⚜ <span id="seals"></span>/3'}</span></div>
+       <div class="fi-loot"><b id="health"></b><span>${icon('coin')} <span id="florins"></span>${rehearsal?'':'　⚜ <span id="seals"></span>'}</span></div>
        ${circle('pause','Pause','pause')}</header>
        <div class="fi-line"><div id="distanceBar"></div></div>
        <div id="fiTrick"></div>
@@ -55,15 +55,15 @@ export async function start(){
      </section>`
      counters()
    }else{
-     const start=mode==='menu',pause=mode==='pause',win=g.s>=finish
-     const heading=start?'Firenze':pause?'Pause':rehearsal?(!g.hearts?'Chute':g.trick?'360° réussi':g.tookWire?'Traversée réussie':'Arrivée à pied'):win?'Lettre livrée':'Lettre perdue'
+     const start=mode==='menu',pause=mode==='pause'
+     const heading=start?'Firenze':pause?'Pause':rehearsal?(!g.hearts?'Chute':g.trick?'360° réussi':g.tookWire?'Traversée réussie':'Arrivée à pied'):'Fin de course'
      ui.innerHTML=`<section class="fi-page ${start?'fi-title':''}">
        <nav>${sound()}</nav><article>
        <div class="fi-place"><span>⚜</span> Florence · 1480${start?' · WIP':''}</div>
        <h1>${heading}</h1>
        ${rehearsal&&!pause?`<h2>La tyrolienne de l’Arno</h2><p>${start?'Glissez sous la tenture, puis sautez au signal.<br>Sur le câble, sautez à nouveau au signal pour le 360°.':g.bonus?'Figure réussie · +250 points en course':'Sautez au premier signal pour saisir la poignée.<br>Au second, sautez pour faire un 360°.'}</p>`
-       :start?`<h2>Le messager des toits</h2><p>Portez la lettre au palais du Lys.<br>600 m de course · 3 sceaux à trouver</p>`
-       :`<p>${Math.floor(g.s)} m · ${g.coins} florin${g.coins>1?'s':''}${rehearsal?'':' · '+g.seals+'/3 sceaux'}<br>${g.score} points${g.branch?' · '+(g.branch===1?'Quais':'Marché'):''}</p>`}
+       :start?`<h2>Le messager des toits</h2><p>Portez la lettre au palais du Lys.<br>Course infinie · Une lettre tous les 600 m</p>`
+       :`<p>${Math.floor(g.distance)} m · ${g.coins} florin${g.coins>1?'s':''}${rehearsal?'':' · '+g.seals+' sceaux · '+g.deliveries+' livraison'+(g.deliveries===1?'':'s')}<br>${g.score} points${g.branch?' · '+(g.branch===1?'Quais':'Marché'):''}</p>`}
        ${g.bonus&&!rehearsal?'<small>360° sur l’Arno · +250 points</small>':''}
        ${best&&!rehearsal?`<small>Record · ${best} points</small>`:''}
        <button class="fi-play" data-act="${pause?'resume':'restart'}">${icon('play')} ${start?(rehearsal?'Essayer':'Partir'):pause?'Reprendre':'Rejouer'}</button>
@@ -112,13 +112,13 @@ export async function start(){
  }
  function counters(){
    const write=(id:string,str:string)=>{const node=el(id);if(node.textContent!==str)node.textContent=str}
-   write('meters',Math.floor(g.s)+' m')
-   write('district',g.onWire?'Tyrolienne de l’Arno':rehearsal?'Entraînement':district(g.s,g.branch))
+   write('meters',Math.floor(g.distance)+' m')
+   write('district',g.onWire?'Tyrolienne de l’Arno':rehearsal?'Entraînement':(g.deliveries+1)+' · '+district(g.s,g.branch))
    write('florins',String(g.coins));if(!rehearsal)write('seals',String(g.seals))
    write('health','♥'.repeat(g.hearts)+'♡'.repeat(3-g.hearts))
    const progress=rehearsal?(g.s-rehearsalStart)/(rehearsalEnd-rehearsalStart):g.s/finish
    el('distanceBar').style.transform='scaleX('+Math.min(1,progress)+')'
-   write('fiTrick',g.bonus&&g.s<218?'360° · +250':'')
+   write('fiTrick',g.deliveries&&g.s<19?'Lettre livrée · +1 000':g.bonus&&g.s<218?'360° · +250':'')
    const fork=el('fork')
    fork.hidden=rehearsal||!g.choosing
    if(g.choosing)fork.dataset.route=String(g.branch)

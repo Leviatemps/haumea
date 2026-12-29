@@ -1,10 +1,10 @@
 import * as T from 'three'
-import {ease,level,makeRoute} from './course'
+import {ease,level,makeRoute,offset} from './course'
 import {paint,random} from './paint'
 
 // The tiles, courier and collectibles share the same ridge and fall.
 export function roofWeight(s:number){
- return 1-ease(s,146,154)+ease(s,452,460)-ease(s,576,584)
+ return ease(s,0,8)-ease(s,146,154)+ease(s,452,460)-ease(s,576,584)
 }
 export function ridge(s:number){
  return roofWeight(s)*(.56*Math.sin(s*.154)+.22*Math.sin(s*.31))
@@ -99,7 +99,7 @@ export function roofs(scene:T.Scene,receive?:(mat:T.MeshLambertMaterial)=>void){
    }
    for(let j=0;j<24;j++){
      const s=a+(j+.5)/3
-     if(s>=584||s>154&&s<452||gaps.some(o=>Math.abs(o.s-s)<1))continue
+     if(s<0||s>=584||s>154&&s<452||gaps.some(o=>Math.abs(o.s-s)<1))continue
      const pitch=Math.atan((ridge(s+.5)-ridge(s-.5)))
      for(const side of [-1,1]){
        const slope=Math.atan(fall(s,1))
@@ -119,9 +119,11 @@ export function roofs(scene:T.Scene,receive?:(mat:T.MeshLambertMaterial)=>void){
  }
  return (s:number)=>{
    for(const g of groups){
-     g.mesh.visible=g.at>=s-10&&g.at<s+62
+     const shift=offset(g.at,s)
+     g.mesh.position.z=-shift
+     g.mesh.visible=g.at+shift>=s-10&&g.at+shift<s+62
      // Retain every tile and its colour beyond the near field.
-     if(g.mesh.visible)g.mesh.geometry=g.at-s>18?far:g.mesh.material===aged?chip:shape
+     if(g.mesh.visible)g.mesh.geometry=g.at+shift-s>18?far:g.mesh.material===aged?chip:shape
    }
  }
 }

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {center,ease,level,type Branch} from './course'
+import {center,ease,offset,level,type Branch} from './course'
 import {ground} from './roofs'
 
 export const terraces=[[-1,4],[1,19],[-1,36],[1,110],[-1,137],[1,467],[-1,525],[1,566]]
@@ -48,7 +48,7 @@ export function streetLife(scene:T.Scene){
  for(const s of [222,237,343,357,374])actors.push({x:6.48,s,i:s%9,side:1})
  const gowns=[0x9b3727,0x296963,0x42618a,0x7d303e,0x938443,0x894327]
  function trader(a:typeof actors[number],s:number,t:number,px:number){
-   const d=a.s-s
+   const d=a.s+offset(a.s,s)-s
    if(d< -7||d>52)return
    const {i,side}=a
    const balcony=a.balcony!==undefined
@@ -59,7 +59,7 @@ export function streetLife(scene:T.Scene){
    const look=T.MathUtils.clamp(Math.atan2(px-x,Math.max(d,.2)),-1.32,1.32)
    const facing=-side*1.17*(1-near)+look*near
    const scale=.94+(i%4)*.03
-   body.position.set(x,a.balcony??-11,-a.s);body.scale.setScalar(scale)
+   body.position.set(x,a.balcony??-11,-s-d);body.scale.setScalar(scale)
    body.rotation.set(0,facing,side*near*.055);body.updateMatrix()
    torso.copy(body.matrix)
    if(!balcony)part(round,0x624735,0,.012,0,.39,.015,.255)
@@ -131,14 +131,14 @@ export function streetLife(scene:T.Scene){
  const flocks=[8,42,97,145,214,238,270,303,352,468,513,573]
  function birds(s:number,t:number,branch:Branch){
    for(const at of flocks){
-     const dist=at-s
+     const dist=at+offset(at,s)-s
      if(dist>34||dist< -10)continue
      for(let i=0;i<5;i++){
        const side=i%2?1:-1
        const station=at+i*.49
        const x=side*(1.14+.26*i)+center(station,branch)
        const a=ease(10-dist-i*.68,0,16),b=ease(a,0,.22)
-       body.position.set(x+side*6.4*a,ground(station,x)+level(station,branch)-level(station)+.16+a*4.4+.041*b*Math.sin(t*14+i),-at-i*.49-4*a)
+       body.position.set(x+side*6.4*a,ground(station,x)+level(station,branch)-level(station)+.16+a*4.4+.041*b*Math.sin(t*14+i),-s-dist-i*.49-4*a)
        body.rotation.set(.41*b,Math.PI-side*(.48+a*.58),0)
        body.scale.setScalar(.91);body.updateMatrix()
        const c=i%3?0x677381:0xb8b3a5

@@ -11,7 +11,7 @@ import {settings,touch,quality} from '../config'
 import {city} from './city'
 import {courier} from './courier'
 import {paint,sky} from './paint'
-import {center,level,laneWidth,hangingY,wire,ease,type Dispatch} from './course'
+import {center,level,laneWidth,hangingY,wire,ease,finish,type Dispatch} from './course'
 
 function treasure(scene:T.Scene,seal:boolean){
  const map=paint(128,128,p=>{
@@ -26,14 +26,16 @@ function treasure(scene:T.Scene,seal:boolean){
  const m=new T.Object3D()
  return (g:Dispatch,time:number)=>{
    let count=0
-   for(const o of g.items){
-     if(o.s>g.s+74)break
-     if(o.done||o.s<g.s-.84||o.kind!==(seal?'seal':'florin'))continue
+   for(let shift=0;shift<=finish&&shift<=g.s+74;shift+=finish){
+   for(const o of shift?g.upcoming:g.items){
+     if(o.s+shift>g.s+74)break
+     if(o.done||o.s+shift<g.s-.84||o.kind!==(seal?'seal':'florin'))continue
      const altitude=o.aerial?hangingY(o.s):0
-     m.position.set(center(o.s,o.branch)+o.lane*laneWidth,level(o.s,o.branch)+altitude+ridge(o.s)-fall(o.s,o.lane*laneWidth)+(seal?1.32:.91)+.07*Math.sin(time*4+o.s),-o.s)
+     m.position.set(center(o.s,o.branch)+o.lane*laneWidth,level(o.s,o.branch)+altitude+ridge(o.s)-fall(o.s,o.lane*laneWidth)+(seal?1.32:.91)+.07*Math.sin(time*4+o.s),-o.s-shift)
      m.scale.setScalar(seal?.81:.39)
      m.rotation.y=.72*Math.sin(time*3+o.s*.38)
      m.updateMatrix();tokens.setMatrixAt(count++,m.matrix)
+   }
    }
    tokens.count=count;tokens.instanceMatrix.needsUpdate=true
  }
@@ -78,10 +80,10 @@ export async function view(canvas:HTMLCanvasElement){
    const bank=motion?chase.bank:0
    const impact=motion?chase.impact:0
    dust?.(chase.age,hero.root)
-   const wind=menu?.14:motion?.79+.28*s/600+.18*chase.lift-.29*impact:1
+   const wind=menu?.14:motion?.79+.28*Math.min(1,g.distance/finish)+.18*chase.lift-.29*impact:1
    flutter(t,wind,bank,motion?Math.sin(g.yaw*.5):0)
    shadow(g)
-   scenery(s,t);life(s,t,x+g.x,b);florins(g,t);seals(g,t)
+   scenery(s,t,g.deliveries);life(s,t,x+g.x,b);florins(g,t);seals(g,t)
    birds?.(s,t)
    boats(s,settings.motion?g.time:0)
    light(s,b)
@@ -91,7 +93,7 @@ export async function view(canvas:HTMLCanvasElement){
    const lift=motion?chase.lift:g.y
    const slide=motion?chase.crouch:0
    const glide=g.tookWire?ease(s,wire.launch-1,wire.catch+3)*(1-ease(s,wire.release-1,wire.land+2)):0
-   const z=(portrait?4.36:5.35)+(motion?.33*s/600+.09*lift+.64*glide:0)
+   const z=(portrait?4.36:5.35)+(motion?.33*Math.min(1,g.distance/finish)+.09*lift+.64*glide:0)
    const rise=(level(s+4,b)-level(s-4,b))/8
    // With a centred camera, stay below the cable throughout the descent.
    const followHeight=.32+(motion?.41:.18)*glide
