@@ -5,15 +5,23 @@ import {paint} from './paint'
 // One woven atlas. The same bolts of cloth appear on the houses, on the
 // slide gates and as small offcuts on the laundry lines.
 function brocade(){
- return paint(1024,768,p=>{
+ return paint(1024,1152,p=>{
    const gilt='#ffc975',ivory='#ffedc5'
-   for(let i=0;i<8;i++){
+   for(let i=0;i<12;i++){
      p.save();p.translate(i%4*256,Math.floor(i/4)*384)
-     const base=['#fff2cd','#921932','#16404b','#b86a15','#892232','#255963','#fff6da','#e5a041'][i]
+     const base=['#fff2cd','#921932','#16404b','#b86a15','#892232','#255963','#fff6da','#e5a041','#f2e3bf','#d3c4a6','#a2b3b0','#d3ac93'][i]
      const thread=i===0?'#ab1831':i===6?'#a5563a':gilt
      p.fillStyle=base;p.fillRect(0,0,256,384)
      p.strokeStyle=thread
-     for(const edge of [8,17,28]){
+     if(i>=8){
+       for(const edge of [10,367]){
+         p.fillStyle=i%2?'#8b4d40':'#526973'
+         p.fillRect(0,edge,256,3);p.fillRect(0,edge+6,256,1)
+       }
+       for(let j=0;j<384;j+=3){
+         p.fillStyle='#77473514';p.fillRect(0,j,256,1)
+       }
+     }else for(const edge of [8,17,28]){
        p.lineWidth=edge===17?5:1.75
        if(i<6)p.strokeRect(edge,edge,256-2*edge,384-2*edge)
        else for(const y of [edge,384-edge]){p.beginPath();p.moveTo(0,y);p.lineTo(256,y);p.stroke()}
@@ -85,8 +93,8 @@ export function silk(scene:T.Scene,pieces:Cloth[],mobile:boolean,atlas:T.Texture
    shader.vertexShader='attribute vec4 bolt; uniform float windTime,station; varying float opacityAtGate;\n'+shader.vertexShader
     .replace('#include <uv_vertex>',`
       #include <uv_vertex>
-      vec2 tile=vec2(mod(bolt.x,4.),1.-floor(bolt.x/4.));
-      vMapUv=(tile+.014+.972*uv)*vec2(.25,.5);
+      vec2 tile=vec2(mod(bolt.x,4.),2.-floor(bolt.x/4.));
+      vMapUv=(tile+.014+.972*uv)*vec2(.25,1./3.);
     `)
     .replace('#include <beginnormal_vertex>',`
       // The top seam follows the rope. A slower billow travels underneath
@@ -94,7 +102,7 @@ export function silk(scene:T.Scene,pieces:Cloth[],mobile:boolean,atlas:T.Texture
       float u=uv.x, drop=1.-uv.y, phase=instanceMatrix[3].x*.68+instanceMatrix[3].z*.18;
       float breeze=windTime*1.95+phase-drop*2.7;
       float fold=16.*u+phase+.57*sin(breeze+u*3.);
-      float force=bolt.y>.5?.055:.13;
+      float force=bolt.y>.5?.092:.13;
       float swell=force*drop*(.64*sin(breeze+u*2.)+.36*sin(fold));
       float tangent=force*drop*(1.28*cos(breeze+u*2.)+5.76*cos(fold));
       vec3 objectNormal=vec3(-tangent,0.,1.);
@@ -103,6 +111,10 @@ export function silk(scene:T.Scene,pieces:Cloth[],mobile:boolean,atlas:T.Texture
       vec3 transformed=position;
       transformed.x*=1.-bolt.z*drop;
       transformed.y+=transformed.x*bolt.w+.018*drop*sin(fold);
+      if(bolt.y>.5){
+        transformed.y-=.03*sin(3.14159*u)*(1.-drop);
+        transformed.x+=.016*drop*sin(3.*u+breeze);
+      }
       transformed.z+=swell;
       opacityAtGate=1.-bolt.y*smoothstep(.5,1.6,station+instanceMatrix[3].z);
     `)

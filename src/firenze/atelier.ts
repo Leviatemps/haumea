@@ -101,3 +101,92 @@ export function apron(){
  g.computeVertexNormals()
  return g
 }
+
+// A small seamless woven repeat, shared by every panel of the same cloth.
+// Each texel stores reflectance, so dark wool and coloured silk take the
+// light from the street rather than baking a particular dye into the map.
+export function weave(silk:boolean){
+ const n=96,texels=new Uint8Array(n*n*4)
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+   const u=2*Math.PI*x/n,v=2*Math.PI*y/n
+   const warp=((x+2*y)%3===0?-.1:.02)+.047*Math.sin(37*u)*Math.cos(29*v)
+   const leaf=Math.abs(Math.cos(u)*Math.cos(v))+.28*Math.sin(2*u)*Math.sin(2*v)
+   const medallion=leaf>.64||Math.abs(leaf-.42)<.043
+   const grain=.075*Math.cos(17*v+Math.sin(6*u))+.05*Math.sin(23*u+Math.sin(7*v))
+   const a=silk?(medallion?.99:.61)+warp*.51:.81+grain+warp
+   const value=Math.min(255,255*a)
+   texels.set([value,value,value,255],4*(x+y*n))
+ }
+ const texture=new T.DataTexture(texels,n,n)
+ texture.wrapS=texture.wrapT=T.RepeatWrapping
+ texture.magFilter=T.LinearFilter;texture.minFilter=T.LinearMipMapLinearFilter
+ texture.generateMipmaps=true;texture.needsUpdate=true
+ return texture
+}
+
+// An open mantle cut from the shoulders, a short coarse work tunic,
+// a quilted long overgown, and a travelling hood with a trailing point.
+export function garment(kind:'mantle'|'smock'|'overgown'|'hood'){
+ const mantle=kind==='mantle',hood=kind==='hood'
+ const rows:Ring[]=mantle?[
+   [.34,.348,.306,-.056,.058,.61],[.37,.35,.31,-.056,.065,1.14],
+   [.405,.346,.305,-.056,.063,.76],[.65,.31,.277,-.046,.058],
+   [.96,.272,.219,-.046,.054],[1.26,.258,.21,-.019,.04],
+   [1.382,.306,.173,-.012,.025],[1.456,.216,.147,0,.022],
+   [1.49,.114,.106,0,.022,.7]
+ ]:hood?[
+   [1.263,.24,.191,-.012,.03,.69],[1.313,.291,.194,-.014,.055],
+   [1.389,.302,.178,-.02,.04],[1.446,.214,.158,-.017,.026],
+   [1.507,.131,.163,-.045,.056,.61],[1.57,.14,.153,-.026,.03],
+   [1.692,.137,.157,-.025,.012],[1.751,.109,.13,-.014,.042],
+   [1.787,.02,.025,-.016,.03,.86]
+ ]:kind==='smock'?[
+   [.655,.262,.245,0,.057,.52],[.706,.253,.226,0,.063,.82],
+   [.821,.233,.206,0,.062],[.951,.195,.16,0,.032,.72],
+   [.993,.16,.128,0,.019],[1.048,.18,.146,0,.025,.79],
+   [1.19,.201,.154,0,.043],[1.359,.227,.157,0,.027],
+   [1.426,.209,.132,0,.017],[1.455,.075,.089,0,.01,.65]
+ ]:[
+   [.459,.297,.271,0,.059,.61],[.477,.301,.274,0,.046,1.16],
+   [.521,.29,.26,0,.053,.85],[.73,.26,.23,0,.057],
+   [.914,.211,.183,0,.044],[.993,.16,.128,0,.021,.64],
+   [1.059,.177,.14,0,.025],[1.221,.199,.151,.007,.021],
+   [1.37,.218,.14,.006,.02],[1.437,.202,.125,0,.018],[1.457,.093,.092]
+ ]
+ const v:number[]=[],uv:number[]=[],color:number[]=[],indices:number[]=[]
+ const count=32
+ for(const [j,[height,width,depth,centre=0,fold=0,value=1]] of rows.entries()){
+   const slit=mantle?1.38-.81*height:hood?(j<4?.36:.84):0
+   for(let i=0;i<=count;i++){
+     const a=slit+i/count*2*(Math.PI-slit)
+     const pleat=Math.sin(11*a+.44*Math.cos(4*a+height*4))
+     const r=1+fold*pleat
+     const tail=hood&&j===0?.162:mantle?.122:kind==='smock'?.036:.015
+     const hem=tail*(1+Math.cos(a))*.5*Math.max(0,1-j*.25)
+     v.push(width*r*Math.sin(a),height+hem,centre+depth*r*Math.cos(a))
+     uv.push(i/count*6,height*4.5)
+     const b=value*(1+fold*pleat*3.4)
+     color.push(b,b,b)
+     if(j&&i){
+       const end=j*(count+1)+i,start=end-count-1
+       indices.push(start-1,start,end-1,start,end,end-1)
+     }
+   }
+ }
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(v,3))
+ g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+ g.setAttribute('color',new T.Float32BufferAttribute(color,3))
+ g.setIndex(indices);g.computeVertexNormals()
+ return g
+}
+
+// Feathered contact shade. Unlike a solid oval it fades at the edges.
+export function footprint(){
+ const g=new T.CircleGeometry(1,14).rotateX(-Math.PI/2)
+ const rgba=new Float32Array(g.attributes.position.count*4)
+ rgba.set([1,1,1,.62])
+ for(let i=1;i<g.attributes.position.count;i++)rgba.set([1,1,1,0],4*i)
+ g.setAttribute('color',new T.BufferAttribute(rgba,4))
+ return g
+}

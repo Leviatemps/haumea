@@ -4,9 +4,11 @@ import {pad,loading,ready} from '../ui/interface'
 import {icon,circle} from '../ui/art'
 import {MobileCadence,HdPacing} from '../render/pacing'
 import {Dispatch,fortified,district,finish,wire,trialPrize,trials} from './course'
+import {domesticLine,inventory,type Stock} from './freight'
 import {view} from './view'
 import './firenze.css'
 
+const warning:Record<Stock,string>={tiles:'↑ Tuiles',timber:'↑ Madriers',fruit:'↑ Cageots',stone:'↑ Pierres',bales:'↑ Ballots'}
 const el=(id:string)=>document.getElementById(id)!
 export async function start(){
  document.title='Firenze (WIP) · Hauméa'
@@ -61,7 +63,7 @@ export async function start(){
      const heading=start?'Firenze':pause?'Pause':rehearsal==='quais'?(g.flawless?'Sans faute !':g.hearts?'Quais franchis':'Nouvel essai'):rehearsal==='marche'?(g.hearts?'Marché traversé':'Nouvel essai'):rehearsal?(!g.hearts?'Chute':g.trick?'360° réussi':g.tookWire?'Traversée réussie':'Arrivée à pied'):'Fin de course'
      ui.innerHTML=`<section class="fi-page ${start?'fi-title':''}">
        <nav>${sound()}</nav><article>
-       <div class="fi-place"><span>⚜</span> Florence · 1480${start?' · WIP V14':''}</div>
+       <div class="fi-place"><span>⚜</span> Florence · 1480${start?' · WIP V15':''}</div>
        <h1>${heading}</h1>
        ${rehearsal==='quais'&&!pause?`<h2>Le défi des quais</h2><p>${start?'500 m sans perdre de cœur.<br>Sautez les tonneaux, glissez sous les toiles<br>et suivez la flèche sur les charges.':g.coins+' florins · '+g.hearts+' cœur'+(g.hearts===1?'':'s')+' sur 3<br>'+(g.flawless?'Défi réussi · +1 000 points':'Visez une traversée sans perdre de cœur.')}</p>`
        :rehearsal==='marche'&&!pause?`<h2>Le Grand Marché</h2><p>${start?'Trois charrettes à éviter.<br>Suivez les florins pour passer derrière elles.':g.coins+' florins · '+g.hearts+' cœur'+(g.hearts===1?'':'s')+' sur 3'}</p>`
@@ -151,9 +153,9 @@ export async function start(){
      const soon=(o.s-g.s)/g.speed<.77
      if(o.kind==='portcullis')cue=soon?'↓ Glissez':fortified(o.s)?'↓ Herse':'↓ Toile'
      else if(o.kind==='barrels')cue=soon?'↑ Sautez':'↑ Tonneaux'
-     else if(o.kind==='linen')cue=soon?'↓ Glissez':'↓ Tenture'
+     else if(o.kind==='linen')cue=soon?'↓ Glissez':domesticLine(o.s)?'↓ Linge':'↓ Tenture'
      else if(o.kind==='chimney')cue=g.lane===o.lane?'↔ Décalez-vous':''
-     else cue=soon?'↑ Sautez':o.kind==='gap'?'↑ Vide':'↑ Caisses'
+     else cue=soon?'↑ Sautez':o.kind==='gap'?'↑ Vide':warning[inventory(o.s)]
    }
    write('fiCue',cue)
  }

@@ -1,3 +1,4 @@
+import {cargoShapes,domesticLine,freight,oakGrain} from './freight'
 import {pennants,workshops,marketStall,stallX} from './quarter'
 import {crossings,clearCrossing,moving} from './course'
 import {terraces} from './life'
@@ -32,14 +33,14 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean){
  gable.translate(0,0,-.5)
  const leaf=new T.OctahedronGeometry(.5),fruit=new T.IcosahedronGeometry(.5,0)
  const street=palazzo(),rail=new T.PlaneGeometry()
- const geometry={street,rail,cube,ball,cone,drum,arcade,gable,leaf,fruit}
+ const geometry={...cargoShapes(),street,rail,cube,ball,cone,drum,arcade,gable,leaf,fruit}
  const roof=tiles(),stone=masonry(),boards=masonry(true)
  const road=roof.clone();road.repeat.set(.4,.25);road.needsUpdate=true
  const walk=boards.clone();walk.repeat.y=.375
  const mats=[null,roof,stone,boards,null,null,null,null,paint(256,256,p=>{
    p.fillStyle='#ffedcc';p.fillRect(0,0,256,256)
    p.fillStyle='#af2530';p.font='210px serif';p.textAlign='center';p.fillText('⚜',128,200)
- }),road,paving(),walk,chapel(),cupolaPanel(),belfry(),ironwork(),brickwork(),sandstone()].map(map=>new T.MeshLambertMaterial({map}))
+ }),road,paving(),walk,chapel(),cupolaPanel(),belfry(),ironwork(),brickwork(),sandstone(),oakGrain()].map(map=>new T.MeshLambertMaterial({map}))
  for(const i of [9,10,11])shade?.receive(mats[i])
  const plaster=plasterMaterial()
  mats[15].alphaTest=.4;mats[15].side=T.DoubleSide
@@ -405,6 +406,7 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean){
  }
  function stall(x:number,s:number,y:number,n:number,f=x< -4?1:-1){
    shade?.project(x,s,2.62,4.01,2.28,2.82,106)
+   const goods=random(Math.imul(s,58153)^n)
    const red=[0xa63826,0x39686b,0xb07419,0x7f3638][n%4]
    for(const a of [-1,1])for(const b of [-1,1])post(x+a*.89,s+b*1.78,y,2.81-f*a*.16,.096)
    for(let i=0;i<9;i++){
@@ -428,22 +430,34 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean){
    for(let j=-1;j<2;j++){
      const a=s+j*1.1
      if(n%3===1){
-       for(let r=0;r<4;r++){
-         box(x,y+.962+r*.148,a,1.55,.144,1.023,[0x77313a,0xd5a052,0x255259,0xa34227][(r+n+j)%4])
-         for(const d of [-1,1])box(x+f*.779,y+.962+r*.148,a+d*.405,.022,.132,.022,0xd9aa67)
+       const count=1+Math.floor(goods()*4)
+       const dye=[0x77313a,0xd5a052,0x255259,0xa34227,0xd5c4a4,0x504764]
+       for(let r=0;r<count;r++){
+         const width=1.285+goods()*.192,z=a+.09*(goods()-.5)
+         const color=dye[(r+n+j)%6],h=y+.962+r*.148
+         box(x,h,z,width,.144,.935,color)
+         add('drum',x+f*width*.493,h,z,.143,.94,.143,color,0,pi/2)
+         for(const d of [-1,1])box(x+f*(width*.5+.061),h,z+d*.359,.019,.135,.036,0xe6c085)
+       }
+       if(count<3){
+         for(const d of [-1,1]){
+           const h=y+1.045+count*.148
+           add('drum',x,h,a+d*.191,.304,1.33,.304,dye[(n+j+3+d)%6],0,0,0,pi/2)
+           add('drum',x+f*.667,h,a+d*.191,.099,.031,.099,wood,0,0,0,pi/2)
+         }
        }
      }else{
        add('drum',x+f*.194,y+1,a,1.06,.23,1.06,0x8c4c26)
        add('drum',x+f*.194,y+1.107,a,1.12,.071,1.12,0xcf8953)
        for(let k=0;k<15;k++){
-         const angle=2.4*k,r=.093*Math.sqrt(k),u=x+f*.194+r*Math.cos(angle),v=a+r*Math.sin(angle)
-         const h=y+1.314-r*.45
+         const angle=2.4*k+.21*goods(),r=.093*Math.sqrt(k),u=x+f*.194+r*Math.cos(angle),v=a+r*Math.sin(angle)
+         const h=y+1.312-r*.45+.037*goods()
          add('fruit',u,h,v,.192,.208,.18,[0xe68521,0x8fa531,0xb13024][(j+n+3)%3])
          if(k%2===0)add('leaf',u+.035,h+.095,v,.1,.041,.093,0x586c27)
        }
      }
    }
-   if(n%2===0)pot(x-f*.53,y+.9,s-1.46,.75)
+   if(n%2===0&&n%3!==1)pot(x-f*.53,y+.9,s-1.46,.75)
  }
  for(let i=0;i<15;i++){
    const s=219+i*8
@@ -744,52 +758,50 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean){
      gate=o.s
      if(o.kind==='chimney'){
        if(s<154||s>=452&&s<584)stack(x,y-fall(s,x)-.08,s)
-       else{
-         // A lashed pair of cargo barrels has the same lane footprint on timber.
-         const pitch=Math.atan((level(s+1,o.branch)-level(s-1,o.branch))*.5)
-         box(x,y+.094,s,1.32,.2,1.14,wood,3,pitch)
-         for(let j=0;j<2;j++){
-           const h=y+.68+j*.99
-           add('drum',x,h,s,1.08,.99,1.08,0xe29d5a,3)
-           for(const dy of [-.38,.38])add('drum',x,h+dy,s,1.135,.098,1.135,0x453533)
-           for(const side of [-1,1])box(x+side*.24,h,s-.55,.072,1,.061,0xc49b61)
-         }
-         box(x,y+1.17,s-.61,.48,.48,.08,0xedc169,0,0,0,pi/4)
-         box(x,y+1.17,s-.66,.33,.33,.074,0x882c20,0,0,0,pi/4)
-       }
+       else freight(s,o.branch,o.lane,true,add)
      }
-     if(o.kind==='crate'){
-       for(let i=-2;i<=2;i++){
-         const offset=.12*Math.sin(s+i*5)
-         const a=x+i*1.23,y=level(s,o.branch)+ridge(s)-fall(s,i*1.23)
-         box(a,y+.42,s+offset,1.18,.84,.83,[0xebb979,0xe4a866,0xd99c5a][(s+i+3)%3],3)
-         for(const d of [-1,1]){
-           box(a+d*.52,y+.43,s+offset-.43,.09,.83,.09,wood)
-           box(a,y+.44,s+offset-.46,1.23,.093,.07,0xffd692,0,0,0,d*.54)
-         }
-         box(a,y+.86,s+offset,1.2,.09,.94,0xffc15e)
-         for(const dx of [-.49,.49])for(const dy of [.13,.72])add('drum',a+dx,y+dy,s+offset-.516,.062,.025,.062,coal,0,pi/2)
-       }
-     }
+     if(o.kind==='crate')freight(s,o.branch,o.lane,false,add)
      if(o.kind==='linen'){
-       for(const d of [-1,1])post(x+d*3.16,s,y-fall(s,3.16)-.09,3.57+fall(s,3.16),.14)
-       box(x,y+3.22,s,6.63,.13,.16,wood)
-       for(let i=-2;i<=2;i++){
-         const a=x+i*1.23
-         const pattern=i===0?0:Math.abs(i)===1?(s<200?4:5):(s<200?3:1)
-         fabrics.push({x:a,y:y+3.18,s,w:1.225,h:2,pattern,gate:true,alternate})
+       // Pegged linen on a sagging line in domestic streets. The market
+       // has dyed canvas, while public squares get ceremonial hangings.
+       const domestic=domesticLine(s)
+       const festival=s>=2000&&s<2500||s>=4500
+       const n=domestic?4:festival?5:3
+       const height=(u:number)=>y+3.01+.29*(u/3.16)**2
+       for(const d of [-1,1]){
+         const foot=y-fall(s,3.16)
+         const side=x+d*3.16
+         box(side,(foot+y+3.46)*.5,s,.134,3.64+y-foot,.134,wood,18)
+         box(side,foot+.176,s,.267,.452,.368,0x77604e,18)
+         for(const h of [.31,3.23,3.34])add('drum',side,(h<1?foot:y)+h,s,.217,.078,.217,h<1?coal:0xbd8b52)
+       }
+       let edge=-3.16
+       for(let i=0;i<n;i++){
+         const next=i===n-1?3.16:-3.16+(i+1)*6.32/n+(domestic?.225*Math.sin(s+i*5):0)
+         const w=next-edge,u=(edge+next)*.5,z=height(edge),dy=height(next)-z
+         const a=x+u,top=z+dy*.5
+         box(a,top,s,Math.hypot(w,dy)+.042,.042,.043,0x775332,18,0,0,Math.atan2(dy,w))
+         const pattern=domestic?8+(s+i)%4:festival?[2,3,0,3,2][i]:[5,6,4][(s+i)%3]
+         const h=top-y-1.177+.038*Math.cos(i*3+s)
+         fabrics.push({x:a,y:top,s,w:w-.059,h,pattern,gate:true,alternate,slope:dy/h})
+         for(const k of [-1,1])box(a+k*w*.425,top+k*.425*dy,s-.026,.048,.153,.064,0xbe915e,0,0,0,.117*k)
+         edge=next
        }
      }
-     if(o.kind==='gap'&&s>600){
-       // Painted approach marks align with the local grade.
-       for(const side of [-1,1])for(const back of [2,3]){
-         const at=s-back
-         box(center(at,o.branch)+side*.52,level(at,o.branch)+.095,at,1.31,.16,.34,back===3?0x982825:gold,0,-side*.54)
-       }
-     }
-     if(o.kind==='gap')for(const d of [-1,1])for(const side of [-1,1]){
+     if(o.kind==='gap')for(const d of [-1,1]){
        const at=s+d*1.09
-       box(center(at,o.branch)+side*1.7,level(at,o.branch)+ridge(at)-fall(at,1.7),at,3.51,.072,.2,gold,0,0,0,-side*Math.atan(fall(at,1)))
+       const timber=sector(s)===1||sector(s)===6||sector(s)===8||o.branch===1
+       for(const side of [-1,1]){
+         const u=center(at,o.branch)+side*1.73
+         const base=level(at,o.branch)+ridge(at)-fall(at,1.73)
+         const roll=-side*Math.atan(fall(at,1))
+         box(u,base-.082,at,3.51,.21,.23,timber?wood:0xc89960,timber?18:17,0,0,roll)
+         box(u,base+.032,at,3.51,.041,.108,0xe7ac59,0,0,0,roll)
+         for(let j=-2;j<=2;j++){
+           const v=j*.657
+           box(u+v,base-.122+v*Math.tan(roll),at-.091*d,.122,.29,.145,0x5c4232,0,0,0,roll)
+         }
+       }
      }
    }
  }

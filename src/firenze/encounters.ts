@@ -43,15 +43,26 @@ export function yieldStep(d:number,speed:number,alert:number,i:number){
  return (.32+i%7*.041)*ease(seconds,.42,.63+alert*.046)
 }
 
-// Independent features avoid making every short pedestrian the same age,
-// build, hair colour or gender. The bench and seller roles need a fixed reach.
-export function figure(i:number,role?:string){
- const age=(Math.imul(i+31,2654435761)>>>16)%100
- const young=age<17||role==='apprentice'
- const older=!young&&age>=78
+// Pick age, dress and proportions independently. Children only appear with
+// company, never in the crossing traffic, at the workbench or on patrol.
+export function figure(i:number,role?:string,part?:Part,at=0){
+ const bits=Math.imul(i+31,0x9e3779b1)>>>0
+ const cut=Math.imul(i^0x8713,0x6c8e9cf5)>>>0
+ const age=(bits>>>16)%100
+ const child=role==='walker'&&part?.scene.kind==='chat'&&part.seat>0&&age<33
+ const job=role==='carpenter'||role==='weaver'||role==='sorter'
+ const young=child||role==='apprentice'||(!job&&role!=='guard'&&age<18)
+ const older=!young&&age>=74&&role!=='guard'
  const size=((i>>3)%11)*.016
- const scale=role==='carpenter'||role==='weaver'||role==='sorter'?1:
-   role==='guard'?1.01+size*.5:young?.83+size*.62:older?.89+size*.72:.93+size
- const build=(young?.85:.91)+((i>>7)%12)*.024
- return {scale,build,older,young}
+ const scale=job?1:role==='guard'?1.01+size*.5:child?.625+size*.69:
+   young?.814+size*.59:older?.866+size*.87:.926+size
+ const build=(young?.855:.894)+((i>>7)%12)*(young?.018:.032)
+ const station=(cut>>>16)%100
+ const district=at>=4500?17:at>=1500&&at<2000?-12:0
+ const status=role==='monk'||role==='guard'?'uniform':
+   job||role==='apprentice'||role==='porter'?station<54?'patched':'plain':
+   role==='seller'?station<34?'plain':'merchant':
+   station+district<29?'patched':station+district<58?'plain':station+district<80?'merchant':'silk'
+ const cane=older&&role==='walker'&&!part&&(bits&16)!==0
+ return {scale,build,older,young,child,status,cane,cut:cut%17,shade:(bits>>>6)%13}
 }

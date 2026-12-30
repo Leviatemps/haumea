@@ -1,6 +1,6 @@
 import {visage,bonnet} from './atelier'
 import * as T from 'three'
-import {cartAxle,cartHalfLength,center,level,ease,type Dispatch} from './course'
+import {crossings,cartAxle,cartHalfLength,center,level,ease,type Dispatch} from './course'
 
 // A single rig serves all nine crossings. Local +Z points along the shafts.
 export function traffic(scene:T.Scene){
@@ -38,11 +38,17 @@ export function traffic(scene:T.Scene){
    put(rod,c)
  }
  const wood=0x8e4821,oak=0xc67c3c,black=0x261922,brass=0xffbe55,leather=0x562719
- const linen=0xffe6bc,blue=0x19495a,skin=0xcd8559
+ const linen=0xffe6bc
+ const coats=[0x67523d,0x405e56,0x85402e,0x244864,0x7d673c]
+ const hems=[0x57352b,0x8e352b,0xdfc79c,0x39332e]
+ const dye=[0x8c3832,0xc09248,0x4e6766,0xcdb488,0x432c3c]
  const shadow=new T.MeshBasicMaterial({color:0x301526,transparent:true,opacity:.32,depthWrite:false})
  const shade=new T.Mesh(new T.CircleGeometry(1,24),shadow)
  shade.rotation.x=-Math.PI/2;shade.scale.set(.93,2.77,1);shade.position.set(-.1,.028,1.19);rig.add(shade)
- function wagon(travel:number,accent:number){
+ function wagon(travel:number,stop:number){
+   const accent=coats[stop%coats.length],hat=hems[stop%hems.length]
+   const hair=[0x432519,0xb5a991,0x61331f,0x25201e,0x7c6d5f][stop%5]
+   const skin=[0xc28055,0xd39872,0xaa6548,0xe6ac82][stop%4]
    shape(cube,wood,0,.72,0,.71,.084,cartHalfLength)
    bar(black,-1,.62,0,1,.62,0,.097)
    for(const side of [-1,1]){
@@ -63,13 +69,37 @@ export function traffic(scene:T.Scene){
        shape(sphere,brass,side*.784,1.19,z,.015,.022,.022)
      }
      bar(wood,side*.59,.69,.19,side*.46,1.09,2.89,.044)
-     shape(cube,accent,side*.751,1.18,.34,.024,.22,.21)
-     shape(cube,brass,side*.78,1.19,.34,.016,.093,.093,Math.PI/4)
+     for(const z of [-.82,.81]){
+       shape(cube,black,side*.744,.999,z,.013,.234,.038)
+       for(const y of [.84,1.187])shape(sphere,oak,side*.76,y,z,.011,.021,.021)
+     }
    }
-   for(let j=0;j<6;j++){
-     const y=1.34+.28*Math.floor(j/3),z=-.85+(j%3)*.306
-     shape(sphere,[linen,accent,0xc3781b][j%3],0,y,z,.71,.171,.172)
-     for(const d of [-1,1])shape(sphere,leather,d*.33,y,z,.027,.161,.16)
+   if(stop%3===1){
+     // Grain in tied sacks, their bases resting on the cart bed.
+     for(const d of [-1,1])for(let j=0;j<3;j++){
+       const z=-.778+j*.46,x=d*.313,h=.411+.054*Math.sin(j+stop*d)
+       const canvas=j%2?0xc0a37c:0xe9d2a4
+       shape(sphere,canvas,x,.797+h,z,.327,h,.267,0,0,.074*d)
+       shape(sphere,canvas,x-.035*d,.859+h*2,z,.101,.104,.082)
+       shape(sphere,leather,x-.033*d,.793+h*2,z,.091,.029,.074)
+     }
+   }else if(stop%3===0){
+     for(let j=0;j<6;j++){
+       const y=.976+.308*Math.floor(j/3),z=-.813+(j%3)*.338
+       shape(sphere,dye[(j+stop)%dye.length],0,y,z,.71,.18,.172)
+       for(const d of [-1,1])shape(sphere,leather,d*.33,y,z,.027,.165,.16)
+     }
+   }else{
+     // Two slatted boxes with nailed corner braces.
+     for(let j=0;j<2;j++){
+       const z=-.663+.701*j
+       for(let row=0;row<5;row++)
+         shape(cube,row%2?oak:0xab6739,0,.88+row*.152,z,.598,.072,.337)
+       for(const k of [-1,1])for(const side of [-1,1]){
+         shape(cube,wood,side*.606,1.186,z+k*.269,.029,.386,.046)
+         shape(sphere,black,side*.636,1.491,z+k*.269,.012,.02,.02)
+       }
+     }
    }
    // Seated carter with a bicolour cap, belt and reins.
    shape(cube,wood,0,1.34,.73,.77,.063,.32)
@@ -79,16 +109,16 @@ export function traffic(scene:T.Scene){
    const h=2.19+.008*Math.cos(travel*7.72)
    shape(sphere,skin,0,2.065,.702,.069,.083,.069)
    shape(face,skin,0,h,.71,1.06,1.05,1)
-   shape(sphere,black,0,h+.033,.667,.114,.117,.102)
-   shape(cap,accent,0,h+.066,.71,1.14,1.1,1.08,0,0,.109)
-   shape(sphere,black,0,h-.09,.782,.06,.044,.032)
+   shape(sphere,hair,0,h+.033,.667,.114,.117,.102)
+   shape(cap,hat,0,h+.066,.71,1.14,.91+(stop%3)*.15,1.08,0,0,stop%2?.109:-.127)
+   if(stop%3!==0)shape(sphere,hair,0,h-.098,.782,.068,stop%2?.076:.042,.042)
    shape(sphere,brass,0,1.59,.898,.046,.039,.017)
    for(const d of [-1,1]){
      shape(sphere,skin,d*.104,h-.011,.71,.019,.034,.021)
      shape(sphere,linen,d*.043,h+.008,.802,.021,.009,.008)
      shape(sphere,black,d*.043,h+.008,.81,.008,.009,.005)
      shape(sphere,black,d*.042,h+.027,.81,.028,.007,.006,0,0,-.08*d)
-     shape(sphere,black,d*.087,h+.029,.684,.029,.071,.071)
+     shape(sphere,hair,d*.087,h+.029,.684,.029,.071,.071)
      bar(brass,d*.106,1.991,.829,0,1.898,.866,.012)
      bar(black,d*.13,1.44,.69,d*.16,1.42,1.24,.103)
      bar(leather,d*.16,1.42,1.24,d*.16,1.02,1.26,.084)
@@ -157,7 +187,7 @@ export function traffic(scene:T.Scene){
      detailed.opacity=paint.opacity
      shadow.opacity=paint.opacity*.32
      for(const b of parts)b.count=0
-     wagon(travel,o.s%2?blue:0x962d26)
+     wagon(travel,crossings.indexOf(o.s))
      horse(travel,[0x8d4227,0xbda991,0x583228][o.s%3])
      for(const b of parts){b.instanceMatrix.needsUpdate=true;b.instanceColor!.needsUpdate=true}
      return
