@@ -93,7 +93,7 @@ export function arrange(items:Item[],seed:number,speedAt:(s:number)=>number){
      const plate=put(at,kind,side)
      put(at+span,'portal',side).plate=plate
    }else if(kind==='winch'){
-     put(at,kind,0);put(at+span,kind,0,true)
+     put(at,kind,0).follower=put(at+span,kind,0,true)
    }else put(at,kind,kind==='load'?side:kind==='dyes'?(flip?side:0):0)
  }
  // Discard the old guides in the replaced streets. Make a continuous
@@ -135,7 +135,7 @@ export function festivalCue(o:Item,lane:number,seconds:number){
    case 'parade':return arrow+'Cortège · '+where
    case 'lily':return arrow+'Marchez sur le lys · '+where
    case 'portal':return o.plate?.activated?'⚜ Porte ouverte':'Lys manqué'
-   case 'winch':return o.second?'↑ Relancez le saut':seconds>.68?'Deux cordes · ↑ ↑':'↑ Premier saut'
+   case 'winch':return seconds>.68?'Deux cordes · un saut':'↑ Sautez'
    default:return ''
  }
 }

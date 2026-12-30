@@ -13,6 +13,11 @@ const fields={
    float flap=max(0.,.82+.015*x*x-position.y);
    float wind=pulse.x*3.1+x*1.72;
    body.y+=envelope*(pulse.y+.064*rebound);
+   // Both ends stay wound around the drums. Lay the ribbons forward
+   // along the tiles, following their slope across the three lanes.
+   float loose=slack.x*(1.-smoothstep(2.42,2.99,abs(x)));
+   body.y=mix(body.y,.055-slack.y*abs(x)/2.99+(position.y-.82-.015*x*x)*.09,loose);
+   body.z-=loose*flap;
    body.z+=envelope*(.015*sin(wind)-.40*rebound)+flap*(.19*sin(wind-x*2.)-.08);
  `,
  flag:`
@@ -50,7 +55,7 @@ export function ripple(mesh:T.InstancedMesh,key:keyof typeof fields){
  for(const m of [material,depth]){
    m.customProgramCacheKey=()=>key
    m.onBeforeCompile=shader=>{
-     shader.vertexShader='attribute vec4 pulse;\n'+shader.vertexShader
+     shader.vertexShader=(key==='rope'?'attribute vec2 slack;':'')+'attribute vec4 pulse;\n'+shader.vertexShader
        .replace('#include <uv_vertex>',`#include <uv_vertex>
          vec3 body=position;
          vec3 slope=vec3(0.);

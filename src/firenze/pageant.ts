@@ -285,6 +285,8 @@ export function pageant(scene:T.Scene,motion=true){
  const spools=batch(geo.spool,8),cords=batch(geo.cord,8)
  const poles=batch(geo.pole,16),banners=batch(geo.standard,16)
  const lines=ripple(cords,'rope'),flags=ripple(banners,'flag')
+ const slack=new T.InstancedBufferAttribute(new Float32Array(cords.instanceMatrix.count*2),2)
+ cords.geometry.setAttribute('slack',slack)
  const jackets=batch(doublet(),16),faces=batch(visage(),16),hats=batch(bonnet(),16)
  const sphere=batch(new T.SphereGeometry(1,8,6),176,cloth)
  const limbs=batch(new T.CylinderGeometry(1,1,2,8),160,cloth)
@@ -385,6 +387,8 @@ export function pageant(scene:T.Scene,motion=true){
        const base=ground(s,0),drop=base-ground(s,2.99)
        // Keep the crank axle and the rope ends at exactly the same height.
        put(spools,x,base-drop,z,0,0,0,0xffffff,1,1+drop/.94,1)
+       const release=o.releasedAt===undefined?0:motion?ease(g.time-o.releasedAt,0,.4):1
+       slack.setXY(cords.count,release,drop)
        lines.setXYZW(cords.count,wind+s,tension(remaining/g.speed),age,(o.impact?.x??x)-x)
        put(cords,x,base,z)
      }else{
@@ -408,6 +412,7 @@ export function pageant(scene:T.Scene,motion=true){
      if(!b.visible)continue
      const pulse=b.geometry.getAttribute('pulse')
      if(pulse)pulse.needsUpdate=true
+     if(b===cords)slack.needsUpdate=true
      b.instanceMatrix.needsUpdate=true
      if(b.instanceColor)b.instanceColor.needsUpdate=true
    }

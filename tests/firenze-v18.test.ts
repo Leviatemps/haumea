@@ -47,16 +47,41 @@ test('The lily requires ground contact in the correct lane and the door only cha
  }
 })
 
-test('A single jump fails the second hawser, a timed airborne jump clears both',()=>{
+test('A clean jump releases the next cable, even if the courier lands before it',()=>{
  for(const twice of [false,true]){
    const pair=artisans().filter(o=>o.kind==='winch')
    const g=approach(pair,0)
    g.input('up');g.update(.7)
-   assert.ok(pair[0].done&&!pair[1].done&&g.y>0)
+   assert.ok(pair[0].done&&pair[1].done&&g.y>0)
+   assert.ok(pair[1].releasedAt!==undefined)
+   assert.equal(g.next,undefined)
    if(twice)g.input('up')
    g.update(.8)
-   assert.ok(pair[1].done)
-   assert.equal(g.hearts,twice?3:2)
+   assert.equal(g.hearts,3)
+   assert.equal(pair[1].impact,undefined)
+ }
+})
+
+test('All winches allow a single jump on every lane at low and high speed',()=>{
+ for(const lap of [0,2]){
+   const items=makeRoute(lap,53)
+   for(const first of items.filter(o=>o.kind==='winch'&&!o.second)){
+     const second=first.follower!
+     assert.ok(items.includes(second)&&second.second)
+     for(const lane of [-1,0,1])for(const lead of [0,.12,.43,.68]){
+       const tail={...second},head={...first,follower:tail}
+       const run=new Dispatch(53)
+       run.items=[head,tail]
+       run.deliveries=lap;run.s=first.s
+       run.s-=run.speed*(lead||.2)
+       run.lane=lane;run.x=laneWidth*lane
+       if(lead)run.input('up')
+       for(let j=0;j<25;j++)run.update(1/15)
+       assert.ok(run.s>tail.s&&tail.done)
+       assert.equal(run.hearts,lead?3:2,'at '+first.s)
+       assert.equal(tail.releasedAt!==undefined,!!lead)
+     }
+   }
  }
 })
 

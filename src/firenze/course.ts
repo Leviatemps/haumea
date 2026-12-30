@@ -71,7 +71,7 @@ export const cartHalfLength=1.14
 export const clearCrossing=(s:number,margin=4)=>crossings.every(at=>Math.abs(at-s)>margin)
 export type Mechanism='barrels'|'load'|'portcullis'
 export type Kind=Festival|Mechanism|'cart'|'crate'|'linen'|'chimney'|'gap'|'florin'|'seal'
-export type Item={s:number,branch:Branch,kind:Kind,lane:number,done:boolean,aerial?:boolean,second?:boolean,plate?:Item,activated?:boolean,impactLane?:number,impact?:Contact}
+export type Item={s:number,branch:Branch,kind:Kind,lane:number,done:boolean,aerial?:boolean,second?:boolean,plate?:Item,activated?:boolean,impactLane?:number,impact?:Contact,follower?:Item,releasedAt?:number}
 // Keep the next neighbourhood within the camera's fog range, including
 // the last few metres behind the runner as the local origin rolls over.
 export function offset(at:number,s:number){
@@ -416,11 +416,18 @@ export class Dispatch {
          if(o.activated||d<-.86)o.done=true
          continue
        }
-       if(d>.32||d<-.62)continue
+       // Judge the feet at the actual cable, not 32 cm ahead of it.
+       if(d>(o.kind==='winch'?0:.32)||d<-.62)continue
        const safe=o.kind==='portal'?o.plate?.activated:
          o.kind==='parade'?dx<.92:
-         o.kind==='winch'?this.y>.9:
+         o.kind==='winch'?this.y>.72:
          dx<laneWidth*.5?this.y>.84:this.slide>0&&this.y===0
+       if(safe&&o.kind==='winch'&&o.follower){
+         // A clean clearance trips the second winch. Retire its collider
+         // and its jump prompt together, but keep drawing the slack line.
+         o.follower.releasedAt=this.time
+         o.follower.done=true
+       }
        if(!safe){
          const cloth=o.kind==='dyes'&&dx>=laneWidth*.5
          const hit=this.touch(o)
