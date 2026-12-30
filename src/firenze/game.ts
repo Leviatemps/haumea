@@ -7,6 +7,7 @@ import {icon,circle} from '../ui/art'
 import {MobileCadence,HdPacing} from '../render/pacing'
 import {Dispatch,fortified,district,finish,wire,trialPrize,trials} from './course'
 import {domesticLine,inventory,type Stock} from './freight'
+import {StreetSounds} from './sound'
 import {view} from './view'
 import './firenze.css'
 
@@ -38,7 +39,8 @@ export async function start(){
  fetch(theme).then(r=>r.ok?r.blob():null).then(blob=>{
    if(blob&&!music.src)music.src=URL.createObjectURL(blob)
  }).catch(()=>{})
- const ui=el('ui'),world=await view(canvas)
+ const sounds=new StreetSounds()
+ const ui=el('ui'),world=await view(canvas,sounds)
  loading(.97)
  let g=new Dispatch(),mode:Mode='menu',time=0,last=0
  const manual=qa&&new URLSearchParams(location.search).get('qa')!=='live'
@@ -50,6 +52,8 @@ export async function start(){
  const practiceEnd=()=>rehearsal==='jardins'?2158:rehearsal==='metiers'?904:rehearsal==='quais'?trials[0].end:rehearsal==='marche'?1485:211
  let best=storage.read('best_firenze',0)
  function audio(){
+   if(settings.muted)sounds.reset(false)
+   sounds.enable(mode==='running'&&!settings.muted&&!manual?settings.sfx:0)
    music.volume=settings.music/100
    if(mode==='running'&&!settings.muted&&settings.music&&!manual){
      // If the player taps before the preload finishes, retain the gesture.
@@ -57,7 +61,7 @@ export async function start(){
      void music.play().catch(()=>{})
    }else music.pause()
  }
- const sound=()=>circle('sound',settings.muted?'Activer la musique':'Couper la musique',settings.muted?'muted':'sound')
+ const sound=()=>circle('sound',settings.muted?'Activer le son':'Couper le son',settings.muted?'muted':'sound')
  const cadence=new MobileCadence(),adaptive=new HdPacing()
  const resize=()=>{world.resize(adaptive.scale);world.draw(g,0,time,mode==='menu')}
  window.addEventListener('resize',resize)
@@ -132,6 +136,7 @@ export async function start(){
      screen('menu');return
    }
    if(id==='restart'){
+     sounds.reset()
      g=new Dispatch()
      if(rehearsal)g.s=practiceStart()
      if(g.trial)g.trialHearts=g.hearts

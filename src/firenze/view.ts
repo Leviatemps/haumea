@@ -12,6 +12,7 @@ import {currentMap} from './current'
 import {flotilla} from './boats'
 import {afternoon,atmosphere,fabricLight,sunward} from './daylight'
 import {runnerShadow} from './shadow'
+import type {StreetSounds} from './sound'
 import {streetLife} from './life'
 import {fall,ridge} from './roofs'
 import * as T from 'three'
@@ -51,7 +52,7 @@ function treasure(scene:T.Scene,seal:boolean){
  }
 }
 
-export async function view(canvas:HTMLCanvasElement){
+export async function view(canvas:HTMLCanvasElement,sounds?:StreetSounds){
  const ready=preloadSurfaces(),player=courier(ready)
  const renderer=new T.WebGLRenderer({canvas,antialias:!touch,powerPreference:'high-performance'})
  const camera=new T.PerspectiveCamera(56,1,.09,350)
@@ -59,7 +60,12 @@ export async function view(canvas:HTMLCanvasElement){
  const dome=sky(scene,sunward)
  const light=afternoon(scene,renderer,touch,settings.shadows)
  const air=settings.fx?atmosphere(scene,touch,settings.motion):null
- const wildlife=wildlifeForRun()
+ // The listening link places a rooster at 1,032 m. Normal runs still roll
+ // a fresh layout, including when leaving practice for the full course.
+ const wildlife=wildlifeForRun(()=>{
+   const query=new URLSearchParams(location.search)
+   return query.get('essai')==='marche'&&query.get('ecoute')==='1'?12/4294967296:Math.random()
+ })
  const birds=settings.fx&&settings.motion?swifts(scene):null
  const flow=currentMap()
  const boats=flotilla(scene,settings.fx,flow,touch)
@@ -68,7 +74,7 @@ export async function view(canvas:HTMLCanvasElement){
  const seats:WindowSeat[]=[]
  const scenery=city(scene,!settings.shadows&&settings.fx,touch,settings.motion,flow,boats.mirror,seats),florins=treasure(scene,false),seals=treasure(scene,true)
  const {hero,flutter,study}=await player
- const life=streetLife(scene,study,seats,settings.motion)
+ const life=streetLife(scene,study,seats,settings.motion,sounds)
  fabricLight(hero.root)
  scene.add(hero.root)
  const chase=new Chase(),dust=settings.fx&&settings.motion?touchdown(scene):null
@@ -101,7 +107,11 @@ export async function view(canvas:HTMLCanvasElement){
    flutter(t,wind,bank,motion?Math.sin(g.yaw*.5):0)
    shadow(g)
    const animals=wildlife(g)
-   scenery(s,t,g.deliveries,g.linenContact,g.time,g.items,g.crateContact);life(s,t,x+g.x,animals,g.variant+g.deliveries,g.speed,g.items);florins(g,t);seals(g,t)
+   scenery(s,t,g.deliveries,g.linenContact,g.time,g.items,g.crateContact)
+   sounds?.begin(foot+g.y)
+   life(s,t,x+g.x,animals,g.variant+g.deliveries,g.speed,g.items)
+   sounds?.mix(g.onWire,g.speed)
+   florins(g,t);seals(g,t)
    birds?.(s,t,animals)
    // Begin a new crossing on each visit, keeping the global wave phase.
    const segment=g.deliveries*2+Number(s>=1320)

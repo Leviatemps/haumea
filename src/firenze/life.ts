@@ -1,3 +1,4 @@
+import type {StreetSounds} from './sound'
 import type {WindowSeat} from './windows'
 import {headdress,ornamentMaterial} from './finery'
 import {hairFibre,features,likeness,type Anatomy} from './anatomy'
@@ -17,7 +18,7 @@ import {ground} from './roofs'
 export const terraces=[[-1,4],[1,19],[-1,36],[1,110],[-1,137],[1,467],[-1,525],[1,566]]
 
 // All villagers and birds use a few shared draws, including the moving limbs.
-export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],motion=true){
+export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],motion=true,sounds?:StreetSounds){
  const material=new T.MeshLambertMaterial({side:T.DoubleSide})
  const tailored=new T.MeshLambertMaterial({vertexColors:true})
  const pivot=new T.Matrix4().makeTranslation(0,-.99,0)
@@ -318,6 +319,7 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
    const rest=(1-motion)*(.011*breath+profile.bias*.04+.019*Math.sin(.63*t+i))
    const shift=seated?rest*.28:rest-(stick?.049:older?.04:profile.pelvis)*weight
    const groundY=a.platform??a.balcony??(role?level(at):-11)
+   sounds?.person(a,x-px,d+travel,groundY,talk||!!sale||role==='seller',cycle,motion)
    let hip=seated?.526:.949-motion*(.044+profile.rise*Math.cos(2*angle-.39))-(porter?.015:0)
    const step=(k:number)=>{
      const foot=footfall(cycle,stride,motion,k)
@@ -910,7 +912,7 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
  }
  const coats=[0xc36a31,0x514950,0xe6cfaa,0x816249,0x392d33]
  const plumage=[0x697584,0x94a2b3,0x535868,0x847879,0xc0c1bc]
- function pets(group:Wildlife[number],s:number,t:number){
+ function pets(group:Wildlife[number],s:number,t:number,px:number,speed:number){
    const {at,kind,alert,duration,manner,direction,angle}=group
    const hen=kind==='hen',dog=kind==='dog'
    // Calm cats watch from outside the running lanes. Others pad along
@@ -942,11 +944,17 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
      body.position.y+=lift
      body.updateMatrix()
      if(hen){
-       const c=p.tone<2?cream:0x96401f
-       const h=.37-.14*(1-motion)*Math.max(0,Math.sin(t*5*stride+phase))
+       const cock=p===group.members[0]
+       const c=cock?0x92371b:p.tone<2?cream:0x96401f
+       if(cock){
+         sounds?.cock(group,body.position.x-px,a-s,speed)
+         part(feathers,0xb65a20,0,.355,.11,.09,.149,.092,.35)
+         for(const k of [-1,0,1])part(feathers,0x183e36,k*.043,.36,-.234,.043,.049,.18,.99+k*.18)
+       }
+       const h=cock?.452+.012*Math.sin(step):.37-.14*(1-motion)*Math.max(0,Math.sin(t*5*stride+phase))
        part(feathers,c,0,.22,0,.151,.172,.216)
        part(feathers,c,0,h,.157,.082,.112,.088)
-       part(round,0xb5201b,0,h+.1,.162,.026,.057,.058)
+       part(round,0xb5201b,0,h+.1,.162,.026,cock?.084:.057,cock?.078:.058)
        part(round,brass,0,h,.247,.037,.036,.055)
        part(round,0x422924,0,.286,-.186,.092,.057,.133,.82)
        for(const d of [-1,1]){
@@ -1106,7 +1114,7 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
      if(group.at>s+44)break
      if(group.at<s-12||group.kind==='swift')continue
      if(group.kind==='pigeon')pigeons(group,s,t)
-     else pets(group,s,t)
+     else pets(group,s,t,x,speed)
    }
    for(const watcher of watchers)atWindow(watcher,s,motion?t:0,x)
    if(likenesses&&detail?.face.count)likenesses.needsUpdate=true
