@@ -70,14 +70,14 @@ export function ironwork(){
 
 export function patina(p:CanvasRenderingContext2D,k:number){
  const r=random(403+k*67)
- const age=[.46,1,.13,.78][k]
- for(let i=0;i<750;i++){
+ const age=[.35,.93,.1,.61][k]
+ for(let i=0;i<390;i++){
    const x=r()*512,y=r()*768,a=4+r()*36
    const g=p.createRadialGradient(x,y,0,x,y,a)
-   g.addColorStop(0,r()<.5?'#5c32201d':'#fff7dd2b');g.addColorStop(1,'#e1ba8600')
+   g.addColorStop(0,r()<.5?'#5c322013':'#fff7dd17');g.addColorStop(1,'#e1ba8600')
    p.fillStyle=g;p.fillRect(x-a,y-a,a*2,a*2)
  }
- for(let i=0;i<34*age;i++){
+ for(let i=0;i<11*age;i++){
    const x=r()*512,y=r()*768
    p.strokeStyle='#64351f60';p.lineWidth=.85+r()
    p.beginPath();p.moveTo(x,y)
@@ -85,16 +85,23 @@ export function patina(p:CanvasRenderingContext2D,k:number){
    p.stroke()
  }
  // Patches of worn limewash exposing staggered bricks.
- for(let i=0;i<16*age;i++){
+ // Concentrate failures by a corner or under a sill, where runoff
+ // catches the edge of a previous repair.
+ for(let i=0;i<Math.floor(5*age);i++){
    p.save()
-   const x=r()*512,y=r()*768
+   const corner=r()<.5
+   const x=corner?(r()<.5?38:474):[73,225,373][Math.floor(r()*3)]
+   const y=corner?490+r()*256:158+192*Math.floor(r()*4)
+   const w=12+r()*31,h=corner?15+r()*30:5+r()*14
+   const lean=r()-.5
    p.beginPath()
-   for(let n=0;n<32;n++){
-     const a=n*Math.PI/16,d=(16+4*Math.sin(a*3)+8*r())*(i%4===0&&k!==2?1.58:.96)
-     p.lineTo(x+Math.cos(a)*d*1.6,y+Math.sin(a)*d)
+   for(let n=0;n<40;n++){
+     const a=n*Math.PI/20,d=.58+r()*.46+.15*Math.sin(5*a+i)
+     const v=h*d*Math.sin(a)
+     p.lineTo(x+w*d*Math.cos(a)+v*lean,y+v)
    }
-   p.closePath();p.strokeStyle='#ffe2a994';p.lineWidth=5;p.stroke()
-   p.strokeStyle='#644633bb';p.lineWidth=2;p.stroke();p.clip()
+   p.closePath();p.strokeStyle='#ffe2a969';p.lineWidth=2.7;p.stroke()
+   p.strokeStyle='#64463382';p.lineWidth=1.5;p.stroke();p.clip()
    if(i%3===2){
      p.fillStyle='#efd4aa94';p.fillRect(x-78,y-50,156,100)
      for(let q=0;q<15;q++){
@@ -110,7 +117,7 @@ export function patina(p:CanvasRenderingContext2D,k:number){
    p.restore()
  }
  // Long stepped cracks reveal the brick courses under the lime.
- for(let j=0;j<6*age;j++){
+ for(let j=0;j<Math.floor(3*age);j++){
    let x=25+r()*442,y=10+r()*645
    const dir=r()>.5?1:-1
    p.beginPath();p.moveTo(x,y)
@@ -126,14 +133,15 @@ export function patina(p:CanvasRenderingContext2D,k:number){
  // Rain streaks begin at the sill corners. Rising damp and salt
  // deposits collect at the foot of the wall, especially on old ochre.
  for(let x=0;x<512;x+=2){
-   const h=(50+13*Math.cos(x*.033+k)+11*Math.sin(x*.087)+27*r())*age
+   const h=(29+8*Math.cos(x*.033+k)+7*Math.sin(x*.087)+14*r())*age
    p.fillStyle='#50432430';p.fillRect(x,768-h,2,h)
    p.fillStyle='#f1d8a947';p.fillRect(x,768-h-r()*8,2,r()*8)
  }
  for(let y=0;y<768;y+=192){
    for(const x of [57,143,213,299,369,455]){
+     if(r()>.55*age)continue
      const fade=p.createLinearGradient(0,y+147,0,y+193)
-     fade.addColorStop(0,'#513b29a8');fade.addColorStop(1,'#67452000')
+     fade.addColorStop(0,'#513b295d');fade.addColorStop(1,'#67452000')
      p.fillStyle=fade
      for(let j=-9;j<=9;j+=2)p.fillRect(x+j,y+147,2,7+42*r()*(1-Math.abs(j)*.08))
    }
@@ -196,7 +204,7 @@ export function facade(k:number){
            rect('#120f1266',l+3,y+6+n*6,26,2)
            rect('#efdda74a',l+3,y+8+n*6,26,1)
          }
-         for(let j=0;j<(k===2?9:k===0?36:89);j++){
+         for(let j=0;j<(k===2?4:k===0?15:31);j++){
            p.fillStyle=flaking()<.53?'#dfa46458':'#4e251c67'
            const u=flaking(),v=flaking()
            p.fillRect(l+1+u*26,y+97*(1-v**2),1+flaking()*4,1+flaking()*7)

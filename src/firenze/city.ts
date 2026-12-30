@@ -1,4 +1,4 @@
-import {districts,quarter,impressions,rutEdges,roadUV,roadMaterial,type Mark} from './patina'
+import {districts,quarter,impressions,patchData,roadMaterial,type Mark} from './patina'
 import {furnish,residentialHeight,type WindowSeat} from './windows'
 import {isHazard} from './hazards'
 import {festival} from './festivals'
@@ -368,7 +368,7 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
      add('dirt',u,v+(m.kind==='rut'?.009:.013),z,m.w,1,m.d,0xffffff,soil,0,0,0,undefined,m.kind)
      shear=null
      if(Math.abs(m.dx)<1.25||m.kind==='rut'||m.kind==='pool'||pick()>.59)continue
-     const n=2+Math.floor(pick()*4)
+     const n=1+Math.floor(pick()*3)
      for(let j=0;j<n;j++){
        const t=(pick()-.5)*m.d*.57,l=(pick()-.5)*m.w*.6
        const a=u+l+t*dx,h=v+t*dy,c=z+t,angle=pick()*pi
@@ -989,9 +989,8 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
    if(geo===dirt){
      const marks=new T.InstancedBufferAttribute(new Float32Array(items.length*4),4)
      items.forEach((v,i)=>{
-       const [u,w,wet]=roadUV(v.mark!)
-       // Two endpoint opacities, with 2 reserved for reflective puddles.
-       const [start,end]=v.mark==='rut'?rutEdges(-v.matrix.elements[14],tracks):[1+wet,1+wet]
+       const pos=v.matrix.elements
+       const [u,w,start,end]=patchData(v.mark!,-pos[14],pos[12],tracks)
        marks.setXYZW(i,u,w,start,end)
      })
      geo=geo.clone().setAttribute('patchUV',marks)

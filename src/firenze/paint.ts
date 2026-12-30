@@ -146,15 +146,17 @@ export function paving(){
          p.beginPath();p.ellipse(x+r()*w,y+48*r(),r()*19,r()*5,r()*.8,0,7);p.fill()
        }
        // Stagger the missing corners and expose dark mortar beneath.
-       if(r()<.34){
-         const u=x+w-1,v=y+49,size=5+r()*13
-         p.beginPath();p.moveTo(u,v-size);p.lineTo(u,v);p.lineTo(u-size*1.72,v)
-         p.lineTo(u-size*.61,v-size*.42);p.closePath()
+       if(r()<.11){
+         const sign=r()<.5?1:-1
+         const u=sign===1?x+w-1:x+1,v=y+49,size=4+r()*10
+         p.beginPath();p.moveTo(u,v-size);p.lineTo(u,v);p.lineTo(u-sign*size*1.72,v)
+         p.lineTo(u-sign*size*.61,v-size*.42);p.closePath()
          p.fillStyle='#594134b3';p.fill();p.lineWidth=1.6;p.strokeStyle='#e7c194aa';p.stroke()
        }
-       if(r()<.32){
-         p.strokeStyle='#483525a3';p.lineWidth=1.3;p.beginPath();p.moveTo(x+w*.34,y)
-         for(let q=1;q<=4;q++)p.lineTo(x+w*(.34+q*.029)+r()*5,y+q*6)
+       if(r()<.13){
+         const start=r()*.71+.1,drift=r()*.08-.04
+         p.strokeStyle='#48352587';p.lineWidth=1.1;p.beginPath();p.moveTo(x+w*start,y)
+         for(let q=1;q<=4;q++)p.lineTo(x+w*(start+q*drift)+r()*5,y+q*6)
          p.stroke()
        }
        x+=w

@@ -88,18 +88,13 @@ export function roofs(scene:T.Scene,receive:((mat:T.MeshLambertMaterial)=>void)|
  const wear=random(173)
  const worn=paint(256,192,p=>{
    p.drawImage(clay.image,0,0)
-   for(let j=0;j<2;j++){
-     p.beginPath()
-     p.moveTo(257,38+j*89)
-     for(let i=1;i<=13;i++)p.lineTo(257-i*11,38+j*89+Math.sin(i*.68)*15+wear()*14)
-     p.strokeStyle='#f9b88288';p.lineWidth=6;p.stroke()
-     p.strokeStyle='#321912dc';p.lineWidth=3.5;p.stroke()
-   }
-   for(let i=0;i<620;i++){
+   // Fine mineral speckling on the overlap. Geometry already chips
+   // the lip; avoid repeating a painted fracture on every aged cap.
+   for(let i=0;i<260;i++){
      const x=wear()*256,y=wear()*192
      if(y>32+18*Math.sin(x*.064)&&y<144+24*Math.cos(x*.04)&&x>39)continue
-     p.fillStyle=['#354024aa','#7881379a','#a7aa579e','#60451db0'][i%4]
-     p.beginPath();p.arc(x,y,wear()*10,0,7);p.fill()
+     p.fillStyle=['#35402479','#78813761','#a7aa576c','#60451d80'][i%4]
+     p.beginPath();p.arc(x,y,wear()*5.6,0,7);p.fill()
    }
  },15)
  const aged=new T.MeshLambertMaterial({map:worn,vertexColors:true,side:T.DoubleSide})
@@ -120,7 +115,7 @@ export function roofs(scene:T.Scene,receive:((mat:T.MeshLambertMaterial)=>void)|
      // Broken edges cluster below chimney stacks and around old repairs.
      const stain=Math.sin(s*.81+x*.8)+.68*Math.cos(x*3.1-s*.43)+.4*Math.cos(s*1.35)
      const repair=stain< -1.32
-     const moss=!repair&&wear()<(edge?.15:.033)+.72*ease(stain,.62,1.52)
+     const moss=!repair&&x!==0&&wear()<(edge?.057:.009)+(edge?.32:.12)*ease(stain,.87,1.64)
      const mesh=moss?weathered:clean
      const wobble=x===0?0:(wear()-.5)*(moss?.184:.049)
      const loose=moss&&x!==0&&wear()<.35
@@ -128,7 +123,7 @@ export function roofs(scene:T.Scene,receive:((mat:T.MeshLambertMaterial)=>void)|
      temp.rotation.set(rx,ry+wobble,rz+(loose?.096:0),'XYZ')
      temp.scale.set(sx,.86+rng()*.23,sz);temp.updateMatrix()
      mesh.setMatrixAt(mesh.count,temp.matrix)
-     mesh.setColorAt(mesh.count++,new T.Color(repair?(wear()<.55?0xdb9067:0xd68152):shades[Math.floor(rng()*shades.length)]).multiplyScalar(smokeStain(s,mid,stacks)*(moss?.66:1-.23*ease(stain,.34,1.51))))
+     mesh.setColorAt(mesh.count++,new T.Color(repair?(wear()<.55?0xdb9067:0xd68152):shades[Math.floor(rng()*shades.length)]).multiplyScalar(smokeStain(s,mid,stacks)*(moss?.81:1-.12*ease(stain,.43,1.51))))
    }
    for(let j=0;j<24;j++){
      const s=a+(j+.5)/3

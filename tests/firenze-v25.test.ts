@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {finish,makeRoute,districts as names} from '../src/firenze/course'
-import {districts,quarter,impressions,rutEdges,roadUV,type Mark} from '../src/firenze/patina'
+import {districts,quarter,impressions,rutEdges,roadUV,patchData,type Mark} from '../src/firenze/patina'
 import {brokenCourse,smokeStain} from '../src/firenze/roofs'
 
 test('Firenze V25 – stable street wear stays inside its own deck, including forks',()=>{
@@ -24,13 +24,13 @@ test('Firenze V25 – stable street wear stays inside its own deck, including fo
  }
  assert.equal(seen.size,16)
  const cells=new Set<string>()
- for(const k of seen){
-   const [u,v,wet]=roadUV(k)
-   assert.ok(u>=0&&v>=0&&u<=.75&&v<=.75)
+ for(const k of seen)for(let variant=0;variant<4;variant++){
+   const [u,v,wet]=roadUV(k,variant)
+   assert.ok(u>=0&&v>=0&&u+.125<=1&&v+.125<=1)
    assert.equal(wet,Number(k==='pool'))
    cells.add([u,v].join())
  }
- assert.equal(cells.size,seen.size)
+ assert.equal(cells.size,seen.size*4)
 })
 
 test('Each district has its own wear profile and wheel tracks stay paired',()=>{
@@ -77,4 +77,26 @@ test('Wheel marks fade at discontinuities and meet across adjacent panels',()=>{
  assert.deepEqual(rutEdges(223,tracks),[1,1])
  assert.deepEqual(rutEdges(225,tracks),[1,0])
  assert.deepEqual(rutEdges(229,tracks),[0,0])
+})
+
+test('Sparse deposits leave clear stretches, vary in appearance and stay off the centreline',()=>{
+ for(const b of [-1,0,1] as const){
+   let last=-10,count=0
+   const cells=new Set<string>()
+   for(let s=1;s<finish;s+=2){
+     const marks=impressions(s,b,7,false).filter(m=>m.kind!=='rut')
+     assert.ok(marks.length<=1)
+     for(const m of marks){
+       assert.ok(s-last>=6)
+       assert.ok(Math.abs(m.dx)>m.w*.5)
+       last=s;count++
+       const [u,v,a,z]=patchData(m.kind,s+m.ds,m.dx,new Set())
+       assert.ok(Math.abs(a)<=1&&a===z)
+       assert.equal(a<0,m.kind==='pool')
+       cells.add([u,v].join())
+     }
+   }
+   assert.ok(count>100&&count<350)
+   assert.ok(cells.size>45)
+ }
 })
