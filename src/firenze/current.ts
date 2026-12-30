@@ -41,7 +41,36 @@ export const surfaceGLSL=`
    vec3 eddy=texture2D(flow,side*vec2(.095,.154)+.027*swell.xy).xyz*2.-1.;
    vec3 chop=texture2D(flow,(q+vec2(-.076,-.216)*clock)*vec2(.223,.445)+.04*eddy.xy).xyz*2.-1.;
    vec2 slope=swell.xy*vec2(.032,.052)+mat2(.8,-.6,.6,.8)*(eddy.xy*vec2(.032,.049));
-   slope+=chop.xy*vec2(.028,.044)*(.92+.36*swell.z);
+   slope+=chop.xy*vec2(.032,.049)*(.96+.41*swell.z);
+   vec2 capillary=texture2D(flow,drift*vec2(.42,.91)+.027*chop.xy).xy*2.-1.;
+   slope+=capillary*vec2(.012,.024)*(.81+.45*eddy.z);
    return vec3(slope,.61*swell.z+.39*eddy.z);
+ }
+`
+
+// Long ripples travel down the Arno. Use the same amplitudes, wave
+// vectors and clock for displacement, the tangent plane and flotation.
+const waves=[
+ [.017,.17,.48,.89],
+ [.011,-.49,.62,1.21],
+ [.008,.72,.68,1.44]
+]
+export function waterHeight(x:number,z:number,t:number){
+ let h=0
+ for(let i=0;i<waves.length;i++){
+   const w=waves[i]
+   h+=w[0]*Math.sin(w[1]*x+w[2]*z-w[3]*t)
+ }
+ return h
+}
+export const wavesGLSL=`
+ vec3 riverWave(vec2 q,float t){
+   vec3 field=vec3(0.);
+   ${waves.map(([a,x,z,f])=>`{
+     vec2 k=vec2(${x},${z});
+     float phase=dot(k,q)-${f}*t;
+     field+=${a}*vec3(-k*cos(phase),sin(phase));
+   }`).join('\n')}
+   return field;
  }
 `

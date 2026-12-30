@@ -1,6 +1,21 @@
 import * as T from 'three'
 import {ease,type Dispatch} from './course'
 
+// Read the actual lane and lap, including a line already marked as hit.
+// Blend nearby lines when the next approach overlaps the recovery.
+export function underLinen(g:Dispatch){
+ const approach=Math.min(9,g.speed*.55)
+ let first=g.firstVisible,duck=0
+ while(first>0&&g.items[first-1].s>=g.s-14)first--
+ for(let i=first;i<g.items.length;i++){
+   const o=g.items[i],d=g.s-o.s
+   if(d< -approach)break
+   if(o.kind!=='linen'||d>14||o.branch&&o.branch!==g.branch)continue
+   duck+=(1-duck)*ease(d,-approach,3.55)*(1-ease(d,6.65,Math.min(14,6.65+g.speed*.65)))
+ }
+ return duck
+}
+
 // All camera and cloth state is visual. Never delay the actual lane change.
 export class Chase {
  private previous?:Dispatch

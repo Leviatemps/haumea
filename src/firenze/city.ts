@@ -16,7 +16,7 @@ const pi=Math.PI
 const milk=0xffefd7,jade=0x465e54,rose=0xb65a43,ochre=0xc28b5b,coal=0x443938,wood=0x895032,gold=0xffbd47
 const wall=[0xe9ac77,0xffdda1,0xe4b98e,0xd18a58,0xffdfbb]
 type Instance={matrix:T.Matrix4,tint:number,finish:number}
-export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,flow:T.Texture){
+export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,flow:T.Texture,mirror:T.IUniform){
  const fabrics:Cloth[]=[]
  const shade=bake?pavement():null
  const rng=random(803),showTiles=roofs(scene,shade?.receive)
@@ -157,7 +157,7 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
      box(x,y-h*.51,s,w+.26,.21,d+.28,0xffdbac)
      if(rng()<.64)stack(x+w*.28,y+w*.046,s+1)
      const balcony=rng()<.48
-     if(!detailed)return
+     if(!detailed)return finish-4
      const side=-Math.sign(x),edge=x+side*w*.5
      // Stone sills and cornices line up with the window reveals even where
      // building heights change on the descent to the river.
@@ -188,6 +188,7 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
        box(front,base+1.07,s,.092,.084,len,coal)
      }
    }
+   return finish-4
  }
  function tower(x:number,s:number,y:number,h:number,w:number,marble=false){
    const top=y+h
@@ -479,7 +480,7 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
      fabrics.push({x:-5+dx,y:h,s,w:.411,h:height,pennant:true,pattern:[4,6,7,5][j%4],slope:.072*dx*.411/height})
    }
  }
- const bankHeights:number[]=[]
+ const waterfront:{top:number,facade:number}[]=[]
  const shops:{x:number,height:number,facade:number}[]=[]
  // Ponte Vecchio, three low segmental arches with projecting workshops.
  for(let i=0;i<3;i++){
@@ -625,8 +626,7 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
      if(bank){
        // Arno embankment, coping stones and dark water marks.
        const top=-6+rng()*8
-       bankHeights.push(top)
-       house(49,top,s,10,9.99,false)
+       waterfront.push({top,facade:house(49,top,s,10,9.99,false)})
        box(45,-12.07,s,9,5.1,10.02,0xc09372,2)
        box(44.93,-12.65,s,9.25,1.17,10.03,0x646653,2)
        box(44.91,-9.43,s,9.46,.32,10.04,0xf4d4a8)
@@ -833,7 +833,7 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
    }
    zone.parts.push(b);zone.root.add(b.mesh)
  }
- const river=arno(scene,shops,bankHeights,flow),wisps=smoke(scene,sources)
+ const river=arno(scene,shops,waterfront,plaster.map!.image,flow,mirror),wisps=smoke(scene,sources)
  const breeze=silk(scene,fabrics,mobile)
  return (s:number,time:number,lap=0,contact?:LinenContact,now=time)=>{
    dome.position.z=-84-offset(84,s)

@@ -2,7 +2,7 @@ import {machinery} from './machinery'
 import {wildlifeForRun} from './wildlife'
 import {traffic} from './traffic'
 import {hoist} from './hoist'
-import {Chase,touchdown} from './chase'
+import {Chase,touchdown,underLinen} from './chase'
 import {swifts} from './swifts'
 import {currentMap} from './current'
 import {flotilla} from './boats'
@@ -58,8 +58,9 @@ export async function view(canvas:HTMLCanvasElement){
  const wildlife=wildlifeForRun()
  const birds=settings.fx&&settings.motion?swifts(scene):null
  const flow=currentMap()
- const boats=flotilla(scene,settings.fx,flow)
- const life=streetLife(scene),scenery=city(scene,!settings.shadows&&settings.fx,touch,settings.motion,flow),florins=treasure(scene,false),seals=treasure(scene,true)
+ const boats=flotilla(scene,settings.fx,flow,touch)
+ let reach=-1,departure=0
+ const life=streetLife(scene),scenery=city(scene,!settings.shadows&&settings.fx,touch,settings.motion,flow,boats.mirror),florins=treasure(scene,false),seals=treasure(scene,true)
  const {hero,flutter}=await player
  fabricLight(hero.root)
  scene.add(hero.root)
@@ -94,7 +95,10 @@ export async function view(canvas:HTMLCanvasElement){
    const animals=wildlife(g)
    scenery(s,t,g.deliveries,g.linenContact,g.time);life(s,t,x+g.x,animals,g.variant+g.deliveries,g.speed);florins(g,t);seals(g,t)
    birds?.(s,t,animals)
-   boats(s,settings.motion?g.time:0)
+   // Begin a new crossing on each visit, keeping the global wave phase.
+   const segment=g.deliveries*2+Number(s>=1320)
+   if(segment!==reach||g.time<departure){reach=segment;departure=g.time}
+   boats(s,settings.motion?g.time:0,settings.motion?g.time-departure:0)
    light(s,b)
    air?.(s,t,x,level(s,b),renderer.getPixelRatio())
    const portrait=camera.aspect<.87
@@ -102,11 +106,16 @@ export async function view(canvas:HTMLCanvasElement){
    const lift=motion?chase.lift:g.y
    const slide=motion?chase.crouch:0
    const glide=g.tookWire?ease(s,wire.launch-1,wire.catch+3)*(1-ease(s,wire.release-1,wire.land+2)):0
-   const z=(portrait?4.36:5.35)+(motion?.33*Math.min(1,g.distance/finish)+.09*lift+.64*glide:0)
+   // Pass under the hem like the courier. Opaque cloth stays in the scene
+   // until the camera is clear, without masking the next obstacle.
+   const duck=underLinen(g)
+   const z=duck*.51+(portrait?4.36:5.35)+(motion?.33*Math.min(1,g.distance/finish)+.09*lift+.64*glide:0)
    const rise=(level(s+4,b)-level(s-4,b))/8
    // With a centred camera, stay below the cable throughout the descent.
    const followHeight=.32+(motion?.41:.18)*glide
    camera.position.set(center(s-z,b)+lane*(portrait?.78:.52)-(motion?glide*(portrait?.72:1.55):0),y+2.56+lift*followHeight-rise*z-.105*impact-.31*slide,-s+z)
+   const under=level(s-z,b)+ridge(s-z)+.69
+   camera.position.y=T.MathUtils.lerp(camera.position.y,under,duck)
    camera.lookAt(center(s+7,b)+lane*(portrait?.55:.25)+bank*.16,level(s+7,b)+1.04+ridge(s)*.72+lift*(.21+.53*glide)-.15*slide,-s-7)
    camera.rotateZ(-bank*(portrait?.012:.022))
    if(menu){
@@ -114,6 +123,7 @@ export async function view(canvas:HTMLCanvasElement){
      camera.lookAt(portrait?1.24:-.92,portrait?2.54:1.75,-10)
    }
    dome.position.copy(camera.position)
+   boats.reflect(renderer,camera)
    renderer.render(scene,camera)
  }
  return {draw,resize,metrics:()=>({...renderer.info.render})}

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {swapGate,offset,finish,type LinenContact} from './course'
+import {LinenPanel} from './linen'
 import {paint} from './paint'
 
 // One woven atlas. The same bolts of cloth appear on the houses, on the
@@ -85,12 +86,43 @@ export type Cloth={
  side?:boolean,gate?:boolean,alternate?:boolean,pennant?:boolean,dye?:number,slope?:number
 }
 export function silk(scene:T.Scene,pieces:Cloth[],mobile:boolean,atlas:T.Texture=brocade()){
- const geo=new T.PlaneGeometry(1,1,mobile?10:16,mobile?6:9)
+ const cols=mobile?11:15,rows=mobile?9:12
+ const geo=new T.PlaneGeometry(1,1,cols-1,rows-1)
  geo.translate(0,-.5,0)
  const bolt=new T.InstancedBufferAttribute(new Float32Array(pieces.length*4),4)
  geo.setAttribute('bolt',bolt)
- const material=new T.MeshLambertMaterial({side:T.DoubleSide,map:atlas,transparent:true,forceSinglePass:true})
- const clock={value:0},station={value:0},contact={value:new T.Vector4()}
+ const material=new T.MeshLambertMaterial({side:T.DoubleSide,map:atlas})
+ const clock={value:0},contact={value:new T.Vector4()}
+ const centres={value:new T.Vector3(1e4,1e4,1e4)}
+ const panels=Array.from({length:3},()=>new LinenPanel(cols,rows))
+ const data=new Float32Array(cols*rows*4*2*panels.length)
+ const grid=new T.DataTexture(data,cols,rows*2*panels.length,T.RGBAFormat,T.FloatType)
+ grid.needsUpdate=true
+ let active:LinenContact|undefined
+ const nearby:Cloth[]=[]
+ function simulate(hit:LinenContact|undefined,now:number,lap:number){
+   if(!hit){contact.value.set(0,0,0,0);active=undefined;return}
+   const age=Math.max(0,now-hit.time)
+   if(hit===active&&age===contact.value.z)return
+   if(hit!==active){
+     nearby.length=0;centres.value.setScalar(1e4)
+     for(const o of pieces){
+       if(!o.gate||o.s!==hit.s||Math.abs(o.x-hit.x)>o.w*.5+.56)continue
+       if(o.alternate!==undefined&&o.alternate!==swapGate(o.s,lap))continue
+       if(nearby.length===panels.length)break
+       const i=nearby.length
+       centres.value.setComponent(i,o.x)
+       panels[i].reset(o,hit);nearby.push(o)
+     }
+     active=hit
+   }
+   contact.value.set(hit.s,hit.x,age,hit.speed)
+   for(let i=0;i<nearby.length;i++){
+     panels[i].advance(age)
+     panels[i].write(nearby[i],data,i*8*cols*rows)
+   }
+   if(nearby.length)grid.needsUpdate=true
+ }
  const deformation=`
    float u=uv.x, drop=1.-uv.y, phase=instanceMatrix[3].x*.68+instanceMatrix[3].z*.18;
    float breeze=windTime*1.95+phase-drop*2.7;
@@ -102,39 +134,27 @@ export function silk(scene:T.Scene,pieces:Cloth[],mobile:boolean,atlas:T.Texture
    cloth.x*=1.-bolt.z*drop;
    cloth.y+=cloth.x*bolt.w+.018*drop*sin(fold);
    cloth.z+=swell;
-   float swing=0.;
+   vec3 clothNormal=vec3(-tangent,0.,1.);
    if(bolt.y>.5){
-     cloth.y-=.03*sin(3.14159*u)*(1.-drop);
+     cloth.y-=.033*sin(3.14159*u)/instanceMatrix[1].y;
      cloth.x+=.016*drop*sin(3.*u+breeze);
      if(abs(impact.x+instanceMatrix[3].z)<.1 && impact.w>0.){
-       // A local, damped pendulum. A wave reaches the shoulders first,
-       // then spreads along the hem. All distances below are in metres.
-       float w=instanceMatrix[0].x, h=instanceMatrix[1].y;
-       float centre=instanceMatrix[3].x-impact.y;
-       float dx=centre+position.x*w;
-       float delay=.039*abs(dx)+.058*abs(drop-.72);
-       float age=max(0.,impact.z-delay);
-       float reach=1.-smoothstep(.20,1.53,abs(dx));
-       float impulse=impact.w*reach*exp(-3.35*age);
-       float wave=sin(age*6.6)*impulse;
-       float flutter=sin(age*24.-abs(dx)*3.)*impulse*.043*smoothstep(0.,.065,age);
-       swing=wave*(.63+.37*drop)+flutter;
-       // Redirect the free end sideways when the runner brushes an edge.
-       float side=clamp(centre*1.13,-.62,.62);
-       float radius=h*drop;
-       float arc=radius*sin(swing);
-       cloth.z-=arc*sqrt(1.-side*side);
-       cloth.x+=side*arc/w;
-       cloth.y+=drop*(1.-cos(swing));
-       tangent+=wave*dx*drop*1.6;
+       vec3 dist=abs(centres-instanceMatrix[3].x);
+       int layer=dist.x<.01?0:dist.y<.01?1:dist.z<.01?2:-1;
+       if(layer>=0){
+         ivec2 ij=ivec2(round(vec2(u,drop)*vec2(${cols-1}.,${rows-1}.)));
+         ij.y+=layer*${rows*2};
+         cloth+=texelFetch(weft,ij,0).xyz;
+         clothNormal+=texelFetch(weft,ij+ivec2(0,${rows}),0).xyz-vec3(0.,0.,1.);
+       }
      }
    }
  `
  // Project the same billow into the depth pass on shadow-enabled devices.
  const depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,side:T.DoubleSide})
  for(const mat of [material,depth])mat.onBeforeCompile=shader=>{
-   shader.uniforms.windTime=clock;shader.uniforms.station=station;shader.uniforms.impact=contact
-   shader.vertexShader='attribute vec4 bolt; uniform float windTime,station; uniform vec4 impact; varying float passed;\n'+shader.vertexShader
+   shader.uniforms.windTime=clock;shader.uniforms.centres=centres;shader.uniforms.weft={value:grid};shader.uniforms.impact=contact
+   shader.vertexShader='attribute vec4 bolt; uniform float windTime; uniform vec4 impact; uniform vec3 centres; uniform highp sampler2D weft;\n'+shader.vertexShader
     .replace('#include <uv_vertex>',`
       #include <uv_vertex>
       ${deformation}
@@ -143,28 +163,8 @@ export function silk(scene:T.Scene,pieces:Cloth[],mobile:boolean,atlas:T.Texture
       vMapUv=(tile+.014+.972*uv)*vec2(.25,1./3.);
       #endif
     `)
-    .replace('#include <beginnormal_vertex>',`
-      vec3 objectNormal=vec3(-tangent,-sin(swing),cos(swing));
-    `)
-    .replace('#include <begin_vertex>',`
-      vec3 transformed=cloth;
-      // Let a struck panel swing fully into view before the camera
-      // reaches it. On a clean slide the sheet stays closed.
-      float struck=abs(impact.x+instanceMatrix[3].z)<.1 && impact.w>0. ? 1. : 0.;
-      passed=bolt.y*smoothstep(.38+1.62*struck,1.8+1.72*struck,station+instanceMatrix[3].z);
-    `)
-   if(mat===material){
-     // Only soften cloth between the camera and the courier. Keep the
-     // folds at the edges visible, without a screen-door dissolve.
-     shader.fragmentShader='varying float passed;\n'+shader.fragmentShader
-       .replace('#include <opaque_fragment>',`
-         vec2 screen=vViewPosition.xy / max(.1,vViewPosition.z);
-         float margin=smoothstep(.18,.55,length(screen*vec2(.98,1.25)));
-         float visibility=mix(.085,1.,margin*smoothstep(.14,1.64,vViewPosition.z));
-         diffuseColor.a*=mix(1.,visibility,passed);
-         #include <opaque_fragment>
-       `)
-   }
+    .replace('#include <beginnormal_vertex>', 'vec3 objectNormal=clothNormal;')
+    .replace('#include <begin_vertex>', 'vec3 transformed=cloth;')
  }
  const mesh=new T.InstancedMesh(geo,material,pieces.length)
  mesh.customDepthMaterial=depth
@@ -181,11 +181,8 @@ export function silk(scene:T.Scene,pieces:Cloth[],mobile:boolean,atlas:T.Texture
  let previous=-1
  return (s:number,t:number,lap=0,hit?:LinenContact,now=t)=>{
    if(previous!==lap){lower=Infinity;previous=lap}
-   clock.value=t;station.value=s
-   if(hit){
-     const velocity=Math.min(1.48,hit.speed/8.9)
-     contact.value.set(hit.s,hit.x,Math.max(0,now-hit.time)*velocity,2.02+.18*velocity+.11*Math.min(2,hit.lift))
-   }else contact.value.set(0,0,0,0)
+   clock.value=t
+   simulate(hit,now,lap)
    if(s>=lower&&s<upper)return
    lower=s<finish/2?-Infinity:finish/2;upper=s<finish/2?finish/2:Infinity
    let i=0
