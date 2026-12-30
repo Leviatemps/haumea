@@ -1,8 +1,9 @@
 import {Soundscape} from './soundscape'
-import type {Branch} from './course'
+import {Footfalls,type Surface} from './footfalls'
+import type {Branch,Dispatch} from './course'
 // The same poses that drive the crowd also drive the listener. Only one
 // murmur and the nearest heel strike are mixed, even in a packed square.
-const clips=['piazza','passi','gallo','cable'] as const
+const clips=['piazza','passi','gallo','cable','courier'] as const
 type Clip=typeof clips[number]
 const steps=[.18,.74,1.27,1.82,2.34,2.84,3.4,3.94,4.52,5.04,5.6]
 const pan=(dx:number)=>Math.max(-.55,Math.min(.55,dx*.13))
@@ -13,10 +14,13 @@ export class StreetSounds{
  private master?:GainNode
  private landscape?:Soundscape
  private active=false
+ private courierFailed=false
+ get courierState(){return this.buffers.courier?'ready':this.courierFailed?'unavailable':'loading'}
  private buffers:Partial<Record<Clip,AudioBuffer>>={}
  private voices=new Set<Voice>()
  private crowd?:Voice
  private lastTalk=0
+ private courier?:Footfalls
  private cable?:Voice
  private bird?:Voice
  private called=new WeakSet<object>()
@@ -47,13 +51,14 @@ export class StreetSounds{
    }
    if(!this.context){
      let ctx:AudioContext
-     try{ctx=new AudioContext()}catch{return}
+     try{ctx=new AudioContext()}catch{this.courierFailed=true;return}
      this.context=ctx
      this.master=ctx.createGain()
      this.master.connect(ctx.destination)
      this.files.forEach(async(file,i)=>{
        const bytes=await file
        if(bytes)try{this.buffers[clips[i]]=await ctx.decodeAudioData(bytes)}catch{}
+       if(clips[i]==='courier'&&!this.buffers.courier)this.courierFailed=true
      })
    }
    this.master!.gain.value=volume/100
@@ -61,6 +66,7 @@ export class StreetSounds{
    void this.context.resume().catch(()=>{})
  }
  reset(newRun=true){
+   this.courier=undefined
    this.landscape?.reset()
    for(const v of this.voices)v.node.stop()
    this.voices.clear()
@@ -115,6 +121,23 @@ export class StreetSounds{
    const distance=Math.sqrt(dx*dx+dz*dz)
    this.birdVolume=Math.max(0,Math.min(1,(42-distance)/30,(dz+10)/9))
    this.birdPan=pan(dx)
+ }
+ runner(g:Dispatch,phase:number,material:Surface|undefined){
+   const ctx=this.context
+   if(!this.active||!ctx||!this.buffers.courier)return
+   this.courier??=new Footfalls((level,side,rate,offset,length)=>{
+     const voice=this.play('courier',level,side,rate,offset,length)
+     if(!voice)return
+     if(offset>=6.6){
+       voice.gain.value=0
+       voice.gain.setTargetAtTime(level,ctx.currentTime,.009)
+     }
+     return ()=>{
+       voice.gain.setTargetAtTime(0,ctx.currentTime,.012)
+       voice.node.stop(ctx.currentTime+.06)
+     }
+   })
+   this.courier.update(g,phase,material,ctx.currentTime)
  }
  district(s:number,b:Branch,x:number,speed:number,onWire:boolean){
    if(!this.active||!this.context||!this.master)return

@@ -1,3 +1,4 @@
+import {Footing} from './footfalls'
 import {worksites} from './worksites'
 import type {WindowSeat} from './windows'
 import {preloadSurfaces} from './surfaces'
@@ -72,7 +73,8 @@ export async function view(canvas:HTMLCanvasElement,sounds?:StreetSounds){
  let reach=-1,departure=0
  await ready
  const seats:WindowSeat[]=[]
- const scenery=city(scene,!settings.shadows&&settings.fx,touch,settings.motion,flow,boats.mirror,seats),florins=treasure(scene,false),seals=treasure(scene,true)
+ const footing=new Footing()
+ const scenery=city(scene,!settings.shadows&&settings.fx,touch,settings.motion,flow,boats.mirror,seats,footing),florins=treasure(scene,false),seals=treasure(scene,true)
  const {hero,flutter,study}=await player
  const life=streetLife(scene,study,seats,settings.motion,sounds)
  fabricLight(hero.root)
@@ -111,6 +113,7 @@ export async function view(canvas:HTMLCanvasElement,sounds?:StreetSounds){
    sounds?.begin(foot+g.y)
    life(s,t,x+g.x,animals,g.variant+g.deliveries,g.speed,g.items)
    sounds?.district(s,b,g.x,g.speed,g.onWire)
+   if(dt>0&&!menu)sounds?.runner(g,hero.sprintPhase,footing.at(s,b,x+g.x))
    sounds?.mix(g.onWire,g.speed)
    florins(g,t);seals(g,t)
    birds?.(s,t,animals)

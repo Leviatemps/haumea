@@ -89,6 +89,11 @@ export class Hero {
     this.update(0, 'idle', 0, 0, 0)
   }
 
+  get sprintPhase() {
+    const action = this.current
+    return action && action.getClip().name === 'Sprint_Loop' ? action.time / action.getClip().duration : -1
+  }
+
   /** Interruptible cross-fades. Preserve the current mixture when a second
    * input arrives before the preceding transition finishes. */
   private play(name: string, duration: number, offset = 0) {

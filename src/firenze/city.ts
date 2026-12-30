@@ -1,3 +1,4 @@
+import type {Footing} from './footfalls'
 import {mineralField,relief,weather} from './relief'
 import {leafAtlas,limb} from './sprays'
 import {foliage,nursery} from './foliage'
@@ -24,7 +25,7 @@ const pi=Math.PI
 const milk=0xffefd7,jade=0x465e54,rose=0xb65a43,ochre=0xc28b5b,coal=0x443938,wood=0x895032,gold=0xffbd47
 const wall=[0xe9ac77,0xffdda1,0xe4b98e,0xd18a58,0xffdfbb]
 type Instance={matrix:T.Matrix4,tint:number,finish:number,detail:boolean,bundle?:Bundle,mark?:Mark}
-export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,flow:T.Texture,mirror:T.IUniform,seats:WindowSeat[]=[]){
+export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,flow:T.Texture,mirror:T.IUniform,seats:WindowSeat[]=[],footing?:Footing){
  const fabrics:Cloth[]=[]
  const shade=bake?pavement():null
  const rng=random(803),stacks:{s:number,x:number}[]=[]
@@ -420,6 +421,7 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
    for(const m of impressions(s,b,width,timber)){
      if(m.kind==='rut')tracks.add(s)
      const u=x+m.dx+dx*m.ds,v=y+dy*m.ds,z=s+m.ds
+     footing?.deposit(s,b,u,m)
      shear=[-dx*m.d,-dy*m.d]
      add('dirt',u,v+(m.kind==='rut'?.009:.013),z,m.w,1,m.d,0xffffff,soil,0,0,0,undefined,m.kind)
      shear=null
@@ -455,6 +457,7 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
    const rise=level(b,path)-level(a,path),pitch=Math.atan2(rise,b-a)
    const len=Math.hypot(b-a,rise)+.025
    if(gaps.some(o=>o.branch===path&&Math.abs(o.s-s)<1.5))return
+   footing?.panel(s,path,roof?'tile':planks?'wood':'stone')
    if(roof){
      const peak=ridge(s)
      box(x,peak-9.78,s,8.48,17.74,b-a,0xffe6cb,4)
@@ -782,6 +785,7 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
    const x0=center(a,b),x1=center(a+2,b),x=(x0+x1)/2
    const y0=level(a,b),y1=level(a+2,b),y=(y0+y1)/2
    const k=sector(s),timber=texture===11
+   footing?.panel(s,b,texture===9?'tile':timber?'wood':'stone')
    shear=[x0-x1,y0-y1]
    const profile=districts[quarter(s,b)]
    const base=texture===9?0xffffff:timber?profile.plank:profile.stone

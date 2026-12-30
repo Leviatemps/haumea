@@ -260,6 +260,7 @@ export class Dispatch {
  jumpTime=0
  private from=0
  private second=false
+ get doubleJump(){return this.second}
  private diving=false
  slide=0
  spin=0
