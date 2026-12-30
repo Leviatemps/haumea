@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {barrelTravel,center,ease,gateHeight,level,loadX,moving,type Dispatch} from './course'
+import {barrelTravel,hasBarrel,fortified,center,ease,gateHeight,level,loadX,moving,type Dispatch} from './course'
 
 // Shared painted wood, ironwork and brass. Bake each rigid assembly once,
 // including all of its bands and rivets, then reuse it at every station.
@@ -78,6 +78,17 @@ function assemblies(){
      box(i*1.83+d*.185,h,.201,.465,.102,.056,cream,d*.55)
  }
  const gate=bake()
+ // Elsewhere a striped canvas blind hangs from the pulleys.
+ for(let i=-5;i<=5;i++){
+   const x=i*.535,z=.08*Math.sin(i*2)
+   box(x,1.31,z,.55,2.38,.19,i%2?teal:cream)
+   box(x,.15,z,.55,.18,.21,red)
+   box(x,.06,z,.55,.055,.22,gold)
+ }
+ box(0,.44,.2,6,.12,.15,walnut)
+ for(const i of [-1,0,1])for(const side of [-1,1])
+   box(i*2.14+side*.17,.92,.28,.48,.11,.08,gold,side*.62)
+ const awning=bake()
  // The same paired ropes hang from both wheels. Shear below the
  // fixed anchors so the hanging load stays level through its swing.
  for(const d of [-1,1])put(new T.CylinderGeometry(.035,.035,1,8),0xd6ac6a,d*.93,-.5,.27)
@@ -93,7 +104,7 @@ function assemblies(){
  const load=bake()
  box(0,0,0,.639,.109,.04,cream)
  for(const d of [-1,1])box(.193,d*.119,0,.38,.106,.05,cream,-d*.78)
- return {barrel,frame,gate,load,ropes,arrow:bake()}
+ return {barrel,frame,awning,gate,load,ropes,arrow:bake()}
 }
 
 export function machinery(scene:T.Scene){
@@ -117,7 +128,7 @@ export function machinery(scene:T.Scene){
  }
  // Adjacent stations are at least 20 m apart with at most one paired
  // junction in view. No new meshes or materials are allocated mid-run.
- const pool=Array.from({length:4},rig)
+ const pool=Array.from({length:6},rig)
  return (g:Dispatch)=>{
    let used=0
    for(let i=Math.max(0,g.firstVisible-3);i<g.items.length;i++){
@@ -127,15 +138,15 @@ export function machinery(scene:T.Scene){
      const {root,mat,frame,gate,load,arrow,barrels,cables}=pool[used++]
      root.visible=true
      mat.opacity=ease(d,-3,-.56)*ease(d,78,60)
-     const travel=o.kind==='barrels'?barrelTravel(d):0
-     const at=o.s+travel
+     const at=o.s
      root.position.set(center(at,o.branch),level(at,o.branch),-at)
      frame.visible=o.kind!=='barrels'
      gate.visible=o.kind==='portcullis'
+     if(gate.visible)gate.geometry=fortified(at)?geo.gate:geo.awning
      load.visible=o.kind==='load'
      cables.visible=frame.visible
      if(frame.visible){
-       const x=load.visible?loadX(o.lane,d):0
+       const x=load.visible?loadX(o.lane,d,at,g.speed):0
        const drop=load.visible?Math.sqrt(9-x*x):4.84-gateHeight(d)-.44
        cables.matrix.set(1,-x,0,0, 0,drop,0,4.84, 0,0,1,0, 0,0,0,1)
        cables.matrixWorldNeedsUpdate=true
@@ -146,10 +157,15 @@ export function machinery(scene:T.Scene){
      }
      for(let j=0;j<3;j++){
        const barrel=barrels[j]
-       barrel.visible=o.kind==='barrels'
+       barrel.visible=o.kind==='barrels'&&hasBarrel(at,j-1,g.variant+g.deliveries)
        if(!barrel.visible)continue
-       barrel.position.set((j-1)*1.95,.535,0)
-       barrel.rotation.x=-travel/.533+j*1.72
+       const lane=j-1,travel=barrelTravel(d,at,o.branch,lane,g.speed)
+       const pos=at+travel,rad=.491+.035*Math.cos(at+j*4)
+       const slope=level(pos+.5,o.branch)-level(pos-.5,o.branch)
+       barrel.scale.set(1,rad/.533,rad/.533)
+       barrel.position.set(center(pos,o.branch)-root.position.x+lane*1.95,
+         level(pos,o.branch)-root.position.y+rad*Math.hypot(1,slope),-travel)
+       barrel.rotation.x=-travel/rad+j*1.72
      }
    }
    for(let i=used;i<pool.length;i++)pool[i].root.visible=false

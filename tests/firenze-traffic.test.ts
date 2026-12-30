@@ -5,7 +5,7 @@ import * as T from 'three'
 import {cartAxle,center,crossings,Dispatch,laneWidth,level,makeRoute} from '../src/firenze/course'
 import {traffic} from '../src/firenze/traffic'
 import {streetLife} from '../src/firenze/life'
-import {walkers,workshops} from '../src/firenze/quarter'
+import {population,workshops} from '../src/firenze/quarter'
 
 test('Cart direction, florins and clearance agree from either side on both deliveries',()=>{
  for(const lap of [0,1]){
@@ -52,7 +52,7 @@ test('Rig follows the collision axle, animated parts are bounded and pause is de
 })
 test('All neighbourhoods fit the crowd and animal pools, including both sides of the lap seam',()=>{
  const scene=new T.Scene(),draw=streetLife(scene),animals=wildlife(48098222)
- assert.ok(walkers.length>300&&workshops.length>=20)
+ assert.ok(population(0).length>300&&workshops.length>=20)
  for(let s=0;s<5000;s+=1.25){
    draw(s,s*.12,center(s),animals)
    for(const b of scene.children as T.InstancedMesh[]){

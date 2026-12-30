@@ -90,7 +90,7 @@ export async function view(canvas:HTMLCanvasElement){
    flutter(t,wind,bank,motion?Math.sin(g.yaw*.5):0)
    shadow(g)
    const animals=wildlife(g)
-   scenery(s,t,g.deliveries);life(s,t,x+g.x,animals);florins(g,t);seals(g,t)
+   scenery(s,t,g.deliveries);life(s,t,x+g.x,animals,g.variant+g.deliveries,g.speed);florins(g,t);seals(g,t)
    birds?.(s,t,animals)
    boats(s,settings.motion?g.time:0)
    light(s,b)

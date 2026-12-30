@@ -10,18 +10,20 @@ export const ease=(s:number,a:number,b:number)=>{
 }
 export const districts=['Toits de Florence','Les artisans','Grand marché','Quais de l’Arno','Jardins des Médicis','Les remparts','Les bâtisseurs','Montée du Duomo','Grande descente','Palais de la Seigneurie']
 export const sector=(s:number)=>Math.min(9,Math.max(0,Math.floor(s/500)))
+// Distances relative to the junction. The last hazard stays on a full
+// 2 m deck panel. Both paths flatten before the common landing.
 export const forks=[
- {at:fork,left:'Marché',right:'Quais'},
- {at:1110,left:'Échoppes',right:'Galerie'},
- {at:1630,left:'Rive',right:'Pontons'},
- {at:2160,left:'Cyprès',right:'Arcades'},
- {at:2690,left:'Tour',right:'Rempart'},
- {at:3650,left:'Corniche',right:'Poutres'}
+ {at:fork,left:'Marché',right:'Quais',length:134,first:35,seal:71,last:93,rise:2.45,gapSide:1},
+ {at:1110,left:'Échoppes',right:'Galerie',length:122,first:33,seal:55,last:81,rise:2.2,gapSide:-1},
+ {at:1630,left:'Rive',right:'Pontons',length:136,first:43,seal:73,last:99,rise:-1.4,gapSide:1},
+ {at:2160,left:'Cyprès',right:'Arcades',length:128,first:35,seal:65,last:87,rise:2.8,gapSide:-1},
+ {at:2690,left:'Tour',right:'Rempart',length:132,first:47,seal:70,last:95,rise:3.65,gapSide:1},
+ {at:3650,left:'Corniche',right:'Poutres',length:154,first:39,seal:79,last:117,rise:4.15,gapSide:-1}
 ]
-export const junction=(s:number)=>forks.find(f=>s>=f.at-32&&s<f.at+134)
+export const junction=(s:number)=>forks.find(f=>s>=f.at-32&&s<f.at+f.length)
 export function split(s:number){
  const f=junction(s)
- return f?ease(s,f.at,f.at+28)*(1-ease(s,f.at+106,f.at+134)):0
+ return f?ease(s,f.at,f.at+28)*(1-ease(s,f.at+f.length-28,f.at+f.length)):0
 }
 // Each grade levels off before the next hill. Both ends of the circuit
 // meet at zero elevation and heading, including the camera's look-ahead.
@@ -36,7 +38,8 @@ export function level(s:number,path:Branch=0){
  if(i===grades.length)return 0
  const [a,y]=grades[i-1],[b,z]=grades[i]
  const f=path?junction(s):undefined
- const rise=f&&path===1?(f.at===1630?-1.4:3)*ease(s,f.at+30,f.at+62)*(1-ease(s,f.at+74,f.at+104)):0
+ const rise=f&&path===1?f.rise*ease(s,f.at+28,f.at+f.seal-4)*
+   (1-ease(s,f.at+f.seal+4,f.at+f.length-28)):0
  return y+(z-y)*ease(s,a,b)+rise
 }
 export function center(s:number,path:Branch=0){
@@ -46,7 +49,7 @@ export function center(s:number,path:Branch=0){
 }
 export function district(s:number,b:Branch){
  const f=b&&junction(s)
- if(f&&s>=f.at&&s<f.at+106)return b===1?f.right:f.left
+ if(f&&s>=f.at&&s<f.at+f.length-28)return b===1?f.right:f.left
  return districts[sector(s)]
 }
 export const kmh=(distance:number)=>Math.min(68,32+distance*.006)
@@ -62,7 +65,7 @@ export const hangingY=(s:number)=>cableY(s)-2.40-level(s)
 // The rear of each crossing cart clears exactly one lane. Its axle is
 // synchronised with distance, so pause, replay and frame pacing agree.
 export const crossings=[363,1025,1270,1405,2095,2340,4600,4770,4900]
-export const cartAxle=(remaining:number)=>Math.max(-6.1,.72-.155*remaining)
+export const cartAxle=(remaining:number)=>.72-remaining*(.163+.058*ease(remaining,3,44))
 export const cartHalfLength=1.14
 export const clearCrossing=(s:number,margin=4)=>crossings.every(at=>Math.abs(at-s)>margin)
 export type Mechanism='barrels'|'load'|'portcullis'
@@ -80,8 +83,31 @@ export function swapGate(at:number,lap:number){
 // These stations are shared by all course variants. The scenery can be
 // baked once while the route chooses the machinery and its direction.
 export const moving=(kind:Kind):kind is Mechanism=>kind==='barrels'||kind==='load'||kind==='portcullis'
-export const barrelTravel=(d:number)=>Math.max(-2,Math.min(11,d*.28))
-export const loadX=(lane:number,d:number)=>-lane*1.14*Math.cos(d*.155+.28)
+export const fortified=(at:number)=>sector(at)===5||sector(at)===9
+// All groups obstruct the middle, so the jump cue is always valid.
+// Outside lanes sometimes offer a second way through.
+export function hasBarrel(at:number,lane:number,seed:number){
+ const group=(Math.imul(at^seed,0x27d4eb2d)>>>16)%7
+ return lane===0||group>3||group===1&&lane===-1||group===2&&lane===1
+}
+// Signed roll relative to the point of interception. On a descent the
+// runner catches up with the barrels. Bound the run-up to one clear panel
+// sequence, accelerating down the grade and coasting on the flat.
+export function barrelTravel(d:number,at:number,b:Branch,lane:number,speed:number){
+ const grade=(level(at+2,b)-level(at-2,b))*.25
+ const dir=grade<0?-1:1
+ const phase=at*.714+lane*2.33
+ const t=Math.max(-.35,Math.min(3.2,d/speed))
+ const ramp=Math.max(0,3.2-t)
+ const a=Math.min(1.45,Math.abs(grade)*5.7)
+ const run=2.2+.65*Math.sin(phase)
+ const travel=run*t+a*(3.2**2-ramp*ramp)*.5
+ return dir*(Math.min(10,travel)+.22*Math.cos(phase))
+}
+// A pendulum's period is independent of the courier's speed. Phase at
+// interception guarantees clearance on the signposted side.
+export const loadX=(lane:number,d:number,at:number,speed:number)=>
+ -lane*(1.16+.23*Math.sin(at))*Math.cos(d/speed*1.81+.24*Math.cos(at))
 export const gateHeight=(d:number)=>1.14+2.25*ease(d,6,24)
 export const trials=[
  {start:1490,end:1990},
@@ -93,15 +119,15 @@ const machines:Record<string,Mechanism>={B:'barrels',H:'portcullis',L:'load'}
 // A single choice is a landmark, a pair allows a different action on replay.
 const slots:[number,string,Branch?][]=[
  [256,'B',1],[275,'B',-1],[383,'H'],
- [625,'L'],[682,'HB'],[723,'B'],[792,'LH'],[870,'BL'],[947,'LB'],
- [1050,'B'],[1149,'HL',-1],[1149,'BH',1],[1201,'LB',-1],[1348,'BH'],[1468,'L'],
- [1525,'L'],[1570,'B'],[1669,'BL',-1],[1669,'LH',1],[1721,'HB',-1],
+ [625,'L'],[682,'HB'],[723,'LH'],[792,'LH'],[870,'BL'],[947,'LB'],
+ [1050,'B'],[1348,'BH'],[1468,'L'],
+ [1525,'L'],[1570,'B'],
  [1815,'H'],[1864,'LB'],[1917,'BL'],[1974,'H'],
- [2054,'BH'],[2199,'LH',-1],[2199,'HB',1],[2251,'BL',-1],[2362,'B'],[2434,'HL'],
- [2551,'HB'],[2578,'LB'],[2729,'BH',-1],[2729,'HL',1],[2781,'LH',-1],
+ [2054,'BH'],[2362,'B'],[2434,'HL'],
+ [2551,'HB'],[2578,'LH'],
  [2880,'L'],[2966,'BH'],[3048,'L'],[3123,'LB'],[3207,'HB'],[3293,'BL'],[3423,'L'],
- [3545,'HB'],[3689,'LB',-1],[3689,'BH',1],[3741,'HL',-1],[3880,'BH'],[3958,'L'],
- [4052,'B'],[4195,'HL'],[4244,'B'],[4374,'BL'],[4440,'BH'],
+ [3545,'HB'],[3880,'BH'],[3958,'L'],
+ [4052,'B'],[4195,'HL'],[4244,'B'],[4374,'BL'],[4440,'LH'],
  [4549,'H'],[4655,'BL'],[4725,'HB'],[4794,'L'],[4949,'H']
 ]
 export function makeRoute(lap=0,variant=0){
@@ -133,7 +159,7 @@ export function makeRoute(lap=0,variant=0){
    const f=forks.find(f=>f.at>=start&&f.at<end)
    const rhythm=patterns[k]
    for(let i=0,at=start+25;at<end-17;i++,at+=20+(k*7+i*11)%10){
-     if(f&&at>f.at-58&&at<f.at+142)continue
+     if(f&&at>f.at-58&&at<f.at+Math.max(142,f.length+6))continue
      const kind=kinds[rhythm[i%rhythm.length]]
      // Gaps align with the edges of two-metre paving panels.
      obstacles.push([kind==='gap'?at+(1-at%2):at,kind,kind==='seal'||kind==='chimney'?(k+i*2)%3-1:0])
@@ -143,9 +169,11 @@ export function makeRoute(lap=0,variant=0){
      stretch(start,f.at,0,obstacles.filter(([at])=>at<f.at))
      for(const side of [-1,1] as const){
        const a=f.at
-       stretch(a+14,a+119,side,[[a+39,side===1?'crate':'linen'],[a+65,'seal',side],[a+91,side===1?'gap':'chimney',0]])
+       stretch(a+14,a+f.length-12,side,[
+         [a+f.first,'load'],[a+f.seal,'seal',side],[a+f.last,side===f.gapSide?'gap':'barrels']
+       ])
      }
-     stretch(f.at+134,end,0,obstacles.filter(([at])=>at>f.at))
+     stretch(f.at+f.length,end,0,obstacles.filter(([at])=>at>f.at))
    }
  }
  // Add short beats in the long run-outs after forks, leaving time
@@ -154,9 +182,19 @@ export function makeRoute(lap=0,variant=0){
  const draw=()=>{roll=(Math.imul(roll,1664525)+1013904223)>>>0;return roll>>>16}
  put(598,'barrels')
  put(1594,'portcullis')
- put(1772,'load')
+ put(1776,'load')
  put(2000,'barrels')
- for(const at of [2488,2630,2826,3500,3786,4492])put(at,draw()%2?'barrels':'portcullis')
+ put(3500,'load')
+ for(const at of [1244,2298,2488,2630,2832,4492])put(at,draw()%2?'barrels':'portcullis')
+ for(const f of forks.slice(1)){
+   const first=draw()%3
+   const other=(first+1+draw()%2)%3
+   for(const o of items){
+     if(!o.branch||o.kind==='florin')continue
+     if(o.s===f.at+f.first)o.kind=machines['BLH'[o.branch===1?first:other]]
+     if(o.s===f.at+f.last&&o.kind!=='gap')o.kind=machines['BLH'[draw()%3]]
+   }
+ }
  for(const [at,choices,branch=0] of slots){
    const o=items.find(o=>o.s===at&&o.branch===branch&&o.kind!=='florin')!
    o.kind=machines[choices[draw()%choices.length]]
@@ -345,7 +383,8 @@ export class Dispatch {
    for(let i=this.cursor;i<this.items.length;i++){
      const o=this.items[i]
      const d=o.s-this.s
-     if(d>1)break
+     if(d>3)break
+     if(d>1&&o.kind!=='barrels')continue
      if(o.done||o.branch&&o.branch!==this.branch)continue
      const dx=Math.abs(o.lane*laneWidth-this.x)
      if(o.kind==='florin'||o.kind==='seal'){
@@ -359,10 +398,12 @@ export class Dispatch {
        continue
      }
      if(moving(o.kind)){
-       const along=o.kind==='barrels'?d+barrelTravel(d):d
+       const nearest=Math.round(this.x/laneWidth)
+       const along=o.kind==='barrels'?d+barrelTravel(d,o.s,o.branch,nearest,this.speed):d
        if(along>(o.kind==='barrels'?.72:.52))continue
-       const safe=o.kind==='load'?Math.abs(this.x-loadX(o.lane,d))>1.82:
-         o.kind==='barrels'?this.y>.91:this.slide>0&&this.y===0
+       const safe=o.kind==='load'?Math.abs(this.x-loadX(o.lane,d,o.s,this.speed))>1.82:
+         o.kind==='barrels'?this.y>.91||
+           !hasBarrel(o.s,nearest,this.variant+this.deliveries)&&Math.abs(this.x)>1.24:this.slide>0&&this.y===0
        if(!safe&&!this.invulnerable){this.hearts--;this.invulnerable=1.18}
        o.done=true
        continue

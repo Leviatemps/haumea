@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {barrelTravel,center,Dispatch,forks,gateHeight,laneWidth,loadX,makeRoute,moving,trials,trialPrize} from '../src/firenze/course'
+import {barrelTravel,hasBarrel,center,Dispatch,forks,gateHeight,laneWidth,loadX,makeRoute,moving,trials,trialPrize} from '../src/firenze/course'
 import {machinery} from '../src/firenze/machinery'
 
 test('Every crossing has readable cues and the two fork entrances ask for different actions',()=>{
@@ -11,7 +11,7 @@ test('Every crossing has readable cues and the two fork entrances ask for differ
    const hazards=items.filter(o=>moving(o.kind))
    layouts.add(hazards.map(o=>o.kind+o.lane).join(','))
    for(const f of forks.slice(1)){
-     const pair=hazards.filter(o=>o.s===f.at+39)
+     const pair=hazards.filter(o=>o.s===f.at+f.first)
      assert.equal(pair.length,2)
      assert.notEqual(pair[0].kind,pair[1].kind)
    }
@@ -65,13 +65,19 @@ test('Pooled machinery follows the gameplay positions, including both branches, 
      g.update(.00001)
      render(g)
      const distance=o.s-g.s
-     const at=o.s+(o.kind==='barrels'?barrelTravel(distance):0)
+     const at=o.s
      const rig=scene.children.find(m=>m.visible&&Math.abs(m.position.z+at)<.0001&&Math.abs(m.position.x-center(at,o.branch))<.0001)!
      assert.ok(rig,'Station '+o.s)
      const [frame,gate,load,cables,...barrels]=rig.children
      if(o.kind==='barrels'){
-       assert.ok(!frame.visible&&barrels.every(b=>b.visible))
-       assert.equal(barrels[2].position.x,laneWidth)
+       assert.ok(!frame.visible&&barrels[1].visible)
+       for(const [j,barrel] of barrels.entries()){
+           assert.equal(barrel.visible,hasBarrel(at,j-1,g.variant+g.deliveries))
+           if(!barrel.visible)continue
+           const travel=barrelTravel(distance,at,o.branch,j-1,g.speed)
+           assert.equal(barrel.position.z,-travel)
+           assert.ok(Math.abs(rig.position.x+barrel.position.x-center(at+travel,o.branch)-(j-1)*laneWidth)<1e-6)
+         }
      }else{
        assert.ok(frame.visible&&cables.visible)
        assert.equal(load.visible,o.kind==='load')
@@ -79,7 +85,7 @@ test('Pooled machinery follows the gameplay positions, including both branches, 
        const end=new T.Vector3(.93,-1,0).applyMatrix4(cables.matrix)
        assert.equal(top.x,.93);assert.equal(top.y,4.84)
        if(load.visible){
-         assert.equal(load.position.x,loadX(o.lane,distance))
+         assert.equal(load.position.x,loadX(o.lane,distance,at,g.speed))
          assert.equal(end.x,.93+load.position.x)
          assert.ok(Math.abs(end.y-load.position.y+3)<1e-5)
        }else{

@@ -102,6 +102,24 @@ export function sky(scene:T.Scene,sun:T.Vector3){
 
 // A panel is two metres long. Join the course boundaries exactly and vary
 // the dressed stones along each row, keeping the joints narrow in portrait.
+// Broad, uneven limestone courses for the low parapets.
+export function sandstone(){
+ const r=random(215)
+ return paint(384,192,p=>{
+   p.fillStyle='#867767';p.fillRect(0,0,384,192)
+   for(let j=0;j<3;j++)for(let i=-1;i<3;i++){
+     const x=i*128+62*(j%2),y=j*64
+     p.beginPath();p.roundRect(x+1,y+1,126,62,3+r()*6)
+     p.fillStyle=['#e4d7be','#ecddc4','#d9c8b3','#e5d5bf'][Math.floor(r()*4)]
+     p.fill()
+     p.fillStyle='#fffbda9a';p.fillRect(x+6,y+2,116,2)
+     for(let q=0;q<45;q++){
+       p.fillStyle=q%2?'#55382919':'#fff4cb4a'
+       p.beginPath();p.ellipse(x+r()*128,y+r()*64,1+r()*11,1+r()*3,r()*.39,0,7);p.fill()
+     }
+   }
+ },46)
+}
 export function paving(){
  const r=random(1480)
  return paint(1536,256,p=>{

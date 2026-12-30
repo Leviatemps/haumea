@@ -1,5 +1,5 @@
 import {workshops,marketStall,stallX} from './quarter'
-import {clearCrossing,moving} from './course'
+import {crossings,clearCrossing,moving} from './course'
 import {terraces} from './life'
 import {silk,type Cloth} from './silk'
 import {pavement} from './pavement'
@@ -9,7 +9,7 @@ import {ground,ridge,fall,roofs} from './roofs'
 import * as T from 'three'
 import {belfry,chapel,cupolaPanel} from './inlay'
 import {plasterMaterial,palazzo,ironwork} from './houses'
-import {masonry,paint,paving,random,tiles} from './paint'
+import {masonry,paint,sandstone,paving,random,tiles} from './paint'
 import {finish,sector,junction,split,center,level,makeRoute,offset,swapGate,type Branch} from './course'
 const pi=Math.PI
 const milk=0xffefd7,jade=0x465e54,rose=0xb65a43,ochre=0xc28b5b,coal=0x443938,wood=0x895032,gold=0xffbd47
@@ -39,7 +39,7 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean){
  const mats=[null,roof,stone,boards,null,null,null,null,paint(256,256,p=>{
    p.fillStyle='#ffedcc';p.fillRect(0,0,256,256)
    p.fillStyle='#af2530';p.font='210px serif';p.textAlign='center';p.fillText('⚜',128,200)
- }),road,paving(),walk,chapel(),cupolaPanel(),belfry(),ironwork(),brickwork()].map(map=>new T.MeshLambertMaterial({map}))
+ }),road,paving(),walk,chapel(),cupolaPanel(),belfry(),ironwork(),brickwork(),sandstone()].map(map=>new T.MeshLambertMaterial({map}))
  for(const i of [9,10,11])shade?.receive(mats[i])
  const plaster=plasterMaterial()
  mats[15].alphaTest=.4;mats[15].side=T.DoubleSide
@@ -465,6 +465,7 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean){
      fabrics.push({x:-5+dx,y:h,s,w:.411,h:height,pennant:true,pattern:[4,6,7,5][j%4],slope:.072*dx*.411/height})
    }
  }
+ const bankHeights:number[]=[]
  const shops:{x:number,height:number,facade:number}[]=[]
  // Ponte Vecchio, three low segmental arches with projecting workshops.
  for(let i=0;i<3;i++){
@@ -522,6 +523,7 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean){
  box(cupolaX,0,summit,21,48,21,milk,2)
  // Beyond the prologue, each deck is sheared along its longitudinal axis.
  // Exact endpoint heights keep the surface closed on curves and gradients.
+ const landings=[1545,1605,1785,1895,1935]
  const extendedGaps=new Set(gaps.map(o=>o.s+':'+o.branch))
  function deck(a:number,b:Branch,width:number,texture:number,rail:boolean){
    const s=a+1
@@ -535,7 +537,25 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean){
    for(const d of [-1,1]){
      const edge=x+d*(width/2-.09)
      box(edge,y+.018,s,.18,.072,2.018,timber?ochre:k===9?jade:milk)
-     if(rail){
+     if(k===5&&!b){
+       // The bed, coping and merlon share the same two endpoints, even
+       // as the road spreads around the tower fork.
+       const u=x0+d*(3.55+5*split(a)+1.08),v=x1+d*(3.55+5*split(a+2)+1.08)
+       shear=[u-v,y0-y1]
+       const wallX=(u+v)*.5
+       box(wallX,y-9.08,s,2.38,19.5,2.01,0xd4a379,2)
+       box(wallX,y+.74,s,2.46,.22,2.01,0xf2cda4)
+       shear=[(u-v)*.54,(y0-y1)*.54]
+       box(wallX,y+1.25,s,2.23,.84,1.08,0xffe6c6,17)
+       shear=[x0-x1,y0-y1]
+     }else if(!b&&(k===2||k===4||k===9)&&clearCrossing(s,4)&&!split(s)){
+       box(edge,y+.23,s,.38,.54,2.01,0xd2ab82,17)
+       box(edge,y+.54,s,.46,.12,2.01,0xf4d4a0)
+     }else if(k===3&&d===-1&&b!==1){
+       // Curb and pavement against the ground floors on the landward bank.
+       box(edge-2.95,y-.12,s,6,.37,2.01,0xd4bea4,10)
+       box(edge-2.95,y-3.1,s,6,5.75,2.01,0xb9987e,2)
+     }else if(rail&&!(k===3&&d===1&&landings.includes(s))){
        box(edge,y+.84,s,.114,.13,2.02,timber?wood:ochre)
        if(a%4===0){
          shear=null
@@ -551,13 +571,29 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean){
    const k=sector(a),f=junction(a)
    const planks=k===1||k===6||k===8&&a<4350
    const tex=planks?11:k===7||k===8?9:10
-   if(f&&a>=f.at+28&&a<f.at+106){
+   if(f&&a>=f.at+28&&a<f.at+f.length-28){
      deck(a,-1,7,tex,true)
      deck(a,1,7,11,true)
    }else{
      const wide=k===2||k===4||k===9
      const width=7.1+10*Math.max(split(a),split(a+2))
      deck(a,0,Math.max(width,wide?15:7.1),tex,!wide&&(!f||split(a)===0&&split(a+2)===0))
+   }
+ }
+ // Side streets continue beyond the carriage, between corner houses.
+ for(const s of crossings){
+   if(s<600)continue
+   const x=center(s),y=level(s)
+   for(const side of [-1,1]){
+     box(x+side*16,y-.2,s,17.1,.4,6.6,0xe4cdb0,10)
+     box(x+side*16,y-9,s,17,17.3,6.5,0xb99377,2)
+     for(const z of [-1,1]){
+       const u=x+side*11.8
+       house(u,y+7+3*rng(),s+z*6.6,7.8,6.3,false)
+       box(u,y+.17,s+z*3.13,8,.35,.37,milk)
+       box(x+side*7.9,y+1.52,s+z*5, .28,3.04,1.65,wood,3)
+       add('gable',x+side*7.89,y+3.03,s+z*5,2.08,.54,.39,ochre,2,0,pi/2)
+     }
    }
  }
  // Landmark silhouettes and roadside furniture use the original city atlas.
@@ -572,7 +608,21 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean){
      const bank=k===3&&d===1
      const open=k===5||k===7||k===8
      const h=bank?-8:open?y-8:y+1
-     house(bank?49:far,h+rng()*9,s,9+rng()*4,9.78,false)
+     if(bank){
+       // Arno embankment, coping stones and dark water marks.
+       const top=-6+rng()*8
+       bankHeights.push(top)
+       house(49,top,s,10,9.99,false)
+       box(45,-12.07,s,9,5.1,10.02,0xc09372,2)
+       box(44.93,-12.65,s,9.25,1.17,10.03,0x646653,2)
+       box(44.91,-9.43,s,9.46,.32,10.04,0xf4d4a8)
+       if(i%3===0)box(40.42,-11.2,s,1,3.88,1.37,0xad8065,2)
+       if(i%9===1)cypress(42,-9.28,s,6+2*rng())
+       if(i%8===2)for(let j=0;j<14;j++)
+         box(40-j*.33,-11.21-j*.129,s,.44,3.74-j*.258,3.1,0xdac29a,2)
+     }else if(clearCrossing(s,8.2)){
+       house(far,h+rng()*9,s,9+rng()*4,9.78,false)
+     }
      if(i%7===0&&!bank)tower(far+d*8,s,y-12,20+rng()*18,5,i%3===0)
      if(k===1||k===6){
        if(!workshops.some(a=>a.side===d&&Math.abs(a.s-s)<9)&&(i+(d===-1?1:0))%3!==0){
@@ -590,26 +640,52 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean){
        if(marketStall(s,d))stall(stallX(s,d),s,y,i+(d===1?2:0),-d)
        else pot(edge,y,s,1.5)
      }
-     if(k===3&&!bank)house(edge-5,y+5+rng()*5,s,8,9.9,false)
-     if(k===4&&forkSpace===0&&clearCrossing(s,6)){
-       cypress(edge,y,s,5+rng()*5)
-       box(edge,y+.48,s,1.6,.96,8,0x537239)
-       for(const z of [-4,4])pot(edge,y,s+z,1.45)
+     if(k===3&&!bank){
+       const face=edge-1
+       house(edge-5,y+5+rng()*5,s,8,9.98,false)
+       box(face,y+.85,s,.38,2.6,10,0xdbb796,17)
+       box(face,y+2.2,s,.58,.21,10,milk)
+       box(face+.21,y+1.23,s,.22,2.38,1.65,wood,3)
+       for(const dz of [-.9,.9])post(face+.32,s+dz,y-.16,2.65,.21,milk)
+       box(face+.31,y+2.51,s,.29,.22,2.19,ochre)
+       if(i%3===0)pot(face+.86,y+.065,s+1.81,1.16)
+     }
+     if(bank&&s>1520&&s<1950&&landings.includes(s)){
+       const start=x+3.25
+       for(let j=0;j<14;j++)
+         box(start+j*.32,y-.21-j*.222,s,.35,.35,2.34,0xbc9361,3)
+       box(start+6.6,-12.17,s,5,.32,3.85,0xbd9869,11)
+       for(const u of [4.5,8.66])for(const z of [-1.72,1.72]){
+         post(start+u,s+z,-15,3.92,.26)
+         add('drum',start+u,-11.29,s+z,.34,.13,.34,coal)
+       }
+     }
+     if(k===4&&forkSpace===0&&clearCrossing(s,8)&&!gaps.some(o=>Math.abs(o.s-s)<5)){
+       const tree=edge-d*(.15+rng()*.49),z=s+2.6*(rng()-.5)
+       if(rng()<.8)cypress(tree,level(z),z,4+rng()*6)
+       const h=.63+rng()*.56
+       box(edge,y-.22,s,1.72,1.11,7.7,0xd0a273,17)
+       for(let j=-4;j<=4;j++){
+         const u=edge+.12*(rng()-.5),v=s+j*.79
+         add('fruit',u,y+h*.54+.24,v,1.53,h+.29*rng(),1.61,[0x435f30,0x627b38,0x526d32][Math.floor(rng()*3)])
+         for(let q=0;q<3;q++)add('leaf',u-d*.58,y+h*(.62+rng()*.43),v+rng()*.57-.28,.4,.39,.45,q===1?0x9ca34a:0x728831)
+       }
+       if(rng()<.62)pot(edge-d*.36,level(s+4.39),s+4.39,1.09+rng()*.45)
        if(i%4===0)tower(edge+d*6,s,y-8,15,4,true)
      }
-     if(k===5){
-       box(edge,y-9,s,2.3,19,10.05,0xdcaf8c,2)
-       for(let j=-4;j<=4;j+=2)box(edge,y+1.39,s,2.25,.84,1.08,0xffdbad,2)
-       if(i%6===0)tower(edge+d*4,s,y-15,25,5.6)
-     }
+     if(k===5&&[2515,2575,2665,2765,2845,2895,2985].includes(s)&&
+       (s===2515||s===2985||d===(i%2?1:-1)))tower(edge+d*4,s,y-15,23+rng()*6,5.6)
      if(k===7&&d===1&&i%5===0)tower(edge+5,s,y-24,38,7.5,true)
      if(k===8&&i%3===0)house(edge+d*5,y-3,s,8,9,false)
-     if(k===9&&s<4980&&clearCrossing(s,3)){
-       box(edge,y+3.45,s,1,6.9,1,milk,2)
-       for(const h of [.28,6.6])box(edge,y+h,s,1.42,.55,1.45,ochre)
-       add('arcade',edge,6.9,s+5,10,3,1,milk,2,0,pi/2)
+     if(k===9&&s<=4985){
+       box(edge,(y+6.9)*.5,s,1,6.9-y,1,milk,2)
+       for(const h of [y+.28,6.65])box(edge,h,s,1.42,.55,1.45,ochre)
+       if(s<4985){
+         const dx=center(s+10)-x
+         add('arcade',edge+dx*.5,6.9,s+5,Math.hypot(10,dx),3,1,milk,2,0,Math.atan2(10,dx))
+       }
        fabrics.push({x:edge-d*.56,y:6.25,s,w:2.5,h:3.66,side:true,pattern:i%2?0:1})
-       pot(edge-d*.94,0,s,1.4)
+       pot(edge-d*.94,y,s,1.4)
      }
    }
    if(k===9&&i%4===0&&s<4970){
@@ -667,7 +743,7 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean){
      const x=center(o.s,o.branch)+o.lane*1.95,y=level(o.s,o.branch)+ridge(o.s),s=o.s
      gate=o.s
      if(o.kind==='chimney'){
-       if(s<154||s>=452)stack(x,y-fall(s,x)-.08,s)
+       if(s<154||s>=452&&s<584)stack(x,y-fall(s,x)-.08,s)
        else{
          // A lashed pair of cargo barrels has the same lane footprint on timber.
          const pitch=Math.atan((level(s+1,o.branch)-level(s-1,o.branch))*.5)
@@ -684,14 +760,15 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean){
      }
      if(o.kind==='crate'){
        for(let i=-2;i<=2;i++){
+         const offset=.12*Math.sin(s+i*5)
          const a=x+i*1.23,y=level(s,o.branch)+ridge(s)-fall(s,i*1.23)
-         box(a,y+.42,s,1.18,.84,.83,0xebb979,3)
+         box(a,y+.42,s+offset,1.18,.84,.83,[0xebb979,0xe4a866,0xd99c5a][(s+i+3)%3],3)
          for(const d of [-1,1]){
-           box(a+d*.52,y+.43,s-.43,.09,.83,.09,wood)
-           box(a,y+.44,s-.46,1.23,.093,.07,0xffd692,0,0,0,d*.54)
+           box(a+d*.52,y+.43,s+offset-.43,.09,.83,.09,wood)
+           box(a,y+.44,s+offset-.46,1.23,.093,.07,0xffd692,0,0,0,d*.54)
          }
-         box(a,y+.86,s,1.2,.09,.94,0xffc15e)
-         for(const dx of [-.49,.49])for(const dy of [.13,.72])add('drum',a+dx,y+dy,s-.516,.062,.025,.062,coal,0,pi/2)
+         box(a,y+.86,s+offset,1.2,.09,.94,0xffc15e)
+         for(const dx of [-.49,.49])for(const dy of [.13,.72])add('drum',a+dx,y+dy,s+offset-.516,.062,.025,.062,coal,0,pi/2)
        }
      }
      if(o.kind==='linen'){
@@ -744,7 +821,7 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean){
    }
    zone.parts.push(b);zone.root.add(b.mesh)
  }
- const river=arno(scene,shops),wisps=smoke(scene,sources)
+ const river=arno(scene,shops,bankHeights),wisps=smoke(scene,sources)
  const breeze=silk(scene,fabrics,mobile)
  return (s:number,time:number,lap=0)=>{
    dome.position.z=-84-offset(84,s)

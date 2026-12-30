@@ -1,6 +1,7 @@
 import * as T from 'three'
 
 const waterY=-16.74
+const moorings=[[26,1554],[32,1640],[24,1714],[29,1844],[24,1908],[33,1960]]
 // All trips start upstream of the camera and end before the masonry.
 // Motion uses the course clock, so a pause or a long stay on the menu
 // cannot put a sail inside a bridge arch.
@@ -104,17 +105,23 @@ export function flotilla(scene:T.Scene,fx:boolean){
  const shades=[0xffffff,0xffcf84,0xc0e1ed]
  channel.forEach((_,i)=>hulls.setColorAt(i,new T.Color(shades[i%3])))
  return (s:number,time:number)=>{
-   hulls.visible=wake.visible=s>28&&s<382
+   const quay=s>=1320&&s<1990
+   hulls.visible=wake.visible=quay||s>28&&s<382
    if(!hulls.visible)return
    clock.value=time
-   for(let i=0;i<channel.length;i++){
-     boatLocation(i,time,pose.position)
+   hulls.count=wake.count=quay?moorings.length:channel.length
+   for(let i=0;i<hulls.count;i++){
+     if(quay){
+       const [x,station]=moorings[i]
+       const slow=time*.047+i*2.7
+       pose.position.set(x+.8*Math.cos(slow),-12.7+.036*Math.sin(time*1.6+i*2),-station+7*Math.sin(slow))
+     }else boatLocation(i,time,pose.position)
      pose.scale.setScalar(.87+.09*(i%3))
-     const heading=Math.atan2(swing(i)*.126*Math.cos(time*.126+i*2),drift(i))
+     const heading=quay?.22*Math.cos(time*.12+i)+(i%3===0?Math.PI:0):Math.atan2(swing(i)*.126*Math.cos(time*.126+i*2),drift(i))
      pose.rotation.set(.017*Math.sin(time*1.3+i),heading,.045*Math.sin(time*1.6+i))
      pose.updateMatrix();hulls.setMatrixAt(i,pose.matrix)
      if(fx){
-       pose.position.y=waterY+.025;pose.rotation.x=pose.rotation.z=0
+       pose.position.y=(quay?-12.7:waterY)+.025;pose.rotation.x=pose.rotation.z=0
        pose.updateMatrix();wake.setMatrixAt(i,pose.matrix)
      }
    }

@@ -4,7 +4,7 @@ import {paint} from './paint'
 
 // A single, prepainted elevation follows the actual shop dimensions. The
 // shader projects the reflected view ray onto it and ripples the hit point.
-export function arno(scene:T.Scene,shops:{x:number,height:number,facade:number}[]){
+export function arno(scene:T.Scene,shops:{x:number,height:number,facade:number}[],bankHeights:number[]){
  const bridge=paint(1200,320,p=>{
    p.scale(20,-20);p.translate(-8.5,-16)
    p.fillStyle='#be9060';p.fillRect(8.5,0,60,5.75)
@@ -23,8 +23,24 @@ export function arno(scene:T.Scene,shops:{x:number,height:number,facade:number}[
    }
  })
  bridge.wrapS=bridge.wrapT=T.ClampToEdgeWrapping
+ // One elevation atlas for the entire opposite bank. The reflection
+ // follows the camera without a second city render on phones.
+ const bank=paint(1600,96,p=>{
+   p.scale(3.2,-6);p.translate(0,-16)
+   p.fillStyle='#77553b';p.fillRect(0,0,500,3.3)
+   p.fillStyle='#ead4b0';p.fillRect(0,3.12,500,.3)
+   bankHeights.forEach((top,i)=>{
+     const h=top+12.7
+     p.fillStyle=['#ce955c','#efc790','#da9867','#f4e3bc'][i%4]
+     p.fillRect(i*10,3.35,10,h-3.35)
+     p.fillStyle='#984229';p.fillRect(i*10,h,10,.89)
+     p.fillStyle='#3d3c31'
+     for(let j=0;j<3;j++)for(let y=h-2.6;y>3.32;y-=3.5)p.fillRect(i*10+1+j*3,y,1.66,1.76)
+   })
+ })
+ bank.wrapS=bank.wrapT=T.ClampToEdgeWrapping
  const material=new T.ShaderMaterial({
-   uniforms:{sunward:{value:sunward},haze:{value:new T.Color(horizon)},clock:{value:0},bridge:{value:bridge}},
+   uniforms:{sunward:{value:sunward},haze:{value:new T.Color(horizon)},clock:{value:0},bridge:{value:bridge},bank:{value:bank}},
    vertexShader:`varying vec3 wp;
    void main(){
      wp=(modelMatrix*vec4(position,1.)).xyz;
@@ -33,7 +49,7 @@ export function arno(scene:T.Scene,shops:{x:number,height:number,facade:number}[
    fragmentShader:`varying vec3 wp;
    uniform float clock;
    uniform vec3 sunward,haze;
-   uniform sampler2D bridge;
+   uniform sampler2D bridge,bank;
    void main(){
      vec2 q=wp.xz;
      float t=clock*.53;
@@ -63,11 +79,20 @@ export function arno(scene:T.Scene,shops:{x:number,height:number,facade:number}[
      vec4 face=texture2D(bridge,hit/vec2(60.,16.));
      float mask=step(0.,k)*step(0.,hit.x)*step(hit.x,60.)*step(0.,hit.y)*step(hit.y,16.)*face.a;
      col=mix(col,face.rgb*vec3(.78,.89,1.)+vec3(.014,.042,.054),mask*(.67+.21*fresnel));
+     if(q.y < -1350.){
+       float along=(40.5-q.x)/max(.001,ray.x);
+       vec2 uv=vec2((-q.y-ray.z*along-1500.)/500.,ray.y*along/16.);
+       vec4 tint=texture2D(bank,uv);
+       float visible=step(0.,along)*step(0.,uv.y)*step(uv.y,1.)*step(0.,uv.x)*step(uv.x,1.);
+       mask=tint.a*visible*(1.-smoothstep(25.,130.,along));
+       col=mix(col,tint.rgb*vec3(.62,.77,.83)+vec3(.008,.04,.055),.78*mask);
+       col*=.55+.45*smoothstep(0.,5.,40.5-q.x);
+     }
      float glint=max(0.,dot(ray,sunward));
      float band=pow(glint,48.)*.18+pow(glint,390.)*(.46+smoothstep(.05,.69,f));
      col+=vec3(1.,.68,.28)*band*(1.-mask*.9);
      col*=.37+.63*smoothstep(3.,8.,abs(q.y+368.));
-     col*=.66+.34*smoothstep(7.,13.,q.x);
+     if(q.y > -1350.)col*=.66+.34*smoothstep(7.,13.,q.x);
      col=mix(col,haze,smoothstep(25.,178.,-eye.z));
      gl_FragColor=vec4(col,1.);
      #include <colorspace_fragment>

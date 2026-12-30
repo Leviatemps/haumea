@@ -112,7 +112,7 @@ test('Every sector adds 3 km/h and all six junctions reconnect at grade',()=>{
  for(let i=0;i<=12;i++)assert.equal(kmh(i*500),32+i*3)
  assert.equal(kmh(10000),68)
  assert.equal(forks.length,6)
- for(const f of forks)for(const at of [f.at,f.at+134]){
+ for(const f of forks)for(const at of [f.at,f.at+f.length]){
    assert.equal(center(at,-1),center(at,1))
    assert.equal(level(at,-1),level(at,1))
  }
