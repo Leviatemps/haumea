@@ -19,6 +19,7 @@ export function stallX(s:number,side:number){
 const danger=makeRoute().filter(o=>o.kind!=='florin'&&o.kind!=='seal')
 export type Resident={
  s:number,side:number,role:string,i:number,x:number
+ stroll?:boolean,load?:'jug'|'linen'|'grain'
  activity:'pass'|'cross'|'talk'|'watch'|'patrol'
  pace:number,alert:number,space:number,part?:Part,fabric?:boolean
 }
@@ -28,19 +29,26 @@ function group(members:Resident[],kind:Part['scene']['kind'],r:()=>number){
  members.forEach((member,i)=>member.part=parts[i])
 }
 
-// At a counter the vendor and customer stand lengthwise, clear of the
+// On the broader market street, turn the pair diagonally, clear of the
 // awning posts. Only the produce stalls have a fruit-sorting animation.
 function counter(staff:Resident[],r:()=>number,s:number,side:number,x:number,cloth:boolean){
- const sale=r()<.39
+ // Stagger deals so neighbouring counters rarely mirror each other.
+ let gap=Infinity
+ for(let j=staff.length-1;j>=0;j--)if(staff[j].role==='buyer'){gap=s-staff[j].s;break}
+ const sale=gap>13&&(gap>55||r()<.48)
+ const inset=s>600?.78:side===1?.22:0
+ const half=Math.sqrt(1.1**2-inset**2)/2
  const sorter=!sale&&!cloth&&r()<.73
  const at=(z:number,role:string):Resident=>({
    x,s:z,role,side,fabric:cloth,space:Math.abs(x-center(z,s<600?-1:0)),i:Math.floor(r()*65535),
    activity:sale?'talk':'watch',pace:0,alert:sorter?0:10+9*r()
  })
- const vendor=at(s+(sale?.66:0),sorter?'sorter':'seller')
+ const vendor=at(s+(sale?half:0),sorter?'sorter':'seller')
  staff.push(vendor)
  if(sale){
-   const buyer=at(s-.66,'buyer')
+   const buyer=at(s-half,'buyer')
+   buyer.x-=side*inset
+   buyer.space=Math.abs(buyer.x-center(buyer.s,s<600?-1:0))
    group([vendor,buyer],'bargain',r);staff.push(buyer)
  }
 }
@@ -51,7 +59,7 @@ export function firstMarket(seed:number){
  const r=random(seed^0x45b2c5),staff:Resident[]=[]
  for(let i=0;i<15;i++){
    const s=219+i*8
-   if(r()<.84)counter(staff,r,s,-1,-7.76,i%3===1)
+   if(i===0||r()<.84)counter(staff,r,s,-1,-7.76,i%3===1)
    if(s>248&&s<323&&r()<.72)counter(staff,r,s+2,1,-1.98,(i+1)%3===1)
  }
  return staff
@@ -102,10 +110,11 @@ export function population(seed:number,staff=merchants(seed),route=danger){
        pennants.some(at=>Math.abs(at-s)<2.1)||Math.abs(s%10-5)<3.6)
      const count=tight?2:2+Math.floor(r()*4)
      const members:Resident[]=[]
-     const angle=(r()-.5)*.24
+     const angle=(r()-.5)*(tight?.24:count===2?2.16:.76)
      for(let j=0;j<count;j++){
-       const a=angle+j*Math.PI*2/count
-       const at=s+(count===2?.72:.94)*Math.cos(a)
+       const stagger=Math.sin(s*9.3+seed+j*17)
+       const a=angle+j*Math.PI*2/count+(tight||count===2?0:.146*stagger)
+       const at=s+(count===2?.72:.91+.08*stagger)*Math.cos(a)
        const space=(tight?3.04:k===9?3.56:3.71)+(k===9?.68:.76)*Math.sin(a)
        members.push(place(at,side,j&&r()<.13?'monk':'walker','talk',0,space))
      }
@@ -117,5 +126,39 @@ export function population(seed:number,staff=merchants(seed),route=danger){
      if(action!=='cross'&&r()<(wide?.49:.27))place(s+.5+r()*.86,-side,role(),'watch',1)
    }
  }
- return people
+ // Keep passers out of the customers' elbow room, including the
+ // excursion along the pavement of a moving pedestrian.
+ const buyers=staff.filter(a=>a.role==='buyer')
+ const blocked=new Set<Part['scene']>()
+ const clear=people.filter(p=>{
+   if(p.s>=1500)return true
+   const conflict=buyers.some(b=>p.side===b.side&&Math.abs(p.s-b.s)<(p.activity==='pass'?3.8:.86)&&
+     Math.abs(p.space-b.space)<.78)
+   if(conflict&&p.part)blocked.add(p.part.scene)
+   return !conflict
+ })
+ const residents=clear.filter(p=>!p.part||!blocked.has(p.part.scene))
+ // Reserve carrying jobs for moving workers. Space them in metres, not
+ // by headcount, so a busy quay never becomes a procession of loads.
+ const loads=['jug','linen','grain'] as const
+ let nextLoad=0,previous=-1
+ for(const p of residents){
+   if(p.role==='porter'){
+     if(p.activity==='pass'&&p.s>=nextLoad){
+       const index=(previous+1+Math.floor(r()*2))%loads.length
+       p.load=loads[index];previous=index
+       nextLoad=p.s+128+94*r()
+     }else p.role='walker'
+   }
+   if((p.role==='guard'||p.role==='monk')&&p.i%3===0){
+     p.role='walker'
+     if(p.activity==='patrol')p.activity='pass'
+   }
+   if(p.role==='walker'&&p.activity==='pass'&&r()<.58){
+     p.stroll=true
+     p.pace=Math.sign(p.pace)*(.64+.32*r())
+     p.alert=0
+   }
+ }
+ return residents
 }

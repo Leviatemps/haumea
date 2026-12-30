@@ -29,7 +29,9 @@ export function exchange({scene,seat,facing}:Part,t:number){
  }
  const from=gaze((leader+count-1)%count)
  const look=from+(gaze(leader)-from)*ease(u,.03,.35)
- const emphasis=speaking?ease(u,0,.24)*(1-ease(u,.62,.97)):0
+ // Vary the pause and the strength of the gesture on every turn.
+ const inflection=.5+.5*Math.sin(phase*3.1+turn*4.29)
+ const emphasis=speaking?ease(u,.02,.22+inflection*.15)*(1-ease(u,.52+inflection*.18,.95))*(.62+.38*inflection):0
  const nod=!speaking&&seat===(leader+1)%count?Math.sin(Math.PI*ease(u,.48,.96)):0
  return {look,nod,emphasis,greeting:kind==='greeting'?emphasis:0,
    offer:kind==='bargain'?emphasis:0}
@@ -73,4 +75,29 @@ export function figure(i:number,role?:string,part?:Part,at=0){
    station+district<29?'patched':station+district<58?'plain':station+district<80?'merchant':'silk'
  const cane=older&&role==='walker'&&!part&&(bits&16)!==0
  return {scale,build,older,young,child,status,cane,cut:cut%17,shade:(bits>>>6)%13}
+}
+
+// Both participants use the same station. Each handover happens once
+// as the player passes, and stays frozen when the game is paused.
+export function transaction(part:Part,station:number){
+ const {members,phase}=part.scene
+ const mid=(members[0].s+members[1].s)/2
+ // On the wider boulevard the stalls leave the portrait frame early.
+ // Finish the handoff while the counter is still in view.
+ const clock=station-mid+(mid>600?16:10)+phase*.55
+ const facing=Math.atan2(members[1].x-members[0].x,members[0].s-members[1].s)
+ const reach=(beat:number)=>ease(clock,beat-4,beat-.55)*(1-ease(clock,beat+.55,beat+4))
+ return {mid,x:(members[0].x+members[1].x)/2,facing,coin:reach(-3),goods:reach(2),
+   paid:clock>=-3,sold:clock>=2,inspect:ease(clock,3,6)*(1-ease(clock,9,14))}
+}
+
+// Differentiate neighbours even when they share a profession or dye.
+// Independent bits control the outline, sleeve cut and head covering.
+export function wardrobe(i:number){
+ let bits=Math.imul(i^0x7219,0x45d9f3b)
+ bits=Math.imul(bits^(bits>>>16),0x45d9f3b)
+ bits=(bits^(bits>>>16))>>>0
+ return {coat:bits&7,sleeve:(bits>>>3)&7,hat:(bits>>>6)&7,
+   sash:(bits>>>9)&3,tone:(bits>>>11)%13,skirt:(bits>>>16)%5,
+   habit:(bits>>>19)%5,dyer:(bits>>>23)%9}
 }

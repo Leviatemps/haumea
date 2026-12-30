@@ -1,11 +1,11 @@
 import {portraits,surface} from './surfaces'
 import type {Item} from './course'
-import {footprint,garment,weave,border,apron,bonnet,doublet,gown,sleeve,visage} from './atelier'
+import {capelet,strawHat,footprint,garment,weave,border,apron,bonnet,doublet,gown,sleeve,visage} from './atelier'
 import {footfall,knee} from './stride'
 import type {Wildlife} from './wildlife'
 import * as T from 'three'
 import {workshops,population,merchants,firstMarket,type Resident} from './quarter'
-import {exchange,figure,yieldStep,flinch} from './encounters'
+import {circle,transaction,wardrobe,exchange,figure,yieldStep,flinch} from './encounters'
 import {center,ease,finish,offset,level,kmh} from './course'
 import {ground} from './roofs'
 
@@ -30,6 +30,7 @@ export function streetLife(scene:T.Scene){
  const cylinder=batch(new T.CylinderGeometry(.86,1,2,10),340)
  const skirt=batch(gown(),40),tunic=batch(doublet(),56)
  const face=batch(visage(),26),sleeves=batch(sleeve(),280),cap=batch(bonnet(),36)
+ const wrap=batch(capelet(),40),brim=batch(strawHat(),40)
  const portrait=portraits(face)
  const hem=batch(border(),32),pinafore=batch(apron(),32)
  const wool=new T.MeshLambertMaterial({vertexColors:true,map:weave(false),side:T.DoubleSide})
@@ -75,14 +76,16 @@ export function streetLife(scene:T.Scene){
    b.setMatrixAt(b.count,mat);b.setColorAt(b.count++,color.setHex(c))
  }
  const cream=0xffe6bf,brass=0xd79842,leather=0x66341f
- type Actor={x:number,s:number,i:number,side:number,platform?:number,balcony?:number,role?:string}&Partial<Pick<Resident,'activity'|'pace'|'alert'|'space'|'part'|'fabric'>>
+ type Actor={x:number,s:number,i:number,side:number,platform?:number,balcony?:number,role?:string}&Partial<Pick<Resident,'activity'|'pace'|'alert'|'space'|'part'|'fabric'|'load'|'stroll'>>
  const locals:Actor[]=[]
  for(const [index,[side,s]] of terraces.entries()){
    for(const k of [0,1]){
      locals.push({x:side*(5.78+.22*k),s:s-3+3*k,i:index+k+1,side,balcony:ground(s,4)-.28})
    }
  }
+ const quayStart=locals.length
  for(const s of [222,237,343,357,374])locals.push({x:6.48,s,i:s%9,side:1})
+ const quayEnd=locals.length
  for(const [i,w] of workshops.entries()){
    locals.push({x:w.x,s:w.s,i:i*2+1,side:w.side,role:w.weaver?'weaver':'carpenter'})
    if(i%2===0)locals.push({x:w.x+w.side*.48,s:w.s+2.22,i:i+2,side:w.side,role:'apprentice',fabric:w.weaver,platform:w.y})
@@ -92,12 +95,36 @@ export function streetLife(scene:T.Scene){
    currentSeed=seed
    const staff=merchants(seed)
    // Change the people at fixed workstations too, without moving the stalls.
-   actors=locals.map((a,j)=>({...a,i:(Math.imul(seed+31*j,2246822519)>>>16)+a.i}))
-     .concat(firstMarket(seed),staff,population(seed,staff,route)).sort((a,b)=>a.s-b.s)
+   const residents:Actor[]=locals.map((a,j)=>({...a,i:(Math.imul(seed+31*j,2246822519)>>>16)+a.i}))
+   for(let j=0;j<terraces.length*2;j+=2){
+     const first=residents[j],second=residents[j+1]
+     if(wardrobe(first.i).habit<3){
+       first.s+=1.36;second.s-=.38
+       const parts=circle([first,second].map(({x,s})=>({x,s})),'chat',()=>wardrobe(first.i).tone/13)
+       first.part=parts[0];second.part=parts[1]
+       first.activity=second.activity='talk'
+     }
+   }
+   // The flat quay has room for a solitary walk along the river
+   // and a pair stopping by the parapet before the bridge.
+   for(const a of residents.slice(quayStart,quayEnd)){
+     const dress=wardrobe(a.i)
+     a.role='walker'
+     if(a.s===343||a.s===222&&dress.habit===1){
+       a.activity='talk'
+       const b:Actor={...a,x:5.52,s:a.s+.82,i:a.i+173}
+       const parts=circle([a,b].map(({x,s})=>({x,s})),'chat',()=>dress.dyer/9)
+       a.part=parts[0];b.part=parts[1];residents.push(b)
+     }else if(a.s===357||a.s===222||a.s===374&&dress.habit>1){
+       a.activity='pass';a.stroll=true;a.space=4.15+dress.sash*.56
+       a.x=a.space;a.pace=(dress.hat%2?1:-1)*(.68+dress.habit*.055)
+     }
+   }
+   actors=residents.concat(firstMarket(seed),staff,population(seed,staff,route)).sort((a,b)=>a.s-b.s)
  }
- const dyes=[0x772b2a,0x245856,0x2d4565,0x753647,0x6d7036,0x994923,0x463558,0x37534c,0x834326,0x274264]
- const homespun=[0x786952,0x927157,0x62544b,0x85745a,0x625d54,0x726454,0x665144]
- const velvet=[0x801839,0x253d78,0x125254,0x5e2044,0x1d483c,0x912724]
+ const dyes=[0x772b2a,0x245856,0x2d4565,0x753647,0x6d7036,0x994923,0x463558,0x37534c,0x834326,0x274264,0xb38952,0x798365,0x866779]
+ const homespun=[0x786952,0x927157,0x62544b,0x85745a,0x625d54,0x726454,0x665144,0x65706b,0x96634a,0x5e676e,0x78615e,0xa69a7a,0x626944]
+ const velvet=[0x801839,0x253d78,0x125254,0x5e2044,0x1d483c,0x912724,0x754685,0x31758a,0xb07932,0x404278,0x8c4850,0x8e552b,0x4c2845]
  const hairColors=[0x321f19,0x6d3920,0x42261c,0x241c19,0x86552e,0x482818,0x645149,0x9b8162]
  const skinTones=[0xc58157,0xe3a373,0xa86140,0xd18d66,0xe1ad86,0xb0734d,0xc28361]
  const stone=0x43332a,linen=0xe6d4af,iron=0x535966
@@ -113,6 +140,25 @@ export function streetLife(scene:T.Scene){
    mat.multiplyMatrices(body.matrix,pen.matrix)
    b.setMatrixAt(b.count,mat);b.setColorAt(b.count++,color.setHex(c))
  }
+ function cargo(load:Resident['load'],dye:number,linen:number,far:boolean){
+   if(load==='jug'){
+     part(round,0xa75534,0,1.121,.345,.166,.201,.166)
+     part(cylinder,0x954930,0,1.306,.345,.071,.084,.071)
+     part(cylinder,0xd78c5d,0,1.391,.345,.086,.016,.086)
+     if(!far)for(const d of [-1,1]){
+       limb(cylinder,0xb9693c,d*.061,1.341,.345,d*.172,1.25,.345,.021)
+       limb(cylinder,0xb9693c,d*.172,1.25,.345,d*.145,1.17,.345,.021)
+     }
+   }else if(load==='linen'){
+     for(const j of [0,1])part(cylinder,j?dye:linen,0,1.043+.173*j,.305,.092,.29,.092,0,0,Math.PI/2)
+     if(!far)for(const d of [-1,1])part(round,leather,d*.121,1.13,.305,.017,.19,.107)
+   }else{
+     part(round,0xbf9965,0,1.081,.341,.227,.176,.153)
+     part(round,0x9b7751,.031,1.215,.326,.164,.099,.113)
+     part(cylinder,leather,.05,1.291,.326,.063,.022,.046)
+     part(round,0xd2ae77,.057,1.333,.326,.086,.047,.061)
+   }
+ }
  function trader(a:Actor,s:number,t:number,px:number,speed:number){
    const d=a.s+offset(a.s,s)-s
    const {i,side,role,activity,pace=0,space=0,alert=0}=a
@@ -121,6 +167,8 @@ export function streetLife(scene:T.Scene){
    const cross=activity==='cross',talk=activity==='talk'
    const sorter=role==='sorter'
    const reply=a.part?exchange(a.part,t):undefined
+   const sale=a.part?.scene.kind==='bargain'?transaction(a.part,s):undefined
+   const style=wardrobe(i)
    const walks=activity==='pass'||activity==='patrol'
    const apprentice=role==='apprentice'
    const balcony=a.balcony!==undefined
@@ -130,36 +178,45 @@ export function streetLife(scene:T.Scene){
    const {scale,older,young,child,status,cut,shade}=person
    const humble=status==='patched',fine=status==='silk',trade=status==='merchant'
    const simple=humble||status==='plain'
-   const cloak=!child&&(fine&&cut%4!==0||trade&&!female&&cut%3===0)
-   const cowl=!working&&!sorter&&!child&&((humble&&cut%3!==0)||monk&&cut%4===0)
+   const cloak=!child&&!working&&!sorter&&(fine&&style.coat<3||trade&&style.coat===0)
+   const cowl=!working&&!sorter&&!child&&((humble&&style.hat===3)||monk&&cut%4===0)
    const stick=person.cane&&!cross
-   const pleated=!female&&!child&&(fine||trade)
-   const rough=!pleated&&(simple||child)
+   const shawl=!child&&!guard&&!monk&&!cloak&&!cowl&&!working&&!sorter&&style.coat>=6
+   const straw=!guard&&!monk&&!cowl&&!child&&!fine&&style.hat<=1
+   const pleated=!female&&!child&&!guard&&!monk&&((fine||trade)&&style.coat!==4||simple&&style.coat===5)
+   const seller=role==='seller'||sorter
+   const apronOn=female&&!fine&&!child&&(working||seller&&style.sash!==0||humble&&style.sash===1)
+   const rough=!apronOn&&!pleated&&(simple&&style.coat!==3&&style.coat!==7||child)
    const bald=!female&&!guard&&!young&&!cowl&&(older?cut%3!==1:monk||cut===5)
    const build=person.build*(female?.96:1)
    const skin=skinTones[(i*3)%skinTones.length],hair=older?[0x857a6a,0xb6a991,0x645149][i%3]:hairColors[(i*5+Math.floor(i/6))%6]
-   const cloth=guard?0x932e27:monk?0x694633:humble?homespun[shade%7]:
-     fine?velvet[shade%6]:simple&&cut%3===0?0xc0ad8e:dyes[shade%dyes.length]
+   const cloth=guard?0x932e27:monk?0x694633:humble?homespun[style.tone]:
+     fine?velvet[style.tone]:simple&&style.dyer===0?0xc0ad8e:dyes[style.tone]
    const trim=guard?0xe0b05e:monk?0xc0a37a:fine?0xf9cd73:humble?0x998365:trade?0xd4a75d:0xdbc69e
-   const accent=humble?homespun[(shade+3)%7]:fine?velvet[(shade+1+cut%4)%6]:dyes[(cut+2)%dyes.length]
+   const accent=humble?homespun[(style.tone+3+style.dyer)%13]:fine?velvet[(style.tone+1+style.dyer)%13]:dyes[(style.tone+2+style.dyer)%13]
    const lining=humble?0xa38e71:simple?0xd6c6a9:linen
-   const bare=bald||child||humble||simple&&cut%2===0
-   const hose=i%3?0x493834:0x363243
-   const seller=role==='seller'||sorter
-   const carrying=apprentice||(!child&&!fine&&!stick&&!balcony&&!talk&&!sorter&&(seller?(i*7+side+13)%13<5:
-     female&&!working&&(activity?i%5===0:(i*5)%9<4)))
-   const veil=female&&!cowl&&!fine&&!child&&(working||seller||older||cut%3===0)
+   const bare=bald||child||style.hat>=6||humble&&style.hat===4
+   const hose=[0x493834,0x363243,0x663431,0x394554,0x70644d,0x31463c,0x603649,0x44332d,0x635755][style.dyer]
+   const carrying=apprentice?style.habit===1:
+     !child&&!fine&&!stick&&!balcony&&!talk&&!sorter&&!a.stroll&&!working&&!porter&&
+     (seller?style.habit===3:female&&activity==='pass'&&style.dyer===3)
+   const stroll=a.stroll&&!stick&&!carrying
+   const veil=female&&!straw&&!cowl&&!fine&&!child&&(working&&style.hat!==4||older||style.hat===2||seller&&style.hat===5)
    const seconds=d/speed
-   const travel=walks?pace*(stick?.68:older?.79:young?1.09:1)*2.26*Math.tanh(seconds/2.26):0
+   const range=2.26*Math.tanh(seconds/2.26)
+   // Integrate an unhurried pace with a brief slowdown to look around.
+   // Drive the foot cycle from the same distance so the feet stay planted.
+   const meander=stroll?.13*(Math.sin(range*1.6+i)-Math.sin(i)):0
+   const travel=walks?pace*(stick?.68:older?.79:young?1.09:1)*(range+meander):0
    const at=a.s+travel
-   const attention=working?0:activity?alert:11+i%6
+   const attention=working||talk||stroll?0:activity?alert:11+i%6
    const near=attention?ease(attention-d,0,attention*.78)*(1-ease(-d,0,5))*
      (balcony?1:1-ease(Math.abs(px-a.x),3.7,7)):0
    const aside=walks?yieldStep(d,speed,alert,i):0
    const across=cross?ease(d,7,59):0
    const lateral=space*(1-2*across)-aside
    const restX=walks||cross?center(at)+side*lateral:a.x
-   const recoil=working||balcony||sorter||apprentice?0:flinch(seconds,restX-px,i)
+   const recoil=working||talk||balcony||sorter||apprentice?0:flinch(seconds,restX-px,i)
    const x=restX+(walks||cross?side*recoil*(older?.091:.164):0)
    const turn=walks?Math.atan((center(at+1)-center(at-1))*.5):0
    const facing=apprentice?-side*.42:a.part?a.part.facing:sorter?side*Math.PI/2:working?-side*Math.PI/2:cross?side*(1.57-1.37*ease(8-d,0,10)):
@@ -170,7 +227,7 @@ export function streetLife(scene:T.Scene){
    const distance=cross?space*(1-2*across):walks?-Math.sign(pace)*travel/Math.cos(turn):0
    const motion=walks?1-Math.tanh(seconds/2.26)**4:
      cross?ease(d,7,17)*(1-ease(d,49,59)):0
-   const stride=((porter?1.01:guard?1.25:long?1.06:1.16)+(i%7)*.026)*(stick?.75:older?.87:young?.95:1)
+   const stride=((stroll?.946:porter?1.01:guard?1.25:long?1.06:1.16)+(i%7)*.026)*(stick?.75:older?.87:young?.95:1)
    const cycle=distance/(stride*scale)+i*.371
    const angle=cycle*Math.PI*2
    const weight=motion*Math.sin(angle-.21)
@@ -195,8 +252,9 @@ export function streetLife(scene:T.Scene){
    const glance=Math.atan2(Math.sin(look-facing),Math.cos(look-facing))
    const attentive=near*(1-ease(Math.abs(glance),1.52,2.38))
    const watch=attentive*(1-.8*(reply?.emphasis??0))
-   const turnHead=T.MathUtils.clamp(glance,-1.02,1.02)*watch+(reply?.look??0)*(1-watch)
-   const salute=!stick&&!talk&&!working&&!sorter&&!carrying&&!guard&&!monk&&!porter&&i%4===0
+   const browse=stroll?Math.sin(i+t*.78)*.28+side*(style.habit%2?1:-1)*.43*ease(Math.cos(.87*t+i),-.4,.86):0
+   const turnHead=browse+T.MathUtils.clamp(glance,-1.02,1.02)*watch+(reply?.look??0)*(1-watch)
+   const salute=!stroll&&!stick&&!talk&&!working&&!sorter&&!carrying&&!guard&&!monk&&!porter&&i%4===0
      ?watch*ease(seconds,.02,.36):0
    body.position.set(x,groundY,-s-d-travel)
    body.rotation.set(0,facing,0)
@@ -233,19 +291,21 @@ export function streetLife(scene:T.Scene){
    }
    if(long){
      const rustle=.028*weight
-     part(skirt,monk||humble||fine||cut%3?cloth:accent,shift*.5,bounce*.5,0,1,1+bounce*.42,1+motion*.15,rustle,weight*.088,shift*.4)
+     const width=monk?1:.9+.052*style.skirt
+     const skirtDye=monk||style.skirt>1?cloth:accent
+     part(skirt,skirtDye,shift*.5,bounce*.5,0,width,1+bounce*.42,width+motion*.15,rustle,weight*.088,shift*.4)
      if(!far){
-       if(!humble)part(hem,trim,shift*.5,bounce*.5,0,1,1+bounce*.42,1+motion*.15,rustle,weight*.088,shift*.4)
-       if(female&&!fine&&!child&&(working||seller||humble&&cut%2===0)){
-         part(pinafore,lining,shift*.5,bounce*.5,.027,1,1+bounce*.42,1+motion*.15,rustle,weight*.088,shift*.4)
+       if(!humble&&style.sash!==3)part(hem,trim,shift*.5,bounce*.5,0,width,1+bounce*.42,width+motion*.15,rustle,weight*.088,shift*.4)
+       if(apronOn){
+         part(pinafore,lining,shift*.5,bounce*.5,.039,width,1+bounce*.42,Math.max(1,width)+motion*.15,rustle,weight*.088,shift*.4)
          part(round,cream,shift,.976+bounce,.115,.162,.056,.042)
        }
      }
    }
    const twist=-motion*Math.cos(angle-.34)*(porter||carrying?.028:.087)
      +(!working&&!sorter?turnHead*(walks?.15:.26):0)
-   const lean=working?.142:sorter?.21:(porter?-.063:walks?.038:breath*.012)+(stick?.172:older?.103:child?-.043:0)+.036*(reply?.nod??0)
-   const roll=shift*.61+breath*.008-side*recoil*.103*Math.cos(facing)
+   const lean=working?.142:sorter?.21:(porter?-.063:stroll?-.013:walks?.038:breath*.012)+(stick?.172:older?.103:child?-.043:0)+.036*(reply?.nod??0)
+   const roll=shift*(stroll?.95:.61)+breath*.008+(talk?.026*Math.sin(t*.92+i):0)-side*recoil*.103*Math.cos(facing)
    // Rotate about the waist, leaving both foot anchors in world space.
    body.position.set(shift,.99+bounce,0)
    body.rotation.set(lean-.109*recoil,twist+side*.122*recoil,roll,'YXZ')
@@ -260,10 +320,11 @@ export function streetLife(scene:T.Scene){
      attr.setXY(topLayer.count,Math.max(0,leftKnee.z+.46*lean-.058),Math.max(0,rightKnee.z+.46*lean-.058))
    }
    part(topLayer,cloth,0,0,0,female?.927:1,1,1)
+   if(shawl)part(wrap,accent,0,0,0,1,1,1,0,.18*side,.026*side)
    if(cloak)part(mantle,accent,0,0,-.021,1,1,1,-.027)
    if(cowl)part(hood,accent,0,0,0,1,1,1)
    part(cylinder,skin,0,1.465,.004,.064,.089,.065)
-   const armPhase=Math.cos(angle-.17)*motion*(older?.62:young?1.17:1)
+   const armPhase=Math.cos(angle-.17)*motion*(stroll?.45+.06*style.habit:older?.62:young?1.17:1)
    if(guard){
      // The spear is gripped above its balance point, clear of the street.
      part(cylinder,leather,-.293,1.274,.273,.018,1.166,.018)
@@ -274,14 +335,16 @@ export function streetLife(scene:T.Scene){
        const busy=carrying||porter||monk||working||sorter||(guard&&k===-1)
        limb(cylinder,monk||guard?cloth:accent,k*.20,1.36,0,k*.24,busy?1.06:.84,busy?.26:.051+k*armPhase*.269,.078)
      }
-     if(porter)part(box,0xa5602b,0,1.141,.406,.328,.193,.227)
-     if(carrying)part(apprentice||a.fabric?box:round,a.fabric?accent:0x906039,0,1.057,.319,.246,.14,.181)
+     if(porter)cargo(a.load,accent,lining,true)
+     if(carrying)part(round,a.fabric?accent:0x906039,0,1.057,.319,.246,.14,.181)
      part(round,skin,0,1.608,0,.104,.137,.11)
-     const top=guard?iron:veil?linen:cowl?accent:bald?skin:monk||female||bare?hair:i%3?accent:cloth
+     const top=straw?0xbc904e:guard?iron:veil?linen:cowl?accent:bald?skin:monk||female||bare?hair:i%3?accent:cloth
      part(round,top,0,1.706,-.009,.131,.079,.129)
      return
    }
-   part(cylinder,monk?trim:humble?0x977755:stone,0,1.007,0,.192,monk||humble?.017:.043,.151)
+   const sash=!guard&&!monk&&style.sash===2
+   part(cylinder,sash?accent:monk?trim:humble?0x977755:stone,0,1.007,0,.192,sash?.068:monk||humble?.017:.043,.151)
+   if(sash&&close)part(round,accent,-.121,.985,.124,.06,.052,.043,0,-.38)
    part(round,monk?0x503626:lining,0,1.438,0,.159,.036,.126)
    if(guard){
      part(round,iron,0,1.25,.019,.221,.209,.162)
@@ -307,7 +370,7 @@ export function streetLife(scene:T.Scene){
    }else{
      part(box,brass,0,1.005,.157,.044,.032,.009)
      part(box,stone,0,1.005,.168,.03,.021,.005)
-     if(fine){
+     if(fine&&!shawl&&style.sash!==3){
        // A broad fur collar, two chains and an enamel pendant.
        for(const k of [-1,1]){
          part(round,cut%3?0xd6c09f:0x6a4432,k*.158,1.429,.043,.144,cut%2?.062:.033,.141,.04,0,-k*.21)
@@ -335,11 +398,7 @@ export function streetLife(scene:T.Scene){
      }
    }
    if(porter){
-     part(box,0xa5602b,0,1.141,.406,.328,.193,.227)
-     for(const k of [-1,1]){
-       part(box,0xd19a59,k*.26,1.141,.64,.029,.198,.014)
-       part(box,0xce9051,0,1.141+k*.161,.64,.336,.032,.015)
-     }
+     cargo(a.load,accent,lining,false)
    }else if(carrying&&(apprentice||a.fabric)){
      // Rolled cloth and dressed timber are held in both arms.
      for(let j=0;j<3;j++){
@@ -373,7 +432,36 @@ export function streetLife(scene:T.Scene){
      const swing=-k*armPhase
      let ex=k*.243,ey=1.075+.03*swing*swing,ez=-.054-swing*.139
      let hx=k*.24,hy=.823+.069*swing*swing,hz=.051-swing*.269
-     if(sorter){
+     if(sale){
+       // Convert a shared point above the pavement into each torso's
+       // frame. Hands meet even for unequal heights and sloping stalls.
+       const paying=k===(seller?-1:1)
+       const reach=paying?sale.coin:sale.goods
+       const owner=paying?seller===sale.paid:seller!==sale.sold
+       const inspect=!seller&&!paying?sale.inspect:0
+       const lift=owner?.93:.55
+       ex=k*.245;ey=1.07+.075*reach+.087*inspect;ez=.08+.154*reach
+       hx=k*(.15-.072*inspect);hy=.84+.224*lift+.207*inspect;hz=.08+.176*lift+.088*inspect
+       if(reach>0){
+         mat.copy(torso).invert()
+         const across=paying?-.138:.138,along=seller?-.039:.039
+         const cos=Math.cos(sale.facing),sin=Math.sin(sale.facing)
+         axis.set(sale.x+across*cos+along*sin,level(sale.mid)+(paying?1.073:1.168),
+           -sale.mid+along*cos-across*sin).applyMatrix4(mat)
+         hx+=(axis.x-hx)*reach;hy+=(axis.y-hy)*reach;hz+=(axis.z-hz)*reach
+       }
+       if(owner){
+         if(paying)part(cylinder,brass,hx,hy+.055,hz+.023,.037,.008,.037,.21)
+         else if(a.fabric){
+           const fabric=dyes[Math.floor(sale.mid/8)%dyes.length]
+           part(box,fabric,hx,hy+.073,hz,.103,.044,.075,0,.17)
+           part(box,linen,hx,hy+.073,hz,.016,.046,.078,0,.17)
+         }else{
+           part(round,[0xc85425,0x96a140,0xe8a338][Math.floor(sale.mid)%3],hx,hy+.074,hz+.027,.072,.077,.072)
+           part(round,0x687439,hx+.02,hy+.15,hz+.026,.035,.01,.016,0,0,.45)
+         }
+       }
+     }else if(sorter){
        ex=k*.27;ey=1.15;ez=.21
        hx=k*.21;hy=1.215;hz=.435
        if(k===hand){
@@ -396,8 +484,8 @@ export function streetLife(scene:T.Scene){
          part(box,trim,hx*.5,hy-.04,hz+.156,Math.abs(hx)*.54,.032,.006)
        }
      }else if(porter||carrying){
-       ex=k*(porter?.326:.251);ey=1.018;ez=.136
-       hx=k*(porter?.33:.215);hy=porter?1.063:1.074;hz=porter?.358:.342
+       ex=k*.246;ey=1.039;ez=.12
+       hx=k*(porter&&a.load==='jug'?.157:.215);hy=porter&&a.load==='jug'?1.09+k*.105:1.062;hz=.342
      }else if(guard&&k===-1){
        hx=-.293;hy=1.176;hz=.273;ez=.015
      }else if(stick&&k===1){
@@ -413,17 +501,26 @@ export function streetLife(scene:T.Scene){
        part(round,trade||fine?brass:leather,hx,hy+.038,hz,.037,.038,.061)
      }else if(monk){
        hx=k*.042;hy=1.061+.014*breath;hz=.216
+     }else if(stroll&&style.habit===1){
+       // Fingers loosely folded behind the back.
+       ex=k*.245;ey=1.105;ez=-.135
+       hx=k*.041;hy=.943+k*.022;hz=-.211
+     }else if(stroll&&style.habit===3&&k===hand){
+       ex=k*.32;ey=1.096;ez=-.04
+       hx=k*.163;hy=1.032;hz=.089
      }else if((talk||seller||balcony||(!activity&&i%3===0))&&k===hand){
-       const wave=balcony?near:reply?.greeting??0
-       const offer=reply?.offer??0
-       const gestureAngle=-.85+(1.13+gesture*.56)*emphasis+wave*.88
+       const wave=reply?.greeting??(balcony?near:0)
+       const offer=talk?emphasis*(.24+.16*style.habit):0
+       const gestureAngle=-1.16+(1.12+.17*style.habit+gesture*.53)*emphasis+wave*.88
        ex=k*(.252+.092*wave);ey=1.09+.25*wave;ez=.067+.178*offer
        hx=ex+k*(.02+.039*gesture-.118*offer);hy=ey+.26*Math.sin(gestureAngle);hz=ez+.26*Math.cos(gestureAngle)
-       if(reply&&a.part?.scene.kind==='bargain'){
-         if(seller&&a.fabric)part(box,accent,hx,hy+.063,hz,.09,.037,.082,0,.28)
-         else if(seller)part(round,0xe3aa49,hx,hy+.066,hz,.069,.061,.071)
-         else part(cylinder,brass,hx,hy+.054,hz+.029,.03,.008,.03,.43)
-       }
+     }else if(talk&&style.habit===2){
+       ex=k*.264;ey=1.105;ez=.112
+       hx=k*.017;hy=1.032;hz=.207
+     }else if(talk&&style.habit===4){
+       const listen=1-emphasis
+       ex=k*.23;ey=1.05+.19*listen;ez=.147
+       hx=k*(.21-.15*listen);hy=.955+.49*listen;hz=.163
      }else if(salute>0&&k===hand){
        ex+=k*.12*salute;ey+=.232*salute;ez+=.083*salute
        const bend=Math.atan2(hz-ez,ey-hy)*(1-salute)+2.53*salute
@@ -439,14 +536,19 @@ export function streetLife(scene:T.Scene){
        hz+=(.267-hz)*brace
        ey+=(1.116-ey)*brace
      }
-     const upper=monk||fine?.099:guard?.086:humble?.073:.083
+     const gathered=!guard&&!monk&&!humble&&style.sleeve<=1
+     const rolled=!fine&&!guard&&!monk&&style.sleeve>=5
+     const upper=gathered?.113:monk||fine?.099:guard?.086:humble?.073:.083
+     const cuff=monk||fine?cloth:guard?stone:rolled?skin:style.sleeve===3?accent:lining
      part(round,guard?iron:cloth,shoulder,sy,0,upper*1.1,.099,upper*1.14)
-     limb(sleeves,guard||monk||humble?cloth:working?lining:accent,shoulder,sy,0,ex,ey,ez,upper)
-     limb(sleeves,monk||fine?cloth:guard?stone:lining,ex,ey,ez,hx,hy,hz,monk?.081:.062)
+     limb(sleeves,guard||monk||humble||style.sleeve===4?cloth:working?lining:accent,shoulder,sy,0,ex,ey,ez,upper)
+     limb(sleeves,cuff,ex,ey,ez,hx,hy,hz,monk?.081:rolled?.052:.062)
+     if(rolled||gathered)limb(cylinder,rolled?lining:trim,ex,ey,ez,
+       ex+(hx-ex)*.21,ey+(hy-ey)*.21,ez+(hz-ez)*.21,rolled?.077:.086)
      part(round,monk||fine?cloth:guard?leather:lining,ex,ey,ez,.061,.061,.064)
      if(close){
        const band=guard?brass:monk?cloth:trim
-       limb(cylinder,band,hx+(ex-hx)*.29,hy+(ey-hy)*.29,hz+(ez-hz)*.29,
+       if(!rolled)limb(cylinder,band,hx+(ex-hx)*.29,hy+(ey-hy)*.29,hz+(ez-hz)*.29,
          hx+(ex-hx)*.16,hy+(ey-hy)*.16,hz+(ez-hz)*.16,.06)
        part(round,guard?leather:skin,hx-k*.033,hy+.015,hz+.021,.019,.035,.02,-.5)
      }
@@ -455,7 +557,7 @@ export function streetLife(scene:T.Scene){
    const speech=talk||seller&&!sorter
    const speaking=speech?emphasis*(.5+.5*Math.sin(t*12+i)):0
    const aim=turnHead
-   const tilt=-.139*recoil+(working||sorter?.32:porter?.084:child?-.19:stick?-.079:0)+breath*.039+.045*speaking+.142*(reply?.nod??0)
+   const tilt=(sale?.24*Math.max(sale.coin,sale.goods,sale.inspect):0)-.139*recoil+(working||sorter?.32:porter?.084:child?-.19:stick?-.079:0)+breath*.039+.045*speaking+.142*(reply?.nod??0)
    body.position.set(0,1.603,.018)
    body.rotation.set(tilt,aim+.096*gesture-twist*.65,-roll*.7+gesture*.026)
    const head=child?1.21:young?1.075:1
@@ -508,6 +610,8 @@ export function streetLife(scene:T.Scene){
      part(round,iron,0,.081,-.009,.136,.11,.143)
      part(round,brass,0,.054,.003,.149,.019,.158)
      part(round,0x8e2222,0,.23,-.047,.024,.096,.042,-.61)
+   }else if(straw){
+     part(brim,style.sash===1?0x986439:0xc9a160,0,.087,0,1,1,1,.067,0,side*.046)
    }else if(cowl){
      part(round,accent,0,.139,-.04,.086,.049,.112)
    }else if(female){
@@ -528,8 +632,8 @@ export function streetLife(scene:T.Scene){
        part(round,hair,.082*Math.sin(a),.089+.008*Math.cos(j+i),.076*Math.cos(a),.043,.038,.037,.14,0,.23*j)
      }
    }else if(!monk){
-     const style=i%4
-     part(cap,i%3?accent:cloth,0,.075,0,1+.037*style,.89+.12*style,1+.021*style,0,0,i%5===1?.101:-.086)
+     const shape=style.hat%4
+     part(cap,i%3?accent:cloth,0,.075,0,1+.057*shape,.71+.22*shape,1+.031*shape,0,0,i%5===1?.101:-.086)
      if(fine){
        part(round,trim,0,.1,0,.131,.011,.136)
        if(cut%3===0)part(round,cream,-.106,.182,.014,.026,.108,.019,-.55,0,.27)
