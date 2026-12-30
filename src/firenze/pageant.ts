@@ -307,12 +307,16 @@ export function pageant(scene:T.Scene,motion=true){
  const shades=[0xc58959,0xde9d66,0xbb7448,0xe3aa74]
  const bath=[0x3f347b,0x73223c,0x175659,0x9b4422]
  let wind=0
- function guard(x:number,y:number,z:number,cycle:number,side:number,id:number,second:boolean){
-   const swing=Math.sin(2*pi*cycle),bob=-.022+.019*Math.cos(cycle*4*pi)
+ function guard(x:number,y:number,z:number,cycle:number,stride:number,side:number,id:number,second:boolean,attention:number){
+   const swing=Math.cos(2*pi*cycle-.22),bob=-.022-(.014+.003*(id%4))*Math.cos(cycle*4*pi-.37)
    const skin=shades[id%4],dye=second?lapis:crimson
-   put(jackets,x,y+bob,z,0,.065*swing,0,dye)
-   put(faces,x,y+1.566+bob,z+.033,0,.14*side,0,skin)
-   put(hats,x,y+1.638+bob,z+.025,0,0,.113*side,dye,1.12,1,1.1)
+   const build=.93+.025*(id%7),capTilt=(id%9-4)*.03
+   const look=(.07+attention*(.14+.047*(id%5)))*side
+   put(jackets,x,y+bob,z,0,.065*swing,0,dye,build,1,1)
+   const blink=motion?Math.max(0,Math.cos(wind*(1.25+.06*(id%8))+id%89))**460:0
+   portrait?.setXYZW(faces.count,id%11===0?2:0,blink,0,(id%13-6)/13)
+   put(faces,x,y+1.566+bob,z+.033,0,look,0,skin,.94+.031*(id%5),.996+capTilt*.22,1)
+   put(hats,x,y+1.638+bob,z+.025,0,look,capTilt,dye,1.04+.041*(id%4),.81+.12*(id%4),1.1)
    function bead(c:number,a:number,b:number,d:number,w:number,h:number,l:number){
      put(sphere,x+a,y+b,z+d,0,0,0,c,w,h,l)
    }
@@ -321,13 +325,13 @@ export function pageant(scene:T.Scene,motion=true){
    bead(gilt,0,.989+bob,.139,.043,.039,.022)
    bead(honey,0,1.353+bob,.153,.045,.054,.03)
    for(const k of [-1,1]){
-     const foot=footfall(cycle,1.18,1,k)
+     const foot=footfall(cycle,stride,1,k)
      const leg=knee(.923+bob,.115+foot.lift,foot.z)
      const a=x+k*.121
      bar(iron,a,y+.923+bob,z,a,y+leg.y,z+leg.z,.092)
      bar(timber,a,y+leg.y,z+leg.z,a,y+.09+foot.lift,z+foot.z,.068)
      put(sphere,a,y+.073+foot.lift,z+foot.z+.05,foot.pitch,0,0,iron,.087,.07,.159)
-     const hand=k===side?.307:-.146*k*swing,elbow=.067-k*.081*swing
+     const hand=k===side?.307:(.136+.018*(id%5))*k*swing,elbow=.067+k*.081*swing
      bar(dye,x+.187*k,y+1.354+bob,z,x+.267*k,y+1.104+bob,z+elbow,.093)
      const h=y+bob+(k===side?1.286:.879)
      bar(linen,x+.267*k,y+1.104+bob,z+elbow,x+.314*k,h,z+hand,.064)
@@ -402,13 +406,16 @@ export function pageant(scene:T.Scene,motion=true){
          if(j===o.lane)continue
          const a=center(at,o.branch)+j*laneWidth,b=level(at,o.branch)
          put(shadow,a,b+.03,-at,rise,0,0,0xffffff,.59,1,.43)
-         const id=Math.floor(s)+j+1,phase=id*1.732
+         const id=Math.imul((Math.floor(s)*3+j)^(g.variant+g.deliveries),0x5bd1e995)>>>0
+         const phase=(id>>>16)/65536,stride=1.12+.023*(id%7)
          const startled=age<.8&&Math.abs(a-(o.impact?.x??a))<1.22?Math.sin(5.1*age)*Math.exp(-2.8*age):0
-         const cycle=phase-walk*(.901+.029*Math.sin(phase))
-         guard(a+Math.sign(j-o.lane)*.33*startled,b,-at-.37*startled,cycle,j<o.lane?1:-1,id,!!o.second)
+         const cycle=phase-walk*1.08/stride
+         guard(a+Math.sign(j-o.lane)*.33*startled,b,-at-.37*startled,cycle,stride,j<o.lane?1:-1,id,!!o.second,
+           motion?ease(remaining,8+phase*6,1):0)
        }
      }
    }
+   if(portrait&&faces.count)portrait.needsUpdate=true
    for(const b of batches){
      b.visible=b.count>0
      if(!b.visible)continue

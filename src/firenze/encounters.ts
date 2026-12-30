@@ -18,7 +18,9 @@ export function circle(members:Point[],kind:Conversation['kind'],roll:()=>number
 }
 export function exchange({scene,seat,facing}:Part,t:number){
  const {members,kind,phase,tempo}=scene
- const clock=phase+t*tempo,turn=Math.floor(clock),u=clock-turn
+ // Small tempo variations keep speakers from changing on a metronome.
+ const clock=phase+t*tempo+.115*Math.sin(t*1.16+phase)-.115*Math.sin(phase)
+ const turn=Math.floor(clock),u=clock-turn
  const count=members.length,leader=turn%count
  const speaking=leader===seat
  // Blend from the last speaker to the next without snapping at ±π.
@@ -58,13 +60,13 @@ export function flinch(seconds:number,lateral:number,id:number){
 export function figure(i:number,role?:string,part?:Part,at=0){
  const bits=Math.imul(i+31,0x9e3779b1)>>>0
  const cut=Math.imul(i^0x8713,0x6c8e9cf5)>>>0
- const age=(bits>>>16)%100
- const child=role==='walker'&&part?.scene.kind==='chat'&&part.seat>0&&age<33
+ const age=role==='elder'?90:(bits>>>16)%100
+ const child=role==='child'||role==='walker'&&part?.scene.kind==='chat'&&part.seat>0&&age<33
  const job=role==='carpenter'||role==='weaver'||role==='sorter'
  const young=child||role==='apprentice'||(!job&&role!=='guard'&&age<18)
  const older=!young&&age>=74&&role!=='guard'
  const size=((i>>3)%11)*.016
- const scale=job?1:role==='guard'?1.01+size*.5:child?.625+size*.69:
+ const scale=role==='elder'?.93+size*.54:job?1:role==='guard'?1.01+size*.5:child?.625+size*.69:
    young?.814+size*.59:older?.866+size*.87:.926+size
  const build=(young?.855:.894)+((i>>7)%12)*(young?.018:.032)
  const station=(cut>>>16)%100

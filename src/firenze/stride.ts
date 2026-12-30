@@ -23,3 +23,21 @@ export function knee(height:number,ankleY:number,z:number){
  const bend=Math.sqrt(Math.max(0,.438**2-.25*span*span))/span
  return {y:(height+ankleY)*.5+z*bend,z:z*.5+dy*bend}
 }
+
+// A wrist target and a soft elbow guide define the plane of the arm.
+// Keep the two bone lengths through a wave, folded arms or a half turn.
+// The small outwards bias keeps the elbow away from the ribs as the
+// wrist passes the shoulder, including almost straight extension.
+export function bendArm(shoulder:number,sy:number,ex:number,ey:number,ez:number,hx:number,hy:number,hz:number){
+ const dx=hx-shoulder,dy=hy-sy
+ const span=Math.max(1e-6,Math.hypot(dx,dy,hz))
+ const x=dx/span,y=dy/span,z=hz/span
+ const reach=Math.min(.554,span)
+ const radius=Math.sqrt(.279**2-.25*reach*reach)
+ const gx=ex-shoulder+.037*Math.sign(shoulder),gy=ey-sy-.032,gz=ez-.033
+ const along=gx*x+gy*y+gz*z
+ const px=gx-along*x,py=gy-along*y,pz=gz-along*z
+ const scale=radius/Math.max(.0001,Math.hypot(px,py,pz))
+ return {ex:shoulder+x*reach*.5+px*scale,ey:sy+y*reach*.5+py*scale,ez:z*reach*.5+pz*scale,
+   hx:shoulder+x*reach,hy:sy+y*reach,hz:z*reach}
+}

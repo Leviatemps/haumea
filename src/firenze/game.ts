@@ -34,9 +34,11 @@ export async function start(){
  let g=new Dispatch(),mode:Mode='menu',time=0,last=0
  const manual=qa&&new URLSearchParams(location.search).get('qa')!=='live'
  const requested=new URLSearchParams(location.search).get('essai')
- let rehearsal=requested==='metiers'||requested==='quais'||requested==='marche'||requested==='tyrolienne'?requested:''
- const practiceStart=()=>rehearsal==='metiers'?580:rehearsal==='quais'?trials[0].start:rehearsal==='marche'?985:134
- const practiceEnd=()=>rehearsal==='metiers'?904:rehearsal==='quais'?trials[0].end:rehearsal==='marche'?1485:211
+ // The garden chapter has its own shareable rehearsal link, keeping
+ // the four existing shortcuts and the normal run unchanged.
+ let rehearsal=requested==='jardins'||requested==='metiers'||requested==='quais'||requested==='marche'||requested==='tyrolienne'?requested:''
+ const practiceStart=()=>rehearsal==='jardins'?2002:rehearsal==='metiers'?580:rehearsal==='quais'?trials[0].start:rehearsal==='marche'?985:134
+ const practiceEnd=()=>rehearsal==='jardins'?2158:rehearsal==='metiers'?904:rehearsal==='quais'?trials[0].end:rehearsal==='marche'?1485:211
  let best=storage.read('best_firenze',0)
  const music=new Audio()
  // Load the installed PWA's copy even when the network is unavailable.
@@ -71,12 +73,13 @@ export async function start(){
      counters()
    }else{
      const start=mode==='menu',pause=mode==='pause'
-     const heading=start?'Firenze':pause?'Pause':rehearsal==='metiers'?(g.hearts?'Ateliers franchis':'Nouvel essai'):rehearsal==='quais'?(g.flawless?'Sans faute !':g.hearts?'Quais franchis':'Nouvel essai'):rehearsal==='marche'?(g.hearts?'Marché traversé':'Nouvel essai'):rehearsal?(!g.hearts?'Chute':g.trick?'360° réussi':g.tookWire?'Traversée réussie':'Arrivée à pied'):'Fin de course'
+     const heading=start?'Firenze':pause?'Pause':rehearsal==='jardins'?(g.hearts?'Jardins traversés':'Nouvel essai'):rehearsal==='metiers'?(g.hearts?'Ateliers franchis':'Nouvel essai'):rehearsal==='quais'?(g.flawless?'Sans faute !':g.hearts?'Quais franchis':'Nouvel essai'):rehearsal==='marche'?(g.hearts?'Marché traversé':'Nouvel essai'):rehearsal?(!g.hearts?'Chute':g.trick?'360° réussi':g.tookWire?'Traversée réussie':'Arrivée à pied'):'Fin de course'
      ui.innerHTML=`<section class="fi-page ${start?'fi-title':''}">
        <nav>${sound()}</nav><article>
-       <div class="fi-place"><span>⚜</span> Florence · 1480${start?' · WIP V21':''}</div>
+       <div class="fi-place"><span>⚜</span> Florence · 1480${start?' · WIP V22':''}</div>
        <h1>${heading}</h1>
-       ${rehearsal==='metiers'&&!pause?`<h2>Les métiers de Florence</h2><p>${start?'Sautez les cuves ou glissez sous les étoffes.<br>Un seul saut suffit pour les deux cordes.<br>Marchez sur le lys et traversez le cortège.':g.coins+' florins · '+lifeLabel(g.hearts)}</p>`
+       ${rehearsal==='jardins'&&!pause?`<h2>Les jardins des Médicis</h2><p>${start?'Suivez les florins jusqu’à la charrette.<br>Un peu plus loin, deux enfants jouent<br>au ballon près des haies.':g.coins+' florins · '+lifeLabel(g.hearts)}</p>`
+       :rehearsal==='metiers'&&!pause?`<h2>Les métiers de Florence</h2><p>${start?'Sautez les cuves ou glissez sous les étoffes.<br>Un seul saut suffit pour les deux cordes.<br>Marchez sur le lys et traversez le cortège.':g.coins+' florins · '+lifeLabel(g.hearts)}</p>`
        :rehearsal==='quais'&&!pause?`<h2>Le défi des quais</h2><p>${start?'500 m sans perdre de cœur.<br>Sautez les tonneaux, glissez sous les toiles<br>et suivez la flèche sur les charges.':g.coins+' florins · '+lifeLabel(g.hearts)+'<br>'+(g.flawless?'Défi réussi · +1 000 points':'Visez une traversée sans perdre de cœur.')}</p>`
        :rehearsal==='marche'&&!pause?`<h2>Le Grand Marché</h2><p>${start?'Trois charrettes à éviter.<br>Suivez les florins pour passer derrière elles.':g.coins+' florins · '+lifeLabel(g.hearts)}</p>`
        :rehearsal&&!pause?`<h2>La tyrolienne de l’Arno</h2><p>${start?'Glissez sous la tenture, puis sautez au signal.<br>Sur le câble, sautez à nouveau au signal pour le 360°.':g.bonus?'Figure réussie · +250 points en course':'Sautez au premier signal pour saisir la poignée.<br>Au second, sautez pour faire un 360°.'}</p>`
@@ -144,7 +147,7 @@ export async function start(){
      trial&&g.trialHearts===g.hearts?'Sans faute · '+Math.ceil(trial.end-g.s)+' m':''
    write('fiTrick',challenge||(g.deliveries&&g.s<24?'Lettre livrée · +5 000':g.bonus&&g.s<218?'360° · +250':''))
    const fork=el('fork')
-   fork.hidden=rehearsal==='tyrolienne'||!g.choosing
+   fork.hidden=rehearsal==='tyrolienne'||rehearsal==='jardins'||!g.choosing
    if(g.choice){
      fork.dataset.route=String(g.branch)
      const left=g.choice.left,right=g.choice.right

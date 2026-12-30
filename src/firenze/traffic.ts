@@ -53,7 +53,7 @@ export function traffic(scene:T.Scene,motion=true){
  const shadow=new T.MeshBasicMaterial({color:0x301526,transparent:true,opacity:.32,depthWrite:false})
  const shade=new T.Mesh(new T.CircleGeometry(1,24),shadow)
  shade.rotation.x=-Math.PI/2;shade.scale.set(.93,2.77,1);shade.position.set(-.1,.028,1.19);rig.add(shade)
- function wagon(travel:number,stop:number,age:number,approach:number){
+ function wagon(travel:number,stop:number,age:number,approach:number,person:number,time:number){
    const {pitch,roll,lift,kick}=jolts(travel,stop,age)
    // The axle does not bounce. The bed rocks about it and the freight
    // reacts a little later against the side rails.
@@ -63,9 +63,9 @@ export function traffic(scene:T.Scene,motion=true){
    bounce.elements[14]=-.62*bounce.elements[6]
    payload.makeTranslation(kick*.32,Math.abs(kick)*.53,kick*.69).premultiply(bounce)
    support=motion?bounce:undefined
-   const accent=coats[stop%coats.length],hat=hems[stop%hems.length]
-   const hair=[0x432519,0xb5a991,0x61331f,0x25201e,0x7c6d5f][stop%5]
-   const skin=[0xc28055,0xd39872,0xaa6548,0xe6ac82][stop%4]
+   const accent=coats[person%coats.length],hat=hems[(person>>>6)%hems.length]
+   const hair=[0x432519,0xb5a991,0x61331f,0x25201e,0x7c6d5f][person%5]
+   const skin=[0xc28055,0xd39872,0xaa6548,0xe6ac82][(person>>>4)%4]
    shape(cube,wood,0,.72,0,.71,.084,cartHalfLength)
    support=undefined
    bar(black,-1,.62,0,1,.62,0,.097)
@@ -130,10 +130,17 @@ export function traffic(scene:T.Scene,motion=true){
    shape(sphere,linen,0,2.03,.68,.197,.064,.17)
    const h=2.19+.008*Math.cos(travel*7.72)+(motion?.51*kick:0)
    shape(sphere,skin,0,2.065,.702,.069,.083,.069)
-   shape(face,skin,0,h,.71,1.06,1.05,1,0,approach*.16)
+   const notice=approach*(.09+.071*(person%6))
+   const grey=person%5===1||person%5===4
+   const blink=motion?Math.max(0,Math.cos(time*(1.16+.095*stop)+stop))**432:0
+   if(portrait){
+     portrait.setXYZW(0,grey?2:0,blink,0,(person%17-8)/17)
+     portrait.needsUpdate=true
+   }
+   shape(face,skin,0,h,.71,1+.03*(person%4),1.015+.025*(person%3),1,0,notice)
    shape(sphere,hair,0,h+.033,.667,.114,.117,.102)
-   shape(cap,hat,0,h+.066,.71,1.14,.91+(stop%3)*.15,1.08,0,0,stop%2?.109:-.127)
-   if(stop%3!==0)shape(sphere,hair,0,h-.098,.782,.068,stop%2?.076:.042,.042)
+   shape(cap,hat,0,h+.066,.71,1.05+.048*(person%4),.84+(person%3)*.2,1.08,0,notice,person%2?.109:-.127)
+   if(person%3!==0)shape(sphere,hair,.071*Math.sin(notice),h-.102,.71+.071*Math.cos(notice),.068,person%2?.071:.038,.042,0,notice)
    shape(sphere,brass,0,1.59,.898,.046,.039,.017)
    for(const d of [-1,1]){
      shape(sphere,skin,d*.104,h-.011,.71,.019,.034,.021)
@@ -148,9 +155,12 @@ export function traffic(scene:T.Scene,motion=true){
      bar(leather,d*.16,1.42,1.24,d*.16,1.02,1.26,.084)
      shape(sphere,leather,d*.16,1,1.32,.095,.086,.173)
      shape(sphere,linen,d*.244,1.835,.76,.107,.194,.118,-.43)
-     bar(linen,d*.24,1.69,.84,d*.152,1.76,1.12,.071)
-     shape(sphere,skin,d*.152,1.76,1.14,.068,.071,.089)
-     bar(leather,d*.15,1.76,1.14,d*.31,1.59,2.07,.014)
+     // A driver takes up one rein when the courier draws near.
+     const gather=motion?(d===1?1:.59)*Math.abs(notice)+.21*Math.sin(travel*3.86+d*.42):0
+     const wrist=1.76+.08*gather,grip=1.14-.09*gather
+     bar(linen,d*.24,1.69,.84,d*.152,wrist,grip,.071)
+     shape(sphere,skin,d*.152,wrist,grip,.066,.059,.071)
+     bar(leather,d*.15,wrist,grip,d*.31,1.59,2.07,.014)
      bar(leather,d*.31,1.59,2.07,d*.19,1.84,3.39,.014)
    }
  }
@@ -214,7 +224,8 @@ export function traffic(scene:T.Scene,motion=true){
      shadow.opacity=paint.opacity*.32
      for(const b of parts)b.count=0
      const age=motion&&o.impact?g.time-o.impact.time:10
-     wagon(travel,crossings.indexOf(o.s),age,direction*ease(remaining,18,3))
+     const person=Math.imul(o.s^(g.variant+g.deliveries),0x6d2b79f5)>>>0
+     wagon(travel,crossings.indexOf(o.s),age,direction*ease(remaining,18,3),person,g.time)
      support=undefined
      horse(travel,[0x8d4227,0xbda991,0x583228][o.s%3])
      for(const b of parts){b.instanceMatrix.needsUpdate=true;b.instanceColor!.needsUpdate=true}
