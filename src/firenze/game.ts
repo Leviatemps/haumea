@@ -30,6 +30,14 @@ export async function start(){
  el('loader').classList.add('fi-loader')
  el('loader').querySelector('h1')!.textContent='Firenze'
  el('tip').textContent='Suivez les florins pour trouver le passage.'
+ // Fetch in parallel with the world so the first tap can start playback.
+ // A blob keeps the installed game independent of HTTP range requests.
+ const theme='./assets/audio/new-renaissance.mp3'
+ const music=new Audio()
+ music.loop=true
+ fetch(theme).then(r=>r.ok?r.blob():null).then(blob=>{
+   if(blob&&!music.src)music.src=URL.createObjectURL(blob)
+ }).catch(()=>{})
  const ui=el('ui'),world=await view(canvas)
  loading(.97)
  let g=new Dispatch(),mode:Mode='menu',time=0,last=0
@@ -41,17 +49,13 @@ export async function start(){
  const practiceStart=()=>rehearsal==='jardins'?2002:rehearsal==='metiers'?580:rehearsal==='quais'?trials[0].start:rehearsal==='marche'?985:134
  const practiceEnd=()=>rehearsal==='jardins'?2158:rehearsal==='metiers'?904:rehearsal==='quais'?trials[0].end:rehearsal==='marche'?1485:211
  let best=storage.read('best_firenze',0)
- const music=new Audio()
- // Load the installed PWA's copy even when the network is unavailable.
- fetch('./assets/audio/monume.mp3').then(r=>r.blob()).then(blob=>{
-   music.src=URL.createObjectURL(blob)
-   audio()
- }).catch(()=>{})
- music.loop=true
  function audio(){
    music.volume=settings.music/100
-   if(mode==='running'&&music.src&&!settings.muted&&settings.music&&!manual)void music.play().catch(()=>{})
-   else music.pause()
+   if(mode==='running'&&!settings.muted&&settings.music&&!manual){
+     // If the player taps before the preload finishes, retain the gesture.
+     if(!music.src)music.src=theme
+     void music.play().catch(()=>{})
+   }else music.pause()
  }
  const sound=()=>circle('sound',settings.muted?'Activer la musique':'Couper la musique',settings.muted?'muted':'sound')
  const cadence=new MobileCadence(),adaptive=new HdPacing()

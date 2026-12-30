@@ -127,7 +127,7 @@ Les outils de compilation, Blender et les logiciels de test ne font pas partie d
 
 ## Bande sonore de la version 11.7
 
-La musique en jeu est le morceau fourni par le propriétaire du projet, `monume-gameplay-shorts-636280.mp3`, intégré sous le nom `monume.mp3`. Les fichiers `aurore.mp3` et `fuite.mp3` correspondent à l’ancienne musique. Le fichier `foret.mp3` est une version filtrée de `canopee.mp3`. Les droits de chaque ressource restent ceux de son auteur.
+La musique de Firenze est « New Renaissance » (artarea_studio), fournie par le propriétaire du projet sous le nom `artarea_studio-new-renaissance-226759.mp3` et intégrée sans modification sous le nom `new-renaissance.mp3`. La musique de Hauméa est le morceau fourni par le propriétaire du projet, `monume-gameplay-shorts-636280.mp3`, intégré sous le nom `monume.mp3`. Les fichiers `aurore.mp3` et `fuite.mp3` correspondent à l’ancienne musique. Le fichier `foret.mp3` est une version filtrée de `canopee.mp3`. Les droits de chaque ressource restent ceux de son auteur.
 
 ### Firenze · étude des personnages
 
