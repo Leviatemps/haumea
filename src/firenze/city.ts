@@ -1,3 +1,5 @@
+import {workshops,marketStall,stallX} from './quarter'
+import {clearCrossing} from './course'
 import {terraces} from './life'
 import {silk,type Cloth} from './silk'
 import {pavement} from './pavement'
@@ -401,9 +403,9 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean){
    }
    pot(x-side*.32,y+.113,s+2.18,.83)
  }
- function stall(x:number,s:number,y:number,n:number){
+ function stall(x:number,s:number,y:number,n:number,f=x< -4?1:-1){
    shade?.project(x,s,2.62,4.01,2.28,2.82,106)
-   const red=[0xa63826,0x39686b,0xb07419,0x7f3638][n%4],f=x< -4?1:-1
+   const red=[0xa63826,0x39686b,0xb07419,0x7f3638][n%4]
    for(const a of [-1,1])for(const b of [-1,1])post(x+a*.89,s+b*1.78,y,2.81-f*a*.16,.096)
    for(let i=0;i<9;i++){
      const c=i%2?milk:red,at=s-1.8+i*.45
@@ -573,7 +575,7 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean){
      house(bank?49:far,h+rng()*9,s,9+rng()*4,9.78,false)
      if(i%7===0&&!bank)tower(far+d*8,s,y-12,20+rng()*18,5,i%3===0)
      if(k===1||k===6){
-       if(i%3!==0){
+       if(!workshops.some(a=>a.side===d&&Math.abs(a.s-s)<9)&&(i+(d===-1?1:0))%3!==0){
          for(const z of [-3,3])post(edge,s+z,y-16,23,.32)
          for(const height of [-2,2,5])box(edge,y+height,s,.42,.3,7.3,wood,3)
          box(edge,y+1,s,.24,.2,9,ochre,0,.76)
@@ -584,12 +586,12 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean){
          }else fabrics.push({x:edge,y:y+4.9,s,w:4,h:2.6,side:true,pattern:i%6})
        }
      }
-     if(k===2&&forkSpace===0){
-       if(i%3!==0)stall(edge,s,y,i+(d===1?2:0))
+     if(k===2&&forkSpace===0&&clearCrossing(s,5)){
+       if(marketStall(s,d))stall(stallX(s,d),s,y,i+(d===1?2:0),-d)
        else pot(edge,y,s,1.5)
      }
      if(k===3&&!bank)house(edge-5,y+5+rng()*5,s,8,9.9,false)
-     if(k===4&&forkSpace===0){
+     if(k===4&&forkSpace===0&&clearCrossing(s,6)){
        cypress(edge,y,s,5+rng()*5)
        box(edge,y+.48,s,1.6,.96,8,0x537239)
        for(const z of [-4,4])pot(edge,y,s+z,1.45)
@@ -602,7 +604,7 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean){
      }
      if(k===7&&d===1&&i%5===0)tower(edge+5,s,y-24,38,7.5,true)
      if(k===8&&i%3===0)house(edge+d*5,y-3,s,8,9,false)
-     if(k===9&&s<4980){
+     if(k===9&&s<4980&&clearCrossing(s,3)){
        box(edge,y+3.45,s,1,6.9,1,milk,2)
        for(const h of [.28,6.6])box(edge,y+h,s,1.42,.55,1.45,ochre)
        add('arcade',edge,6.9,s+5,10,3,1,milk,2,0,pi/2)
@@ -616,9 +618,49 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean){
      box(x,9.39,s,1.83,1.83,.12,milk,8)
    }
  }
+ // Open-front work bays with timber supports and overhanging tiled eaves.
+ for(const [i,{x,y,s,side:d,weaver}] of workshops.entries()){
+   const dye=[0x963527,0x29716d,0xc88931,0x385478,0x93334b][i%5]
+   box(x+d*.66,y-.21,s,4.87,.42,7.44,0xc48949,3)
+   box(x+d*2.85,y+1.79,s,.28,4.15,7.32,0xc78952,3)
+   for(const a of [-1,1]){
+     post(x+d*2.39,s+3.19*a,y-30,34,.28)
+     post(x-1.11*d,s+3.19*a,y-.32,4.36,.19)
+     box(x+d*.72,y+3.87,s+a*3.19,4.09,.22,.21,wood)
+   }
+   box(x+d*.75,y+4.16,s,4.78,.27,7.94,0xec9463,1,0,0,d*.12)
+   box(x-1.47*d,y+3.79,s,.26,.27,7.83,wood)
+   for(let j=0;j<11;j++)box(x-d*1.56,y+3.52,s+(j-5)*.69,.13,.43,.7,j%2?milk:dye)
+   box(x-d*.83,y+.914,s,.83,.14,3.8,0xb5774a,3)
+   for(const a of [-1,1])for(const b of [-1,1])post(x-d*.83+a*.31,s+b*1.62,y,.88,.13)
+   if(weaver){
+     for(let j=0;j<6;j++){
+       const z=s+(j-2.5)*.95
+       fabrics.push({x:x+d*1.96,y:y+3.63,s:z,side:true,w:.97,h:2.8-(j%2)*.32,pattern:(i+j)%8})
+       if(j<3)box(x-d*.81,y+1.06+j*.147,s-1.07,.75,.146,1.08,j===1?milk:dye)
+     }
+   }else{
+     box(x-d*.83,y+1.055,s,.28,.14,3.34,0xe2a05c,3)
+     for(let j=0;j<6;j++)box(x+d*1.42,y+.16+j*.303,s,.57,.292,5.6-j*.32,0xc38743,3)
+     for(const a of [-1,1])box(x+d*1.41,y+.93,s+a*1.23,.61,1.86,.13,0x643a2c)
+   }
+ }
+ // Cloth streamers mark the entrances to the market and its cross streets.
+ for(const [i,s] of [1007,1040,1081,1256,1312,1364,1390,1437,1486].entries()){
+   const x=center(s),y=level(s)
+   for(const d of [-1,1]){
+     post(x+4.1*d,s,y,6.51,.13)
+     add('ball',x+4.1*d,y+6.53,s,.25,.28,.25,gold)
+   }
+   for(let j=-8;j<=8;j++){
+     const a=j*.49,h=y+5.61+.048*a*a
+     box(x+a,h,s,.528,.032,.04,wood,0,0,0,Math.atan(.096*a))
+     fabrics.push({x:x+a,y:h,s,w:.466,h:.54+.19*(j%2===0?1:0),pennant:true,pattern:(i+j+8)%6,slope:.096*a*.66})
+   }
+ }
  // Obstacles are drawn at their actual collision station.
  for(const base of makeRoute()){
-   if(base.kind==='florin'||base.kind==='seal')continue
+   if(base.kind==='florin'||base.kind==='seal'||base.kind==='cart')continue
    const variable=(base.kind==='crate'||base.kind==='linen')&&base.s!==149&&base.s!==191
    for(alternate of variable?[false,true]:[undefined]){
      const o=alternate?{...base,kind:base.kind==='crate'?'linen':'crate'}:base

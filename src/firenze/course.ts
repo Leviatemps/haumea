@@ -59,7 +59,13 @@ export function cableY(s:number){
  return 3.4-8.1*u-1.42*u*(1-u)
 }
 export const hangingY=(s:number)=>cableY(s)-2.40-level(s)
-export type Kind='crate'|'linen'|'chimney'|'gap'|'florin'|'seal'
+// The rear of each crossing cart clears exactly one lane. Its axle is
+// synchronised with distance, so pause, replay and frame pacing agree.
+export const crossings=[363,1025,1270,1405,2095,2340,4600,4770,4900]
+export const cartAxle=(remaining:number)=>Math.max(-6.1,.72-.155*remaining)
+export const cartHalfLength=1.14
+export const clearCrossing=(s:number,margin=4)=>crossings.every(at=>Math.abs(at-s)>margin)
+export type Kind='cart'|'crate'|'linen'|'chimney'|'gap'|'florin'|'seal'
 export type Item={s:number,branch:Branch,kind:Kind,lane:number,done:boolean,aerial?:boolean}
 // Keep the next neighbourhood within the camera's fog range, including
 // the last few metres behind the runner as the local origin rolls over.
@@ -89,7 +95,7 @@ export function makeRoute(lap=0){
  }
  stretch(250,325,-1,[[255,'linen'],[275,'crate'],[291,'seal',1],[310,'linen'],[325,'crate']])
  stretch(250,325,1,[[256,'crate'],[279,'gap'],[295,'seal',-1],[313,'chimney',0],[325,'linen']])
- stretch(358,598,0,[[363,'crate'],[383,'linen'],[406,'crate'],[428,'chimney',0],[451,'gap'],[473,'linen'],[493,'crate'],[510,'seal',1],[529,'chimney',-1],[551,'gap'],[576,'linen']])
+ stretch(355,598,0,[[363,'crate'],[383,'linen'],[406,'crate'],[428,'chimney',0],[451,'gap'],[473,'linen'],[493,'crate'],[510,'seal',1],[529,'chimney',-1],[551,'gap'],[576,'linen']])
  // Hand-authored rhythms. J = jump, L = slide, G = gap, C = dodge, S = seal.
  const patterns=['','JCLSJGLCJ','LJCJSLLC','CGJSLGJC','LCSCLJLC','GCJGLSCJ','CLGJCSGL','JLCLGSJC','GJSLGJCL','JLCJGLSC']
  const kinds:Record<string,Kind>={J:'crate',G:'gap',L:'linen',C:'chimney',S:'seal'}
@@ -113,6 +119,12 @@ export function makeRoute(lap=0){
      }
      stretch(f.at+134,end,0,obstacles.filter(([at])=>at>f.at))
    }
+ }
+ for(const [i,at] of crossings.entries()){
+   const cart=items.find(o=>o.s===at&&o.kind!=='florin')!
+   cart.kind='cart'
+   cart.lane=(lap+i)%2?1:-1
+   for(const coin of items)if(coin.kind==='florin'&&coin.s>=at-12&&coin.s<=at+3)coin.lane=cart.lane
  }
  for(const o of items){
    if((o.kind==='crate'||o.kind==='linen')&&swapGate(o.s,lap))o.kind=o.kind==='crate'?'linen':'crate'
@@ -270,6 +282,13 @@ export class Dispatch {
          else this.coins++
          o.done=true
        }
+       continue
+     }
+     if(o.kind==='cart'){
+       if(d<0){o.done=true;continue}
+       if(d>.96||this.x*o.lane>cartHalfLength-cartAxle(d)+.32)continue
+       o.done=true
+       if(!this.invulnerable){this.hearts--;this.invulnerable=1.18}
        continue
      }
      if(d>(o.kind==='gap'?1:.45))continue

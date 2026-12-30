@@ -59,3 +59,6 @@
 #fiTrick:empty{display:none}
 @media(max-height:520px){.fi-page .fi-back,.fi-switch{padding:.44em}.fi-page h1{font-size:7vh}.fi-page p{font-size:12px}.fi-page .fi-play{font-size:15px}.fi-title h1{font-size:10vh}}
 @media(max-height:660px) and (orientation:portrait){.fi-title footer{display:none}.fi-title article{bottom:1%}.fi-page .fi-back{padding:.52em}}
+.fi-practice{display:flex;justify-content:center;gap:.45em;width:100%}
+.fi-practice .fi-switch{margin:.44em 0 0;padding:.6em .8em}
+@media(max-width:360px),(max-height:430px){.fi-practice .fi-switch{padding:.52em;font-size:12px}}

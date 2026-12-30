@@ -12,9 +12,9 @@ for(const branch of [-1,1] as const)for(const fps of [30,60]){
        if(!g.branch)g.input(branch===1?'right':'left')
      }else{
        const seal=g.items.find(o=>o.kind==='seal'&&!o.done&&o.s>=g.s&&o.s-g.s<9&&(!o.branch||o.branch===g.branch))
-       const lane=seal?.lane??(n?.kind==='chimney'&&n.s-g.s<8&&n.lane===0?1:0)
+       const lane=n?.kind==='cart'&&n.s-g.s<14?n.lane:seal?.lane??(n?.kind==='chimney'&&n.s-g.s<8&&n.lane===0?1:0)
        if(lane!==g.lane)g.input(lane>g.lane?'right':'left')
-       if(n&&n.s!==last&&(n.s-g.s)/g.speed<.46&&n.kind!=='chimney'){
+       if(n&&n.s!==last&&(n.s-g.s)/g.speed<.46&&n.kind!=='chimney'&&n.kind!=='cart'){
          last=n.s
          g.input(n.kind==='linen'?'down':'up')
        }
@@ -79,9 +79,9 @@ for(const fps of [20,60])test('Two full 5 km deliveries, all forks and speed cap
    else if(lap%2&&(g.offered||g.canTrick))g.input('up')
    else if(!g.flying){
      const seal=g.items.find(o=>o.kind==='seal'&&!o.done&&o.s>=g.s&&o.s-g.s<9&&(!o.branch||o.branch===g.branch))
-     const lane=seal?.lane??(n?.kind==='chimney'&&n.s-g.s<8&&n.lane===0?1:0)
+     const lane=n?.kind==='cart'&&n.s-g.s<14?n.lane:seal?.lane??(n?.kind==='chimney'&&n.s-g.s<8&&n.lane===0?1:0)
      if(lane!==g.lane)g.input(lane>g.lane?'right':'left')
-     if(n&&n.s!==last&&(n.s-g.s)/g.speed<.46&&n.kind!=='chimney'){
+     if(n&&n.s!==last&&(n.s-g.s)/g.speed<.46&&n.kind!=='chimney'&&n.kind!=='cart'){
        last=n.s;g.input(n.kind==='linen'?'down':'up')
      }
    }

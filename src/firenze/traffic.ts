@@ -1,0 +1,154 @@
+import * as T from 'three'
+import {cartAxle,cartHalfLength,center,level,ease,type Dispatch} from './course'
+
+// A single rig serves all nine crossings. Local +Z points along the shafts.
+export function traffic(scene:T.Scene){
+ const rig=new T.Group()
+ scene.add(rig)
+ const paint=new T.MeshStandardMaterial({roughness:.8,transparent:true})
+ const parts:T.InstancedMesh[]=[]
+ function batch(geometry:T.BufferGeometry,capacity:number){
+   const b=new T.InstancedMesh(geometry,paint,capacity)
+   b.frustumCulled=false;b.receiveShadow=true;b.castShadow=true
+   b.instanceMatrix.setUsage(T.DynamicDrawUsage)
+   parts.push(b);rig.add(b)
+   return b
+ }
+ const sphere=batch(new T.SphereGeometry(1,14,10),140)
+ const cube=batch(new T.BoxGeometry(2,2,2),100)
+ const rim=batch(new T.TorusGeometry(.575,.049,7,32),8)
+ const rod=batch(new T.CylinderGeometry(1,1,2,10),100)
+ const temp=new T.Object3D(),color=new T.Color(),up=new T.Vector3(0,1,0),direction=new T.Vector3()
+ function put(b:T.InstancedMesh,c:number){
+   temp.updateMatrix()
+   b.setMatrixAt(b.count,temp.matrix);b.setColorAt(b.count++,color.setHex(c))
+ }
+ function shape(b:T.InstancedMesh,c:number,x:number,y:number,z:number,w:number,h:number,l:number,rx=0,ry=0,rz=0){
+   temp.position.set(x,y,z);temp.scale.set(w,h,l);temp.rotation.set(rx,ry,rz)
+   put(b,c)
+ }
+ function bar(c:number,x:number,y:number,z:number,u:number,v:number,w:number,r:number){
+   temp.position.set((x+u)/2,(y+v)/2,(z+w)/2)
+   direction.set(u-x,v-y,w-z)
+   temp.scale.set(r,direction.length()/2,r)
+   temp.quaternion.setFromUnitVectors(up,direction.normalize())
+   put(rod,c)
+ }
+ const wood=0x8e4821,oak=0xc67c3c,black=0x261922,brass=0xffbe55,leather=0x562719
+ const linen=0xffe6bc,blue=0x19495a,skin=0xcd8559
+ const shadow=new T.MeshBasicMaterial({color:0x301526,transparent:true,opacity:.32,depthWrite:false})
+ const shade=new T.Mesh(new T.CircleGeometry(1,24),shadow)
+ shade.rotation.x=-Math.PI/2;shade.scale.set(.93,2.77,1);shade.position.set(-.1,.028,1.19);rig.add(shade)
+ function wagon(travel:number,accent:number){
+   shape(cube,wood,0,.72,0,.71,.084,cartHalfLength)
+   bar(black,-1,.62,0,1,.62,0,.097)
+   for(const side of [-1,1]){
+     const x=.84*side
+     shape(rim,black,x,.62,0,1,1,1,0,Math.PI/2)
+     shape(rim,oak,x,.62,0,.918,.918,1,0,Math.PI/2)
+     shape(sphere,brass,x*1.14,.62,0,.079,.12,.12)
+     for(let j=0;j<6;j++){
+       const a=travel/.624+j*Math.PI/6
+       shape(cube,wood,x,.62,0,.044,.539,.026,a)
+     }
+     for(let j=0;j<3;j++){
+       shape(cube,j===1?wood:oak,side*.694,.872+j*.154,0,.045,.069,1.12)
+       shape(cube,j===1?wood:oak,0,.872+j*.154,side*1.08,.67,.069,.056)
+     }
+     for(const z of [-1,0,1]){
+       shape(cube,leather,side*.75,1,z,.03,.35,.055)
+       shape(sphere,brass,side*.784,1.19,z,.015,.022,.022)
+     }
+     bar(wood,side*.59,.69,.19,side*.46,1.09,2.89,.044)
+     shape(cube,accent,side*.751,1.18,.34,.024,.22,.21)
+     shape(cube,brass,side*.78,1.19,.34,.016,.093,.093,Math.PI/4)
+   }
+   for(let j=0;j<6;j++){
+     const y=1.34+.28*Math.floor(j/3),z=-.85+(j%3)*.306
+     shape(sphere,[linen,accent,0xc3781b][j%3],0,y,z,.71,.171,.172)
+     for(const d of [-1,1])shape(sphere,leather,d*.33,y,z,.027,.161,.16)
+   }
+   // Seated carter with a bicolour cap, belt and reins.
+   shape(cube,wood,0,1.34,.73,.77,.063,.32)
+   shape(sphere,accent,0,1.72,.69,.242,.405,.185,-.11)
+   shape(sphere,leather,0,1.59,.70,.244,.064,.186)
+   shape(sphere,linen,0,2.03,.68,.197,.064,.17)
+   shape(sphere,skin,0,2.198,.71,.142,.197,.15)
+   shape(sphere,black,0,2.226,.638,.15,.17,.13)
+   shape(sphere,skin,0,2.203,.853,.03,.044,.041)
+   shape(sphere,accent,-.026,2.365,.69,.189,.078,.164,0,0,.15)
+   for(const d of [-1,1]){
+     shape(sphere,black,d*.066,2.238,.839,.015,.012,.014)
+     bar(black,d*.13,1.44,.69,d*.16,1.42,1.24,.103)
+     bar(leather,d*.16,1.42,1.24,d*.16,1.02,1.26,.084)
+     shape(sphere,leather,d*.16,1,1.32,.095,.086,.173)
+     shape(sphere,linen,d*.244,1.835,.76,.107,.194,.118,-.43)
+     bar(linen,d*.24,1.69,.84,d*.152,1.76,1.12,.071)
+     shape(sphere,skin,d*.152,1.76,1.14,.068,.071,.089)
+     bar(leather,d*.15,1.76,1.14,d*.31,1.59,2.07,.014)
+     bar(leather,d*.31,1.59,2.07,d*.19,1.84,3.39,.014)
+   }
+ }
+ function horse(travel:number,coat:number){
+   const phase=travel*3.86,bob=.035*Math.cos(phase*2),head=.046*Math.sin(phase*2)
+   const mane=coat===0xbda991?0x564137:black
+   shape(sphere,coat,0,1.24+bob,2.35,.383,.442,.873)
+   shape(sphere,coat,0,1.26+bob,1.835,.415,.452,.51)
+   shape(sphere,coat,0,1.28+bob,2.88,.386,.524,.436)
+   shape(sphere,coat,0,1.765+bob,3.035,.297,.689,.357,.33)
+   for(let i=0;i<7;i++)shape(sphere,mane,0,1.7+i*.105+bob,2.657+i*.049,.101,.207,.135,.38)
+   shape(sphere,leather,0,1.265+bob,2.48,.406,.473,.101)
+   shape(sphere,leather,0,1.34+bob,2.92,.403,.5,.068,.28)
+   const h=2.24+head
+   shape(sphere,coat,0,h,3.399,.225,.327,.349,-.25)
+   shape(sphere,coat,0,h-.172,3.68,.176,.204,.387,.65)
+   shape(sphere,0x453132,0,h-.366,3.909,.192,.166,.197,.38)
+   shape(sphere,linen,0,h+.016,3.704,.057,.091,.26,.81)
+   shape(sphere,leather,0,h-.284,3.789,.209,.191,.057,.7)
+   for(const d of [-1,1]){
+     shape(sphere,coat,d*.126,h+.331,3.287,.073,.178,.068,-.16,0,-d*.2)
+     shape(sphere,mane,d*.13,h+.342,3.338,.042,.113,.031,-.16,0,-d*.2)
+     shape(sphere,black,d*.191,h+.04,3.542,.033,.043,.039)
+     shape(sphere,linen,d*.217,h+.051,3.552,.01,.011,.011)
+     shape(sphere,black,d*.129,h-.36,4.031,.04,.034,.054)
+     bar(leather,d*.207,h+.23,3.29,d*.199,h-.297,3.799,.023)
+     bar(leather,d*.182,h-.302,3.78,d*.38,1.18+bob,2.82,.024)
+     shape(sphere,brass,d*.399,1.25+bob,2.891,.048,.083,.086)
+     shape(sphere,brass,d*.208,h-.288,3.799,.029,.052,.054)
+     // Diagonal trot. Each hoof sweeps back during contact and lifts on return.
+     for(const front of [-1,1]){
+       const p=phase+(d===front?0:Math.PI),x=d*.206
+       const base=2.36+front*.552,step=Math.asin(.98*Math.sin(p))*.31
+       const lift=.243*Math.max(0,Math.cos(p)),hoof=base+step
+       const knee=base+step*.48+front*(.097+lift*.61)
+       shape(sphere,coat,x,1.016+bob,base,.164,.371,.21,step*-.43)
+       bar(coat,x,1+bob,base,x,.539+lift*.45,knee,.109)
+       shape(sphere,coat,x,.539+lift*.45,knee,.112,.128,.116)
+       bar(front===1?mane:coat,x,.539+lift*.45,knee,x,.152+lift,hoof,.067)
+       shape(sphere,linen,x,.186+lift,hoof,.082,.084,.093)
+       shape(sphere,black,x,.086+lift,hoof+.026,.098,.087,.132)
+     }
+   }
+   for(let j=0;j<6;j++)shape(sphere,mane,.087*Math.sin(phase-j*.31),1.42-.14*j+bob,1.405-.057*j,.116,.216,.12,.38)
+ }
+ return (g:Dispatch)=>{
+   rig.visible=false
+   for(let i=g.firstVisible-2;i<g.items.length;i++){
+     if(i<0)continue
+     const o=g.items[i],remaining=o.s-g.s
+     if(remaining>59)break
+     if(o.kind!=='cart'||remaining< -2.6)continue
+     rig.visible=true
+     const travel=cartAxle(remaining),direction=-o.lane
+     rig.position.set(center(o.s)+direction*travel,level(o.s),-o.s)
+     rig.rotation.y=direction*Math.PI/2
+     paint.opacity=ease(remaining,-2.6,-1)*ease(remaining,59,48)
+     shadow.opacity=paint.opacity*.32
+     for(const b of parts)b.count=0
+     wagon(travel,o.s%2?blue:0x962d26)
+     horse(travel,[0x8d4227,0xbda991,0x583228][o.s%3])
+     for(const b of parts){b.instanceMatrix.needsUpdate=true;b.instanceColor!.needsUpdate=true}
+     return
+   }
+ }
+}

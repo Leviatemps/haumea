@@ -1,3 +1,4 @@
+import {traffic} from './traffic'
 import {hoist} from './hoist'
 import {Chase,touchdown} from './chase'
 import {swifts} from './swifts'
@@ -58,7 +59,7 @@ export async function view(canvas:HTMLCanvasElement){
  fabricLight(hero.root)
  scene.add(hero.root)
  const chase=new Chase(),dust=settings.fx&&settings.motion?touchdown(scene):null
- const pulley=hoist(scene)
+ const pulley=hoist(scene),carts=traffic(scene)
  const shadow=runnerShadow(scene,hero.root)
  const resize=(scale=1)=>{
    camera.aspect=innerWidth/innerHeight
@@ -75,7 +76,7 @@ export async function view(canvas:HTMLCanvasElement){
    hero.update(dt,pose,g.speed,g.lane-g.x/laneWidth,g.slide?.86-g.slide:g.jumpTime,g.yaw,0,g.slide)
    hero.root.position.set(x+g.x,foot+g.y,-s)
    hero.root.rotation.y=g.yaw-Math.atan((center(s+1,b)-center(s-1,b))/2)
-   pulley(g)
+   pulley(g);carts(g)
    if(g.grip>0)hero.grip(g.grip)
    chase.update(g,dt)
    const motion=settings.motion&&!menu
