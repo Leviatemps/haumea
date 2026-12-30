@@ -16,6 +16,6 @@ Pour observer les scènes en situation, lancer la version locale du jeu avec `np
 
 ## Régénérer la comparaison
 
-Après `npm ci`, lancer `npm run atelier` avec Git, tar et l’historique contenant la révision `c1bd150`. Le script extrait la V22 dans le dossier de travail ignoré par Git, puis crée `Firenze-Atelier.html`. Ce fichier de diagnostic reste séparé de la PWA. La compilation du jeu conserve sa commande habituelle `npm run build`.
+Après `npm ci`, lancer `npm run atelier` avec Git, tar et l’historique contenant la révision `c1bd150`. Le script extrait la V22 dans le dossier de travail ignoré par Git, puis crée `Firenze-Atelier.html`. Ce fichier de diagnostic reste séparé de la PWA. La commande `npm run build` produit aussi la page `dist/Firenze-Atelier.html` lorsque la révision est disponible. La page en ligne réutilise les textures et le modèle 3D du jeu. Elle reste en dehors du cache de la PWA.
 
 Les crédits des modèles de base et des matériaux se trouvent dans [ASSETS.md](../../ASSETS.md).
