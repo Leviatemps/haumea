@@ -32,11 +32,14 @@ for(const branch of [-1,1] as const)for(const fps of [30,60]){
    assert.ok(g.score>score&&!g.ended)
  })
 }
-test('Firenze stops on the third impact and resets independently',()=>{
+test('After two hard hits and one sheet the last half heart is lost at the gap',()=>{
  const g=new Dispatch()
+ g.update(8)
+ assert.equal(g.hearts,.5)
+ assert.ok(!g.ended&&g.s>70&&g.s<90)
  g.update(60)
  assert.equal(g.hearts,0)
- assert.ok(g.s>69&&g.s<71)
+ assert.ok(g.s>=90&&g.s<91)
  assert.ok(g.ended)
  const next=new Dispatch()
  assert.equal(next.hearts,3)

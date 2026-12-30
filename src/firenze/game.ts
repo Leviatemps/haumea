@@ -9,6 +9,16 @@ import {view} from './view'
 import './firenze.css'
 
 const warning:Record<Stock,string>={tiles:'↑ Tuiles',timber:'↑ Madriers',fruit:'↑ Cageots',stone:'↑ Pierres',bales:'↑ Ballots'}
+const lifeLabel=(n:number)=>String(n).replace('.',',')+(n<2?' cœur':' cœurs')+' sur 3'
+const heart='M12 21C9 18 2 13.4 2 8.3A5.5 5.5 0 0 1 12 5A5.5 5.5 0 0 1 22 8.3C22 13.4 15 18 12 21Z'
+const heartIcon=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${heart}" fill="#351927" fill-opacity=".72" stroke="currentColor" stroke-width="1.6"/><path d="${heart}" fill="currentColor"/></svg>`
+function displayHealth(hearts:number){
+ const bar=el('health')
+ const label=lifeLabel(hearts)
+ if(bar.ariaLabel===label)return
+ bar.ariaLabel=label
+ for(let i=0;i<3;i++)bar.children[i].setAttribute('data-fill',hearts>=i+1?'full':hearts>i?'half':'empty')
+}
 const el=(id:string)=>document.getElementById(id)!
 export async function start(){
  document.title='Firenze (WIP) · Hauméa'
@@ -50,7 +60,7 @@ export async function start(){
    if(mode==='running'){
      ui.innerHTML=`<section class="fi-run">
        <header><div><strong id="meters"></strong><small id="district"></small><small id="pace"></small></div>
-       <div class="fi-loot"><b id="health"></b><span>${icon('coin')} <span id="florins"></span>${rehearsal?'':'　⚜ <span id="seals"></span>'}</span></div>
+       <div class="fi-loot"><b id="health" role="img">${heartIcon.repeat(3)}</b><span>${icon('coin')} <span id="florins"></span>${rehearsal?'':'　⚜ <span id="seals"></span>'}</span></div>
        ${circle('pause','Pause','pause')}</header>
        <div class="fi-line"><div id="distanceBar"></div></div>
        <div id="fiTrick"></div>
@@ -63,10 +73,10 @@ export async function start(){
      const heading=start?'Firenze':pause?'Pause':rehearsal==='quais'?(g.flawless?'Sans faute !':g.hearts?'Quais franchis':'Nouvel essai'):rehearsal==='marche'?(g.hearts?'Marché traversé':'Nouvel essai'):rehearsal?(!g.hearts?'Chute':g.trick?'360° réussi':g.tookWire?'Traversée réussie':'Arrivée à pied'):'Fin de course'
      ui.innerHTML=`<section class="fi-page ${start?'fi-title':''}">
        <nav>${sound()}</nav><article>
-       <div class="fi-place"><span>⚜</span> Florence · 1480${start?' · WIP V15':''}</div>
+       <div class="fi-place"><span>⚜</span> Florence · 1480${start?' · WIP V16':''}</div>
        <h1>${heading}</h1>
-       ${rehearsal==='quais'&&!pause?`<h2>Le défi des quais</h2><p>${start?'500 m sans perdre de cœur.<br>Sautez les tonneaux, glissez sous les toiles<br>et suivez la flèche sur les charges.':g.coins+' florins · '+g.hearts+' cœur'+(g.hearts===1?'':'s')+' sur 3<br>'+(g.flawless?'Défi réussi · +1 000 points':'Visez une traversée sans perdre de cœur.')}</p>`
-       :rehearsal==='marche'&&!pause?`<h2>Le Grand Marché</h2><p>${start?'Trois charrettes à éviter.<br>Suivez les florins pour passer derrière elles.':g.coins+' florins · '+g.hearts+' cœur'+(g.hearts===1?'':'s')+' sur 3'}</p>`
+       ${rehearsal==='quais'&&!pause?`<h2>Le défi des quais</h2><p>${start?'500 m sans perdre de cœur.<br>Sautez les tonneaux, glissez sous les toiles<br>et suivez la flèche sur les charges.':g.coins+' florins · '+lifeLabel(g.hearts)+'<br>'+(g.flawless?'Défi réussi · +1 000 points':'Visez une traversée sans perdre de cœur.')}</p>`
+       :rehearsal==='marche'&&!pause?`<h2>Le Grand Marché</h2><p>${start?'Trois charrettes à éviter.<br>Suivez les florins pour passer derrière elles.':g.coins+' florins · '+lifeLabel(g.hearts)}</p>`
        :rehearsal&&!pause?`<h2>La tyrolienne de l’Arno</h2><p>${start?'Glissez sous la tenture, puis sautez au signal.<br>Sur le câble, sautez à nouveau au signal pour le 360°.':g.bonus?'Figure réussie · +250 points en course':'Sautez au premier signal pour saisir la poignée.<br>Au second, sautez pour faire un 360°.'}</p>`
        :start?`<h2>Le messager des toits</h2><p>Portez la lettre au palais du Lys.<br>Course infinie · 10 secteurs · 5 000 m</p>`
        :`<p>${Math.floor(g.distance)} m · ${g.coins} florin${g.coins>1?'s':''}${rehearsal?'':' · '+g.seals+' sceaux · '+g.deliveries+' livraison'+(g.deliveries===1?'':'s')}<br>${g.score} points${g.branch?' · '+district(g.s,g.branch):''}</p>`}
@@ -124,7 +134,7 @@ export async function start(){
    write('pace',Math.round(g.speed*3.6)+' km/h')
    write('district',g.onWire?'Tyrolienne de l’Arno':rehearsal?'Entraînement':(g.deliveries+1)+' · '+district(g.s,g.branch))
    write('florins',String(g.coins));if(!rehearsal)write('seals',String(g.seals))
-   write('health','♥'.repeat(g.hearts)+'♡'.repeat(3-g.hearts))
+   displayHealth(g.hearts)
    const progress=rehearsal?(g.s-practiceStart())/(practiceEnd()-practiceStart()):g.s/finish
    el('distanceBar').style.transform='scaleX('+Math.min(1,progress)+')'
    const trial=g.trial
@@ -142,7 +152,7 @@ export async function start(){
    const next=g.next
    const o=rehearsal&&next&&next.s>=practiceEnd()?undefined:next
    let cue=''
-   if(g.invulnerable>.72)cue='Cœur perdu'
+   if(g.invulnerable>.72)cue=g.lastDamage===.5?'½ cœur perdu':'Cœur perdu'
    else if(g.offered)cue='↑ Sautez · Tyrolienne'
    else if(g.tookWire&&g.s<wire.catch)cue='Accroche automatique'
    else if(g.canTrick)cue='↑ Sautez · 360°'
@@ -167,7 +177,7 @@ export async function start(){
    if(mode==='running'){
      const hearts=g.hearts
      g.update(dt)
-     if(hearts>g.hearts&&settings.haptics&&!manual)navigator.vibrate?.(45)
+     if(hearts>g.hearts&&settings.haptics&&!manual)navigator.vibrate?.(g.lastDamage===.5?19:45)
      if(g.ended||rehearsal&&g.s>=practiceEnd()){screen('dead');return}
      counters()
    }

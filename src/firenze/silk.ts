@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {swapGate,offset,finish} from './course'
+import {swapGate,offset,finish,type LinenContact} from './course'
 import {paint} from './paint'
 
 // One woven atlas. The same bolts of cloth appear on the houses, on the
@@ -77,54 +77,97 @@ function brocade(){
  },13)
 }
 
+// Keep the anchor and cloth until even the farthest follow camera has passed.
+export const fabricTrail=10
+
 export type Cloth={
  x:number,y:number,s:number,w:number,h:number,pattern:number,
  side?:boolean,gate?:boolean,alternate?:boolean,pennant?:boolean,dye?:number,slope?:number
 }
 export function silk(scene:T.Scene,pieces:Cloth[],mobile:boolean,atlas:T.Texture=brocade()){
- const geo=new T.PlaneGeometry(1,1,mobile?8:14,mobile?4:7)
+ const geo=new T.PlaneGeometry(1,1,mobile?10:16,mobile?6:9)
  geo.translate(0,-.5,0)
  const bolt=new T.InstancedBufferAttribute(new Float32Array(pieces.length*4),4)
  geo.setAttribute('bolt',bolt)
- const material=new T.MeshLambertMaterial({side:T.DoubleSide,map:atlas})
- const clock={value:0},station={value:0}
- material.onBeforeCompile=shader=>{
-   shader.uniforms.windTime=clock;shader.uniforms.station=station
-   shader.vertexShader='attribute vec4 bolt; uniform float windTime,station; varying float opacityAtGate;\n'+shader.vertexShader
+ const material=new T.MeshLambertMaterial({side:T.DoubleSide,map:atlas,transparent:true,forceSinglePass:true})
+ const clock={value:0},station={value:0},contact={value:new T.Vector4()}
+ const deformation=`
+   float u=uv.x, drop=1.-uv.y, phase=instanceMatrix[3].x*.68+instanceMatrix[3].z*.18;
+   float breeze=windTime*1.95+phase-drop*2.7;
+   float fold=16.*u+phase+.57*sin(breeze+u*3.);
+   float force=bolt.y>.5?.092:.13;
+   float swell=force*drop*(.64*sin(breeze+u*2.)+.36*sin(fold));
+   float tangent=force*drop*(1.28*cos(breeze+u*2.)+5.76*cos(fold));
+   vec3 cloth=position;
+   cloth.x*=1.-bolt.z*drop;
+   cloth.y+=cloth.x*bolt.w+.018*drop*sin(fold);
+   cloth.z+=swell;
+   float swing=0.;
+   if(bolt.y>.5){
+     cloth.y-=.03*sin(3.14159*u)*(1.-drop);
+     cloth.x+=.016*drop*sin(3.*u+breeze);
+     if(abs(impact.x+instanceMatrix[3].z)<.1 && impact.w>0.){
+       // A local, damped pendulum. A wave reaches the shoulders first,
+       // then spreads along the hem. All distances below are in metres.
+       float w=instanceMatrix[0].x, h=instanceMatrix[1].y;
+       float centre=instanceMatrix[3].x-impact.y;
+       float dx=centre+position.x*w;
+       float delay=.039*abs(dx)+.058*abs(drop-.72);
+       float age=max(0.,impact.z-delay);
+       float reach=1.-smoothstep(.20,1.53,abs(dx));
+       float impulse=impact.w*reach*exp(-3.35*age);
+       float wave=sin(age*6.6)*impulse;
+       float flutter=sin(age*24.-abs(dx)*3.)*impulse*.043*smoothstep(0.,.065,age);
+       swing=wave*(.63+.37*drop)+flutter;
+       // Redirect the free end sideways when the runner brushes an edge.
+       float side=clamp(centre*1.13,-.62,.62);
+       float radius=h*drop;
+       float arc=radius*sin(swing);
+       cloth.z-=arc*sqrt(1.-side*side);
+       cloth.x+=side*arc/w;
+       cloth.y+=drop*(1.-cos(swing));
+       tangent+=wave*dx*drop*1.6;
+     }
+   }
+ `
+ // Project the same billow into the depth pass on shadow-enabled devices.
+ const depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,side:T.DoubleSide})
+ for(const mat of [material,depth])mat.onBeforeCompile=shader=>{
+   shader.uniforms.windTime=clock;shader.uniforms.station=station;shader.uniforms.impact=contact
+   shader.vertexShader='attribute vec4 bolt; uniform float windTime,station; uniform vec4 impact; varying float passed;\n'+shader.vertexShader
     .replace('#include <uv_vertex>',`
       #include <uv_vertex>
+      ${deformation}
+      #ifdef USE_MAP
       vec2 tile=vec2(mod(bolt.x,4.),2.-floor(bolt.x/4.));
       vMapUv=(tile+.014+.972*uv)*vec2(.25,1./3.);
+      #endif
     `)
     .replace('#include <beginnormal_vertex>',`
-      // The top seam follows the rope. A slower billow travels underneath
-      // the smaller folds. Use its tangent to light the pleats.
-      float u=uv.x, drop=1.-uv.y, phase=instanceMatrix[3].x*.68+instanceMatrix[3].z*.18;
-      float breeze=windTime*1.95+phase-drop*2.7;
-      float fold=16.*u+phase+.57*sin(breeze+u*3.);
-      float force=bolt.y>.5?.092:.13;
-      float swell=force*drop*(.64*sin(breeze+u*2.)+.36*sin(fold));
-      float tangent=force*drop*(1.28*cos(breeze+u*2.)+5.76*cos(fold));
-      vec3 objectNormal=vec3(-tangent,0.,1.);
+      vec3 objectNormal=vec3(-tangent,-sin(swing),cos(swing));
     `)
     .replace('#include <begin_vertex>',`
-      vec3 transformed=position;
-      transformed.x*=1.-bolt.z*drop;
-      transformed.y+=transformed.x*bolt.w+.018*drop*sin(fold);
-      if(bolt.y>.5){
-        transformed.y-=.03*sin(3.14159*u)*(1.-drop);
-        transformed.x+=.016*drop*sin(3.*u+breeze);
-      }
-      transformed.z+=swell;
-      opacityAtGate=1.-bolt.y*smoothstep(.5,1.6,station+instanceMatrix[3].z);
+      vec3 transformed=cloth;
+      // Let a struck panel swing fully into view before the camera
+      // reaches it. On a clean slide the sheet stays closed.
+      float struck=abs(impact.x+instanceMatrix[3].z)<.1 && impact.w>0. ? 1. : 0.;
+      passed=bolt.y*smoothstep(.38+1.62*struck,1.8+1.72*struck,station+instanceMatrix[3].z);
     `)
-   shader.fragmentShader='varying float opacityAtGate;\n'+shader.fragmentShader
-    .replace('#include <clipping_planes_fragment>',`
-      #include <clipping_planes_fragment>
-      if(opacityAtGate<1. && opacityAtGate<=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584)))))discard;
-    `)
+   if(mat===material){
+     // Only soften cloth between the camera and the courier. Keep the
+     // folds at the edges visible, without a screen-door dissolve.
+     shader.fragmentShader='varying float passed;\n'+shader.fragmentShader
+       .replace('#include <opaque_fragment>',`
+         vec2 screen=vViewPosition.xy / max(.1,vViewPosition.z);
+         float margin=smoothstep(.18,.55,length(screen*vec2(.98,1.25)));
+         float visibility=mix(.085,1.,margin*smoothstep(.14,1.64,vViewPosition.z));
+         diffuseColor.a*=mix(1.,visibility,passed);
+         #include <opaque_fragment>
+       `)
+   }
  }
  const mesh=new T.InstancedMesh(geo,material,pieces.length)
+ mesh.customDepthMaterial=depth
  mesh.frustumCulled=false;mesh.castShadow=mesh.receiveShadow=true;scene.add(mesh)
  const node=new T.Object3D()
  const entries=pieces.map(o=>{
@@ -136,9 +179,13 @@ export function silk(scene:T.Scene,pieces:Cloth[],mobile:boolean,atlas:T.Texture
  })
  let lower=Infinity,upper=-Infinity
  let previous=-1
- return (s:number,t:number,lap=0)=>{
+ return (s:number,t:number,lap=0,hit?:LinenContact,now=t)=>{
    if(previous!==lap){lower=Infinity;previous=lap}
    clock.value=t;station.value=s
+   if(hit){
+     const velocity=Math.min(1.48,hit.speed/8.9)
+     contact.value.set(hit.s,hit.x,Math.max(0,now-hit.time)*velocity,2.02+.18*velocity+.11*Math.min(2,hit.lift))
+   }else contact.value.set(0,0,0,0)
    if(s>=lower&&s<upper)return
    lower=s<finish/2?-Infinity:finish/2;upper=s<finish/2?finish/2:Infinity
    let i=0
@@ -148,7 +195,7 @@ export function silk(scene:T.Scene,pieces:Cloth[],mobile:boolean,atlas:T.Texture
      if(s<boundary)upper=Math.min(upper,boundary)
      else lower=Math.max(lower,boundary)
      const shift=offset(o.s,s)
-     const start=o.s+shift-110,end=o.s+shift+(o.gate?1.6:10)
+     const start=o.s+shift-110,end=o.s+shift+fabricTrail
      if(s<start){upper=Math.min(upper,start);continue}
      if(s>=end){lower=Math.max(lower,end);continue}
      lower=Math.max(lower,start);upper=Math.min(upper,end)

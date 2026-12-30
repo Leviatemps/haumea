@@ -4,6 +4,7 @@ import {traffic} from './traffic'
 import {hoist} from './hoist'
 import {Chase,touchdown} from './chase'
 import {swifts} from './swifts'
+import {currentMap} from './current'
 import {flotilla} from './boats'
 import {afternoon,atmosphere,fabricLight,sunward} from './daylight'
 import {runnerShadow} from './shadow'
@@ -56,8 +57,9 @@ export async function view(canvas:HTMLCanvasElement){
  const air=settings.fx?atmosphere(scene,touch,settings.motion):null
  const wildlife=wildlifeForRun()
  const birds=settings.fx&&settings.motion?swifts(scene):null
- const boats=flotilla(scene,settings.fx)
- const life=streetLife(scene),scenery=city(scene,!settings.shadows&&settings.fx,touch,settings.motion),florins=treasure(scene,false),seals=treasure(scene,true)
+ const flow=currentMap()
+ const boats=flotilla(scene,settings.fx,flow)
+ const life=streetLife(scene),scenery=city(scene,!settings.shadows&&settings.fx,touch,settings.motion,flow),florins=treasure(scene,false),seals=treasure(scene,true)
  const {hero,flutter}=await player
  fabricLight(hero.root)
  scene.add(hero.root)
@@ -75,7 +77,7 @@ export async function view(canvas:HTMLCanvasElement){
  resize()
  function draw(g:Dispatch,dt:number,t:number,menu:boolean){
    const b=g.branch,s=g.s,x=center(s,b),y=level(s,b)+ridge(s),foot=y-fall(s,g.x)
-   const pose=menu?'idle':!g.hearts?'death':g.ended?'victory':g.invulnerable>.91?'hit':g.slide?'slide':g.onWire?'zip':g.jumpTime?'jump':'run'
+   const pose=menu?'idle':!g.hearts?'death':g.ended?'victory':g.invulnerable>.91&&g.lastDamage===1?'hit':g.slide?'slide':g.onWire?'zip':g.jumpTime?'jump':'run'
    hero.update(dt,pose,g.speed,g.lane-g.x/laneWidth,g.slide?.86-g.slide:g.jumpTime,g.yaw,0,g.slide)
    hero.root.position.set(x+g.x,foot+g.y,-s)
    hero.root.rotation.y=g.yaw-Math.atan((center(s+1,b)-center(s-1,b))/2)
@@ -90,7 +92,7 @@ export async function view(canvas:HTMLCanvasElement){
    flutter(t,wind,bank,motion?Math.sin(g.yaw*.5):0)
    shadow(g)
    const animals=wildlife(g)
-   scenery(s,t,g.deliveries);life(s,t,x+g.x,animals,g.variant+g.deliveries,g.speed);florins(g,t);seals(g,t)
+   scenery(s,t,g.deliveries,g.linenContact,g.time);life(s,t,x+g.x,animals,g.variant+g.deliveries,g.speed);florins(g,t);seals(g,t)
    birds?.(s,t,animals)
    boats(s,settings.motion?g.time:0)
    light(s,b)

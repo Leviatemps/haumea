@@ -36,7 +36,7 @@ test('Arno boats stay on water, clear both banks and the bridge and keep their w
  assert.equal(low.children.length,1)
 })
 
-test('Silk batches survive jumps in distance and retain the obstacle until it has passed the camera target',()=>{
+test('Linen stays on its line until the entire follow camera has passed, including on a lap change',()=>{
  for(const mobile of [true,false]){
    const scene=new T.Scene()
    const pieces=[{x:0,y:3.18,s:49,w:1.225,h:2,pattern:0,gate:true},
@@ -45,9 +45,9 @@ test('Silk batches survive jumps in distance and retain the obstacle until it ha
    const update=silk(scene,pieces,mobile,new T.Texture())
    assert.equal(scene.children.length,1)
    const mesh=scene.children[0] as T.InstancedMesh
-   for(const s of [0,48.9,49,49.5,50.59,50.61,71,102,142,252,5000,0,5000,252,52,48]){
+   for(const s of [0,48.9,49,49.5,50.59,50.61,53,55,57,58.99,59,71,102,142,252,5000,0,5000,252,52,48]){
      update(s,1)
-     const active=pieces.map(p=>({...p,s:p.s+(s===5000?5000:0)})).filter(p=>p.s-s<=110&&s<p.s+(p.gate?1.6:10))
+     const active=pieces.map(p=>({...p,s:p.s+(s===5000?5000:0)})).filter(p=>p.s-s<=110&&s<p.s+10)
      assert.equal(mesh.count,active.length)
      assert.equal(mesh.visible,active.length>0)
      for(const [i,p] of active.entries()){

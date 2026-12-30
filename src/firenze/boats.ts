@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {currentMap,surfaceGLSL} from './current'
 
 const waterY=-16.74
 const moorings=[[26,1554],[32,1640],[24,1714],[29,1844],[24,1908],[33,1960]]
@@ -74,28 +75,67 @@ function barge(){
  return geometry
 }
 
-export function flotilla(scene:T.Scene,fx:boolean){
+export function flotilla(scene:T.Scene,fx:boolean,flow=currentMap()){
  const hulls=new T.InstancedMesh(barge(),new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),channel.length)
  const clock={value:0}
- const wake=new T.InstancedMesh(new T.PlaneGeometry(10,18).rotateX(-Math.PI/2),new T.ShaderMaterial({
-   transparent:true,depthWrite:false,uniforms:{clock},
-   vertexShader:`varying vec2 q; varying float fade;
+ // The reflection and the wake share one patch, one clock and one draw.
+ // Mirror rays intersect the sail in the boat's own frame. There is no
+ // second render of the city, even when several boats enter the view.
+ const wake=new T.InstancedMesh(new T.PlaneGeometry(16,23).rotateX(-Math.PI/2),new T.ShaderMaterial({
+   transparent:true,depthWrite:false,uniforms:{clock,flow:{value:flow}},
+   vertexShader:`
+   varying vec2 q,axis;
+   varying vec3 wp;
+   varying float fade;
    void main(){
-     q=position.xz;
-     vec4 p=modelViewMatrix*instanceMatrix*vec4(position,1.);
+     axis=normalize(instanceMatrix[0].xz);
+     vec2 dir=normalize(cameraPosition.xz-instanceMatrix[3].xz);
+     vec2 toward=vec2(dot(dir,axis),dot(dir,vec2(-axis.y,axis.x)));
+     // Stretch the footprint toward the observer for the high yard.
+     q=position.xz+toward*(5.+.59*dot(position.xz,toward));
+     wp=(instanceMatrix*vec4(q.x,0.,q.y,1.)).xyz;
+     vec4 p=viewMatrix*vec4(wp,1.);
      fade=1.-smoothstep(42.,105.,-p.z);
      gl_Position=projectionMatrix*p;
    }`,
-   fragmentShader:`varying vec2 q; varying float fade;uniform float clock;
+   fragmentShader:`
+   varying vec2 q,axis;
+   varying vec3 wp;
+   varying float fade;
+   ${surfaceGLSL}
    void main(){
+     vec3 field=surface(wp.xz);
+     vec3 r=reflect(normalize(wp-cameraPosition),normalize(vec3(field.x,1.,field.y)));
+     vec3 ray=vec3(dot(r.xz,axis),r.y,dot(r.xz,vec2(-axis.y,axis.x)));
+     // Same three corners as the rig above the waterline.
+     vec3 a=vec3(-1.82,1.68,1.1102),ab=vec3(2.86,3.46,-1.7446),ac=vec3(3.15,-.61,-2.3902);
+     vec3 start=vec3(q.x,0.,q.y)-a;
+     vec3 det=cross(ray,ac),crossing=cross(start,ab);
+     float divisor=dot(det,ab);
+     float inv=sign(divisor)/max(.0001,abs(divisor));
+     vec3 bary=vec3(dot(start,det),dot(crossing,ray),dot(crossing,ac))*inv;
+     float edge=min(min(bary.x,bary.y),1.-bary.x-bary.y);
+     float sail=smoothstep(-.012,.045,edge)*step(.0,bary.z)*smoothstep(.01,.12,abs(divisor));
+     float range=length(q);
+     float fadeOut=fade*(1.-smoothstep(7.,15.,range));
+     vec3 flax=mix(vec3(.39,.118,.043),vec3(.85,.716,.49),smoothstep(.015,.085,edge));
+     // Bow waves and streaks of broken foam follow both sides of the hull.
      float d=abs(q.x);
-     float n=sin(q.y*13.+clock*2.+3.*sin(q.x*4.+q.y))*.045;
+     float n=field.z*.135+field.x*.76;
      float aft=3.-q.y;
-     float width=.28*max(aft,0.)+.36;
-     float line=abs(d-width+n);
-     float foam=(1.-smoothstep(.02,.23,line))*smoothstep(0.,2.,aft)*(1.-smoothstep(3.,11.,aft));
-     float shadow=1.-smoothstep(.58,1.6,length(vec2(q.x*.93,q.y*.354))+n);
-     gl_FragColor=vec4(mix(vec3(.055,.105,.114),vec3(1.,.945,.84),foam),fade*(.68*shadow+.62*foam));
+     float width=.23*max(aft,0.)+.47;
+     float line=d-width+n;
+     float crest=(1.-smoothstep(.025,.16,abs(line)))+.45*(1.-smoothstep(.01,.11,abs(line+.31+n)));
+     float trail=smoothstep(.15,2.1,aft)*(1.-smoothstep(2.,11.,aft));
+     float foam=crest*trail*clamp(.65+1.23*field.z,.04,1.);
+     float shadow=1.-smoothstep(.54,1.66,length(vec2(q.x*.91,q.y*.348))+n);
+     float mast=1.-smoothstep(.045,.16,abs(q.x*ray.z-q.y*ray.x));
+     mast*=step(dot(q,ray.xz),0.)*(1.-smoothstep(4.,5.,ray.y*range));
+     float shade=max(.78*shadow,.39*mast);
+     vec3 color=mix(vec3(.016,.038,.03),flax,sail);
+     color=mix(color,vec3(.89,.904,.76),foam);
+     gl_FragColor=vec4(color,fadeOut*min(.87,shade+.63*sail+.63*foam));
+     #include <colorspace_fragment>
    }`
  }),channel.length)
  hulls.frustumCulled=wake.frustumCulled=false

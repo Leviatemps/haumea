@@ -2,7 +2,7 @@ import {cargoShapes,domesticLine,freight,oakGrain} from './freight'
 import {pennants,workshops,marketStall,stallX} from './quarter'
 import {crossings,clearCrossing,moving} from './course'
 import {terraces} from './life'
-import {silk,type Cloth} from './silk'
+import {silk,fabricTrail,type Cloth} from './silk'
 import {pavement} from './pavement'
 import {brickwork,smoke,type Flue} from './hearth'
 import {arno} from './arno'
@@ -11,12 +11,12 @@ import * as T from 'three'
 import {belfry,chapel,cupolaPanel} from './inlay'
 import {plasterMaterial,palazzo,ironwork} from './houses'
 import {masonry,paint,sandstone,paving,random,tiles} from './paint'
-import {finish,sector,junction,split,center,level,makeRoute,offset,swapGate,type Branch} from './course'
+import {finish,sector,junction,split,center,level,makeRoute,offset,swapGate,type Branch,type LinenContact} from './course'
 const pi=Math.PI
 const milk=0xffefd7,jade=0x465e54,rose=0xb65a43,ochre=0xc28b5b,coal=0x443938,wood=0x895032,gold=0xffbd47
 const wall=[0xe9ac77,0xffdda1,0xe4b98e,0xd18a58,0xffdfbb]
 type Instance={matrix:T.Matrix4,tint:number,finish:number}
-export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean){
+export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,flow:T.Texture){
  const fabrics:Cloth[]=[]
  const shade=bake?pavement():null
  const rng=random(803),showTiles=roofs(scene,shade?.receive)
@@ -44,16 +44,16 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean){
  for(const i of [9,10,11])shade?.receive(mats[i])
  const plaster=plasterMaterial()
  mats[15].alphaTest=.4;mats[15].side=T.DoubleSide
- const chunks=new Map<string,{geo:T.BufferGeometry,mat:T.MeshLambertMaterial,items:Instance[],s:number,gate:number,alternate:boolean|undefined}>()
+ const chunks=new Map<string,{geo:T.BufferGeometry,mat:T.MeshLambertMaterial,items:Instance[],s:number,gate:number,line:boolean,alternate:boolean|undefined}>()
  let baseHeight=0
  let shear:number[]|null=null
- let gate=0,alternate:boolean|undefined
+ let gate=0,line=false,alternate:boolean|undefined
  const temp=new T.Object3D()
  function add(kind:keyof typeof geometry,x:number,y:number,s:number,w:number,h:number,d:number,tint:number,tex=0,rx=0,ry=0,rz=0){
    const facade=tex>=4&&tex<=7
    const zone=Math.floor(s/40),key=(gate?'gate'+gate+'_'+alternate:zone)+'_'+kind+'_'+(facade?'wall':tex)
    let batch=chunks.get(key)
-   if(!batch){batch={geo:geometry[kind],mat:facade?plaster:gate?mats[tex].clone():mats[tex],items:[],s:zone*40+20,gate,alternate};chunks.set(key,batch)}
+   if(!batch){batch={geo:geometry[kind],mat:facade?plaster:gate?mats[tex].clone():mats[tex],items:[],s:zone*40+20,gate,line,alternate};chunks.set(key,batch)}
    temp.position.set(x,y+baseHeight,-s);temp.rotation.set(rx,ry,rz,'YXZ');temp.scale.set(w,h,d);temp.updateMatrix()
    if(shear){temp.matrix.elements[8]=shear[0];temp.matrix.elements[9]=shear[1]}
    batch.items.push({matrix:temp.matrix.clone(),tint,finish:tex-4})
@@ -755,7 +755,7 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean){
    for(alternate of variable?[false,true]:[undefined]){
      const o=alternate?{...base,kind:base.kind==='crate'?'linen':'crate'}:base
      const x=center(o.s,o.branch)+o.lane*1.95,y=level(o.s,o.branch)+ridge(o.s),s=o.s
-     gate=o.s
+     gate=o.s;line=o.kind==='linen'
      if(o.kind==='chimney'){
        if(s<154||s>=452&&s<584)stack(x,y-fall(s,x)-.08,s)
        else freight(s,o.branch,o.lane,true,add)
@@ -807,7 +807,7 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean){
  }
  shade?.finish()
  const lowBall=new T.IcosahedronGeometry(.5,0)
- const blocks=[...chunks.values()].map(({geo,mat,items,s,gate,alternate})=>{
+ const blocks=[...chunks.values()].map(({geo,mat,items,s,gate,line,alternate})=>{
    let flat:T.BufferGeometry|undefined
    if(mat===plaster){
      const offsets=new T.InstancedBufferAttribute(new Float32Array(items.length*2),2)
@@ -819,8 +819,8 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean){
    items.forEach((v,i)=>{mesh.setMatrixAt(i,v.matrix);mesh.setColorAt(i,new T.Color(v.tint))})
    mesh.computeBoundingSphere();mesh.receiveShadow=mesh.castShadow=true
    mesh.matrixAutoUpdate=false
-   if(gate)mat.transparent=true
-   return {mesh,s,gate,geo,flat,alternate}
+   if(gate&&!line)mat.transparent=true
+   return {mesh,s,gate,line,geo,flat,alternate}
  })
  // Only traverse visible 40 m batches each frame.
  const zones=new Map<number,{root:T.Group,parts:typeof blocks}>()
@@ -833,14 +833,14 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean){
    }
    zone.parts.push(b);zone.root.add(b.mesh)
  }
- const river=arno(scene,shops,bankHeights),wisps=smoke(scene,sources)
+ const river=arno(scene,shops,bankHeights,flow),wisps=smoke(scene,sources)
  const breeze=silk(scene,fabrics,mobile)
- return (s:number,time:number,lap=0)=>{
+ return (s:number,time:number,lap=0,contact?:LinenContact,now=time)=>{
    dome.position.z=-84-offset(84,s)
    dome.visible=-dome.position.z-s<164&&-dome.position.z-s> -30
    summitDome.visible=summit-s<155&&summit-s> -30
    showTiles(s);wisps(s,time)
-   breeze(s,motion?time:0,lap)
+   breeze(s,motion?time:0,lap,contact,now)
    for(const [at,{root,parts}] of zones){
      const acrossRiver=s>=112&&s<290&&at>=340&&at<=460
      const shift=acrossRiver?0:offset(at,s)
@@ -861,11 +861,12 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean){
        if(b.gate){
          if(b.alternate!==undefined&&b.alternate!==swapGate(b.gate,lap+Math.sign(shift))){b.mesh.visible=false;continue}
          const behind=s-b.gate-shift
+         if(b.line){b.mesh.visible=behind<fabricTrail;continue}
          b.mesh.visible=behind<1.6
          b.mesh.material.opacity=Math.min(1,(1.6-behind)/1.1)
        }
      }
    }
-   river(s,time)
+   river(s,motion?now:0)
  }
 }

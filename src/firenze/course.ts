@@ -234,6 +234,9 @@ export function makeRoute(lap=0,variant=0){
  return items.filter(o=>!omitted.has(o)).sort((a,b)=>a.s-b.s)
 }
 
+// World-space impact, independent of the current lane and of the wind clock.
+export type LinenContact={s:number,x:number,time:number,speed:number,lift:number}
+
 export class Dispatch {
  s=0
  time=0
@@ -251,6 +254,14 @@ export class Dispatch {
  private side=0
  hearts=3
  invulnerable=0
+ lastDamage=0
+ linenContact?:LinenContact
+ private damage(cost:1|.5){
+   if(this.invulnerable)return
+   this.lastDamage=Math.min(this.hearts,cost)
+   this.hearts-=this.lastDamage
+   this.invulnerable=1.18
+ }
  coins=0
  seals=0
  branch:Branch=0
@@ -346,6 +357,7 @@ export class Dispatch {
      }
    }
    this.time+=dt
+   if(this.linenContact&&this.time-this.linenContact.time>1.5)this.linenContact=undefined
    const f=junction(this.s)
    if(!f)this.branch=0
    if(f&&before<f.at&&this.s>=f.at){this.branch||=this.lane>0?1:-1;this.lane=0}
@@ -404,7 +416,7 @@ export class Dispatch {
        const safe=o.kind==='load'?Math.abs(this.x-loadX(o.lane,d,o.s,this.speed))>1.82:
          o.kind==='barrels'?this.y>.91||
            !hasBarrel(o.s,nearest,this.variant+this.deliveries)&&Math.abs(this.x)>1.24:this.slide>0&&this.y===0
-       if(!safe&&!this.invulnerable){this.hearts--;this.invulnerable=1.18}
+       if(!safe)this.damage(1)
        o.done=true
        continue
      }
@@ -412,7 +424,7 @@ export class Dispatch {
        if(d<0){o.done=true;continue}
        if(d>.96||this.x*o.lane>cartHalfLength-cartAxle(d)+.32)continue
        o.done=true
-       if(!this.invulnerable){this.hearts--;this.invulnerable=1.18}
+       this.damage(1)
        continue
      }
      if(d>(o.kind==='gap'?1:.45))continue
@@ -421,7 +433,11 @@ export class Dispatch {
      const hit=o.kind==='chimney'?dx<1.02:o.kind==='linen'?!this.slide:o.kind==='gap'?this.y<.08:this.y<.8
      if(hit){
        o.done=true
-       if(!this.invulnerable){this.hearts--;this.invulnerable=1.18}
+       if(o.kind==='linen'){
+         // The cloth still moves during the grace period after a previous hit.
+         this.linenContact={s:o.s,x:center(o.s,o.branch)+this.x,time:this.time,speed:this.speed,lift:this.y}
+         this.damage(.5)
+       }else this.damage(1)
      }
    }
  }
