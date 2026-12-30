@@ -1,9 +1,10 @@
+import {jolts} from './responses'
 import {visage,bonnet} from './atelier'
 import * as T from 'three'
 import {crossings,cartAxle,cartHalfLength,center,level,ease,type Dispatch} from './course'
 
 // A single rig serves all nine crossings. Local +Z points along the shafts.
-export function traffic(scene:T.Scene){
+export function traffic(scene:T.Scene,motion=true){
  const rig=new T.Group()
  scene.add(rig)
  const paint=new T.MeshStandardMaterial({roughness:.8,transparent:true})
@@ -22,8 +23,11 @@ export function traffic(scene:T.Scene){
  const rim=batch(new T.TorusGeometry(.575,.049,7,32),8)
  const rod=batch(new T.CylinderGeometry(1,1,2,10),100)
  const temp=new T.Object3D(),color=new T.Color(),up=new T.Vector3(0,1,0),direction=new T.Vector3()
+ const bounce=new T.Matrix4(),payload=new T.Matrix4(),rot=new T.Euler()
+ let support:T.Matrix4|undefined
  function put(b:T.InstancedMesh,c:number){
    temp.updateMatrix()
+   if(support)temp.matrix.premultiply(support)
    b.setMatrixAt(b.count,temp.matrix);b.setColorAt(b.count++,color.setHex(c))
  }
  function shape(b:T.InstancedMesh,c:number,x:number,y:number,z:number,w:number,h:number,l:number,rx=0,ry=0,rz=0){
@@ -45,13 +49,24 @@ export function traffic(scene:T.Scene){
  const shadow=new T.MeshBasicMaterial({color:0x301526,transparent:true,opacity:.32,depthWrite:false})
  const shade=new T.Mesh(new T.CircleGeometry(1,24),shadow)
  shade.rotation.x=-Math.PI/2;shade.scale.set(.93,2.77,1);shade.position.set(-.1,.028,1.19);rig.add(shade)
- function wagon(travel:number,stop:number){
+ function wagon(travel:number,stop:number,age:number,approach:number){
+   const {pitch,roll,lift,kick}=jolts(travel,stop,age)
+   // The axle does not bounce. The bed rocks about it and the freight
+   // reacts a little later against the side rails.
+   bounce.makeRotationFromEuler(rot.set(pitch,0,roll))
+   bounce.elements[12]=-.62*bounce.elements[4]
+   bounce.elements[13]=.62+lift-.62*bounce.elements[5]
+   bounce.elements[14]=-.62*bounce.elements[6]
+   payload.makeTranslation(kick*.32,Math.abs(kick)*.53,kick*.69).premultiply(bounce)
+   support=motion?bounce:undefined
    const accent=coats[stop%coats.length],hat=hems[stop%hems.length]
    const hair=[0x432519,0xb5a991,0x61331f,0x25201e,0x7c6d5f][stop%5]
    const skin=[0xc28055,0xd39872,0xaa6548,0xe6ac82][stop%4]
    shape(cube,wood,0,.72,0,.71,.084,cartHalfLength)
+   support=undefined
    bar(black,-1,.62,0,1,.62,0,.097)
    for(const side of [-1,1]){
+     support=undefined
      const x=.84*side
      shape(rim,black,x,.62,0,1,1,1,0,Math.PI/2)
      shape(rim,oak,x,.62,0,.918,.918,1,0,Math.PI/2)
@@ -60,6 +75,7 @@ export function traffic(scene:T.Scene){
        const a=travel/.624+j*Math.PI/6
        shape(cube,wood,x,.62,0,.044,.539,.026,a)
      }
+     support=motion?bounce:undefined
      for(let j=0;j<3;j++){
        shape(cube,j===1?wood:oak,side*.694,.872+j*.154,0,.045,.069,1.12)
        shape(cube,j===1?wood:oak,0,.872+j*.154,side*1.08,.67,.069,.056)
@@ -74,6 +90,7 @@ export function traffic(scene:T.Scene){
        for(const y of [.84,1.187])shape(sphere,oak,side*.76,y,z,.011,.021,.021)
      }
    }
+   support=motion?payload:undefined
    if(stop%3===1){
      // Grain in tied sacks, their bases resting on the cart bed.
      for(const d of [-1,1])for(let j=0;j<3;j++){
@@ -101,14 +118,15 @@ export function traffic(scene:T.Scene){
        }
      }
    }
+   support=motion?bounce:undefined
    // Seated carter with a bicolour cap, belt and reins.
    shape(cube,wood,0,1.34,.73,.77,.063,.32)
    shape(sphere,accent,0,1.72,.69,.242,.405,.185,-.11)
    shape(sphere,leather,0,1.59,.70,.244,.064,.186)
    shape(sphere,linen,0,2.03,.68,.197,.064,.17)
-   const h=2.19+.008*Math.cos(travel*7.72)
+   const h=2.19+.008*Math.cos(travel*7.72)+(motion?.51*kick:0)
    shape(sphere,skin,0,2.065,.702,.069,.083,.069)
-   shape(face,skin,0,h,.71,1.06,1.05,1)
+   shape(face,skin,0,h,.71,1.06,1.05,1,0,approach*.16)
    shape(sphere,hair,0,h+.033,.667,.114,.117,.102)
    shape(cap,hat,0,h+.066,.71,1.14,.91+(stop%3)*.15,1.08,0,0,stop%2?.109:-.127)
    if(stop%3!==0)shape(sphere,hair,0,h-.098,.782,.068,stop%2?.076:.042,.042)
@@ -187,7 +205,9 @@ export function traffic(scene:T.Scene){
      detailed.opacity=paint.opacity
      shadow.opacity=paint.opacity*.32
      for(const b of parts)b.count=0
-     wagon(travel,crossings.indexOf(o.s))
+     const age=motion&&o.impact?g.time-o.impact.time:10
+     wagon(travel,crossings.indexOf(o.s),age,direction*ease(remaining,18,3))
+     support=undefined
      horse(travel,[0x8d4227,0xbda991,0x583228][o.s%3])
      for(const b of parts){b.instanceMatrix.needsUpdate=true;b.instanceColor!.needsUpdate=true}
      return

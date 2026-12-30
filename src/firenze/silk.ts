@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {swapGate,offset,finish,type LinenContact} from './course'
+import {swapGate,offset,finish,level,center,laneWidth,type Item,type LinenContact} from './course'
 import {LinenPanel} from './linen'
 import {paint} from './paint'
 
@@ -85,11 +85,28 @@ export type Cloth={
  x:number,y:number,s:number,w:number,h:number,pattern:number,
  side?:boolean,gate?:boolean,alternate?:boolean,pennant?:boolean,dye?:number,slope?:number
 }
+// The workshop bolts share the same weave, pinned edge and contact
+// simulation as the laundry. The route only changes once per delivery.
+const pigments=[0xaf3045,0x26597b,0x22817c,0xcf7731]
+export function workshopLinen(route:Item[]){
+ const pieces:Cloth[]=[]
+ for(const o of route){
+   if(o.kind!=='dyes')continue
+   const x=center(o.s,o.branch),y=level(o.s,o.branch)
+   for(let j=-1;j<=1;j++){
+     if(j===o.lane)continue
+     pieces.push({x:x+j*laneWidth,y:y+2.35,s:o.s,w:1.757,h:1.146,
+       pattern:6,gate:true,dye:pigments[(o.s+j)&3]})
+   }
+ }
+ return pieces
+}
 export function silk(scene:T.Scene,pieces:Cloth[],mobile:boolean,atlas:T.Texture=brocade()){
  const cols=mobile?11:15,rows=mobile?9:12
  const geo=new T.PlaneGeometry(1,1,cols-1,rows-1)
  geo.translate(0,-.5,0)
- const bolt=new T.InstancedBufferAttribute(new Float32Array(pieces.length*4),4)
+ const capacity=pieces.length+32
+ const bolt=new T.InstancedBufferAttribute(new Float32Array(capacity*4),4)
  geo.setAttribute('bolt',bolt)
  const material=new T.MeshLambertMaterial({side:T.DoubleSide,map:atlas})
  const clock={value:0},contact={value:new T.Vector4()}
@@ -106,7 +123,7 @@ export function silk(scene:T.Scene,pieces:Cloth[],mobile:boolean,atlas:T.Texture
    if(hit===active&&age===contact.value.z)return
    if(hit!==active){
      nearby.length=0;centres.value.setScalar(1e4)
-     for(const o of pieces){
+     for(const o of entries){
        if(!o.gate||o.s!==hit.s||Math.abs(o.x-hit.x)>o.w*.5+.56)continue
        if(o.alternate!==undefined&&o.alternate!==swapGate(o.s,lap))continue
        if(nearby.length===panels.length)break
@@ -166,20 +183,27 @@ export function silk(scene:T.Scene,pieces:Cloth[],mobile:boolean,atlas:T.Texture
     .replace('#include <beginnormal_vertex>', 'vec3 objectNormal=clothNormal;')
     .replace('#include <begin_vertex>', 'vec3 transformed=cloth;')
  }
- const mesh=new T.InstancedMesh(geo,material,pieces.length)
+ const mesh=new T.InstancedMesh(geo,material,capacity)
  mesh.customDepthMaterial=depth
  mesh.frustumCulled=false;mesh.castShadow=mesh.receiveShadow=true;scene.add(mesh)
  const node=new T.Object3D()
- const entries=pieces.map(o=>{
+ function prepare(o:Cloth){
    node.position.set(o.x,o.y,-o.s)
    node.rotation.y=o.side?Math.PI/2:0
    node.scale.set(o.w,o.h,1)
    node.updateMatrix()
    return {...o,matrix:node.matrix.clone(),color:new T.Color(o.dye??0xffffff)}
- })
+ }
+ const entries=pieces.map(prepare)
+ let current:Item[]|undefined
  let lower=Infinity,upper=-Infinity
  let previous=-1
- return (s:number,t:number,lap=0,hit?:LinenContact,now=t)=>{
+ return (s:number,t:number,lap=0,hit?:LinenContact,now=t,route?:Item[])=>{
+   if(route!==current){
+     current=route;active=undefined;lower=Infinity
+     entries.length=pieces.length
+     if(route)for(const o of workshopLinen(route))entries.push(prepare(o))
+   }
    if(previous!==lap){lower=Infinity;previous=lap}
    clock.value=t
    simulate(hit,now,lap)

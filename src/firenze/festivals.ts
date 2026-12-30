@@ -5,21 +5,22 @@ import type {Item,Branch} from './course'
 // encounters. A rest leaves the street entirely free for that delivery.
 type Window=[first:number,last:number,deck:string,branch?:Branch]
 const windows:Window[]=[
- [70,70,'D'],[255,255,'D',-1],[383,406,'P'],[473,493,'R'],
+ [255,255,'D',-1],[383,406,'P'],[473,493,'R'],
+ // Only the textile market, workshops and riverbank get dye vats.
  // The artisans' quarter teaches all four encounters in isolation.
  [598,625,'D'],[653,682,'R'],[723,723,'HL-'],[768,792,'K'],[817,843,'P'],
  [870,870,'BL-'],[947,947,'DH-'],
  [1050,1050,'DDH'],[1071,1071,'H-'],[1191,1191,'DL',1],[1295,1295,'DB-'],[1348,1348,'DH-'],
  [1446,1446,'DB'],[1468,1468,'L-H'],
- [1729,1729,'DL',-1],[1815,1815,'BH-'],[1864,1890,'RRL'],[1974,2000,'RDK'],
- [2025,2054,'PKD'],[2120,2120,'BD-'],[2298,2298,'DH'],[2362,2385,'KPH'],[2434,2434,'D-H'],
- [2551,2578,'KPP'],[2630,2630,'H-B'],[2651,2651,'DH-'],[2880,2900,'KPR'],[2966,2966,'LH-'],[2996,2996,'HD-'],
- [3025,3048,'RRL'],[3097,3123,'RKL'],[3207,3227,'KRL'],[3293,3317,'RKL'],
- [3395,3423,'DRL'],[3500,3525,'KRR'],[3545,3566,'RKH'],[3610,3610,'LH-'],
- [3856,3880,'KRL'],[3931,3958,'KRP'],[3991,3991,'LH-'],[4150,4172,'RDH'],[4244,4244,'BD-'],
- [4354,4374,'DRL'],[4440,4440,'HL-'],[4492,4492,'DL-'],
- [4525,4549,'PPK'],[4574,4574,'BH-'],[4655,4655,'HB-'],[4704,4725,'KPD'],
- [4794,4794,'DB-'],[4929,4949,'PKP']
+ [1729,1729,'DL',-1],[1815,1815,'BH-'],[1864,1890,'RRL'],[1974,2000,'RDL'],
+ [2025,2054,'PKP'],[2120,2120,'BH-'],[2298,2298,'LH'],[2362,2385,'KPH'],[2434,2434,'L-H'],
+ [2551,2578,'KKH'],[2630,2630,'H-B'],[2651,2651,'LH-'],[2880,2900,'KLR'],[2966,2966,'LH-'],[2996,2996,'HL-'],
+ [3025,3048,'RRL'],[3097,3123,'RHL'],[3207,3227,'RRL'],[3293,3317,'RHL'],
+ [3395,3423,'HRL'],[3500,3525,'LRR'],[3545,3566,'RLH'],[3610,3610,'LH-'],
+ [3856,3880,'KRL'],[3931,3958,'KRL'],[3991,3991,'LH-'],[4150,4172,'RLH'],[4244,4244,'BH-'],
+ [4354,4374,'HRL'],[4440,4440,'HL-'],[4492,4492,'HL-'],
+ [4525,4549,'PPK'],[4574,4574,'BH-'],[4655,4655,'HB-'],[4704,4725,'KPP'],
+ [4794,4794,'HB-'],[4929,4949,'PKP']
 ]
 const kinds={D:'dyes',K:'lily',P:'parade',R:'winch',B:'barrels',H:'portcullis',L:'load'} as const
 export type Festival=typeof kinds['D'|'K'|'P'|'R']|'portal'
@@ -46,7 +47,13 @@ export function arrange(items:Item[],seed:number,speedAt:(s:number)=>number){
    // Keep the entire sequence in its window and clear of neighbouring
    // hazards. A narrow, single-post opportunity gets a shorter rest.
    let lo=start-6,hi=end+6
-   if(start===598)lo=602
+   // After the garden fork the first two guide coins need a shared lane.
+   if(start===2298)lo=Math.max(lo,2296)
+   // Keep the riverside rinsing station on the Arno bank.
+   if(start===1974)hi=Math.min(hi,1999)
+   if(start===598){lo=606;hi=621}
+   // Keep the gatehouse between the awnings at 756 and 791 m.
+   if(start===768)hi=Math.min(hi,781)
    // Leave the steering hint at the fork unobstructed.
    if(start===1071||start===2120||start===2651||start===3610)hi=start+2
    for(const o of hazards){
@@ -67,7 +74,7 @@ export function arrange(items:Item[],seed:number,speedAt:(s:number)=>number){
    const three=kind==='parade'&&start>1000&&hi-lo>=2*beat&&draw()<.62
    const span=kind==='parade'?beat*(three?2:1):kind==='winch'?speed*(.73+.052*draw()):kind==='lily'?.62*speed:0
    if(lo+span>hi)continue
-   const at=branch?start:Math.round(lo+position*(hi-span-lo))
+   const at=branch?start:Math.min(Math.floor(hi-span),Math.round(lo+position*(hi-span-lo)))
    const put=(s:number,kind:Item['kind'],lane:number,second=false)=>{
      const o:Item={s,kind,lane,branch,done:false,second}
      result.push(o)
@@ -87,7 +94,7 @@ export function arrange(items:Item[],seed:number,speedAt:(s:number)=>number){
      put(at+span,'portal',side).plate=plate
    }else if(kind==='winch'){
      put(at,kind,0);put(at+span,kind,0,true)
-   }else put(at,kind,kind==='load'?side:kind==='dyes'?(start!==70&&flip?side:0):0)
+   }else put(at,kind,kind==='load'?side:kind==='dyes'?(flip?side:0):0)
  }
  // Discard the old guides in the replaced streets. Make a continuous
  // line of florins through the open lanes, including each rank of guards.

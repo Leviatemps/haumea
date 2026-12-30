@@ -4,7 +4,7 @@ import {footfall,knee} from './stride'
 import type {Wildlife} from './wildlife'
 import * as T from 'three'
 import {workshops,population,merchants,firstMarket,type Resident} from './quarter'
-import {exchange,figure,yieldStep} from './encounters'
+import {exchange,figure,yieldStep,flinch} from './encounters'
 import {center,ease,finish,offset,level,kmh} from './course'
 import {ground} from './roofs'
 
@@ -149,7 +149,9 @@ export function streetLife(scene:T.Scene){
    const aside=walks?yieldStep(d,speed,alert,i):0
    const across=cross?ease(d,7,59):0
    const lateral=space*(1-2*across)-aside
-   const x=walks||cross?center(at)+side*lateral:a.x
+   const restX=walks||cross?center(at)+side*lateral:a.x
+   const recoil=working||balcony||sorter||apprentice?0:flinch(seconds,restX-px,i)
+   const x=restX+(walks||cross?side*recoil*(older?.091:.164):0)
    const turn=walks?Math.atan((center(at+1)-center(at-1))*.5):0
    const facing=apprentice?-side*.42:a.part?a.part.facing:sorter?side*Math.PI/2:working?-side*Math.PI/2:cross?side*(1.57-1.37*ease(8-d,0,10)):
      walks?(pace>0?0:Math.PI)-turn:
@@ -234,10 +236,10 @@ export function streetLife(scene:T.Scene){
    const twist=-motion*Math.cos(angle-.34)*(porter||carrying?.028:.087)
      +(!working&&!sorter?turnHead*(walks?.15:.26):0)
    const lean=working?.142:sorter?.21:(porter?-.063:walks?.038:breath*.012)+(stick?.172:older?.103:child?-.043:0)+.036*(reply?.nod??0)
-   const roll=shift*.61+breath*.008
+   const roll=shift*.61+breath*.008-side*recoil*.103*Math.cos(facing)
    // Rotate about the waist, leaving both foot anchors in world space.
    body.position.set(shift,.99+bounce,0)
-   body.rotation.set(lean,twist,roll,'YXZ')
+   body.rotation.set(lean-.109*recoil,twist+side*.122*recoil,roll,'YXZ')
    body.scale.set(1,1+.006*breath,1);body.updateMatrix()
    body.matrix.multiply(pivot).premultiply(root)
    torso.copy(body.matrix)
@@ -420,6 +422,14 @@ export function streetLife(scene:T.Scene){
      }else if(!walks&&!cross&&i%4===1&&k===1){
        ex=.33;ez=-.048;hx=.175;hy=1.012;hz=.077
      }
+     if(recoil&&!carrying&&!stick&&!guard&&!monk&&!talk&&!seller&&!porter){
+       // Draw the forearms towards the chest and protect the near shoulder.
+       const brace=recoil*(k===-side?1:.53)
+       hx+=(-hx+k*.18)*brace
+       hy+=(1.31-hy)*brace
+       hz+=(.267-hz)*brace
+       ey+=(1.116-ey)*brace
+     }
      const upper=monk||fine?.099:guard?.086:humble?.073:.083
      part(round,guard?iron:cloth,shoulder,sy,0,upper*1.1,.099,upper*1.14)
      limb(sleeves,guard||monk||humble?cloth:working?lining:accent,shoulder,sy,0,ex,ey,ez,upper)
@@ -436,7 +446,7 @@ export function streetLife(scene:T.Scene){
    const speech=talk||seller&&!sorter
    const speaking=speech?emphasis*(.5+.5*Math.sin(t*12+i)):0
    const aim=turnHead
-   const tilt=(working||sorter?.32:porter?.084:child?-.19:stick?-.079:0)+breath*.039+.045*speaking+.142*(reply?.nod??0)
+   const tilt=-.139*recoil+(working||sorter?.32:porter?.084:child?-.19:stick?-.079:0)+breath*.039+.045*speaking+.142*(reply?.nod??0)
    body.position.set(0,1.603,.018)
    body.rotation.set(tilt,aim+.096*gesture-twist*.65,-roll*.7+gesture*.026)
    const head=child?1.21:young?1.075:1

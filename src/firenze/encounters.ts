@@ -43,6 +43,14 @@ export function yieldStep(d:number,speed:number,alert:number,i:number){
  return (.32+i%7*.041)*ease(seconds,.42,.63+alert*.046)
 }
 
+// Only react to the lane actually taken. Vary the anticipation by
+// person and ease the shoulders back once the runner is behind them.
+export function flinch(seconds:number,lateral:number,id:number){
+ const notice=.48+(id%7)*.043
+ const distance=1-ease(Math.abs(lateral),.84,1.79)
+ return distance*ease(seconds,notice,.10)*(1-ease(-seconds,.02,.46))*(.64+.07*(id%6))
+}
+
 // Pick age, dress and proportions independently. Children only appear with
 // company, never in the crossing traffic, at the workbench or on patrol.
 export function figure(i:number,role?:string,part?:Part,at=0){

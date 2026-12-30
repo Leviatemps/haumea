@@ -1,5 +1,5 @@
 import {festival} from './festivals'
-import {cargoShapes,domesticLine,freight,oakGrain} from './freight'
+import {cargoShapes,domesticLine,freight,oakGrain,displace,type Bundle} from './freight'
 import {pennants,workshops,marketStall,stallX} from './quarter'
 import {crossings,clearCrossing,moving} from './course'
 import {terraces} from './life'
@@ -12,11 +12,11 @@ import * as T from 'three'
 import {belfry,chapel,cupolaPanel} from './inlay'
 import {plasterMaterial,palazzo,ironwork} from './houses'
 import {masonry,paint,sandstone,paving,random,tiles} from './paint'
-import {finish,sector,junction,split,center,level,makeRoute,offset,swapGate,type Branch,type LinenContact} from './course'
+import {finish,sector,junction,split,center,level,makeRoute,offset,swapGate,type Branch,type Item,type LinenContact,type Contact} from './course'
 const pi=Math.PI
 const milk=0xffefd7,jade=0x465e54,rose=0xb65a43,ochre=0xc28b5b,coal=0x443938,wood=0x895032,gold=0xffbd47
 const wall=[0xe9ac77,0xffdda1,0xe4b98e,0xd18a58,0xffdfbb]
-type Instance={matrix:T.Matrix4,tint:number,finish:number}
+type Instance={matrix:T.Matrix4,tint:number,finish:number,bundle?:Bundle}
 export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,flow:T.Texture,mirror:T.IUniform){
  const fabrics:Cloth[]=[]
  const shade=bake?pavement():null
@@ -50,14 +50,14 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
  let shear:number[]|null=null
  let gate=0,line=false,alternate:boolean|undefined
  const temp=new T.Object3D()
- function add(kind:keyof typeof geometry,x:number,y:number,s:number,w:number,h:number,d:number,tint:number,tex=0,rx=0,ry=0,rz=0){
+ function add(kind:keyof typeof geometry,x:number,y:number,s:number,w:number,h:number,d:number,tint:number,tex=0,rx=0,ry=0,rz=0,bundle?:Bundle){
    const facade=tex>=4&&tex<=7
    const zone=Math.floor(s/40),key=(gate?'gate'+gate+'_'+alternate:zone)+'_'+kind+'_'+(facade?'wall':tex)
    let batch=chunks.get(key)
    if(!batch){batch={geo:geometry[kind],mat:facade?plaster:gate?mats[tex].clone():mats[tex],items:[],s:zone*40+20,gate,line,alternate};chunks.set(key,batch)}
    temp.position.set(x,y+baseHeight,-s);temp.rotation.set(rx,ry,rz,'YXZ');temp.scale.set(w,h,d);temp.updateMatrix()
    if(shear){temp.matrix.elements[8]=shear[0];temp.matrix.elements[9]=shear[1]}
-   batch.items.push({matrix:temp.matrix.clone(),tint,finish:tex-4})
+   batch.items.push({matrix:temp.matrix.clone(),tint,finish:tex-4,bundle})
  }
  const box=(x:number,y:number,s:number,w:number,h:number,d:number,c:number,tex=0,rx=0,ry=0,rz=0)=>add('cube',x,y,s,w,h,d,c,tex,rx,ry,rz)
  function post(x:number,s:number,y:number,h:number,w=.14,c=wood){box(x,y+h/2,s,w,h,w,c)}
@@ -378,7 +378,9 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
        panel(a,a+2,1,6.65,false,true)
      }
    }else{
-     const scaffold=a>=154&&a<210||a>=388&&a<452
+     // The procession marches through a paved extension of the square.
+     if(a>=388&&a<416)continue
+     const scaffold=a>=154&&a<210||a>=416&&a<452
      const roof=a<154||a>=452&&a<584
      panel(a,a+2,0,a>=210&&a<388?17.2:7.1,roof,scaffold)
    }
@@ -564,6 +566,19 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
        shear=[(u-v)*.54,(y0-y1)*.54]
        box(wallX,y+1.25,s,2.23,.84,1.08,0xffe6c6,17)
        shear=[x0-x1,y0-y1]
+     }else if(!b&&width===11.2){
+       // Interrupted copings leave the workshops open at pavement level.
+       if(!workshops.some(w=>w.side===d&&Math.abs(w.s-s)<6)){
+         box(edge,y+.269,s,.394,.596,2.01,0xd7b18b,17)
+         box(edge,y+.577,s,.471,.108,2.01,0xffe6c6)
+         if(a%6===0){
+           shear=null
+           const u=x0+d*(width/2-.09)
+           box(u,y0+.33,a,.464,.743,.464,0xe3bd98,17)
+           box(u,y0+.735,a,.536,.091,.536,0xffe6c6)
+           shear=[x0-x1,y0-y1]
+         }
+       }
      }else if(!b&&(k===2||k===4||k===9)&&clearCrossing(s,4)&&!split(s)){
        box(edge,y+.23,s,.38,.54,2.01,0xd2ab82,17)
        box(edge,y+.54,s,.46,.12,2.01,0xf4d4a0)
@@ -583,17 +598,29 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
    shear=null
    if(timber&&a%8===0)for(const d of [-1,1])post(x0+d*(width/2-.32),a,y0-31,30.74,.35)
  }
+ for(let a=388;a<416;a+=2)deck(a,0,11.2,10,false)
+ for(const d of [-1,1])for(const s of [390,402,414]){
+   const y=level(s)
+   post(d*5.49,s,y,4.27,.125)
+   add('ball',d*5.49,y+4.32,s,.203,.228,.203,gold)
+   box(d*5.49,y+4.074,s+.718,.081,.079,1.58,wood)
+   fabrics.push({x:d*5.49,y:y+4.06,s:s+.72,w:1.291,h:1.932,side:true,pattern:s===402?0:1})
+ }
  for(let a=600;a<finish;a+=2){
    const k=sector(a),f=junction(a)
-   const planks=k===1||k===6||k===8&&a<4350
+   // Paved loading yard around the vats, then a scaffold crossing,
+   // followed by the guild court and its marching ground.
+   const court=a>=600&&a<640||a>=748&&a<864||a>=930&&a<968
+   const landing=a>=3844&&a<3896||a>=3922&&a<3974
+   const planks=k===1&&!court||k===6||k===8&&a<4350
    const tex=planks?11:k===7||k===8?9:10
    if(f&&a>=f.at+28&&a<f.at+f.length-28){
      deck(a,-1,7,tex,true)
      deck(a,1,7,11,true)
    }else{
-     const wide=k===2||k===4||k===9
+     const wide=court||landing||k===2||k===4||k===9
      const width=7.1+10*Math.max(split(a),split(a+2))
-     deck(a,0,Math.max(width,wide?15:7.1),tex,!wide&&(!f||split(a)===0&&split(a+2)===0))
+     deck(a,0,Math.max(width,court||landing?11.2:wide?15:7.1),tex,!wide&&(!f||split(a)===0&&split(a+2)===0))
    }
  }
  // Side streets continue beyond the carriage, between corner houses.
@@ -640,7 +667,7 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
      }
      if(i%7===0&&!bank)tower(far+d*8,s,y-12,20+rng()*18,5,i%3===0)
      if(k===1||k===6){
-       if(!workshops.some(a=>a.side===d&&Math.abs(a.s-s)<9)&&(i+(d===-1?1:0))%3!==0){
+       if((s<761||s>786)&&!workshops.some(a=>a.side===d&&Math.abs(a.s-s)<9)&&(i+(d===-1?1:0))%3!==0){
          for(const z of [-3,3])post(edge,s+z,y-16,23,.32)
          for(const height of [-2,2,5])box(edge,y+height,s,.42,.3,7.3,wood,3)
          box(edge,y+1,s,.24,.2,9,ochre,0,.76)
@@ -820,8 +847,10 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
    items.forEach((v,i)=>{mesh.setMatrixAt(i,v.matrix);mesh.setColorAt(i,new T.Color(v.tint))})
    mesh.computeBoundingSphere();mesh.receiveShadow=mesh.castShadow=true
    mesh.matrixAutoUpdate=false
-   if(gate&&!line)mat.transparent=true
-   return {mesh,s,gate,line,geo,flat,alternate}
+   const cargo=items[0].bundle?items:undefined
+   if(cargo)mesh.boundingSphere!.radius+=1
+   if(gate&&!line&&!cargo)mat.transparent=true
+   return {mesh,s,gate,line,geo,flat,alternate,cargo,displaced:false}
  })
  // Only traverse visible 40 m batches each frame.
  const zones=new Map<number,{root:T.Group,parts:typeof blocks}>()
@@ -836,12 +865,13 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
  }
  const river=arno(scene,shops,waterfront,plaster.map!.image,flow,mirror),wisps=smoke(scene,sources)
  const breeze=silk(scene,fabrics,mobile)
- return (s:number,time:number,lap=0,contact?:LinenContact,now=time)=>{
+ const delta=new T.Matrix4(),moved=new T.Matrix4()
+ return (s:number,time:number,lap=0,contact?:LinenContact,now=time,route?:Item[],strike?:Contact)=>{
    dome.position.z=-84-offset(84,s)
    dome.visible=-dome.position.z-s<164&&-dome.position.z-s> -30
    summitDome.visible=summit-s<155&&summit-s> -30
    showTiles(s);wisps(s,time)
-   breeze(s,motion?time:0,lap,contact,now)
+   breeze(s,motion?time:0,lap,contact,now,route)
    for(const [at,{root,parts}] of zones){
      const acrossRiver=s>=112&&s<290&&at>=340&&at<=460
      const shift=acrossRiver?0:offset(at,s)
@@ -863,6 +893,23 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
          if(b.alternate!==undefined&&b.alternate!==swapGate(b.gate,lap+Math.sign(shift))){b.mesh.visible=false;continue}
          const behind=s-b.gate-shift
          if(b.line){b.mesh.visible=behind<fabricTrail;continue}
+         if(b.cargo){
+           b.mesh.visible=behind<fabricTrail
+           const hit=motion&&strike?.s===b.gate?strike:undefined
+           if(hit||b.displaced){
+             let last:Bundle|undefined,apply=false
+             for(const [j,item] of b.cargo.entries()){
+               if(item.bundle!==last){
+                 last=item.bundle
+                 apply=!!hit&&!!last&&displace(last,hit.x,now-hit.time,delta)
+               }
+               b.mesh.setMatrixAt(j,apply?moved.multiplyMatrices(delta,item.matrix):item.matrix)
+             }
+             b.mesh.instanceMatrix.needsUpdate=true
+             b.displaced=!!hit
+           }
+           continue
+         }
          b.mesh.visible=behind<1.6
          b.mesh.material.opacity=Math.min(1,(1.6-behind)/1.1)
        }

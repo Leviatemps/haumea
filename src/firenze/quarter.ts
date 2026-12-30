@@ -4,10 +4,10 @@ import {center,clearCrossing,level,makeRoute,sector,split} from './course'
 
 // Shared by the buildings and their occupants. Every workbench has a
 // platform, every seller has a stall, and the street crossings stay clear.
-export const workshops=[613,637,666,694,711,735,756,780,805,829,855,883,915,938,956,982,
+export const workshops=[613,637,666,694,711,735,756,791,805,829,855,883,915,938,956,982,
  3011,3037,3087,3113,3136,3161,3194,3238,3260,3282,3328,3357,3384,3411,3437,3462,3493].map((s,i)=>{
  const side=[-1,1,1,-1,1,-1,-1][i%7]
- return {s,side,x:center(s)+side*4.85,y:level(s),weaver:s<1000&&i%3===1}
+ return {s,side,x:center(s)+side*4.85,y:level(s),weaver:s<1000&&(i%3===1||s===613||s===956)}
 })
 export function marketStall(s:number,side:number){
  if(s<1000||s>=1500||!clearCrossing(s,5)||split(s-6)||split(s+6))return false

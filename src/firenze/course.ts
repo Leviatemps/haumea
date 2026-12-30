@@ -71,7 +71,7 @@ export const cartHalfLength=1.14
 export const clearCrossing=(s:number,margin=4)=>crossings.every(at=>Math.abs(at-s)>margin)
 export type Mechanism='barrels'|'load'|'portcullis'
 export type Kind=Festival|Mechanism|'cart'|'crate'|'linen'|'chimney'|'gap'|'florin'|'seal'
-export type Item={s:number,branch:Branch,kind:Kind,lane:number,done:boolean,aerial?:boolean,second?:boolean,plate?:Item,activated?:boolean,impactLane?:number}
+export type Item={s:number,branch:Branch,kind:Kind,lane:number,done:boolean,aerial?:boolean,second?:boolean,plate?:Item,activated?:boolean,impactLane?:number,impact?:Contact}
 // Keep the next neighbourhood within the camera's fog range, including
 // the last few metres behind the runner as the local origin rolls over.
 export function offset(at:number,s:number){
@@ -228,7 +228,8 @@ export function makeRoute(lap=0,variant=0){
 }
 
 // World-space impact, independent of the current lane and of the wind clock.
-export type LinenContact={s:number,x:number,time:number,speed:number,lift:number}
+export type Contact={s:number,x:number,time:number,speed:number,lift:number}
+export type LinenContact=Contact
 
 export class Dispatch {
  s=0
@@ -249,6 +250,10 @@ export class Dispatch {
  invulnerable=0
  lastDamage=0
  linenContact?:LinenContact
+ crateContact?:Contact
+ private touch(o:Item){
+   return o.impact={s:o.s,x:center(o.s,o.branch)+this.x,time:this.time,speed:this.speed,lift:this.y}
+ }
  private damage(cost:1|.5){
    if(this.invulnerable)return
    this.lastDamage=Math.min(this.hearts,cost)
@@ -351,6 +356,7 @@ export class Dispatch {
    }
    this.time+=dt
    if(this.linenContact&&this.time-this.linenContact.time>1.5)this.linenContact=undefined
+   if(this.crateContact&&this.time-this.crateContact.time>1.5)this.crateContact=undefined
    const f=junction(this.s)
    if(!f)this.branch=0
    if(f&&before<f.at&&this.s>=f.at){this.branch||=this.lane>0?1:-1;this.lane=0}
@@ -417,7 +423,11 @@ export class Dispatch {
          dx<laneWidth*.5?this.y>.84:this.slide>0&&this.y===0
        if(!safe){
          const cloth=o.kind==='dyes'&&dx>=laneWidth*.5
-         if(cloth)o.impactLane=Math.round(this.x/laneWidth)
+         const hit=this.touch(o)
+         if(cloth){
+           o.impactLane=Math.round(this.x/laneWidth)
+           this.linenContact=hit
+         }
          this.damage(cloth?.5:1)
        }
        o.done=true
@@ -437,6 +447,7 @@ export class Dispatch {
      if(o.kind==='cart'){
        if(d<0){o.done=true;continue}
        if(d>.96||this.x*o.lane>cartHalfLength-cartAxle(d)+.32)continue
+       this.touch(o)
        o.done=true
        this.damage(1)
        continue
@@ -449,9 +460,12 @@ export class Dispatch {
        o.done=true
        if(o.kind==='linen'){
          // The cloth still moves during the grace period after a previous hit.
-         this.linenContact={s:o.s,x:center(o.s,o.branch)+this.x,time:this.time,speed:this.speed,lift:this.y}
+         this.linenContact=this.touch(o)
          this.damage(.5)
-       }else this.damage(1)
+       }else{
+         if(o.kind==='crate')this.crateContact=this.touch(o)
+         this.damage(1)
+       }
      }
    }
  }

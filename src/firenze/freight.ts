@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {center,level,laneWidth,type Branch} from './course'
+import {center,level,laneWidth,ease,type Branch} from './course'
 import {ridge,fall,roofWeight} from './roofs'
 import {random,paint} from './paint'
 
@@ -53,7 +53,26 @@ export function inventory(s:number):Stock{
  return 'bales'
 }
 type Shape='cube'|'sack'|'channel'|'fruit'|'drum'|'ball'
-type Place=(kind:Shape,x:number,y:number,s:number,w:number,h:number,d:number,tint:number,tex?:number,rx?:number,ry?:number,rz?:number)=>void
+export type Bundle={x:number,y:number,z:number,half:number,stock:Stock}
+// Apply a rigid impulse around the rear lower edge of the struck bundle.
+// The remaining pallets and the stone blocks stay fixed to the pavement.
+const turn=new T.Euler()
+export function displace(bundle:Bundle,x:number,t:number,out:T.Matrix4){
+ const {stock,x:cx,y,z,half}=bundle
+ if(x<cx-half-.00001||x>=cx+half-.00001||stock==='stone'||t<0)return false
+ const strength=stock==='timber'?.39:stock==='tiles'?.24:stock==='bales'?.66:1
+ const slide=strength*ease(t,0,.29),hit=strength*Math.exp(-4.3*t)*Math.sin(14*t)
+ const angle=-.49*Math.abs(hit)
+ const tilt=.105*hit*(cx-x)/half
+ const px=cx,py=y,pz=z-.38
+ out.makeRotationFromEuler(turn.set(angle,tilt,0,'YXZ'))
+ const m=out.elements
+ m[12]=px-(px*m[0]+py*m[4]+pz*m[8])+.19*slide*(cx-x)
+ m[13]=py-(px*m[1]+py*m[5]+pz*m[9])
+ m[14]=pz-(px*m[2]+py*m[6]+pz*m[10])-.34*slide
+ return true
+}
+type Place=(kind:Shape,x:number,y:number,s:number,w:number,h:number,d:number,tint:number,tex?:number,rx?:number,ry?:number,rz?:number,bundle?:Bundle)=>void
 
 // Build once into the existing obstacle batches, with each bundle resting
 // on its own patch of roof or street. +Z faces the approaching runner.
@@ -63,6 +82,7 @@ export function freight(s:number,branch:Branch,lane:number,tall:boolean,add:Plac
  const ox=center(s,branch)
  const surface=(z:number,x:number)=>level(z,branch)+ridge(z)-fall(z,x)
  const basis=new T.Quaternion(),q=new T.Quaternion(),angles=new T.Euler(),pt=new T.Vector3(),base=new T.Vector3()
+ let bundle:Bundle|undefined
  function support(x:number,z:number){
    const at=s-z
    base.set(ox+x,surface(at,x),-at)
@@ -74,7 +94,7 @@ export function freight(s:number,branch:Branch,lane:number,tall:boolean,add:Plac
    pt.set(x,y,z).applyQuaternion(basis).add(base)
    q.setFromEuler(angles.set(rx,ry,rz,'YXZ')).premultiply(basis)
    angles.setFromQuaternion(q,'YXZ')
-   add(kind,pt.x,pt.y,-pt.z,w,h,d,c,tex,angles.x,angles.y,angles.z)
+   add(kind,pt.x,pt.y,-pt.z,w,h,d,c,tex,angles.x,angles.y,angles.z,bundle)
  }
  const plank=(x:number,y:number,z:number,w:number,h:number,d:number,c:number,rz=0)=>
    put('cube',x,y,z,w,h,d,c,18,0,0,rz)
@@ -132,6 +152,7 @@ export function freight(s:number,branch:Branch,lane:number,tall:boolean,add:Plac
  for(let j=0;j<n;j++){
    const w=span-.042
    support((j-(n-1)/2)*span,(r()-.5)*.136)
+   bundle={x:base.x,y:base.y,z:base.z,half:span/2,stock}
    if(stock==='tiles'){
      for(const k of [-1,1])plank(k*w*.35,.063,0,.15,.22,.82,beam)
      plank(0,.203,0,w,.09,.84,0xc08953)
