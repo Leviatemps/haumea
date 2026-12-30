@@ -2,7 +2,8 @@ import {border,apron,bonnet,doublet,gown,sleeve,visage} from './atelier'
 import {footfall,knee} from './stride'
 import type {Wildlife} from './wildlife'
 import * as T from 'three'
-import {workshops,population,type Resident,marketStall,stallX} from './quarter'
+import {workshops,population,merchants,firstMarket,type Resident} from './quarter'
+import {exchange,figure,yieldStep} from './encounters'
 import {center,ease,finish,offset,level,kmh} from './course'
 import {ground} from './roofs'
 
@@ -22,11 +23,11 @@ export function streetLife(scene:T.Scene){
    batches.push(b);scene.add(b)
    return b
  }
- const round=batch(new T.SphereGeometry(1,9,6),1250)
- const box=batch(new T.BoxGeometry(2,2,2),180)
- const cylinder=batch(new T.CylinderGeometry(.86,1,2,10),265)
- const skirt=batch(gown(),40),tunic=batch(doublet(),40)
- const face=batch(visage(),26),sleeves=batch(sleeve(),210),cap=batch(bonnet(),36)
+ const round=batch(new T.SphereGeometry(1,9,6),1750)
+ const box=batch(new T.BoxGeometry(2,2,2),280)
+ const cylinder=batch(new T.CylinderGeometry(.86,1,2,10),340)
+ const skirt=batch(gown(),40),tunic=batch(doublet(),56)
+ const face=batch(visage(),26),sleeves=batch(sleeve(),280),cap=batch(bonnet(),36)
  const hem=batch(border(),32),pinafore=batch(apron(),32)
  const wingShape=new T.Shape()
  wingShape.moveTo(-.05,0);wingShape.lineTo(.18,-.094);wingShape.lineTo(.393,.068)
@@ -40,30 +41,25 @@ export function streetLife(scene:T.Scene){
    b.setMatrixAt(b.count,mat);b.setColorAt(b.count++,color.setHex(c))
  }
  const cream=0xffe6bf,brass=0xd79842,leather=0x66341f
- type Actor={x:number,s:number,i:number,side:number,balcony?:number,role?:string}&Partial<Pick<Resident,'activity'|'pace'|'alert'|'space'>>
+ type Actor={x:number,s:number,i:number,side:number,platform?:number,balcony?:number,role?:string}&Partial<Pick<Resident,'activity'|'pace'|'alert'|'space'|'part'|'fabric'>>
  const locals:Actor[]=[]
  for(const [index,[side,s]] of terraces.entries()){
    for(const k of [0,1]){
      locals.push({x:side*(5.78+.22*k),s:s-3+3*k,i:index+k+1,side,balcony:ground(s,4)-.28})
    }
  }
- for(let i=0;i<15;i++){
-   const s=219+i*8
-   locals.push({x:-7.76,s:s+2.6,i,side:-1})
-   if(s>248&&s<323)locals.push({x:-2.22,s:s-.7,i:i+3,side:1})
- }
  for(const s of [222,237,343,357,374])locals.push({x:6.48,s,i:s%9,side:1})
  for(const [i,w] of workshops.entries()){
    locals.push({x:w.x,s:w.s,i:i*2+1,side:w.side,role:w.weaver?'weaver':'carpenter'})
-   if(i%2===0)locals.push({x:w.x+w.side*.48,s:w.s+2.22,i:i+2,side:w.side,role:'apprentice'})
- }
- for(let s=1005;s<1500;s+=10)for(const d of [-1,1]){
-   if(marketStall(s,d))locals.push({x:stallX(s,d)-d*1.22,s,i:Math.floor(s/10)+d+1,side:d,role:'seller'})
+   if(i%2===0)locals.push({x:w.x+w.side*.48,s:w.s+2.22,i:i+2,side:w.side,role:'apprentice',fabric:w.weaver,platform:w.y})
  }
  let actors:Actor[]=[],currentSeed:number|undefined
  function populate(seed:number){
    currentSeed=seed
-   actors=locals.concat(population(seed)).sort((a,b)=>a.s-b.s)
+   const staff=merchants(seed)
+   // Change the people at fixed workstations too, without moving the stalls.
+   actors=locals.map((a,j)=>({...a,i:(Math.imul(seed+31*j,2246822519)>>>16)+a.i}))
+     .concat(firstMarket(seed),staff,population(seed,staff)).sort((a,b)=>a.s-b.s)
  }
  const dyes=[0x772b2a,0x245856,0x2d4565,0x753647,0x6d7036,0x994923,0x463558,0x37534c,0x834326,0x274264]
  const hairColors=[0x321f19,0x6d3920,0x42261c,0x241c19,0x86552e,0x482818,0x645149,0x9b8162]
@@ -87,42 +83,45 @@ export function streetLife(scene:T.Scene){
    const working=role==='carpenter'||role==='weaver'
    const guard=role==='guard',porter=role==='porter',monk=role==='monk'
    const cross=activity==='cross',talk=activity==='talk'
+   const sorter=role==='sorter'
+   const reply=a.part?exchange(a.part,t):undefined
    const walks=activity==='pass'||activity==='patrol'
+   const apprentice=role==='apprentice'
    const balcony=a.balcony!==undefined
    const female=role==='weaver'||(!working&&!guard&&!porter&&!monk&&i%2===0)
    const long=female||monk,far=d>29,close=d<16
-   const scale=.923+(i%8)*.019
-   const build=(female?.92:.96)+((i*17)%9)*.022
-   const skin=skinTones[(i*3)%skinTones.length],hair=hairColors[(i*5+Math.floor(i/6))%8]
+   const person=figure(i,role)
+   const {scale,older,young}=person
+   const build=person.build*(female?.96:1)
+   const skin=skinTones[(i*3)%skinTones.length],hair=older?[0x857a6a,0xb6a991,0x645149][i%3]:hairColors[(i*5+Math.floor(i/6))%6]
    const cloth=guard?0x932e27:monk?0x694633:dyes[Math.floor(i/2)%dyes.length]
    const trim=guard?0xe0b05e:monk?0xc0a37a:i%3===0?0xd4a75d:0xdbc69e
    const accent=dyes[(Math.floor(i/2)+3)%dyes.length]
    const hose=i%3?0x493834:0x363243
-   const seller=role==='seller'
-   const carrying=!balcony&&(seller?(i*7+side+13)%13<5:
-     female&&!working&&(activity?i%5===0:(i*5)%9<4))
+   const seller=role==='seller'||sorter
+   const carrying=apprentice||(!balcony&&!talk&&!sorter&&(seller?(i*7+side+13)%13<5:
+     female&&!working&&(activity?i%5===0:(i*5)%9<4)))
    const veil=female&&(working||seller||i%4===0)
    const seconds=d/speed
-   const travel=walks?pace*2.85*Math.tanh(seconds/2.85):0
+   const travel=walks?pace*(older?.81:1)*2.26*Math.tanh(seconds/2.26):0
    const at=a.s+travel
-   const attention=activity?alert:11+i%6
+   const attention=working?0:activity?alert:11+i%6
    const near=attention?ease(attention-d,0,attention*.78)*(1-ease(-d,0,5))*
      (balcony?1:1-ease(Math.abs(px-a.x),3.7,7)):0
-   const aside=walks&&alert?(.31+i%7*.053)*ease(d,4,alert):0
+   const aside=walks?yieldStep(d,speed,alert,i):0
    const across=cross?ease(d,7,59):0
    const lateral=space*(1-2*across)-aside
-   const x=activity?center(at)+side*lateral:a.x
+   const x=walks||cross?center(at)+side*lateral:a.x
    const turn=walks?Math.atan((center(at+1)-center(at-1))*.5):0
-   const facing=working?-side*1.57:cross?side*(1.57-1.37*ease(8-d,0,10)):
-     talk?(pace>0?0:Math.PI)-side*.11:
+   const facing=apprentice?-side*.42:a.part?a.part.facing:sorter?side*Math.PI/2:working?-side*Math.PI/2:cross?side*(1.57-1.37*ease(8-d,0,10)):
      walks?(pace>0?0:Math.PI)-turn:
      activity?-side*(.83+(i%9)*.088): -side*(.91+.058*(i%7))
    // Measure the stride along the actual route. Stopping a crossing eases
    // both the lift and the arm swing back into an asymmetric resting stance.
    const distance=cross?space*(1-2*across):walks?-Math.sign(pace)*travel/Math.cos(turn):0
-   const motion=walks?1-Math.tanh(seconds/2.85)**4:
+   const motion=walks?1-Math.tanh(seconds/2.26)**4:
      cross?ease(d,7,17)*(1-ease(d,49,59)):0
-   const stride=(porter?1.01:guard?1.25:long?1.06:1.16)+(i%7)*.026
+   const stride=((porter?1.01:guard?1.25:long?1.06:1.16)+(i%7)*.026)*(older?.89:1)
    const cycle=distance/(stride*scale)+i*.371
    const angle=cycle*Math.PI*2
    const weight=motion*Math.sin(angle-.21)
@@ -131,20 +130,24 @@ export function streetLife(scene:T.Scene){
    const shift=rest-.032*weight
    // Keep the pelvis within reach of both feet, even downhill. Each
    // sole samples the street independently of the centre of the body.
-   const groundY=a.balcony??(role?level(at):-11)
+   const groundY=a.platform??a.balcony??(role?level(at):-11)
    let hip=.949-motion*(.044+.024*Math.cos(2*angle-.39))-(porter?.015:0)
    const step=(k:number)=>{
      const foot=footfall(cycle,stride,motion,k)
-     const floor=role?(level(at-foot.z*scale*Math.cos(facing))-groundY)/scale:0
+     const floor=role&&!working&&!apprentice?(level(at-foot.z*scale*Math.cos(facing))-groundY)/scale:0
      const ankle=.081+foot.lift+floor
      hip=Math.min(hip,ankle+Math.sqrt(.872**2-foot.z**2))
      return {...foot,ankle}
    }
    const left=step(-1),right=step(1)
    const bounce=hip-.924
-   const look=Math.atan2(px-x,Math.max(d,.2))
+   const look=Math.atan2(px-x,d+travel)
    const glance=Math.atan2(Math.sin(look-facing),Math.cos(look-facing))
    const attentive=near*(1-ease(Math.abs(glance),1.52,2.38))
+   const watch=attentive*(1-.8*(reply?.emphasis??0))
+   const turnHead=T.MathUtils.clamp(glance,-1.02,1.02)*watch+(reply?.look??0)*(1-watch)
+   const salute=!talk&&!working&&!sorter&&!carrying&&!guard&&!monk&&!porter&&i%4===0
+     ?watch*ease(seconds,.02,.36):0
    body.position.set(x,groundY,-s-d-travel)
    body.rotation.set(0,facing,0)
    body.scale.set(scale*build,scale,scale);body.updateMatrix()
@@ -184,8 +187,8 @@ export function streetLife(scene:T.Scene){
      }
    }
    const twist=-motion*Math.cos(angle-.34)*(porter||carrying?.028:.087)
-     +(!activity&&!working?side*.21*attentive:0)
-   const lean=working?.142:porter?-.063:walks?.038:breath*.012
+     +(!working&&!sorter?turnHead*(walks?.15:.26):0)
+   const lean=working?.142:sorter?.21:(porter?-.063:walks?.038:breath*.012)+(older?.067:0)+.036*(reply?.nod??0)
    const roll=shift*.61+breath*.008
    // Rotate about the waist, leaving both foot anchors in world space.
    body.position.set(shift,.99+bounce,0)
@@ -203,11 +206,11 @@ export function streetLife(scene:T.Scene){
    }
    if(far){
      for(const k of [-1,1]){
-       const busy=carrying||porter||monk||working||(guard&&k===-1)
+       const busy=carrying||porter||monk||working||sorter||(guard&&k===-1)
        limb(cylinder,monk||guard?cloth:accent,k*.20,1.36,0,k*.24,busy?1.06:.84,busy?.26:.051+k*armPhase*.269,.078)
      }
      if(porter)part(box,0xa5602b,0,1.141,.406,.328,.193,.227)
-     if(carrying)part(round,0x906039,0,1.057,.319,.246,.14,.181)
+     if(carrying)part(apprentice||a.fabric?box:round,a.fabric?accent:0x906039,0,1.057,.319,.246,.14,.181)
      part(round,skin,0,1.608,0,.104,.137,.11)
      const top=guard?iron:veil?linen:monk||female?hair:i%3?accent:cloth
      part(round,top,0,1.706,-.009,.131,.079,.129)
@@ -249,6 +252,16 @@ export function streetLife(scene:T.Scene){
        part(box,0xd19a59,k*.26,1.141,.64,.029,.198,.014)
        part(box,0xce9051,0,1.141+k*.161,.64,.336,.032,.015)
      }
+   }else if(carrying&&(apprentice||a.fabric)){
+     // Rolled cloth and dressed timber are held in both arms.
+     for(let j=0;j<3;j++){
+       if(a.fabric){
+         part(cylinder,j===0?cloth:j===1?cream:accent,0,1.035+j*.118,.322,.07,.29,.072,0,0,Math.PI/2)
+         part(cylinder,brass,.152,1.035+j*.118,.322,.073,.014,.074,0,0,Math.PI/2)
+       }else{
+         part(box,j===1?0xc68a50:0xa66732,0,1.036+j*.079,.318,.359,.038,.071)
+       }
+     }
    }else if(carrying){
      part(round,0x83532d,0,1.04,.319,.238,.132,.178)
      part(round,0xc09352,0,1.106,.319,.25,.056,.189)
@@ -260,22 +273,40 @@ export function streetLife(scene:T.Scene){
    // looking like looped waves. No frame-dependent random state.
    const beat=t*(1.64+i%6*.21)+i
    const gesture=.68*Math.sin(beat)+.32*Math.sin(beat*1.73+i)
-   const emphasis=ease(Math.sin(beat*.41+.77*i),-.65,.32)
+   const emphasis=reply?.emphasis??ease(Math.sin(beat*.41+.77*i),-.65,.32)
+   // A vendor reaches into the display, lifts a fruit, then sets it
+   // back down on the other side. The return is a second, slower reach.
+   const arrange=.5+.5*Math.sin(t*(1.9+i%4*.16)+i)
+   const liftFruit=Math.sin(Math.PI*arrange)
+   const hammer=(.5+.5*Math.sin(t*(3.74+.28*(i%5))+i))**2*(.22+.78*emphasis)
+   const hand=i%3===0?side:-side
    for(const k of [-1,1]){
      const shoulder=k*(female?.186:.206),sy=1.354
      const swing=-k*armPhase
      let ex=k*.243,ey=1.075+.03*swing*swing,ez=-.054-swing*.139
      let hx=k*.24,hy=.823+.069*swing*swing,hz=.051-swing*.269
-     const blow=(.5+.5*Math.sin(t*(3.74+.28*(i%5))+i))**2*(.22+.78*emphasis)
-     if(working){
-       const lift=role==='weaver'?.074*(1+gesture):k===1?blow*.42:0
-       ex=k*.262;ey=1.112+lift*.53;ez=.18
-       hx=k*.185;hy=1.134+lift;hz=.446-lift*.27
-       if(k===1&&role==='carpenter'){
-         part(cylinder,leather,hx,hy+.038*blow,hz+.054,.024,.168,.026,1.57-blow*.76)
-         part(box,0x444143,hx,hy+.123*blow,hz+.192,.048,.083,.061,-blow*.76)
+     if(sorter){
+       ex=k*.27;ey=1.15;ez=.21
+       hx=k*.21;hy=1.215;hz=.435
+       if(k===hand){
+         hx=k*(.31-.33*arrange);hy=1.326+.157*liftFruit;hz=.556-.156*liftFruit
+         part(round,[0xc85425,0x96a140,0xe8a338][i%3],hx,hy-.054,hz+.035,.075,.08,.075)
        }
-       if(role==='weaver')part(box,cloth,k*.096,hy,hz+.038,.102,.049,.12)
+     }else if(working){
+       const weaving=role==='weaver'
+       const lift=weaving?.085*(1+gesture):k===1?hammer*.39:0
+       ex=k*.262;ey=1.112+lift*.53;ez=.18
+       hx=k*.185;hy=1.18+lift;hz=.468-lift*.27
+       if(k===1&&!weaving){
+         const y=hy+.19*hammer+.07,z=hz+.204-.08*hammer
+         limb(cylinder,leather,hx,hy-.03,hz-.062,hx,y,z,.022)
+         part(box,0x444143,hx,y,z,.048,.074,.061,-hammer*.76)
+       }
+       if(weaving){
+         hx=k*(.147+.078*gesture)
+         part(box,cloth,hx*.5,hy-.04,hz+.026,Math.abs(hx)*.54,.038,.127)
+         part(box,trim,hx*.5,hy-.04,hz+.156,Math.abs(hx)*.54,.032,.006)
+       }
      }else if(porter||carrying){
        ex=k*(porter?.326:.251);ey=1.018;ez=.136
        hx=k*(porter?.33:.215);hy=porter?1.063:1.074;hz=porter?.358:.342
@@ -283,11 +314,21 @@ export function streetLife(scene:T.Scene){
        hx=-.293;hy=1.176;hz=.273;ez=.015
      }else if(monk){
        hx=k*.042;hy=1.061+.014*breath;hz=.216
-     }else if((talk||role==='seller'||balcony||(!activity&&i%3===0))&&k===(i%3===0?side:-side)){
-       const wave=balcony?near:0
-       const gestureAngle=-.45+(.77+gesture*.55)*emphasis+wave*.92
-       ex=k*(.279+.092*wave);ey=1.111+.18*wave;ez=.082
-       hx=ex+k*(.02+.039*gesture);hy=ey+.26*Math.sin(gestureAngle);hz=ez+.26*Math.cos(gestureAngle)
+     }else if((talk||seller||balcony||(!activity&&i%3===0))&&k===hand){
+       const wave=balcony?near:reply?.greeting??0
+       const offer=reply?.offer??0
+       const gestureAngle=-.85+(1.13+gesture*.56)*emphasis+wave*.88
+       ex=k*(.252+.092*wave);ey=1.09+.25*wave;ez=.067+.178*offer
+       hx=ex+k*(.02+.039*gesture-.118*offer);hy=ey+.26*Math.sin(gestureAngle);hz=ez+.26*Math.cos(gestureAngle)
+       if(reply&&a.part?.scene.kind==='bargain'){
+         if(seller&&a.fabric)part(box,accent,hx,hy+.063,hz,.09,.037,.082,0,.28)
+         else if(seller)part(round,0xe3aa49,hx,hy+.066,hz,.069,.061,.071)
+         else part(cylinder,brass,hx,hy+.054,hz+.029,.03,.008,.03,.43)
+       }
+     }else if(salute>0&&k===hand){
+       ex+=k*.12*salute;ey+=.232*salute;ez+=.083*salute
+       const bend=Math.atan2(hz-ez,ey-hy)*(1-salute)+2.53*salute
+       hx=ex+k*(.02+.061*gesture)*salute;hy=ey-.26*Math.cos(bend);hz=ez+.26*Math.sin(bend)
      }else if(!walks&&!cross&&i%4===1&&k===1){
        ex=.33;ez=-.048;hx=.175;hy=1.012;hz=.077
      }
@@ -304,10 +345,10 @@ export function streetLife(scene:T.Scene){
      }
      part(round,guard?leather:skin,hx,hy,hz,.042,.076,.048,-Math.atan2(hz-ez,ey-hy))
    }
-   const speech=talk||seller
+   const speech=talk||seller&&!sorter
    const speaking=speech?emphasis*(.5+.5*Math.sin(t*12+i)):0
-   const aim=T.MathUtils.clamp(glance,-.84,.84)*attentive
-   const tilt=(working?.32:porter?.084:0)+breath*.039+.045*speaking
+   const aim=turnHead
+   const tilt=(working||sorter?.32:porter?.084:0)+breath*.039+.045*speaking+.142*(reply?.nod??0)
    body.position.set(0,1.603,.018)
    body.rotation.set(tilt,aim+.096*gesture-twist*.65,-roll*.7+gesture*.026)
    body.scale.set((.953+i%5*.023)/build,1+(i%3-1)*.042,1)
@@ -331,12 +372,13 @@ export function streetLife(scene:T.Scene){
      part(round,hair,eye,.028+.004*attentive,.099,.026,female?.004:.006,.005,0,k*.43,-k*.11)
      part(round,0x83452e,k*.008,-.036,.123,.004,.0023,.003)
      if(!guard)part(round,hair,k*.046,.083,.061,.059,.026,.037,.16,0,k*.27)
+     if(older)part(round,0x965e46,k*.047,-.004,.088,.016,.0018,.004,0,k*.46,-k*.09)
      if(female)part(round,brass,k*.105,-.051,.004,.007,.012,.008)
    }
    if(close){
      part(round,0x71372a,0,-.064,.099,.032,.003+.006*speaking,.008)
      part(round,0xba6451,0,-.071-.005*speaking,.097,.026,.0045,.008)
-     if(!female&&!monk&&i%3!==1){
+     if(!young&&!female&&!monk&&i%3!==1){
        part(round,hair,0,-.105,.075,.05,.023+i%4*.006,.026)
        for(const k of [-1,1]){
          part(round,hair,k*.021,-.054,.103,.025,.008,.009,0,k*.24,-k*.25)

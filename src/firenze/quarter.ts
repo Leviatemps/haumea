@@ -1,3 +1,4 @@
+import {circle,type Part} from './encounters'
 import {random} from './paint'
 import {center,clearCrossing,level,makeRoute,sector,split} from './course'
 
@@ -19,17 +20,66 @@ const danger=makeRoute().filter(o=>o.kind!=='florin'&&o.kind!=='seal')
 export type Resident={
  s:number,side:number,role:string,i:number,x:number
  activity:'pass'|'cross'|'talk'|'watch'|'patrol'
- pace:number,alert:number,space:number
+ pace:number,alert:number,space:number,part?:Part,fabric?:boolean
 }
-// Generate pockets of activity once per delivery, away from moving cargo,
-// openings and junctions. Only the pavement outside the lanes is occupied
-// when the courier arrives.
-export function population(seed:number){
+export const pennants=[1007,1040,1081,1256,1312,1364,1390,1437,1486]
+function group(members:Resident[],kind:Part['scene']['kind'],r:()=>number){
+ const parts=circle(members.map(({x,s})=>({x,s})),kind,r)
+ members.forEach((member,i)=>member.part=parts[i])
+}
+
+// At a counter the vendor and customer stand lengthwise, clear of the
+// awning posts. Only the produce stalls have a fruit-sorting animation.
+function counter(staff:Resident[],r:()=>number,s:number,side:number,x:number,cloth:boolean){
+ const sale=r()<.39
+ const sorter=!sale&&!cloth&&r()<.73
+ const at=(z:number,role:string):Resident=>({
+   x,s:z,role,side,fabric:cloth,space:Math.abs(x-center(z,s<600?-1:0)),i:Math.floor(r()*65535),
+   activity:sale?'talk':'watch',pace:0,alert:sorter?0:10+9*r()
+ })
+ const vendor=at(s+(sale?.66:0),sorter?'sorter':'seller')
+ staff.push(vendor)
+ if(sale){
+   const buyer=at(s-.66,'buyer')
+   group([vendor,buyer],'bargain',r);staff.push(buyer)
+ }
+}
+
+// The two rows on the first branch are staggered by two metres. Leave
+// the second row empty until the two routes have separated completely.
+export function firstMarket(seed:number){
+ const r=random(seed^0x45b2c5),staff:Resident[]=[]
+ for(let i=0;i<15;i++){
+   const s=219+i*8
+   if(r()<.84)counter(staff,r,s,-1,-7.76,i%3===1)
+   if(s>248&&s<323&&r()<.72)counter(staff,r,s+2,1,-1.98,(i+1)%3===1)
+ }
+ return staff
+}
+export function merchants(seed:number){
+ const r=random(seed^0xb29837),staff:Resident[]=[]
+ for(let s=1005;s<1500;s+=10)for(const side of [-1,1]){
+   if(!marketStall(s,side)||pennants.some(p=>Math.abs(p-s)<1.45))continue
+   const x=stallX(s,side)-side*1.36
+   const cloth=((s-605)/10+(side===1?2:0))%3===1
+   counter(staff,r,s,side,x,cloth)
+ }
+ return staff
+}
+
+// Alternate short crowds and stretches of breathing room. Reserve space
+// for both ends of a stride, shop customers, carts and each fork.
+export function population(seed:number,staff=merchants(seed)){
  const r=random(seed^0x29ea13)
  const people:Resident[]=[]
- for(let s=1005;s<4988;s+=4.5+r()*4.6){
+ let nextLull=1070+r()*75
+ for(let s=1005;s<4988;s+=4.65+r()*3.4){
+   if(s>nextLull){
+     s+=17+24*r();nextLull=s+92+r()*103
+   }
+   if(s>=4988)break
    const k=sector(s),wide=k===2||k===4||k===9
-   if(k===6||k===8||split(s-8)||split(s+8)||!clearCrossing(s,8))continue
+   if(s%500<4||s%500>496||k===6||k===8||split(s-8)||split(s+8)||!clearCrossing(s,8))continue
    if(danger.some(o=>Math.abs(o.s-s)<5))continue
    const side=r()<.5?1:-1
    const role=()=>{
@@ -37,21 +87,33 @@ export function population(seed:number){
      if((k===3||k===7||k===2)&&r()<(k===3?.42:.16))return 'porter'
      return r()<.14?'monk':'walker'
    }
-   function place(at:number,bank:number,kind:string,activity:Resident['activity'],direction:number){
-     const space=wide?2.99+r()*.54:2.81+r()*.15
-     people.push({s:at,side:bank,i:Math.floor(r()*65535),role:kind,activity,space,
+   function place(at:number,bank:number,kind:string,activity:Resident['activity'],direction:number,
+     space=wide?2.99+r()*(k===2?.12:.49):2.86+r()*.13){
+     const p:Resident={s:at,side:bank,i:Math.floor(r()*65535),role:kind,activity,space,
        pace:direction*(kind==='porter'?.71+r()*.25:.83+r()*.55),
-       alert:r()<.42?0:10+r()*11,x:center(at)+space*bank})
+       alert:r()<.32?0:10+r()*11,x:center(at)+space*bank}
+     people.push(p)
+     return p
    }
    const job=role()
-   if(wide&&r()<.32){
-     place(s-.77,side,'walker','talk',-1)
-     place(s+.77,side,r()<.25?'monk':'walker','talk',1)
+   if(wide&&r()<.47){
+     const tight=k===2&&(staff.some(a=>a.side===side&&Math.abs(a.s-s)<3)||
+       pennants.some(at=>Math.abs(at-s)<2.1)||Math.abs(s%10-5)<3.6)
+     const count=tight?2:2+Math.floor(r()*4)
+     const members:Resident[]=[]
+     const angle=(r()-.5)*.24
+     for(let j=0;j<count;j++){
+       const a=angle+j*Math.PI*2/count
+       const at=s+(count===2?.72:.94)*Math.cos(a)
+       const space=(tight?3.04:k===9?3.56:3.71)+(k===9?.68:.76)*Math.sin(a)
+       members.push(place(at,side,j&&r()<.13?'monk':'walker','talk',0,space))
+     }
+     group(members,count===2&&r()<.48?'greeting':'chat',r)
    }else{
      const action=wide&&job==='walker'&&r()<.23?'cross':
        job==='guard'?(r()<.45?'patrol':'watch'):job!=='porter'&&r()<.3?'watch':'pass'
      place(s,side,job,action,r()<.5?1:-1)
-     if(action!=='cross'&&r()<(wide?.44:.18))place(s+1.6*r()+.48,-side,role(),'watch',1)
+     if(action!=='cross'&&r()<(wide?.49:.27))place(s+.5+r()*.86,-side,role(),'watch',1)
    }
  }
  return people

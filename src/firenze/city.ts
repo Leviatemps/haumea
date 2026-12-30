@@ -1,4 +1,4 @@
-import {workshops,marketStall,stallX} from './quarter'
+import {pennants,workshops,marketStall,stallX} from './quarter'
 import {crossings,clearCrossing,moving} from './course'
 import {terraces} from './life'
 import {silk,type Cloth} from './silk'
@@ -722,7 +722,7 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean){
    }
  }
  // Cloth streamers mark the entrances to the market and its cross streets.
- for(const [i,s] of [1007,1040,1081,1256,1312,1364,1390,1437,1486].entries()){
+ for(const [i,s] of pennants.entries()){
    const x=center(s),y=level(s)
    for(const d of [-1,1]){
      post(x+4.1*d,s,y,6.51,.13)
