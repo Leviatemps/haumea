@@ -1,3 +1,5 @@
+import {household,shutter,snap,workShift,overShoulder,followDog} from './daily'
+import {windowLinen} from './windowLinen'
 import type {StreetSounds} from './sound'
 import type {WindowSeat} from './windows'
 import {headdress,ornamentMaterial} from './finery'
@@ -115,6 +117,7 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
  let actors:Actor[]=[],currentSeed:number|undefined
  function populate(seed:number,route?:Item[]){
    currentSeed=seed
+   for(const a of watchers)a.day=household(a.id,seed)
    const staff=merchants(seed)
    // Change the people at fixed workstations too, without moving the stalls.
    const residents:Neighbour[]=locals.map((a,j)=>({...a,i:(Math.imul(seed+31*j,2246822519)>>>16)+a.i}))
@@ -222,7 +225,7 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
  }
  function kickabout(game:NonNullable<Neighbour['game']>,t:number){
    const ball=passBall(game,t),at=game.at+ball.along
-   const x=center(at)+game.side*game.space
+   const x=center(at)+game.side*(game.space+ball.across)
    body.position.set(x,level(at),-at)
    body.rotation.set(0,0,0);body.scale.setScalar(1);body.updateMatrix()
    part(shadow,0x402012,0,.012,0,.232,1,.222)
@@ -241,6 +244,9 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
    const companion=a.companion,seated=!!a.seat,playing=!!a.player
    const cross=activity==='cross',talk=activity==='talk'||!!companion
    const sorter=role==='sorter'
+   const draper=role==='seller'&&!!a.fabric&&!a.part&&i%4!==0
+   const tending=sorter||draper
+   const shiftWork=working||tending?workShift(i,t):undefined
    const reply=companion?exchange(companion,t):a.part?exchange(a.part,t):undefined
    const sale=a.part?.scene.kind==='bargain'?transaction(a.part,s):undefined
    const style=a.dress,profile=a.nature
@@ -274,7 +280,7 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
    const bare=bald||child||style.hat>=6||humble&&style.hat===4
    const hose=[0x493834,0x363243,0x663431,0x394554,0x70644d,0x31463c,0x603649,0x44332d,0x635755][style.dyer]
    const carrying=apprentice?style.habit===1:
-     !child&&!fine&&!stick&&!balcony&&!talk&&!sorter&&!a.stroll&&!working&&!porter&&
+     !child&&!fine&&!stick&&!balcony&&!talk&&!tending&&!a.stroll&&!working&&!porter&&
      (seller?style.habit===3:female&&activity==='pass'&&style.dyer===3)
    const stroll=(a.stroll||!!companion)&&!stick&&!carrying
    const veil=female&&!straw&&!cowl&&!fine&&!child&&(working&&style.hat!==4||older||style.hat===2||seller&&style.hat===5)
@@ -296,16 +302,16 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
      (balcony?1:1-ease(Math.abs(px-a.x),3.7,7)):0
    const aside=walks&&!companion?yieldStep(d,speed,alert,i):0
    const crossingPath=cross?crossing(profile,seconds):undefined
-   const lateral=space*(crossingPath?2*crossingPath.fraction-1:1)-aside
+   const lateral=(chase?.across??0)+space*(crossingPath?2*crossingPath.fraction-1:1)-aside
    const restX=walks||cross||playing?center(at)+side*lateral:a.x
-   const reaction=working||talk||balcony||sorter||apprentice||seated||playing?0:flinch(seconds,restX-px,i)
+   const reaction=working||talk||balcony||tending||apprentice||seated||playing?0:flinch(seconds,restX-px,i)
    const recoil=reaction*(profile.mood==='quiet'?.04:profile.mood==='curious'?.25:profile.mood==='impatient'?.44:1)
    const x=restX+(walks||cross?side*recoil*(older?.091:.14):0)
    const turn=walks||playing?Math.atan((center(at+1)-center(at-1))*.5):0
    const pivoting=path?.rotate??0
    const heading=(pace>0?0:Math.PI)-turn
    const facing=seated?-side*Math.PI/2:a.player?(a.player>0?0:Math.PI)-turn:
-     apprentice?-side*.42:a.part?a.part.facing:sorter?side*Math.PI/2:working?-side*Math.PI/2:crossingPath?side*(Math.PI/2-1.37*crossingPath.turn):
+     apprentice?-side*.42:a.part?a.part.facing:tending?side*Math.PI/2:working?-side*Math.PI/2:crossingPath?side*(Math.PI/2-1.37*crossingPath.turn):
      walks?heading+side*Math.sign(pace)*Math.PI*pivoting:
      activity?-side*(.83+(i%9)*.088): -side*(.91+.058*(i%7))
    const distance=chase?chase.distance:cross?lateral:path?Math.abs(pace)*speedFactor*(path.distance-meander)/Math.cos(turn):0
@@ -319,7 +325,7 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
    const rest=(1-motion)*(.011*breath+profile.bias*.04+.019*Math.sin(.63*t+i))
    const shift=seated?rest*.28:rest-(stick?.049:older?.04:profile.pelvis)*weight
    const groundY=a.platform??a.balcony??(role?level(at):-11)
-   sounds?.person(a,x-px,d+travel,groundY,talk||!!sale||role==='seller',cycle,motion)
+   sounds?.person(a,x-px,d+travel,groundY,talk||!!sale||role==='seller'&&!draper,cycle,motion)
    let hip=seated?.526:.949-motion*(.044+profile.rise*Math.cos(2*angle-.39))-(porter?.015:0)
    const step=(k:number)=>{
      const foot=footfall(cycle,stride,motion,k)
@@ -359,16 +365,36 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
    const study=reading?Math.sin(t*profile.breath*.82+i)*.086:0
    const observe=seated&&game?-side*Math.atan2(passBall(game,t-.12).along,space-game.space):
      seated&&!reading?.36*Math.sin(.66*t+i):0
-   const glanceBack=walks&&!companion&&profile.mood==='curious'&&pace<0?
-     -side*ease(seconds,1.49,.62)*(1-ease(seconds,.43,-.14))*.93:0
-   const turnHead=T.MathUtils.clamp(study+browse+observe+headStart+glanceBack+pairLook+
+   const back=walks&&pace<0&&profile.mood!=='quiet'&&!carrying&&!stick&&!porter&&
+     (profile.mood==='curious'||i%3===0)?side*overShoulder(seconds,i)*(1-pivoting):0
+   const glanceBack=back*1.08
+   const dogLook=a.dog?ease(seconds,1.85,1.06)*(1-ease(seconds,.72,.24)):0
+   const pauseLook=shiftWork?(1-shiftWork.active)*side*(i%2?.54:-.46):0
+   const turnHead=T.MathUtils.clamp(pauseLook+study+browse+observe+headStart+glanceBack+pairLook+
      T.MathUtils.clamp(glance,-1.02,1.02)*watch+(companion?0:(reply?.look??0)*(1-watch)),-1.27,1.27)
    const impatient=profile.mood==='impatient'?reaction:0
-   const salute=!stroll&&!stick&&!talk&&!working&&!sorter&&!carrying&&!guard&&!monk&&!porter&&profile.mood==='curious'
+   const salute=!stroll&&!stick&&!talk&&!working&&!tending&&!carrying&&!guard&&!monk&&!porter&&profile.mood==='curious'
      ?watch*ease(seconds,.02,.36):0
-   const idle=!working&&!playing&&!talk&&!sale&&!sorter&&!guard&&!monk&&!stick&&!carrying&&!cross&&!porter&&!reading?
+   const idle=!working&&!playing&&!talk&&!sale&&!tending&&!guard&&!monk&&!stick&&!carrying&&!cross&&!porter&&!reading?
      personalGesture(profile,t):undefined
    if(game&&a.seat)kickabout(game,t)
+   if(a.dog&&clock&&path){
+     const dog=followDog(bounded,pace,i)
+     const dir=Math.sign(pace),station=at-dir*dog.lag
+     const offset=side*(space+.09*Math.sin(bounded*2+i))
+     const speed=clock.speed*Math.max(0,dog.pace)
+     const step=(Math.abs(pace)*path.distance-dog.lag)*7.3+i
+     const gait=Math.min(1,speed*1.14)
+     body.position.set(center(station)+offset,level(station),-s-d-travel+dir*dog.lag)
+     const turn=Math.atan((center(station+.5)-center(station-.5)))
+     body.rotation.set(0,(pace>0?0:Math.PI)-turn+.12*dog.sniff*side,0)
+     body.scale.setScalar(1.02+.054*(i%4));body.updateMatrix()
+     part(shadow,0x402012,0,.012,0,.24,1,.43)
+     body.position.y+=.022*gait*Math.sin(step)**2
+     body.updateMatrix()
+     petBody(true,coats[i%5],.47-.219*dog.sniff,gait,step,false,t,1,i,
+       .27*side*dog.sniff+.12*Math.sin(bounded*4),.62*dog.sniff)
+   }
    body.position.set(x,groundY,-s-d-travel)
    body.rotation.set(0,facing,0)
    body.scale.set(scale*build,scale,scale);body.updateMatrix()
@@ -445,9 +471,9 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
        }
      }
    }
-   const twist=-motion*Math.cos(angle-.34)*(porter||carrying?.028:.087)*profile.sway
-     +(!working&&!sorter?turnHead*(walks?.15:.26):0)
-   const lean=seated?(reading?.165:.103)+breath*.017:playing?.16+.14*motion:working?.142:sorter?.21:profile.posture+(porter?-.063:stroll?-.013:walks?.038:breath*.012)+(stick?.172:older?.103:child?-.043:0)+.036*(reply?.nod??0)
+   const twist=.39*back-motion*Math.cos(angle-.34)*(porter||carrying?.028:.087)*profile.sway
+     +(!working&&!tending?turnHead*(walks?.15:.26):0)
+   const lean=seated?(reading?.165:.103)+breath*.017:playing?.16+.14*motion:working?.052+.09*shiftWork!.active:tending?.096+.115*shiftWork!.active:profile.posture+(porter?-.063:stroll?-.013:walks?.038:breath*.012)+(stick?.172:older?.103:child?-.043:0)+.036*(reply?.nod??0)
    const roll=shift*profile.sway*(stroll?.95:.61)+breath*.008+(talk?.026*Math.sin(t*.92+i):0)-side*recoil*.103*Math.cos(facing)
    // Rotate about the waist, leaving both foot anchors in world space.
    body.position.set(shift,.99+bounce,0)
@@ -576,9 +602,17 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
    const emphasis=reply?.emphasis??ease(Math.sin(beat*.41+.77*i),-.65,.32)
    // A vendor reaches into the display, lifts a fruit, then sets it
    // back down on the other side. The return is a second, slower reach.
-   const arrange=.5+.5*Math.sin(t*(1.9+i%4*.16)+i)
-   const liftFruit=Math.sin(Math.PI*arrange)
-   const hammer=(.5+.5*Math.sin(t*(3.74+.28*(i%5))+i))**2*(.22+.78*emphasis)
+   const arrange=shiftWork?shiftWork.place-shiftWork.returning:0
+   const liftFruit=shiftWork?shiftWork.lift+Math.sin(Math.PI*shiftWork.returning):0
+   const hammer=shiftWork?.hammer??0
+   // The workpiece is fixed to the bench. Transform the contact point
+   // back to the hands so it stays at the same height for tall workers.
+   if(role==='carpenter'){
+     body.matrix.makeRotationY(facing).setPosition(x,groundY,-s-d)
+     part(box,0xd39859,.16,1.034,.65,.325,.051,.157)
+     part(cylinder,iron,.171,1.102,.65,.014,.021,.014)
+     body.matrix.copy(torso)
+   }
    const hand=profile.handed
    for(const k of [-1,1]){
      const shoulder=k*(female?.186:.206),sy=1.354
@@ -627,25 +661,49 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
            part(round,0x687439,hx+.02,hy+.15,hz+.026,.035,.01,.016,0,0,.45)
          }
        }
-     }else if(sorter){
-       ex=k*.27;ey=1.15;ez=.21
-       hx=k*.21;hy=1.215;hz=.435
-       if(k===hand){
-         hx=k*(.31-.33*arrange);hy=1.326+.157*liftFruit;hz=.556-.156*liftFruit
-         part(round,[0xc85425,0x96a140,0xe8a338][i%3],hx,hy-.054,hz+.035,.075,.08,.075)
+     }else if(tending){
+       ex=k*.25;ey=1.145;ez=.154
+       hx=k*.21;hy=1.114;hz=.367
+       if(draper||k===hand){
+         const sign=i%2?1:-1
+         const across=sign*(arrange-.5)*(draper?.34:.57)
+         const lift=(draper?.19:.25)*liftFruit
+         const Y=(draper?1.31:1.28)+lift
+         const Z=.605-.249*liftFruit
+         axis.set(across+(draper?k*.158:0),Y,Z).applyAxisAngle(up,facing)
+         axis.x+=x;axis.y+=groundY;axis.z-=s+d
+         mat.copy(torso).invert()
+         axis.applyMatrix4(mat)
+         hx=axis.x;hy=axis.y;hz=axis.z
+         ey+=lift*.62
+         if(draper&&k===1){
+           part(box,dyes[i%dyes.length],hx-.158,hy+.014,hz,.169,.052,.095,0,.03)
+           part(box,cream,hx-.158,hy+.014,hz,.023,.054,.099)
+         }else if(sorter){
+           part(round,[0xc85425,0x96a140,0xe8a338][i%3],hx,hy-.054,hz+.035,.075,.08,.075)
+           part(round,0x516433,hx+.037,hy+.024,hz+.041,.038,.009,.019,0,.17,.46)
+         }
        }
      }else if(working){
        const weaving=role==='weaver'
-       const lift=weaving?.085*(1+gesture):k===1?hammer*.39:0
+       const spread=shiftWork!.active*(.5+.5*gesture)
+       const lift=weaving?.142*spread:k===1?hammer*.39:0
        ex=k*.262;ey=1.112+lift*.53;ez=.18
        hx=k*.185;hy=1.18+lift;hz=.468-lift*.27
-       if(k===1&&!weaving){
-         const y=hy+.19*hammer+.07,z=hz+.204-.08*hammer
-         limb(cylinder,leather,hx,hy-.03,hz-.062,hx,y,z,.022)
-         part(box,0x444143,hx,y,z,.048,.074,.061,-hammer*.76)
-       }
-       if(weaving){
-         hx=k*(.147+.078*gesture)
+       if(!weaving){
+         axis.set(k===1?.171:-.103,1.119+lift,.65-(k===1?.204+.102*hammer:0)).applyAxisAngle(up,facing)
+         axis.x+=x;axis.y+=groundY;axis.z-=s+d
+         mat.copy(torso).invert()
+         axis.applyMatrix4(mat)
+         hx=axis.x;hy=axis.y;hz=axis.z
+         if(k===1){
+           const y=hy+.19*hammer+.07,z=hz+.204-.08*hammer
+           limb(cylinder,leather,hx,hy-.03,hz-.062,hx,y,z,.022)
+           part(box,0x444143,hx,y,z,.048,.074,.061,-hammer*.76)
+         }
+       }else{
+         hx=k*(.094+.144*spread)
+         hz+=k*.061*gesture*spread
          part(box,cloth,hx*.5,hy-.04,hz+.026,Math.abs(hx)*.54,.038,.127)
          part(box,trim,hx*.5,hy-.04,hz+.156,Math.abs(hx)*.54,.032,.006)
        }
@@ -740,7 +798,7 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
      }
      // Prop contacts are constrained by their shared world coordinates.
      // Free gestures can instead be solved for a fixed upper and lower arm.
-     if(!working&&!sorter&&!carrying&&!guard&&!stick&&!porter&&!sale){
+     if(!working&&!tending&&!carrying&&!guard&&!stick&&!porter&&!sale){
        const joints=bendArm(shoulder,sy,ex,ey,ez,hx,hy,hz)
        ex=joints.ex;ey=joints.ey;ez=joints.ez
        hx=joints.hx;hy=joints.hy;hz=joints.hz
@@ -765,10 +823,10 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
        palm(k===1?detail.right:detail.left,guard?leather:skin,female?.84:.935,hx,hy,hz,ex,ey,ez)
      }else part(round,guard?leather:skin,hx,hy,hz,.042,.076,.048,-Math.atan2(hz-ez,ey-hy))
    }
-   const speech=talk||seller&&!sorter
+   const speech=talk||seller&&!tending
    const speaking=speech?emphasis*(.52+.31*Math.sin(t*(11+profile.phase*4)+i)+.17*Math.sin(t*19+i*.29)):0
    const aim=turnHead+(idle?.habit==='temple'?.13*idle.weight*hand:0)
-   const tilt=(reading?.352:playing?.3+.19*(chase?.kick??0):seated&&game?.21:0)+(idle?.habit==='cuff'?.241*idle.weight:0)+(sale?.24*Math.max(sale.coin,sale.goods,sale.inspect):0)-.139*recoil+(working||sorter?.32:porter?.084:child&&!playing?-.19:stick?-.079:0)+breath*.039+.045*speaking+.142*(reply?.nod??0)
+   const tilt=.24*dogLook+(reading?.352:playing?.3+.19*(chase?.kick??0):seated&&game?.21:0)+(idle?.habit==='cuff'?.241*idle.weight:0)+(sale?.24*Math.max(sale.coin,sale.goods,sale.inspect):0)-.139*recoil+(shiftWork?.11+.21*shiftWork.active+.08*shiftWork.inspect:porter?.084:child&&!playing?-.19:stick?-.079:0)+breath*.039+.045*speaking+.142*(reply?.nod??0)
    body.position.set(0,1.603,.018)
    body.rotation.set(tilt,aim+.096*gesture-twist*.65,-roll*.7+gesture*.026)
    const head=principal?(female?.969:1.014):child?1.18:young?1.075:1
@@ -965,15 +1023,22 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
        continue
      }
      const h=.48+.018*Math.sin(t*3*stride+phase)+.055*(watch?u:0)
+     const glance=watch?side*(angle-Math.atan2(Math.abs(x),Math.max(.1,dist)))*u:side*.54*(1-u)
+     petBody(dog,coat,h,motion,step,bound,t,stride,phase,glance,0)
+   }
+ }
+ function petBody(dog:boolean,coat:number,h:number,motion:number,step:number,bound:boolean,
+                  t:number,stride:number,phase:number,glance:number,pitch:number){
      part(fur,coat,0,.311,0,.145,.145,.334)
      part(round,cream,0,.33,.204,.107,.136,.099)
      if(dog)part(round,0xad2621,0,h-.119,.256,.142,.058,.141)
      for(const d of [-1,1]){
        for(const leg of [-1,1]){
-         const sweep=motion*Math.sin(step)*leg*(bound?1:d)
+         const phase=step+(leg*(bound?1:d)>0?0:Math.PI)
+         const sweep=motion*Math.sin(phase)
          part(fur,coat,d*.079,.26,leg*.19+sweep*.03,.077,.124,.103,-sweep*.46)
          part(cylinder,coat,d*.076,.174,leg*.203+sweep*.069,.042,.149,.046,-sweep*.64)
-         part(round,cream,d*.076,.042+.064*sweep*sweep,leg*.203+sweep*.148+.027,.045,.045,.069)
+         part(round,cream,d*.076,.042+.082*motion*Math.max(0,Math.cos(phase))**2,leg*.203+sweep*.148+.027,.045,.045,.069)
        }
      }
      for(let j=0;j<6;j++){
@@ -982,8 +1047,7 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
      }
      torso.copy(body.matrix)
      body.position.set(0,h,.297)
-     const glance=watch?side*(angle-Math.atan2(Math.abs(x),Math.max(.1,dist)))*u:side*.54*(1-u)
-     body.rotation.set(.1*Math.sin(t*stride+phase),glance+.13*Math.cos(t*2+phase),.08*Math.sin(phase+t))
+     body.rotation.set(pitch+.1*Math.sin(t*stride+phase),glance+.13*Math.cos(t*2+phase),.08*Math.sin(phase+t))
      body.scale.setScalar(1);body.updateMatrix();body.matrix.premultiply(torso)
      part(fur,coat,0,0,0,.126,.127,.143)
      part(round,cream,0,-.039,.115,.092,.065,dog?.132:.058)
@@ -999,9 +1063,8 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
          for(let j=-1;j<=1;j++)limb(cylinder,cream,d*.048,-.045,.154,d*.205,-.054+j*.026,.167,.0016)
        }else part(fur,leather,d*.118,.015,-.026,.047,.136,.062,0,0,-d*.24)
      }
-   }
  }
- function pigeons(group:Wildlife[number],s:number,t:number){
+ function pigeons(group:Wildlife[number],s:number,t:number,px:number){
    const {at,alert,duration,angle,manner}=group
    for(const p of group.members){
      const {side,scale,phase}=p
@@ -1012,22 +1075,28 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
      const a=flight<.22?flight*flight/.44:flight-.11
      const b=ease(flight,0,.19),arc=Math.sin(Math.min(1,a)*Math.PI)**2
      const climb=1-Math.exp(-1.6*a)
-     const beat=t*p.beat+phase
+     const bank=ease(flight,.14,.56)*group.direction
+     const beat=t*p.beat+phase+1.26*Math.sin(Math.min(1,flight)*Math.PI)
+     const glance=(1-b)*ease(station-s,alert+6,alert)*Math.atan2(px-center(station)-local,Math.max(1,station-s))
      const peck=(1-b)*Math.max(0,Math.sin(phase+t*4*p.stride))**4
      const across=p.reach+(manner<.4?2:0),forward=1+angle*3
-     const x=local+center(station)+side*(across*a+p.bend*arc)
+     const x=local+center(station)+side*(across*a+p.bend*arc)+bank*.74*a
      const y=ground(station,local)+.16+p.rise*climb+.49*arc+.034*b*Math.sin(beat)
      body.position.set(x,y,-station-forward*a)
      const heading=Math.PI-side*Math.atan2(across+(a<1?Math.PI*p.bend*Math.sin(2*Math.PI*a):0),forward)
-     body.rotation.set(-.54*b*(1-climb),heading+(1-b)*p.bend*1.6,side*.18*arc,'YXZ')
+     body.rotation.set(-.54*b*(1-climb),heading+(1-b)*p.bend*1.6,side*.18*arc+.32*bank,'YXZ')
      body.scale.setScalar(scale);body.updateMatrix()
      const c=plumage[p.tone]
      part(feathers,c,0,0,0,.089,.092,.158,-.33+.36*peck)
-     part(feathers,0x415962,0,.099-.144*peck,.107+.034*peck,.057,.073,.059)
-     part(round,0xd78b46,0,.095-.183*peck,.173+.017*peck,.016,.014,.039)
+     torso.copy(body.matrix)
+     body.position.set(0,0,.08);body.rotation.set(0,-glance,0);body.scale.setScalar(1)
+     body.updateMatrix();body.matrix.premultiply(torso)
+     part(feathers,0x415962,0,.099-.144*peck,.027+.034*peck,.057,.073,.059)
+     part(round,0xd78b46,0,.095-.183*peck,.093+.017*peck,.016,.014,.039)
+     for(const k of [-1,1])part(round,0x241709,k*.05,.115-.144*peck,.05+.034*peck,.009,.009,.009)
+     body.matrix.copy(torso)
      part(box,0x374150,0,-.018,-.158,.062,.019,.102,.18)
      for(const k of [-1,1]){
-       part(round,0x241709,k*.05,.115-.144*peck,.13+.034*peck,.009,.009,.009)
        part(feathers,0x49525b,k*.066,.017,-.026,.041,.067,.14)
        if(b>.01)part(wing,c,k*.05,.048,0,k*b,b,b,Math.PI/2,0,k*Math.sin(beat)*(1.13-.5*climb))
        else part(cylinder,0xae6038,k*.042,-.104,0,.009,.052,.01)
@@ -1036,25 +1105,47 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
  }
  // Window residents use the street's existing heads, textiles and hands.
  // Their elbows stay on the stone while the upper body can lean forward.
+ const sheets=seats.length?windowLinen(scene):undefined
  const watchers=seats.map(seat=>{
    const i=seat.id>>>2,female=!!(i&8),older=i%5===1
-   return {...seat,i,female,older,identity:likeness(i,female,false,older)}
+   return {...seat,day:household(seat.id,0),i,female,older,identity:likeness(i,female,false,older)}
  })
- function atWindow(a:typeof watchers[number],s:number,t:number,px:number){
+ function atWindow(a:typeof watchers[number],s:number,t:number,px:number,speed:number){
    const {i,x,y,nx,female,older,identity}=a
    const at=a.s+offset(a.s,s),ahead=at-s
    if(ahead< -10||ahead>62)return
-   const phase=i%31+.73,beat=Math.sin(.94*t+phase)
+   const day=a.day,phase=day.phase,beat=Math.sin(.94*t+phase)
+   const opening=a.hinged&&day.activity==='shutters',washing=day.activity==='linen'&&y-level(a.s)>1.38
+   const seconds=motion?ahead/speed:-1
+   const pull=opening?ease(day.wait-seconds,.04,.48):1
+   const flick=washing?snap(day,t):0
    const size=.96+(i%7)*.021,tilt=.295+.037*(i%4)+.022*beat
    const dye=dyes[i%dyes.length],trim=i%3?cream:homespun[i%homespun.length]
    const yaw=nx*Math.PI/2
    body.position.set(x,y,-at)
    body.rotation.set(0,yaw,0)
+   if(a.hinged){
+     // The hinge line is fixed in the opening, independent of body scale.
+     body.scale.setScalar(1);body.updateMatrix()
+     const w=a.width/2,h=a.height-.07
+     for(const k of [-1,1]){
+       const angle=opening?shutter(day,seconds,k).angle:2.91
+       const cos=Math.cos(angle),sin=Math.sin(angle)
+       const panel=(u:number,z:number,Y:number,width:number,height:number,depth:number,tint:number)=>
+         part(box,tint,k*(w-u*cos+z*sin),Y,.058+u*sin+z*cos,width,height,depth,0,k*angle)
+       const stain=i%2?0x33605a:0x894627
+       panel(w*.5,0,h*.5,w*.495,h*.49,.023,stain)
+       for(let j=1;j<4;j++)panel(j*w*.25,.024,h*.5,.006,h*.49,.002,0x382820)
+       for(const y of [.18,.8])panel(w*.5,0,h*y,w*.49,.041,.039,0x533627)
+       for(const y of [.18,.8])panel(w*.21,0,h*y,w*.21,.014,.048,0x2a2520)
+     }
+   }
    body.scale.setScalar(size)
    body.updateMatrix()
    torso.copy(body.matrix)
+   if(washing)sheets?.hang(torso,day,t)
    // Pitch around the waist, recessed behind the sill.
-   body.position.set(0,-1.055*Math.cos(tilt),-.063-1.055*Math.sin(tilt))
+   body.position.set(0,-1.055*Math.cos(tilt),-.063-1.055*Math.sin(tilt)-.43*(1-pull))
    body.rotation.set(tilt,0,0)
    body.scale.set(1,1,1)
    body.updateMatrix();body.matrix.premultiply(torso)
@@ -1064,13 +1155,24 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
    part(collars,trim,0,0,0,1,1,1)
    root.copy(body.matrix)
    body.matrix.copy(torso)
-   const glance=i%3===0?0:ease(ahead,-4,4)*(1-ease(ahead,11,24))
-   const chin=i%4===0?.5+.5*Math.sin(.63*t+phase):0
+   const glance=day.activity==='rest'?0:pull*ease(ahead,-4,4)*(1-ease(ahead,11,24))
+   const chin=day.activity==='rest'?.5+.5*Math.sin(.63*t+phase):0
    for(const k of [-1,1]){
-     const ex=k*.233,ey=.064,ez=.188
+     let ex=k*.233,ey=.064,ez=.188
      const f=k===(i%2?1:-1)?chin:0
-     const hx=k*(.045+f*.023),hy=.061+.303*f,hz=.323-.114*f
-     limb(upperSleeves,dye,k*.198,.307,.055,ex,ey,ez,.088)
+     let hx=k*(.045+f*.023),hy=.061+.303*f,hz=.323-.114*f
+     if(opening){
+       const {angle,reach}=shutter(day,seconds,k)
+       const w=a.width*.5/size
+       hx+=(k*(w-Math.cos(angle)*w*.61)-hx)*reach
+       hy+=(.38-hy)*reach
+       hz+=(.01+Math.sin(angle)*w*.61-hz)*reach
+       ex+=k*.075*reach;ey+=.074*reach;ez-=.35*(1-pull)
+     }else if(washing){
+       hx=k*.285;hy=.158+.248*flick;hz=.452+.085*flick
+       ex+=k*.048;ey+=.14*flick;ez+=.057*flick
+     }
+     limb(upperSleeves,dye,k*.198,.307,.055-.43*(1-pull),ex,ey,ez,.088)
      limb(cuffs,trim,ex,ey,ez,hx,hy,hz,.059)
      if(detail&&ahead<17)palm(k===1?detail.right:detail.left,identity.skin,.87,hx,hy,hz,ex,ey,ez)
      else part(round,identity.skin,hx,hy,hz,.058,.039,.061)
@@ -1113,10 +1215,11 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
    for(const group of animals){
      if(group.at>s+44)break
      if(group.at<s-12||group.kind==='swift')continue
-     if(group.kind==='pigeon')pigeons(group,s,t)
+     if(group.kind==='pigeon')pigeons(group,s,t,x)
      else pets(group,s,t,x,speed)
    }
-   for(const watcher of watchers)atWindow(watcher,s,motion?t:0,x)
+   for(const watcher of watchers)atWindow(watcher,s,motion?t:0,x,speed)
+   sheets?.finish()
    if(likenesses&&detail?.face.count)likenesses.needsUpdate=true
    if(portrait)portrait.needsUpdate=true
    clothes.update()

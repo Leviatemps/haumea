@@ -1,4 +1,4 @@
-import {windowState} from './windows'
+import {windowState,hingedBay} from './windows'
 import * as T from 'three'
 import {paint,random} from './paint'
 
@@ -198,7 +198,7 @@ export function facade(k:number){
          rect('#180e0c88',x,y,68,8)
          rect('#100e1166',x,y,68,24)
        }
-       for(const side of [-1,1]){
+       if(col!==hingedBay(k,j))for(const side of [-1,1]){
          const open=state==='O'||state==='A'&&side===(j%2?1:-1)
          const l=x+34+side*(open?54:17)-16
          p.save()

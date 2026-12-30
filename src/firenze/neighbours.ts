@@ -5,7 +5,7 @@ import type {Resident} from './quarter'
 
 export type Neighbour={
  s:number,x:number,i:number,side:number,platform?:number,balcony?:number,role?:string
- principal?:'merchant'|'florentine',companion?:Part,seat?:'reading'|'resting'|'watching',game?:Play,player?:-1|1
+ dog?:boolean,principal?:'merchant'|'florentine',companion?:Part,seat?:'reading'|'resting'|'watching',game?:Play,player?:-1|1
 }&Partial<Pick<Resident,'activity'|'pace'|'alert'|'space'|'part'|'fabric'|'load'|'stroll'>>
 
 type Play={at:number,phase:number,period:number,side:number,space:number,loft:number}
@@ -71,6 +71,13 @@ export function neighbourhood(seed:number,route:Item[]=[]){
  place([4730,4740,4784,4806],'bench')
  place([4852,4862,4876,4888],'friends')
  if(r()<.66)place([4954,4960,4980],'friends')
+ // Pick an occasional companion on the wider, reserved pavements only.
+ const pets=random(Math.imul(seed^0x165571,0x5228ed3))
+ let last=-200
+ for(const a of people){
+   if(a.companion?.seat!==0||a.s-last<185)continue
+   if(pets()<.37){a.dog=true;last=a.s}
+ }
  return {people,reserved}
 }
 
@@ -90,25 +97,32 @@ export function makeRoom(residents:Resident[],reserved:ReturnType<typeof neighbo
 export function passBall(game:Play,time:number){
  const clock=(time+game.phase)/game.period
  const n=Math.floor(clock),u=clock-n,from=n%2===0?-1:1
- const progress=Math.min(1,u/.83)
+ const angle=game.phase+2.37*n
+ const power=.5+.5*Math.sin(angle)
+ const progress=Math.min(1,u/(.87-.13*power))
  const roll=progress*(1.46-.46*progress)
  const bounce=(a:number,b:number)=>{
    const f=Math.min(1,Math.max(0,(u-a)/(b-a)))
    return 4*f*(1-f)
  }
- const height=game.loft*(bounce(0,.34)+.29*bounce(.34,.53)+.067*bounce(.53,.626))
+ const height=game.loft*(.48+.52*power)*(bounce(0,.34)+.29*bounce(.34,.53)+.067*bounce(.53,.626))
  const along=from*1.43*(1-2*roll)
- return {along,height,from,u,spin:along/.127}
+ // A skewed pass sends the receiver a step out onto the pavement.
+ // The next pass begins at precisely the same lateral contact.
+ const start=.38*(.5+.5*Math.cos(angle))
+ const end=.38*(.5+.5*Math.cos(angle+2.37))
+ return {along,height,from,u,start,end,across:start+(end-start)*roll,spin:along/.127}
 }
 export function chaseBall(game:Play,player:number,t:number){
- const {u,from}=passBall(game,t)
+ const {u,from,start,end}=passBall(game,t)
  const returning=from===player
  const v=returning?u:1-u
- const run=ease(v,.07,.87)
+ const target=returning?start:end
+ const run=ease(v,.07,.84-.23*target)
  const progress=(.82+.21*Math.sin(game.phase))*run
  const kick=returning?(1-ease(u,.012,.16)):ease(u,.83,.992)
  const windup=returning?0:ease(u,.68,.78)*(1-ease(u,.79,.944))
- return {at:game.at+player*(1.71+progress),distance:-progress,
+ return {at:game.at+player*(1.71+progress),across:target*(1-run),distance:-progress,
    amount:Math.sin(Math.PI*ease(v,.055,.94)),kick,windup}
 }
 

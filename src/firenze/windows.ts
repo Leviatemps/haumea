@@ -11,7 +11,10 @@ const elevations=[
  ['ACO','OCC','OAO','COO']
 ]
 export const windowState=(finish:number,row:number,col:number)=>elevations[finish][row][col]
-export type WindowSeat={x:number,y:number,s:number,nx:number,id:number}
+// Reserve one open bay per row for actual hinged shutters. The plaster
+// map must leave those jambs bare, even while the wooden leaves move.
+export const hingedBay=(finish:number,row:number)=>elevations[finish][row].lastIndexOf('O')
+export type WindowSeat={x:number,y:number,s:number,nx:number,id:number,width:number,height:number,hinged:boolean}
 type House={x:number,y:number,s:number,w:number,h:number,d:number,finish:number,side:number,balcony:boolean}
 type Box=(x:number,y:number,s:number,w:number,h:number,d:number,tint:number,tex?:number,rx?:number,ry?:number,rz?:number)=>void
 const dyes=[0xfff7e5,0xfff3d9,0xccddd6,0xb5cbd6,0xda927a,0xe9c687,0xeddfc2]
@@ -74,7 +77,7 @@ export function furnish(house:House,box:Box,clothes:Cloth[],seats:WindowSeat[]){
      block(at,base-.077,.095,94*unit,.18,.49,0x986c50)
      block(at,base+.008,.101,98*unit,.087,.54,0xffdfae)
      for(const k of [-1,1])block(at+k*30*unit,base-.194,.076,.114,.24,.31,0xb58965)
-     seats.push({x:xx(at,0),y:base+.05,s:pos,nx,id:seed})
+     seats.push({x:xx(at,0),y:base+.05,s:pos,nx,id:seed,hinged:col===hingedBay(finish,row),width:68*unit,height:108*h/768})
      occupied=row
    }
  }
