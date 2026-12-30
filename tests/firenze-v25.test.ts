@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {finish,makeRoute,districts as names} from '../src/firenze/course'
-import {districts,quarter,impressions,roadUV,type Mark} from '../src/firenze/patina'
+import {districts,quarter,impressions,rutEdges,roadUV,type Mark} from '../src/firenze/patina'
 import {brokenCourse,smokeStain} from '../src/firenze/roofs'
 
 test('Firenze V25 – stable street wear stays inside its own deck, including forks',()=>{
@@ -68,4 +68,13 @@ test('Roof damage leaves ridges and jump edges intact, soot stays local',()=>{
  assert.equal(smokeStain(12,-3,stack),1)
  assert.equal(smokeStain(15,3,stack),1)
  assert.ok(smokeStain(12,3,stack)<smokeStain(14,3,stack))
+})
+
+test('Wheel marks fade at discontinuities and meet across adjacent panels',()=>{
+ const tracks=new Set([217,219,221,223,225,229])
+ assert.deepEqual(rutEdges(219,tracks),[1,0])
+ assert.deepEqual(rutEdges(221,tracks),[0,1])
+ assert.deepEqual(rutEdges(223,tracks),[1,1])
+ assert.deepEqual(rutEdges(225,tracks),[1,0])
+ assert.deepEqual(rutEdges(229,tracks),[0,0])
 })

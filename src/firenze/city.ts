@@ -1,4 +1,4 @@
-import {districts,quarter,impressions,roadUV,roadMaterial,type Mark} from './patina'
+import {districts,quarter,impressions,rutEdges,roadUV,roadMaterial,type Mark} from './patina'
 import {furnish,residentialHeight,type WindowSeat} from './windows'
 import {isHazard} from './hazards'
 import {festival} from './festivals'
@@ -358,9 +358,11 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
  }
  // Scatter in the local frame of each panel, with its exact shear.
  // Only loose items far below ankle height can reach the running lanes.
+ const tracks=new Set<number>()
  function dress(x:number,y:number,s:number,b:Branch,width:number,timber:boolean,dx:number,dy:number){
    const keep=shear,k=quarter(s,b),pick=random(2173*s+471*b)
    for(const m of impressions(s,b,width,timber)){
+     if(m.kind==='rut')tracks.add(s)
      const u=x+m.dx+dx*m.ds,v=y+dy*m.ds,z=s+m.ds
      shear=[-dx*m.d,-dy*m.d]
      add('dirt',u,v+(m.kind==='rut'?.009:.013),z,m.w,1,m.d,0xffffff,soil,0,0,0,undefined,m.kind)
@@ -985,8 +987,13 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
    }
    let flat:T.BufferGeometry|undefined
    if(geo===dirt){
-     const marks=new T.InstancedBufferAttribute(new Float32Array(items.length*3),3)
-     items.forEach((v,i)=>{const [u,w,wet]=roadUV(v.mark!);marks.setXYZ(i,u,w,wet)})
+     const marks=new T.InstancedBufferAttribute(new Float32Array(items.length*4),4)
+     items.forEach((v,i)=>{
+       const [u,w,wet]=roadUV(v.mark!)
+       // Two endpoint opacities, with 2 reserved for reflective puddles.
+       const [start,end]=v.mark==='rut'?rutEdges(-v.matrix.elements[14],tracks):[1+wet,1+wet]
+       marks.setXYZW(i,u,w,start,end)
+     })
      geo=geo.clone().setAttribute('patchUV',marks)
    }
    if(mat===plaster){

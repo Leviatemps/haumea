@@ -119,6 +119,12 @@ function drawMark(p:CanvasRenderingContext2D,k:Mark,rand:()=>number){
    p.restore()
  }
 }
+// Measure the distance to a break in a paired wheel track, including
+// the last paving panel before a fork, a gap or a change of cart line.
+export function rutEdges(s:number,tracks:Set<number>){
+ const joins=(t:number)=>Math.floor(s/22)===Math.floor(t/22)&&tracks.has(t)
+ return [Number(joins(s-2)),Number(joins(s+2))]
+}
 export function roadMaterial(){
  const map=paint(1024,1024,p=>marks.forEach((k,i)=>{
    p.save();p.translate((i%4)*256,(i>>2)*256)
@@ -127,12 +133,14 @@ export function roadMaterial(){
  }))
  const mat=new T.MeshLambertMaterial({map,transparent:true,opacity:.81,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
  mat.onBeforeCompile=shader=>{
-   shader.vertexShader='attribute vec3 patchUV; varying float wet;\n'+shader.vertexShader.replace(
+   shader.vertexShader='attribute vec4 patchUV; varying float wet; varying float coverage;\n'+shader.vertexShader.replace(
      '#include <uv_vertex>',`#include <uv_vertex>
      vMapUv=clamp(vMapUv,vec2(.014),vec2(.986))*.25+patchUV.xy;
-     wet=patchUV.z;`)
-   shader.fragmentShader='varying float wet;\n'+shader.fragmentShader.replace(
-     '#include <opaque_fragment>',`if(wet>.5&&diffuseColor.a>.76){
+     wet=step(1.5,patchUV.z);
+     coverage=min(1.,mix(patchUV.z,patchUV.w,uv.y));`)
+   shader.fragmentShader='varying float wet; varying float coverage;\n'+shader.fragmentShader.replace(
+     '#include <opaque_fragment>',`diffuseColor.a*=smoothstep(0.,1.,coverage);
+     if(wet>.5&&diffuseColor.a>.76){
        float glint=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.);
        outgoingLight=mix(outgoingLight,vec3(.92,.78,.55),.14+glint*.56);
      }
