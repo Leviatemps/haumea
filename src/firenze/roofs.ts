@@ -41,7 +41,33 @@ export function pantile(distant=false,chipped=false){
  g.setIndex(index);g.computeVertexNormals()
  return g
 }
-export function roofs(scene:T.Scene,receive?:(mat:T.MeshLambertMaterial)=>void){
+// Damage occurs in small irregular patches on the slopes. Preserve the
+// crown, the jump lips and a continuous timber bed under each missing cap.
+const breaks=[
+ [11.4,-1.62,1,.71],[19.1,2.52,.62,.94],[39.7,1.08,.76,.58],[55,-2.61,.64,1.16],
+ [78.1,1.52,.94,.87],[104.2,-1.38,.67,.85],[119.3,2.53,.81,.82],[142,-2.12,.87,.91],
+ [466.4,1.76,.7,.62],[484.2,-2.1,1.11,.88],[508.8,-1.16,.65,.79],[535.4,2.5,.75,1.01],[571,1.66,.84,.83]
+]
+export function brokenCourse(s:number,x:number){
+ if(Math.abs(x)<.57)return false
+ for(const [at,u,w,d] of breaks){
+   if(Math.abs(s-at)>1.4)continue
+   if(((x-u)/w)**2+((s-at)/d)**2<.89+.31*Math.sin(s*9+x*8))return true
+ }
+ return false
+}
+export function smokeStain(s:number,x:number,stacks:{s:number,x:number}[]){
+ let darkest=0
+ for(const f of stacks){
+   const z=s-f.s
+   if(Math.abs(z)>2.6)continue
+   const u=x-f.x-.28*z
+   darkest=Math.max(darkest,1-ease(.7*u*u+z*z*(z>0?.36:.74),.13,2.4))
+ }
+ return 1-.64*darkest
+}
+export function roofs(scene:T.Scene,receive:((mat:T.MeshLambertMaterial)=>void)|undefined,
+ stacks:{s:number,x:number}[],expose:(s:number,x:number)=>void){
  const rng=random(371)
  const clay=paint(256,192,p=>{
    p.fillStyle='#ffecdb';p.fillRect(0,0,256,192)
@@ -88,6 +114,8 @@ export function roofs(scene:T.Scene,receive?:(mat:T.MeshLambertMaterial)=>void){
    const weathered=new T.InstancedMesh(chip,aged,24*21)
    clean.count=weathered.count=0
    const tile=(x:number,y:number,s:number,rx:number,ry:number,rz:number,sx:number,sz:number)=>{
+     const mid=x+Math.sign(x)*.229
+     if(brokenCourse(s,mid)){expose(s,mid);return}
      const edge=Math.abs(x)>2.7
      // Broken edges cluster below chimney stacks and around old repairs.
      const stain=Math.sin(s*.81+x*.8)+.68*Math.cos(x*3.1-s*.43)+.4*Math.cos(s*1.35)
@@ -100,7 +128,7 @@ export function roofs(scene:T.Scene,receive?:(mat:T.MeshLambertMaterial)=>void){
      temp.rotation.set(rx,ry+wobble,rz+(loose?.096:0),'XYZ')
      temp.scale.set(sx,.86+rng()*.23,sz);temp.updateMatrix()
      mesh.setMatrixAt(mesh.count,temp.matrix)
-     mesh.setColorAt(mesh.count++,new T.Color(repair?(wear()<.55?0xdb9067:0xd68152):shades[Math.floor(rng()*shades.length)]).multiplyScalar(moss?.66:1-.23*ease(stain,.34,1.51)))
+     mesh.setColorAt(mesh.count++,new T.Color(repair?(wear()<.55?0xdb9067:0xd68152):shades[Math.floor(rng()*shades.length)]).multiplyScalar(smokeStain(s,mid,stacks)*(moss?.66:1-.23*ease(stain,.34,1.51))))
    }
    for(let j=0;j<24;j++){
      const s=a+(j+.5)/3

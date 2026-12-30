@@ -139,14 +139,21 @@ export function paving(){
        }
        rect(x,y,w-.7,50.7,'#86644b')
        rect(x+.7,y+1,w-1.6,48,'#eed5af')
-       const t=r()*26
+       const t=r()*31-5
        rect(x+1.4,y+2.9,w-2.9,45.9,'rgb('+(177+t)+','+(150+t)+','+(126+t)+')')
        for(let n=0;n<21;n++){
          p.fillStyle=n%2?'#58413910':'#fff4cf19'
          p.beginPath();p.ellipse(x+r()*w,y+48*r(),r()*19,r()*5,r()*.8,0,7);p.fill()
        }
-       if(r()<.24){
-         p.strokeStyle='#48352555';p.beginPath();p.moveTo(x+w*.34,y)
+       // Stagger the missing corners and expose dark mortar beneath.
+       if(r()<.34){
+         const u=x+w-1,v=y+49,size=5+r()*13
+         p.beginPath();p.moveTo(u,v-size);p.lineTo(u,v);p.lineTo(u-size*1.72,v)
+         p.lineTo(u-size*.61,v-size*.42);p.closePath()
+         p.fillStyle='#594134b3';p.fill();p.lineWidth=1.6;p.strokeStyle='#e7c194aa';p.stroke()
+       }
+       if(r()<.32){
+         p.strokeStyle='#483525a3';p.lineWidth=1.3;p.beginPath();p.moveTo(x+w*.34,y)
          for(let q=1;q<=4;q++)p.lineTo(x+w*(.34+q*.029)+r()*5,y+q*6)
          p.stroke()
        }
@@ -158,30 +165,4 @@ export function paving(){
    edge.addColorStop(.76,'#ad743500');edge.addColorStop(1,'#48263167')
    p.fillStyle=edge;p.fillRect(0,0,1536,256)
  },31)
-}
-
-// A soft, ragged stain with loose straw and grit. Individual patches
-// are scaled and scattered along the street, away from the tile atlas.
-export function streetDust(){
- const r=random(2181)
- return paint(512,256,p=>{
-   for(let j=0;j<68;j++){
-     const x=256+(r()-.5)*312,y=126+(r()-.5)*84+Math.sin(x*.013)*15
-     const size=13+r()*47
-     const g=p.createRadialGradient(x,y,0,x,y,size)
-     g.addColorStop(0,j%3?'#553c242e':'#8c704d22');g.addColorStop(1,'#67473000')
-     p.fillStyle=g;p.fillRect(x-size,y-size,size*2,size*2)
-   }
-   for(let j=0;j<920;j++){
-     const x=256+(r()-.5)*375,y=128+(r()-.5)*152
-     const w=1+r()**4*5
-     p.fillStyle=['#311c1270','#83603e76','#e4bc806a'][j%3]
-     p.beginPath();p.ellipse(x,y,w,w*.69,r()*3,0,7);p.fill()
-   }
-   for(let i=0;i<38;i++){
-     const x=256+(r()-.5)*331,y=128+(r()-.5)*131
-     p.strokeStyle=i%3?'#e4b466bb':'#b98146af';p.lineWidth=1.1+r()*2
-     p.beginPath();p.moveTo(x,y);p.lineTo(x+r()*61-32,y+r()*38-19);p.stroke()
-   }
- })
 }

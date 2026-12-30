@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {swapGate,offset,finish,level,center,laneWidth,type Item,type LinenContact} from './course'
 import {LinenPanel} from './linen'
-import {paint} from './paint'
+import {paint,random} from './paint'
 
 // One woven atlas. The same bolts of cloth appear on the houses, on the
 // slide gates and as small offcuts on the laundry lines.
@@ -67,6 +67,15 @@ function brocade(){
          }
        }
        p.restore()
+     }
+     // Discolour the lower hem without changing the silhouette of a gate.
+     const wear=random(35233+i*73)
+     const wash=p.createLinearGradient(0,193,45,384)
+     wash.addColorStop(0,'#e7c79600');wash.addColorStop(1,i<6?'#ebd3a921':'#af845637')
+     p.fillStyle=wash;p.fillRect(0,0,256,384)
+     for(let j=0;j<185;j++){
+       p.fillStyle=j%3?'#ffe5ae28':'#642f191e'
+       p.fillRect(wear()*255,383-87*wear()**3,.5+wear(),1+wear()*4)
      }
      for(let x=0;x<256;x++){
        const q=Math.cos(x*.113)+.42*Math.sin(x*.31)

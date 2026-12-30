@@ -1,3 +1,4 @@
+import {districts,quarter,impressions,roadUV,roadMaterial,type Mark} from './patina'
 import {furnish,residentialHeight,type WindowSeat} from './windows'
 import {isHazard} from './hazards'
 import {festival} from './festivals'
@@ -13,17 +14,18 @@ import {ground,ridge,fall,roofs} from './roofs'
 import * as T from 'three'
 import {belfry,chapel,cupolaPanel} from './inlay'
 import {plasterMaterial,palazzo,ironwork} from './houses'
-import {masonry,paint,sandstone,paving,streetDust,random,tiles} from './paint'
+import {masonry,paint,sandstone,paving,random,tiles} from './paint'
 import {finish,sector,junction,split,center,level,makeRoute,offset,swapGate,type Branch,type Item,type LinenContact,type Contact} from './course'
 const pi=Math.PI
 const milk=0xffefd7,jade=0x465e54,rose=0xb65a43,ochre=0xc28b5b,coal=0x443938,wood=0x895032,gold=0xffbd47
 const wall=[0xe9ac77,0xffdda1,0xe4b98e,0xd18a58,0xffdfbb]
-type Instance={matrix:T.Matrix4,tint:number,finish:number,bundle?:Bundle}
+type Instance={matrix:T.Matrix4,tint:number,finish:number,detail:boolean,bundle?:Bundle,mark?:Mark}
 export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,flow:T.Texture,mirror:T.IUniform,seats:WindowSeat[]=[]){
  const fabrics:Cloth[]=[]
  const shade=bake?pavement():null
- const rng=random(803),showTiles=roofs(scene,shade?.receive)
+ const rng=random(803),stacks:{s:number,x:number}[]=[]
  const cube=new T.BoxGeometry(),ball=new T.SphereGeometry(.5,8,6),cone=new T.ConeGeometry(.5,1,8)
+ const coil=new T.TorusGeometry(.44,.054,5,16).rotateX(-Math.PI/2)
  const drum=new T.CylinderGeometry(.5,.5,1,8)
  const arch=new T.Shape()
  arch.moveTo(-.5,0);arch.lineTo(-.5,1);arch.lineTo(.5,1);arch.lineTo(.5,0)
@@ -36,8 +38,8 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
  gable.translate(0,0,-.5)
  const leaf=new T.OctahedronGeometry(.5),fruit=new T.IcosahedronGeometry(.5,0)
  const street=palazzo(),rail=new T.PlaneGeometry()
- const dirt=new T.PlaneGeometry().rotateX(-Math.PI/2),scatter=random(921)
- const geometry={dirt,...cargoShapes(),street,rail,cube,ball,cone,drum,arcade,gable,leaf,fruit}
+ const dirt=new T.PlaneGeometry().rotateX(-Math.PI/2)
+ const geometry={coil,dirt,...cargoShapes(),street,rail,cube,ball,cone,drum,arcade,gable,leaf,fruit}
  const roof=tiles(),stone=masonry(),boards=masonry(true)
  const road=roof.clone();road.repeat.set(.4,.25);road.needsUpdate=true
  const walk=boards.clone();walk.repeat.y=.375
@@ -46,7 +48,7 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
    p.fillStyle='#af2530';p.font='210px serif';p.textAlign='center';p.fillText('⚜',128,200)
  }),road,paving(),walk,chapel(),cupolaPanel(),belfry(),ironwork(),brickwork(),sandstone(),oakGrain()].map(map=>new T.MeshLambertMaterial({map}))
  for(const i of [9,10,11])shade?.receive(mats[i])
- const soil=mats.push(new T.MeshLambertMaterial({map:streetDust(),transparent:true,opacity:.73,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}))-1
+ const soil=mats.push(roadMaterial())-1
  const plaster=plasterMaterial()
  mats[15].alphaTest=.4;mats[15].side=T.DoubleSide
  const chunks=new Map<string,{geo:T.BufferGeometry,mat:T.MeshLambertMaterial,items:Instance[],s:number,gate:number,line:boolean,alternate:boolean|undefined}>()
@@ -54,14 +56,15 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
  let shear:number[]|null=null
  let gate=0,line=false,alternate:boolean|undefined
  const temp=new T.Object3D()
- function add(kind:keyof typeof geometry,x:number,y:number,s:number,w:number,h:number,d:number,tint:number,tex=0,rx=0,ry=0,rz=0,bundle?:Bundle){
+ function add(kind:keyof typeof geometry,x:number,y:number,s:number,w:number,h:number,d:number,tint:number,tex=0,rx=0,ry=0,rz=0,bundle?:Bundle,mark?:Mark){
    const facade=tex>=4&&tex<=7
    const zone=Math.floor(s/40),key=(gate?'gate'+gate+'_'+alternate:zone)+'_'+kind+'_'+(facade?'wall':tex)
    let batch=chunks.get(key)
    if(!batch){batch={geo:geometry[kind],mat:facade?plaster:gate?mats[tex].clone():mats[tex],items:[],s:zone*40+20,gate,line,alternate};chunks.set(key,batch)}
    temp.position.set(x,y+baseHeight,-s);temp.rotation.set(rx,ry,rz,'YXZ');temp.scale.set(w,h,d);temp.updateMatrix()
    if(shear){temp.matrix.elements[8]=shear[0];temp.matrix.elements[9]=shear[1]}
-   batch.items.push({matrix:temp.matrix.clone(),tint,finish:tex-4,bundle})
+   const detail=mobile&&!gate&&!bundle&&(Math.max(w,h,d)<.51||kind==='coil'||kind==='dirt')
+   batch.items.push({matrix:temp.matrix.clone(),tint,finish:tex-4,detail,bundle,mark})
  }
  const box=(x:number,y:number,s:number,w:number,h:number,d:number,c:number,tex=0,rx=0,ry=0,rz=0)=>add('cube',x,y,s,w,h,d,c,tex,rx,ry,rz)
  function post(x:number,s:number,y:number,h:number,w=.14,c=wood){box(x,y+h/2,s,w,h,w,c)}
@@ -76,6 +79,7 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
  }
  const sources:Flue[]=[]
  function stack(x:number,y:number,s:number){
+   if(Math.abs(x)<4.2&&Math.abs(ground(s,x)-y)<.4)stacks.push({x,s})
    if(!gate&&Math.abs(x)<4.2)shade?.project(x,s,.86,.92,0,1.95)
    box(x,y+.74,s,.78,1.56,.84,0xffffff,16)
    box(x,y+.23,s,.92,.28,.96,0xab6446,2)
@@ -151,7 +155,9 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
  function house(x:number,y:number,s:number,w:number,d:number,close:boolean,streetSide=0){
    if(close)y=residentialHeight(s,Math.sign(x),y)
    const h=Math.min(17,y+21)
-   const plasterIndex=Math.floor(rng()*4)
+   const quarterId=sector(s),index=Math.floor(rng()*4)
+   const plasterIndex=(quarterId===4||quarterId===9||quarterId===7)?[0,2,2,3][index]:
+     quarterId===3||quarterId===6?[0,1,1,3][index]:index
    // Reserve an open, street-facing corner above the first loggia.
    const finish=4+(close&&s===22&&x<0?1:plasterIndex)
    const detailed=close&&x!==0
@@ -185,7 +191,10 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
        const a=edge+side*.49,front=edge+side*1.03,base=y-148*h/768
        const len=d*.78
        box(a,base,s,1.21,.19,len,milk,2)
-       box(front,base-.12,s,.17,.12,len,ochre)
+       for(let j=0;j<7;j++){
+         const chip=(j+Math.floor(s))%5===0
+         box(front,base-.12,s+len*(j-3)/7,chip?.136:.17,chip?.083:.126,len/7-.014,chip?0x9a7452:ochre)
+       }
        add('rail',front,base+.58,s,len,.99,1,0xffffff,15,0,side*pi/2)
        for(const end of [-1,1]){
          const z=s+end*(len*.5-.05)
@@ -347,6 +356,40 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
      }
    }
  }
+ // Scatter in the local frame of each panel, with its exact shear.
+ // Only loose items far below ankle height can reach the running lanes.
+ function dress(x:number,y:number,s:number,b:Branch,width:number,timber:boolean,dx:number,dy:number){
+   const keep=shear,k=quarter(s,b),pick=random(2173*s+471*b)
+   for(const m of impressions(s,b,width,timber)){
+     const u=x+m.dx+dx*m.ds,v=y+dy*m.ds,z=s+m.ds
+     shear=[-dx*m.d,-dy*m.d]
+     add('dirt',u,v+(m.kind==='rut'?.009:.013),z,m.w,1,m.d,0xffffff,soil,0,0,0,undefined,m.kind)
+     shear=null
+     if(Math.abs(m.dx)<1.25||m.kind==='rut'||m.kind==='pool'||pick()>.59)continue
+     const n=2+Math.floor(pick()*4)
+     for(let j=0;j<n;j++){
+       const t=(pick()-.5)*m.d*.57,l=(pick()-.5)*m.w*.6
+       const a=u+l+t*dx,h=v+t*dy,c=z+t,angle=pick()*pi
+       if(k===2&&m.kind==='mud'&&!timber&&s%5<2){
+         const size=.11+pick()*.123
+         add('fruit',a,h+.024,c,size,size*.41,size*.88,j%2?0x62412d:0x49332b,0,.12,angle)
+       }else if(k===2&&m.kind==='hay'){
+         const size=.094+pick()*.052
+         add('fruit',a,h+size*.39,c,size,size,size,[0xb2411f,0xc97925,0x829339][j%3],0,0,angle)
+         add('leaf',a+.037,h+size*.77,c,.1,.036,.055,0x6a752c,0,.2,angle)
+       }else if(m.kind==='moss'||m.kind==='leaves'||m.kind==='flowers'){
+         const green=m.kind==='moss',length=green?.11+pick()*.17:.03
+         add('leaf',a,h+length*.32,c,.078,length,.182,green?0x67772b:k===4?0xdb9959:0x986226,0,0,angle,green?pick()-.5:0)
+       }else if(m.kind==='lime'||m.kind==='gravel'||m.kind==='marble'){
+         const size=.084+pick()*.149
+         add('fruit',a,h+.021,c,size,size*.46,size*.67,k===5?0x917156:0xe5ccab,0,.23,angle)
+       }else if(m.kind==='chips'||m.kind==='sawdust'){
+         box(a,h+.021,c,.134+pick()*.19,.043,.081,j%2?0xa1683e:0xd19d61,0,Math.atan(dy),angle)
+       }
+     }
+   }
+   shear=keep
+ }
  // Leave an opening through every layer at each jump.
  const gaps=makeRoute().filter(o=>o.kind==='gap')
  function panel(a:number,b:number,path:Branch,w:number,roof:boolean,planks:boolean){
@@ -366,7 +409,9 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
    }
    const h=planks?.28:.36
    if(!planks&&!roof&&w===17.2)box(-9.65,y-4,s,2.1,8,b-a,0xffffff,10)
-   box(x,y-h/2,s,w,h,len,0xffffff,planks?11:10,pitch)
+   const profile=districts[quarter(s,path)]
+   box(x,y-h/2,s,w,h,len,planks?profile.plank:profile.stone,planks?11:10,pitch)
+   dress(x,y+h*.5*(1/Math.cos(pitch)-1),s,path,w,planks,0,rise/(b-a))
    if(!planks)box(x,y-9.16,s,w-.18,17.92,b-a,0xffe6cb,4)
    for(const side of [-1,1]){
      const edge=x+side*(w/2-.06)
@@ -421,14 +466,30 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
  function stall(x:number,s:number,y:number,n:number,f=x< -4?1:-1){
    shade?.project(x,s,2.62,4.01,2.28,2.82,106)
    const goods=random(Math.imul(s,58153)^n)
+   if(s>1000&&n%3!==1&&Math.sin(n*387+s)>.15){
+     const z=s-2.37,u=x+f*.42,h=level(z)
+     add('drum',u,h+.19,z,.57,.38,.57,0x80502d)
+     for(let j=0;j<6;j++){
+       const size=.58+j*.032
+       add('coil',u,h+.041+j*.068,z,size,.72,size,j%2?0xb6743a:0xdfa457)
+     }
+     add('drum',u,h+.37,z,.632,.046,.632,0x502f1f)
+     for(let j=0;j<9;j++){
+       const r=j<7?.208:.083
+       add('fruit',u+r*Math.cos(.8976*j),h+(j<7?.426:.498),z+r*Math.sin(.8976*j),
+         .161,.146,.155,(n+j)%4?0xcd8721:0x929239)
+     }
+   }
    const red=[0xa63826,0x39686b,0xb07419,0x7f3638][n%4]
    for(const a of [-1,1])for(const b of [-1,1])post(x+a*.89,s+b*1.78,y,2.81-f*a*.16,.096)
    for(let i=0;i<9;i++){
-     const c=i%2?milk:red,at=s-1.8+i*.45
+     const faded=Math.sin(317*s+4*i)>.44
+     const c=i%2?(faded?0xe0c791:milk):(faded?new T.Color(red).lerp(new T.Color(0xbf926a),.28).getHex():red),at=s-1.8+i*.45
      box(x,y+2.74,at,2.62,.08,.455,c,0,0,0,-f*.19)
-     box(x+f*1.25,y+2.32,at,.09,.38,.45,c)
-     add('ball',x+f*1.25,y+2.15,at,.11,.253,.46,c)
-     box(x+f*1.303,y+2.165,at,.018,.034,.45,gold)
+     const sag=.044*Math.sin(s*.43+i*1.31)
+     box(x+f*1.25,y+2.32+sag/2,at,.09,.38-sag,.45,c)
+     add('ball',x+f*1.25,y+2.15+sag,at,.11,.253,.46,c)
+     box(x+f*1.303,y+2.165+sag,at,.018,.034,.45,gold)
    }
    box(x,y+.43,s,1.66,.86,3.54,0xbd845c,3)
    if(n%3===1){
@@ -560,21 +621,10 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
    const y0=level(a,b),y1=level(a+2,b),y=(y0+y1)/2
    const k=sector(s),timber=texture===11
    shear=[x0-x1,y0-y1]
-   box(x,y-.19,s,width,.38,2.008,0xffffff,texture)
-   // Follow the exact same slope and sideways shear as the deck. Flood
-   // stains on the quay, market waste and lime dust among the builders.
-   const chance=[.22,.36,.53,.39,.093,.23,.49,.11,.14,.12][k]
-   if(scatter()<chance){
-     const side=scatter()<.5?1:-1
-     const drift=side*(scatter()<.29?scatter()*1.42:width*(.23+scatter()*.12))
-     const span=Math.min(width-2*Math.abs(drift),1.34+scatter()*3.7)
-     const length=.88+1.09*scatter(),offset=(scatter()-.5)*(2-length)
-     shear=[(x0-x1)*length/2,(y0-y1)*length/2]
-     const color=k===3?0xdddab5:k===6?0xffefdb:0xffffff
-     add('dirt',x+drift+(x1-x0)*offset/2,y+.009+(y1-y0)*offset/2,s+offset,
-       span,1,length,color,soil)
-     shear=[x0-x1,y0-y1]
-   }
+   const profile=districts[quarter(s,b)]
+   const base=texture===9?0xffffff:timber?profile.plank:profile.stone
+   box(x,y-.19,s,width,.38,2.008,base,texture)
+   dress(x,y,s,b,width,timber,(x1-x0)*.5,(y1-y0)*.5)
    if(!timber)box(x,y-9.37,s,width-.18,18,2,0xd1a481,2)
    for(const d of [-1,1]){
      const edge=x+d*(width/2-.09)
@@ -710,8 +760,25 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
        const face=edge-1
        house(edge-5,y+5+rng()*5,s,8,9.98,false,-1)
        box(face,y+.85,s,.38,2.6,10,0xdbb796,17)
+       for(let j=-4;j<=4;j++){
+         const h=.14+.36*(.5+.5*Math.sin(i*1.61+j*.61))
+         box(face+.189,y+h/2,s+j*1.11,.039,h,1.11,0x948469,17)
+       }
        box(face,y+2.2,s,.58,.21,10,milk)
-       box(face+.21,y+1.23,s,.22,2.38,1.65,wood,3)
+       box(face+.21,y+1.23,s,.22,2.38,1.65,0x56372a)
+       // Weathered paired doors above the flood line. Offset the bottom
+       // of the planks but keep a solid dark backing and a stone threshold.
+       const stain=[0x72442b,0x685435,0x525948,0x774730][i%4]
+       for(let j=-4;j<4;j++){
+         const height=2.19+.047*Math.sin(s+j*7.7)
+         box(face+.329,y+2.35-height/2,s+(j+.5)*.195,.078,height,.183,stain,18)
+       }
+       box(face+.43,y+.094,s,.54,.129,1.92,0xb5a083,17)
+       for(const side of [-1,1]){
+         for(const hinge of [.49,1.93])box(face+.383,y+hinge,s+side*.534,.057,.085,.58,0x483a32)
+         box(face+.387,y+1.14,s+side*.144,.06,.24,.122,0x3f3733)
+         add('ball',face+.448,y+1.166,s+side*.144,.119,.119,.119,0xb07c45)
+       }
        for(const dz of [-.9,.9])post(face+.32,s+dz,y-.16,2.65,.21,milk)
        box(face+.31,y+2.51,s,.29,.22,2.19,ochre)
        if(i%3===0)pot(face+.86,y+.065,s+1.81,1.16)
@@ -721,6 +788,10 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
        for(let j=0;j<14;j++)
          box(start+j*.32,y-.21-j*.222,s,.35,.35,2.34,0xbc9361,3)
        box(start+6.6,-12.17,s,5,.32,3.85,0xbd9869,11)
+       for(let turn=0;turn<4;turn++){
+         const size=.39+turn*.156
+         add('coil',start+5.25+.011*turn,-11.973,s-1.11,size,.71,size,turn%2?0x905c31:0xca975e)
+       }
        for(const u of [4.5,8.66])for(const z of [-1.72,1.72]){
          post(start+u,s+z,-15,3.92,.26)
          add('drum',start+u,-11.29,s+z,.34,.13,.34,coal)
@@ -782,6 +853,14 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
        if(j<3)box(x-d*.81,y+1.06+j*.147,s-1.07,.75,.146,1.08,j===1?milk:dye)
      }
    }else{
+     // A wooden mallet, wedges and a long-handled iron adze on the bench.
+     if(i%3!==0){
+       box(x-1.1*d,y+1.046,s+.46,.056,.073,.82,0xb18252,0,0,.13)
+       box(x-1.152*d,y+1.082,s+.07,.279,.191,.174,0x72412c,0,0,.13)
+       for(let j=0;j<3;j++)box(x-d*(1.09+.05*j),y+1.016,s-.49-j*.22,.237,.061,.118,0xad6d32,0,0,j*.57)
+       box(x+.22*d,y+.82,s+1.17,.085,1.83,.083,0x94603a,0,0,0,-.344*d)
+       box(x+.531*d,y+1.65,s+1.17,.412,.12,.17,0x443930)
+     }
      box(x-d*.83,y+1.055,s,.28,.14,3.34,0xe2a05c,3)
      for(let j=0;j<6;j++)box(x+d*1.42,y+.16+j*.303,s,.57,.292,5.6-j*.32,0xc38743,3)
      for(const a of [-1,1])box(x+d*1.41,y+.93,s+a*1.23,.61,1.86,.13,0x643a2c)
@@ -857,10 +936,59 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
      }
    }
  }
+ // Reuse the adjacent block's existing wood, nail and foliage batches.
+ // Samples are in the same frame as the cap they replace, so they also
+ // stay glued to the roof when the next delivery comes into view.
+ gate=0;line=false;alternate=undefined
+ const repairs=random(9927)
+ const showTiles=roofs(scene,shade?.receive,stacks,(s,x)=>{
+   const y=ground(s,x),roll=-Math.sign(x)*Math.atan(fall(s,1))
+   const pitch=Math.atan(ground(s+.5,x)-ground(s-.5,x))
+   box(x,y-.171,s,.494,.18,.352,0x523021,0,pitch,0,roll)
+   for(const side of [-1,1]){
+     const z=s+side*.083
+     box(x,ground(z,x)-.079,z,.478,.071,.151,side===1?0x93603c:0x75472e,18,pitch,0,roll)
+   }
+   const edge=x+.15*Math.sign(x)
+   box(edge,ground(s,edge)-.041,s,.071,.054,.349,0xc18750,0,pitch,0,roll)
+   if(repairs()<.72)add('drum',edge,ground(s,edge)-.014,s,.038,.023,.038,0x3c3028,0,pitch,0,roll)
+   if(repairs()<.33)box(x-.08,y-.027,s,.17,.048,.095,0xb75637,0,pitch,repairs()*pi,roll)
+ })
+ // Tufts, dry leaves and hardy plants grow at damp eaves and brickwork.
+ for(const {s,x} of stacks){
+   if(Math.abs(x)<2.9)continue
+   const sign=Math.sign(x)
+   for(let j=0;j<4;j++){
+     const a=x-sign*(.47+repairs()*.35),z=s+(repairs()-.5)*1.74
+     if(Math.abs(a)<2.63||z<2||z>580)continue
+     const floor=ground(z,a)
+     for(let i=0;i<6;i++){
+       const t=i*2.39,h=.13+.22*repairs()
+       add('leaf',a+.091*Math.sin(t),floor-.029+h*.29,z+.091*Math.cos(t),
+         .082,h,.077,[0x80863a,0x4d6125,0xa7a451][i%3],0,.25,t,.45+repairs()*.41)
+     }
+     for(let i=0;i<5;i++){
+       const u=a-sign*repairs()*.49,v=z+repairs()*.48
+       add('leaf',u,ground(v,u)-.014,v,.102,.049,.18,i%2?0xa67022:0x93613e,0,0,i*1.72)
+     }
+   }
+ }
  shade?.finish()
  const lowBall=new T.IcosahedronGeometry(.5,0)
  const blocks=[...chunks.values()].map(({geo,mat,items,s,gate,line,alternate})=>{
+   // Build a contiguous prefix for distant mobile scenery once. Keep the
+   // order of gate parts, freight and per-instance texture indices intact.
+   let distant=items.length
+   if(mobile&&!gate&&items.some(v=>v.detail)){
+     items.sort((a,b)=>Number(a.detail)-Number(b.detail))
+     distant=items.findIndex(v=>v.detail)
+   }
    let flat:T.BufferGeometry|undefined
+   if(geo===dirt){
+     const marks=new T.InstancedBufferAttribute(new Float32Array(items.length*3),3)
+     items.forEach((v,i)=>{const [u,w,wet]=roadUV(v.mark!);marks.setXYZ(i,u,w,wet)})
+     geo=geo.clone().setAttribute('patchUV',marks)
+   }
    if(mat===plaster){
      const offsets=new T.InstancedBufferAttribute(new Float32Array(items.length*2),2)
      items.forEach(({finish},i)=>offsets.setXY(i,(finish%2)*.5,(1-(finish>>1))*.5))
@@ -870,12 +998,12 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
    const mesh=new T.InstancedMesh(geo,mat,items.length)
    items.forEach((v,i)=>{mesh.setMatrixAt(i,v.matrix);mesh.setColorAt(i,new T.Color(v.tint))})
    mesh.computeBoundingSphere();mesh.receiveShadow=mesh.castShadow=true
-   if(geo===dirt)mesh.castShadow=false
+   if(mat===mats[soil])mesh.castShadow=false
    mesh.matrixAutoUpdate=false
    const cargo=items[0].bundle?items:undefined
    if(cargo)mesh.boundingSphere!.radius+=1
    if(gate&&!line&&!cargo)mat.transparent=true
-   return {mesh,s,gate,line,geo,flat,alternate,cargo,displaced:false}
+   return {mesh,s,gate,line,geo,flat,alternate,cargo,distant,total:items.length,displaced:false}
  })
  // Only traverse visible 40 m batches each frame.
  const zones=new Map<number,{root:T.Group,parts:typeof blocks}>()
@@ -909,7 +1037,8 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
        root.updateMatrix()
      }
      for(const b of parts){
-       b.mesh.visible=true
+       b.mesh.count=ahead>82?b.distant:b.total
+       b.mesh.visible=b.mesh.count>0
        if(b.flat)b.mesh.geometry=ahead>58?b.flat:b.geo
        if(b.geo===ball)b.mesh.geometry=ahead>46?lowBall:ball
        // Clear the sight line between the follow camera and the runner only

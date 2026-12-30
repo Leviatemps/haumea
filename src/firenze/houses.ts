@@ -51,10 +51,12 @@ export function palazzo(){
 
 export function ironwork(){
  return paint(512,128,p=>{
-   p.strokeStyle='#281e21';p.lineWidth=5
+   const rust=p.createLinearGradient(0,0,0,128)
+   for(const [u,c] of [[0,'#84604b'],[.11,'#231d19'],[.7,'#40291e'],[.88,'#915439'],[1,'#36261e']] as const)rust.addColorStop(u,c)
+   p.strokeStyle=rust;p.lineWidth=5
    for(const y of [6,17,110,122])p.strokeRect(0,y,512,1)
    for(let x=0;x<512;x+=64){
-     p.fillStyle='#2d2424';p.fillRect(x,0,5,128)
+     p.fillStyle=rust;p.fillRect(x,0,5,128)
      for(const sign of [-1,1]){
        p.save();p.translate(x+34,64);p.scale(sign,1)
        p.beginPath();p.moveTo(0,48);p.bezierCurveTo(-2,20,25,11,21,-24)
@@ -68,13 +70,14 @@ export function ironwork(){
 
 export function patina(p:CanvasRenderingContext2D,k:number){
  const r=random(403+k*67)
+ const age=[.46,1,.13,.78][k]
  for(let i=0;i<750;i++){
    const x=r()*512,y=r()*768,a=4+r()*36
    const g=p.createRadialGradient(x,y,0,x,y,a)
    g.addColorStop(0,r()<.5?'#5c32201d':'#fff7dd2b');g.addColorStop(1,'#e1ba8600')
    p.fillStyle=g;p.fillRect(x-a,y-a,a*2,a*2)
  }
- for(let i=0;i<30;i++){
+ for(let i=0;i<34*age;i++){
    const x=r()*512,y=r()*768
    p.strokeStyle='#64351f60';p.lineWidth=.85+r()
    p.beginPath();p.moveTo(x,y)
@@ -82,15 +85,23 @@ export function patina(p:CanvasRenderingContext2D,k:number){
    p.stroke()
  }
  // Patches of worn limewash exposing staggered bricks.
- for(let i=0;i<15;i++){
+ for(let i=0;i<16*age;i++){
    p.save()
    const x=r()*512,y=r()*768
    p.beginPath()
    for(let n=0;n<32;n++){
-     const a=n*Math.PI/16,d=(9+r()*17)*(i%4===0&&k!==2?1.67:1)
+     const a=n*Math.PI/16,d=(16+4*Math.sin(a*3)+8*r())*(i%4===0&&k!==2?1.58:.96)
      p.lineTo(x+Math.cos(a)*d*1.6,y+Math.sin(a)*d)
    }
-   p.closePath();p.strokeStyle='#ead4af';p.lineWidth=3;p.stroke();p.clip()
+   p.closePath();p.strokeStyle='#ffe2a994';p.lineWidth=5;p.stroke()
+   p.strokeStyle='#644633bb';p.lineWidth=2;p.stroke();p.clip()
+   if(i%3===2){
+     p.fillStyle='#efd4aa94';p.fillRect(x-78,y-50,156,100)
+     for(let q=0;q<15;q++){
+       p.fillStyle='#9164462a';p.fillRect(x-58+r()*88,y+r()*60-30,47,1+r()*3)
+     }
+     p.restore();continue
+   }
    p.fillStyle='#87684e';p.fillRect(x-78,y-50,156,100)
    for(let j=0;j<10;j++)for(let q=-4;q<=3;q++){
      p.fillStyle=r()<.5?'#bb7452':'#cf976b'
@@ -98,10 +109,24 @@ export function patina(p:CanvasRenderingContext2D,k:number){
    }
    p.restore()
  }
+ // Long stepped cracks reveal the brick courses under the lime.
+ for(let j=0;j<6*age;j++){
+   let x=25+r()*442,y=10+r()*645
+   const dir=r()>.5?1:-1
+   p.beginPath();p.moveTo(x,y)
+   for(let i=0;i<11;i++){
+     y+=6+r()*8;x+=r()*5-2
+     p.lineTo(x,y)
+     x+=dir*(r()-.21)*22;p.lineTo(x,y+r()*3)
+     if(i===4){p.lineTo(x-dir*6,y+14);p.lineTo(x-dir*23,y+17);p.moveTo(x,y)}
+   }
+   p.strokeStyle='#ffd59862';p.lineWidth=3.6;p.stroke()
+   p.strokeStyle='#482a1d9a';p.lineWidth=1.6;p.stroke()
+ }
  // Rain streaks begin at the sill corners. Rising damp and salt
  // deposits collect at the foot of the wall, especially on old ochre.
  for(let x=0;x<512;x+=2){
-   const h=38+13*Math.cos(x*.033+k)+11*Math.sin(x*.087)+27*r()
+   const h=(50+13*Math.cos(x*.033+k)+11*Math.sin(x*.087)+27*r())*age
    p.fillStyle='#50432430';p.fillRect(x,768-h,2,h)
    p.fillStyle='#f1d8a947';p.fillRect(x,768-h-r()*8,2,r()*8)
  }
@@ -118,7 +143,7 @@ export function patina(p:CanvasRenderingContext2D,k:number){
  }
 }
 export function facade(k:number){
- const r=random(68+k)
+ const r=random(68+k),flaking=random(471+k*93)
  return paint(512,768,p=>{
    const rect=(c:string,x:number,y:number,w:number,h:number)=>{p.fillStyle=c;p.fillRect(x,y,w,h)}
    rect(['#eac99b','#d3905b','#ffddaa','#e2a76e'][k],0,0,512,768)
@@ -161,17 +186,26 @@ export function facade(k:number){
        for(const side of [-1,1]){
          const open=state==='O'||state==='A'&&side===(j%2?1:-1)
          const l=x+34+side*(open?54:17)-16
+         p.save()
+         if(open&&k!==2){
+           p.translate(l+16,y+13);p.rotate((flaking()-.5)*.084);p.translate(-l-16,-y-13)
+         }
          rect('#20151466',l+5,y+5,33,111)
          rect(['#294338','#792f23','#416050','#663b28'][k],l,y,32,108)
          for(let n=0;n<16;n++){
            rect('#120f1266',l+3,y+6+n*6,26,2)
            rect('#efdda74a',l+3,y+8+n*6,26,1)
          }
+         for(let j=0;j<(k===2?9:k===0?36:89);j++){
+           p.fillStyle=flaking()<.53?'#dfa46458':'#4e251c67'
+           const u=flaking(),v=flaking()
+           p.fillRect(l+1+u*26,y+97*(1-v**2),1+flaking()*4,1+flaking()*7)
+         }
          for(const yy of [9,92]){
            rect('#292122',l+1,y+yy,30,4)
            rect('#b08a54',l+(side===1?4:26),y+yy+1,2,2)
          }
-         rect('#efd1a244',l,y,2,108);rect('#1a141280',l+30,y,2,108)
+         rect('#efd1a244',l,y,2,108);rect('#1a141280',l+30,y,2,108);p.restore()
        }
        rect('#57382380',x-8,y+119,99,10);rect('#a37c58',x-12,y+108,92,12);rect('#f7deb0',x-12,y+108,92,4)
        if(state==='A'&&r()<.55)for(let n=0;n<48;n++)rect(r()<.2?'#b52e25':'#445228',x+r()*67,y+93+r()*14,8,7)
