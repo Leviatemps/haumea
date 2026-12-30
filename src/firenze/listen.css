@@ -1,0 +1,29 @@
+html:has(.fi-audition){touch-action:pan-y}
+.fi-audition{position:absolute;inset:0;pointer-events:auto;overflow:auto;touch-action:pan-y;background:radial-gradient(ellipse at 50% 0%,#593343,#211c32 55%,#111525);text-align:center;display:flex;padding:max(20px,env(safe-area-inset-top)) 14px max(24px,env(safe-area-inset-bottom))}
+.fi-audition article{width:min(720px,100%);margin:auto}
+.fi-skyline{color:#ffd48b;margin:0 auto 6px;width:min(450px,72vw)}
+.fi-skyline svg{width:100%;display:block}
+.fi-audition h1{font:800 clamp(21px,5.1vw,38px)/1.2 var(--display);color:#fff1cf;margin:.33em 0}
+.fi-audition p{color:#ecd3c2;font-size:clamp(11px,3vw,14px);margin:0 auto 18px}
+.fi-records{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 12px;text-align:left}
+.fi-records button{position:relative;text-align:left;display:grid;align-content:center;min-height:68px;border:1px solid #e4bb794d;border-radius:6px;padding:8px 32px 8px 45px;background:#1a16285e}
+.fi-records span,.fi-records i{position:absolute;top:50%;transform:translateY(-50%);color:#efc98b;font:600 14px var(--display)}
+.fi-records span{left:13px}
+.fi-records i{right:13px;font:normal 13px sans-serif}
+.fi-records strong{font-size:15px;line-height:1.28}
+.fi-records small{font-size:11px;color:#cdbbb4;margin-top:3px}
+.fi-records button[aria-pressed=true]{background:linear-gradient(115deg,#ffe6ac,#e9b46b);color:#351e21;border-color:#ffe6ac}
+.fi-records button[aria-pressed=true] :is(i,span,small){color:#5a3629}
+.fi-audition a{display:inline-block;text-decoration:none;margin-top:22px;font:800 16px var(--display);padding:9px 16px;border-bottom:1px solid #ffd48b80}
+@media(max-width:600px){
+ .fi-records{gap:6px}
+ .fi-records button{min-height:85px;padding:24px 9px 8px;align-content:start}
+ .fi-records strong{font-size:clamp(11px,3.2vw,14px)}
+ .fi-records small{line-height:1.28;font-size:10px}
+ .fi-records span,.fi-records i{top:14px;font-size:11px}
+ .fi-records span{left:9px}
+}
+
+.fi-records button i{height:13px;width:11px;background:currentColor;clip-path:polygon(0 0,100% 50%,0 100%)}
+.fi-records button[aria-pressed=true] i{background:transparent;clip-path:none;border-inline:4px solid currentColor}
+.fi-records button[aria-pressed=true]:hover{filter:none}

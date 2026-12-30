@@ -110,6 +110,7 @@ export async function view(canvas:HTMLCanvasElement,sounds?:StreetSounds){
    scenery(s,t,g.deliveries,g.linenContact,g.time,g.items,g.crateContact)
    sounds?.begin(foot+g.y)
    life(s,t,x+g.x,animals,g.variant+g.deliveries,g.speed,g.items)
+   sounds?.district(s,b,g.x,g.speed,g.onWire)
    sounds?.mix(g.onWire,g.speed)
    florins(g,t);seals(g,t)
    birds?.(s,t,animals)

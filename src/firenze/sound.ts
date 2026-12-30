@@ -1,3 +1,5 @@
+import {Soundscape} from './soundscape'
+import type {Branch} from './course'
 // The same poses that drive the crowd also drive the listener. Only one
 // murmur and the nearest heel strike are mixed, even in a packed square.
 const clips=['piazza','passi','gallo','cable'] as const
@@ -9,6 +11,7 @@ type Voice={node:AudioBufferSourceNode,gain:AudioParam,pan:AudioParam}
 export class StreetSounds{
  private context?:AudioContext
  private master?:GainNode
+ private landscape?:Soundscape
  private active=false
  private buffers:Partial<Record<Clip,AudioBuffer>>={}
  private voices=new Set<Voice>()
@@ -58,6 +61,7 @@ export class StreetSounds{
    void this.context.resume().catch(()=>{})
  }
  reset(newRun=true){
+   this.landscape?.reset()
    for(const v of this.voices)v.node.stop()
    this.voices.clear()
    this.crowd=this.cable=this.bird=undefined
@@ -111,6 +115,12 @@ export class StreetSounds{
    const distance=Math.sqrt(dx*dx+dz*dz)
    this.birdVolume=Math.max(0,Math.min(1,(42-distance)/30,(dz+10)/9))
    this.birdPan=pan(dx)
+ }
+ district(s:number,b:Branch,x:number,speed:number,onWire:boolean){
+   if(!this.active||!this.context||!this.master)return
+   this.landscape??=new Soundscape(this.context,this.master)
+   // Make space for nearby speech and the cable, without altering the music.
+   this.landscape.update(s,b,x,speed,onWire?.53:1-.23*Math.min(1,this.weight))
  }
  mix(onWire:boolean,speed:number){
    if(!this.active||!this.context)return
