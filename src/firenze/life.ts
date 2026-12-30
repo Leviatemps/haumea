@@ -1,3 +1,4 @@
+import type {WindowSeat} from './windows'
 import {headdress,ornamentMaterial} from './finery'
 import {hairFibre,features,likeness,type Anatomy} from './anatomy'
 import {silkAtlas,portraitAtlas,clothAtlas,portraits,surface} from './surfaces'
@@ -16,7 +17,7 @@ import {ground} from './roofs'
 export const terraces=[[-1,4],[1,19],[-1,36],[1,110],[-1,137],[1,467],[-1,525],[1,566]]
 
 // All villagers and birds use a few shared draws, including the moving limbs.
-export function streetLife(scene:T.Scene,study?:Anatomy){
+export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],motion=true){
  const material=new T.MeshLambertMaterial({side:T.DoubleSide})
  const tailored=new T.MeshLambertMaterial({vertexColors:true})
  const pivot=new T.Matrix4().makeTranslation(0,-.99,0)
@@ -1014,6 +1015,65 @@ export function streetLife(scene:T.Scene,study?:Anatomy){
      }
    }
  }
+ // Window residents use the street's existing heads, textiles and hands.
+ // Their elbows stay on the stone while the upper body can lean forward.
+ const watchers=seats.map(seat=>{
+   const i=seat.id>>>2,female=!!(i&8),older=i%5===1
+   return {...seat,i,female,older,identity:likeness(i,female,false,older)}
+ })
+ function atWindow(a:typeof watchers[number],s:number,t:number,px:number){
+   const {i,x,y,nx,female,older,identity}=a
+   const at=a.s+offset(a.s,s),ahead=at-s
+   if(ahead< -10||ahead>62)return
+   const phase=i%31+.73,beat=Math.sin(.94*t+phase)
+   const size=.96+(i%7)*.021,tilt=.295+.037*(i%4)+.022*beat
+   const dye=dyes[i%dyes.length],trim=i%3?cream:homespun[i%homespun.length]
+   const yaw=nx*Math.PI/2
+   body.position.set(x,y,-at)
+   body.rotation.set(0,yaw,0)
+   body.scale.setScalar(size)
+   body.updateMatrix()
+   torso.copy(body.matrix)
+   // Pitch around the waist, recessed behind the sill.
+   body.position.set(0,-1.055*Math.cos(tilt),-.063-1.055*Math.sin(tilt))
+   body.rotation.set(tilt,0,0)
+   body.scale.set(1,1,1)
+   body.updateMatrix();body.matrix.premultiply(torso)
+   clothes.fit(tunic,i%4,0,0,0)
+   part(tunic,dye,0,0,0,female?.955:1,1,1)
+   part(necks,identity.skin,0,0,0,1,1,1)
+   part(collars,trim,0,0,0,1,1,1)
+   root.copy(body.matrix)
+   body.matrix.copy(torso)
+   const glance=i%3===0?0:ease(ahead,-4,4)*(1-ease(ahead,11,24))
+   const chin=i%4===0?.5+.5*Math.sin(.63*t+phase):0
+   for(const k of [-1,1]){
+     const ex=k*.233,ey=.064,ez=.188
+     const f=k===(i%2?1:-1)?chin:0
+     const hx=k*(.045+f*.023),hy=.061+.303*f,hz=.323-.114*f
+     limb(upperSleeves,dye,k*.198,.307,.055,ex,ey,ez,.088)
+     limb(cuffs,trim,ex,ey,ez,hx,hy,hz,.059)
+     if(detail&&ahead<17)palm(k===1?detail.right:detail.left,identity.skin,.87,hx,hy,hz,ex,ey,ez)
+     else part(round,identity.skin,hx,hy,hz,.058,.039,.061)
+   }
+   const look=nx?-nx*Math.atan2(ahead,Math.abs(px-x)):Math.atan2(px-x,Math.max(ahead,1))
+   body.position.set(0,1.603,.018)
+   body.rotation.set(-.19+.078*beat+.16*glance,
+     T.MathUtils.clamp(.19*Math.sin(.51*t+phase)+.78*look*glance,-1,1),.064*beat,'YXZ')
+   body.updateMatrix();body.matrix.premultiply(root)
+   const hair=older?0x95816e:hairColors[i%hairColors.length]
+   if(detail&&likenesses&&ahead<21){
+     likenesses.setXYZW(detail.face.count,identity.tile,Math.max(0,Math.cos(1.43*t+phase))**440,0,(i%7-3)*.1)
+     part(detail.face,identity.skin,0,0,0,1,1,1)
+     part(detail.locks,hair,0,0,0,1,1,1)
+   }else{
+     part(round,identity.skin,0,0,.015,.099,.13,.11)
+     part(round,hair,0,.072,-.009,.109,.074,.124)
+   }
+   if(female&&i%3)part(veils,trim,0,.003,0,1.03,1,1.04)
+   else if(female)part(round,hair,0,.057,-.115,.091,.072,.076)
+   else if(i%4)part(cap,dye,0,.057,0,1.07,1,1.06,0,0,.11)
+ }
  // Only visit nearby actors, wrapping the window across the finish line.
  function people(local:number,s:number,t:number,x:number,speed:number){
    let lo=0,hi=actors.length
@@ -1037,6 +1097,7 @@ export function streetLife(scene:T.Scene,study?:Anatomy){
      if(group.kind==='pigeon')pigeons(group,s,t)
      else pets(group,s,t)
    }
+   for(const watcher of watchers)atWindow(watcher,s,motion?t:0,x)
    if(likenesses&&detail?.face.count)likenesses.needsUpdate=true
    if(portrait)portrait.needsUpdate=true
    clothes.update()

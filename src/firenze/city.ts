@@ -1,3 +1,4 @@
+import {furnish,residentialHeight,type WindowSeat} from './windows'
 import {festival} from './festivals'
 import {cargoShapes,domesticLine,freight,oakGrain,displace,type Bundle} from './freight'
 import {pennants,workshops,marketStall,stallX} from './quarter'
@@ -17,7 +18,7 @@ const pi=Math.PI
 const milk=0xffefd7,jade=0x465e54,rose=0xb65a43,ochre=0xc28b5b,coal=0x443938,wood=0x895032,gold=0xffbd47
 const wall=[0xe9ac77,0xffdda1,0xe4b98e,0xd18a58,0xffdfbb]
 type Instance={matrix:T.Matrix4,tint:number,finish:number,bundle?:Bundle}
-export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,flow:T.Texture,mirror:T.IUniform){
+export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,flow:T.Texture,mirror:T.IUniform,seats:WindowSeat[]=[]){
  const fabrics:Cloth[]=[]
  const shade=bake?pavement():null
  const rng=random(803),showTiles=roofs(scene,shade?.receive)
@@ -144,9 +145,12 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
    }
  }
  for(const [d,s] of terraces)loggia(d,s)
- function house(x:number,y:number,s:number,w:number,d:number,close:boolean){
+ function house(x:number,y:number,s:number,w:number,d:number,close:boolean,streetSide=0){
+   if(close)y=residentialHeight(s,Math.sign(x),y)
    const h=Math.min(17,y+21)
-   const finish=4+Math.floor(rng()*4)
+   const plasterIndex=Math.floor(rng()*4)
+   // Reserve an open, street-facing corner above the first loggia.
+   const finish=4+(close&&s===22&&x<0?1:plasterIndex)
    const detailed=close&&x!==0
    // Rotate one corner mesh to serve both sides of the street.
    if(detailed&&x>0)add('street',x,y-h/2,s,d,h,w,0xffffff,finish,0,-pi/2)
@@ -154,6 +158,7 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
    if(y-h> -20)box(x,(y-h-21)*.5,s,w,y-h+21,d,ochre,2)
    box(x,y-.16,s,w+.43,.32,d+.34,0x754533)
    roofTop(x,y,s,w+.7,d+.4)
+   if(streetSide)furnish({x,y,s,w,h,d,finish:finish-4,side:streetSide,balcony:false},box,fabrics,seats)
    if(close){
      box(x,y-h*.51,s,w+.26,.21,d+.28,0xffdbac)
      if(rng()<.64)stack(x+w*.28,y+w*.046,s+1)
@@ -172,6 +177,7 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
          }
        }
      }
+     furnish({x,y,s,w,h,d,finish:finish-4,side:-side,balcony},box,fabrics,seats)
      if(balcony){
        const a=edge+side*.49,front=edge+side*1.03,base=y-148*h/768
        const len=d*.78
@@ -310,7 +316,8 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
    if(!river&&!monument&&!terraces.some(([side,s])=>d===side&&Math.abs(i-s)<9.7)){
      const bank=i>=188&&i<=413
      const w=7+rng()*3
-     const dist=bank?10:4.7+rng()*3.2
+     const distance=bank?10:4.7+rng()*3.2
+     const dist=i===22&&d<0||i===42&&d>0?4.94:distance
      const y=road+(bank?7+rng()*6:-5.5+rng()*7.8)
      house(d*(dist+w/2),y,i,w,9.45,true)
      if(!bank&&rng()<.34)cypress(d*(dist-.58),y-6,i+3,8.5)
@@ -632,7 +639,7 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
      box(x+side*16,y-9,s,17,17.3,6.5,0xb99377,2)
      for(const z of [-1,1]){
        const u=x+side*11.8
-       house(u,y+7+3*rng(),s+z*6.6,7.8,6.3,false)
+       house(u,y+7+3*rng(),s+z*6.6,7.8,6.3,false,side)
        box(u,y+.17,s+z*3.13,8,.35,.37,milk)
        box(x+side*7.9,y+1.52,s+z*5, .28,3.04,1.65,wood,3)
        add('gable',x+side*7.89,y+3.03,s+z*5,2.08,.54,.39,ochre,2,0,pi/2)
@@ -663,7 +670,7 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
        if(i%8===2)for(let j=0;j<14;j++)
          box(40-j*.33,-11.21-j*.129,s,.44,3.74-j*.258,3.1,0xdac29a,2)
      }else if(clearCrossing(s,8.2)){
-       house(far,h+rng()*9,s,9+rng()*4,9.78,false)
+       house(far,h+rng()*9,s,9+rng()*4,9.78,false,d)
      }
      if(i%7===0&&!bank)tower(far+d*8,s,y-12,20+rng()*18,5,i%3===0)
      if(k===1||k===6){
@@ -684,7 +691,7 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
      }
      if(k===3&&!bank){
        const face=edge-1
-       house(edge-5,y+5+rng()*5,s,8,9.98,false)
+       house(edge-5,y+5+rng()*5,s,8,9.98,false,-1)
        box(face,y+.85,s,.38,2.6,10,0xdbb796,17)
        box(face,y+2.2,s,.58,.21,10,milk)
        box(face+.21,y+1.23,s,.22,2.38,1.65,wood,3)

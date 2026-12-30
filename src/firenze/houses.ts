@@ -1,3 +1,4 @@
+import {windowState} from './windows'
 import * as T from 'three'
 import {paint,random} from './paint'
 
@@ -117,7 +118,8 @@ export function facade(k:number){
    for(let j=0;j<4;j++){
      const y=j*192+34
      rect('#73503288',0,y-34,512,10);rect('#ffe4b9',0,y-34,512,3)
-     for(const x of [66,222,378]){
+     for(const [col,x] of [66,222,378].entries()){
+       const state=windowState(k,j,col)
        rect('#462e2699',x-11,y-11,99,15)
        rect('#fff0c7',x-15,y-16,98,6)
        rect('#916750',x-10,y-10,88,124);rect('#edd0a4',x-6,y-6,80,120)
@@ -126,8 +128,9 @@ export function facade(k:number){
        p.fillStyle=glow;p.fillRect(x,y,68,108)
        rect('#261c1b',x+5,y+76,60,8)
        rect('#19191b',x+46,y+56,9,20)
-       if(r()<.73)for(const d of [-1,1]){
+       if(state==='O'||r()<.73)for(const d of [-1,1]){
          p.save();p.translate(x+(d===1?0:68),y);p.scale(d,1)
+         if(state==='O')p.scale(.62,1)
          for(let m=0;m<4;m++){
            p.fillStyle=['#a9704c','#d2a179','#754231','#be8966'][m]
            p.beginPath();p.moveTo(0,0);p.lineTo(27-m*5,0)
@@ -135,20 +138,30 @@ export function facade(k:number){
          }
          p.restore()
        }
-       rect('#32211c',x+32,y,4,108);rect('#241f1b',x,y+34,68,4)
-       rect('#ebc696',x+32,y,1,108)
-       const open=r()<.78
+       if(state!=='O'){
+         rect('#32211c',x+32,y,4,108);rect('#241f1b',x,y+34,68,4)
+         rect('#ebc696',x+32,y,1,108)
+       }else{
+         rect('#180e0c88',x,y,68,8)
+         rect('#100e1166',x,y,68,24)
+       }
        for(const side of [-1,1]){
+         const open=state==='O'||state==='A'&&side===(j%2?1:-1)
          const l=x+34+side*(open?54:17)-16
-         rect('#36312688',l+5,y+5,33,111);rect(['#30483d','#6d3022','#526357','#673b2a'][k],l,y,32,108)
+         rect('#20151466',l+5,y+5,33,111)
+         rect(['#294338','#792f23','#416050','#663b28'][k],l,y,32,108)
          for(let n=0;n<16;n++){
            rect('#120f1266',l+3,y+6+n*6,26,2)
            rect('#efdda74a',l+3,y+8+n*6,26,1)
          }
-         for(const yy of [9,92])rect('#292122',l+1,y+yy,30,4)
+         for(const yy of [9,92]){
+           rect('#292122',l+1,y+yy,30,4)
+           rect('#b08a54',l+(side===1?4:26),y+yy+1,2,2)
+         }
+         rect('#efd1a244',l,y,2,108);rect('#1a141280',l+30,y,2,108)
        }
        rect('#57382380',x-8,y+119,99,10);rect('#a37c58',x-12,y+108,92,12);rect('#f7deb0',x-12,y+108,92,4)
-       if(r()<.25)for(let n=0;n<48;n++)rect(r()<.2?'#b52e25':'#445228',x+r()*67,y+93+r()*14,8,7)
+       if(state==='A'&&r()<.55)for(let n=0;n<48;n++)rect(r()<.2?'#b52e25':'#445228',x+r()*67,y+93+r()*14,8,7)
      }
    }
    const shade=p.createLinearGradient(0,0,0,768)
