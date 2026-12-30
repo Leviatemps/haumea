@@ -1,3 +1,4 @@
+import {visage,bonnet} from './atelier'
 import * as T from 'three'
 import {cartAxle,cartHalfLength,center,level,ease,type Dispatch} from './course'
 
@@ -6,14 +7,16 @@ export function traffic(scene:T.Scene){
  const rig=new T.Group()
  scene.add(rig)
  const paint=new T.MeshStandardMaterial({roughness:.8,transparent:true})
+ const detailed=paint.clone();detailed.vertexColors=true
  const parts:T.InstancedMesh[]=[]
  function batch(geometry:T.BufferGeometry,capacity:number){
-   const b=new T.InstancedMesh(geometry,paint,capacity)
+   const b=new T.InstancedMesh(geometry,geometry.hasAttribute('color')?detailed:paint,capacity)
    b.frustumCulled=false;b.receiveShadow=true;b.castShadow=true
    b.instanceMatrix.setUsage(T.DynamicDrawUsage)
    parts.push(b);rig.add(b)
    return b
  }
+ const face=batch(visage(),1),cap=batch(bonnet(),1)
  const sphere=batch(new T.SphereGeometry(1,14,10),140)
  const cube=batch(new T.BoxGeometry(2,2,2),100)
  const rim=batch(new T.TorusGeometry(.575,.049,7,32),8)
@@ -73,12 +76,20 @@ export function traffic(scene:T.Scene){
    shape(sphere,accent,0,1.72,.69,.242,.405,.185,-.11)
    shape(sphere,leather,0,1.59,.70,.244,.064,.186)
    shape(sphere,linen,0,2.03,.68,.197,.064,.17)
-   shape(sphere,skin,0,2.198,.71,.142,.197,.15)
-   shape(sphere,black,0,2.226,.638,.15,.17,.13)
-   shape(sphere,skin,0,2.203,.853,.03,.044,.041)
-   shape(sphere,accent,-.026,2.365,.69,.189,.078,.164,0,0,.15)
+   const h=2.19+.008*Math.cos(travel*7.72)
+   shape(sphere,skin,0,2.065,.702,.069,.083,.069)
+   shape(face,skin,0,h,.71,1.06,1.05,1)
+   shape(sphere,black,0,h+.033,.667,.114,.117,.102)
+   shape(cap,accent,0,h+.066,.71,1.14,1.1,1.08,0,0,.109)
+   shape(sphere,black,0,h-.09,.782,.06,.044,.032)
+   shape(sphere,brass,0,1.59,.898,.046,.039,.017)
    for(const d of [-1,1]){
-     shape(sphere,black,d*.066,2.238,.839,.015,.012,.014)
+     shape(sphere,skin,d*.104,h-.011,.71,.019,.034,.021)
+     shape(sphere,linen,d*.043,h+.008,.802,.021,.009,.008)
+     shape(sphere,black,d*.043,h+.008,.81,.008,.009,.005)
+     shape(sphere,black,d*.042,h+.027,.81,.028,.007,.006,0,0,-.08*d)
+     shape(sphere,black,d*.087,h+.029,.684,.029,.071,.071)
+     bar(brass,d*.106,1.991,.829,0,1.898,.866,.012)
      bar(black,d*.13,1.44,.69,d*.16,1.42,1.24,.103)
      bar(leather,d*.16,1.42,1.24,d*.16,1.02,1.26,.084)
      shape(sphere,leather,d*.16,1,1.32,.095,.086,.173)
@@ -143,6 +154,7 @@ export function traffic(scene:T.Scene){
      rig.position.set(center(o.s)+direction*travel,level(o.s),-o.s)
      rig.rotation.y=direction*Math.PI/2
      paint.opacity=ease(remaining,-2.6,-1)*ease(remaining,59,48)
+     detailed.opacity=paint.opacity
      shadow.opacity=paint.opacity*.32
      for(const b of parts)b.count=0
      wagon(travel,o.s%2?blue:0x962d26)

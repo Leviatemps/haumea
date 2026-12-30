@@ -51,18 +51,27 @@ export async function courier(){
  const head=mount('Head',0,1.78,0)
  for(let i=-3;i<=3;i++){
    const yaw=i*.43
-   piece(head,sphere,0x331b14,.094*Math.sin(yaw),-.074+.009*Math.cos(i*3),-.109*Math.cos(yaw),.043,.056,.037)
+   const curl=.5+.5*Math.sin(i*4.3)
+   const lock=piece(head,sphere,i%2?0x351b14:0x43251a,.094*Math.sin(yaw),-.066-.014*curl,-.109*Math.cos(yaw),.037,.051+.014*curl,.035)
+   lock.rotation.set(.16*Math.cos(yaw),yaw,.14+.21*curl)
  }
  piece(head,sphere,0x211c39,0,0,0,.136,.047,.142)
+ piece(head,sphere,0xb57933,0,-.014,0,.135,.005,.14)
  piece(head,sphere,0x313166,.027,.049,0,.17,.073,.165).rotation.z=-.13
  piece(head,sphere,0xe3aa49,-.124,.016,-.075,.019,.02,.018)
+ piece(head,sphere,0x96252a,-.132,.016,-.088,.011,.012,.008)
  const sack=mount('pelvis',.209,.889,-.197)
+ const lily=new Path2D('M0 -123 Q-36 -76 -17 -42 Q0 -3 0 24 Q0 -3 17 -42 Q36 -76 0 -123 M0 18 Q-16 -57 -74 -55 C-133 -53 -120 26 -68 6 C-96 -3 -72 -48 -31 2 L-13 22 M0 18 Q16 -57 74 -55 C133 -53 120 26 68 6 C96 -3 72 -48 31 2 L13 22 M-36 19 H36 V32 H-36 Z M-7 32 Q-9 68 -35 57 Q-33 79 -9 63 L0 92 L9 63 Q33 79 35 57 Q9 68 7 32')
  const flap=paint(256,192,p=>{
    const g=p.createLinearGradient(0,0,0,192)
    g.addColorStop(0,'#532411');g.addColorStop(.24,'#ae6031');g.addColorStop(1,'#763821')
    p.fillStyle=g;p.fillRect(0,0,256,192)
    p.strokeStyle='#e7ae6a';p.lineWidth=3;p.setLineDash([6,5]);p.strokeRect(12,13,232,164)
    p.strokeStyle='#4a210d';p.setLineDash([]);p.lineWidth=5;p.strokeRect(6,7,244,176)
+   p.save();p.translate(128,85);p.scale(.42,.42)
+   p.fillStyle='#552915';p.fill(lily)
+   p.translate(0,-5);p.fillStyle='#d29251';p.fill(lily)
+   p.restore()
  },32)
  piece(sack,box,0x522a1c,0,0,0,.151,.127,.065)
  const cover=piece(sack,box,0xffffff,0,.047,-.071,.16,.09,.019)
@@ -76,6 +85,7 @@ export async function courier(){
  const back=mount('spine_03',0,1.538,-.195)
  piece(back,sphere,0x1e2b51,0,.015,.075,.224,.069,.17)
  piece(back,sphere,0x253361,0,-.013,.071,.236,.065,.181)
+ piece(back,sphere,0xb98742,0,-.024,.071,.237,.006,.183)
  const fabric=paint(512,512,p=>{
    p.fillStyle='#19295a';p.fillRect(0,0,512,512)
    p.lineWidth=1
@@ -95,7 +105,7 @@ export async function courier(){
      p.rotate(Math.PI/2)
    }
    p.scale(.9,.9)
-   p.fill(new Path2D('M0 -123 Q-36 -76 -17 -42 Q0 -3 0 24 Q0 -3 17 -42 Q36 -76 0 -123 M0 18 Q-16 -57 -74 -55 C-133 -53 -120 26 -68 6 C-96 -3 -72 -48 -31 2 L-13 22 M0 18 Q16 -57 74 -55 C133 -53 120 26 68 6 C96 -3 72 -48 31 2 L13 22 M-36 19 H36 V32 H-36 Z M-7 32 Q-9 68 -35 57 Q-33 79 -9 63 L0 92 L9 63 Q33 79 35 57 Q9 68 7 32'))
+   p.fill(lily)
    for(const k of [-1,1]){
      p.save();p.scale(k,1)
      p.beginPath();p.moveTo(6,124);p.quadraticCurveTo(102,112,118,20);p.stroke()

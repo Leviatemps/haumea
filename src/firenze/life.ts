@@ -1,3 +1,5 @@
+import {border,apron,bonnet,doublet,gown,sleeve,visage} from './atelier'
+import {footfall,knee} from './stride'
 import type {Wildlife} from './wildlife'
 import * as T from 'three'
 import {workshops,population,type Resident,marketStall,stallX} from './quarter'
@@ -9,21 +11,23 @@ export const terraces=[[-1,4],[1,19],[-1,36],[1,110],[-1,137],[1,467],[-1,525],[
 // All villagers and birds use a few shared draws, including the moving limbs.
 export function streetLife(scene:T.Scene){
  const material=new T.MeshLambertMaterial({side:T.DoubleSide})
+ const tailored=new T.MeshLambertMaterial({vertexColors:true})
+ const pivot=new T.Matrix4().makeTranslation(0,-.99,0)
  const batches:T.InstancedMesh[]=[]
  const pen=new T.Object3D(),body=new T.Object3D()
  function batch(geometry:T.BufferGeometry,capacity:number){
-   const b=new T.InstancedMesh(geometry,material,capacity)
+   const b=new T.InstancedMesh(geometry,geometry.hasAttribute('color')?tailored:material,capacity)
    b.instanceMatrix.setUsage(T.DynamicDrawUsage)
    b.frustumCulled=false;b.receiveShadow=true
    batches.push(b);scene.add(b)
    return b
  }
- const round=batch(new T.SphereGeometry(1,10,7),1000)
+ const round=batch(new T.SphereGeometry(1,9,6),1250)
  const box=batch(new T.BoxGeometry(2,2,2),180)
- const cylinder=batch(new T.CylinderGeometry(.76,1,2,10),140)
- const lathe=(profile:number[][])=>batch(new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),16),28)
- const skirt=lathe([[.01,.07],[.36,.08],[.3,.57],[.21,.85],[.166,1.04],[.18,1.08]])
- const tunic=lathe([[.001,.66],[.255,.68],[.218,.9],[.179,1.02],[.227,1.31],[.218,1.4],[.095,1.45],[0,1.46]])
+ const cylinder=batch(new T.CylinderGeometry(.86,1,2,10),265)
+ const skirt=batch(gown(),40),tunic=batch(doublet(),40)
+ const face=batch(visage(),26),sleeves=batch(sleeve(),210),cap=batch(bonnet(),36)
+ const hem=batch(border(),32),pinafore=batch(apron(),32)
  const wingShape=new T.Shape()
  wingShape.moveTo(-.05,0);wingShape.lineTo(.18,-.094);wingShape.lineTo(.393,.068)
  for(let j=8;j>=0;j--)wingShape.lineTo(.036*j,.095+.04*Math.sin(j*.44)+.019*(j%2))
@@ -61,143 +65,305 @@ export function streetLife(scene:T.Scene){
    currentSeed=seed
    actors=locals.concat(population(seed)).sort((a,b)=>a.s-b.s)
  }
- const gowns=[0x9b3727,0x296963,0x42618a,0x7d303e,0x938443,0x894327]
- function trader(a:typeof actors[number],s:number,t:number,px:number,speed:number){
+ const dyes=[0x772b2a,0x245856,0x2d4565,0x753647,0x6d7036,0x994923,0x463558,0x37534c,0x834326,0x274264]
+ const hairColors=[0x321f19,0x6d3920,0x42261c,0x241c19,0x86552e,0x482818,0x645149,0x9b8162]
+ const skinTones=[0xc58157,0xe3a373,0xa86140,0xd18d66,0xe1ad86,0xb0734d,0xc28361]
+ const stone=0x43332a,linen=0xe6d4af,iron=0x535966
+ const root=new T.Matrix4(),up=new T.Vector3(0,1,0),axis=new T.Vector3()
+ // Draw a tapered limb between two joints. The upper end is the fuller end.
+ function limb(b:T.InstancedMesh,c:number,x:number,y:number,z:number,X:number,Y:number,Z:number,r:number){
+   axis.set(x-X,y-Y,z-Z)
+   const length=axis.length()
+   pen.position.set((x+X)*.5,(y+Y)*.5,(z+Z)*.5)
+   pen.scale.set(r,length*.55,r)
+   pen.quaternion.setFromUnitVectors(up,axis.normalize())
+   pen.updateMatrix()
+   mat.multiplyMatrices(body.matrix,pen.matrix)
+   b.setMatrixAt(b.count,mat);b.setColorAt(b.count++,color.setHex(c))
+ }
+ function trader(a:Actor,s:number,t:number,px:number,speed:number){
    const d=a.s+offset(a.s,s)-s
-
-   const {i,side,role}=a
+   const {i,side,role,activity,pace=0,space=0,alert=0}=a
    const working=role==='carpenter'||role==='weaver'
    const guard=role==='guard',porter=role==='porter',monk=role==='monk'
-   const {activity,pace=0,space=0,alert=0}=a
    const cross=activity==='cross',talk=activity==='talk'
    const walks=activity==='pass'||activity==='patrol'
+   const balcony=a.balcony!==undefined
+   const female=role==='weaver'||(!working&&!guard&&!porter&&!monk&&i%2===0)
+   const long=female||monk,far=d>29,close=d<16
+   const scale=.923+(i%8)*.019
+   const build=(female?.92:.96)+((i*17)%9)*.022
+   const skin=skinTones[(i*3)%skinTones.length],hair=hairColors[(i*5+Math.floor(i/6))%8]
+   const cloth=guard?0x932e27:monk?0x694633:dyes[Math.floor(i/2)%dyes.length]
+   const trim=guard?0xe0b05e:monk?0xc0a37a:i%3===0?0xd4a75d:0xdbc69e
+   const accent=dyes[(Math.floor(i/2)+3)%dyes.length]
+   const hose=i%3?0x493834:0x363243
+   const seller=role==='seller'
+   const carrying=!balcony&&(seller?(i*7+side+13)%13<5:
+     female&&!working&&(activity?i%5===0:(i*5)%9<4))
+   const veil=female&&(working||seller||i%4===0)
    const seconds=d/speed
    const travel=walks?pace*2.85*Math.tanh(seconds/2.85):0
    const at=a.s+travel
-   const across=cross?ease(d,8,49):0
-   const stride=cross?Math.sin(across*space*9)*Math.min(1,across*(1-across)*10):
-     walks?Math.sin(travel*4.74+i)*Math.max(0,1-(travel/(2.85*pace))**2):0
-   const balcony=a.balcony!==undefined
-   const attention=activity?alert:13+i%4
+   const attention=activity?alert:11+i%6
    const near=attention?ease(attention-d,0,attention*.78)*(1-ease(-d,0,5))*
      (balcony?1:1-ease(Math.abs(px-a.x),3.7,7)):0
-   const stepAside=walks&&alert?(.36+i%7*.064)*ease(d,4,alert)*(1-.32*ease(side*(px-center(s)),0,1.9)):0
-   const x=activity?center(at)+side*(space*(1-2*across)-stepAside):
-     a.x+side*(role?0:balcony?-.08:.39)*near
-   const female=role==='weaver'||(!working&&!guard&&!porter&&!monk&&i%2===0),skin=[0xd39363,0xe9a97b,0xb96e48][i%3]
-   const cloth=guard?0x9d2622:monk?0x684632:gowns[Math.floor(i/2)%gowns.length],hair=i%3?0x412316:0x704024
-   const look=T.MathUtils.clamp(Math.atan2(px-x,Math.max(d,.2)),-1.32,1.32)
-   const waveAtCustomer=.5+.5*Math.sin(t*2.9+i)
-   const facing=working?-side*1.57:cross?side*(1.57+Math.PI*(1-ease(d,2,9))):
-     talk?(pace>0?0:Math.PI)-side*.14:
-     walks?(pace>0?0:Math.PI)-Math.atan((center(at+1)-center(at-1))*.5):
-     activity?-side*(.83+(i%9)*.088)+look*near*.21:
-     -side*1.17*(1-near)+look*near
-   const scale=.9+(i%8)*.026
-   body.position.set(x,a.balcony??(role?level(at):-11),-s-d-travel);body.scale.set(scale*(.92+i%6*.037),scale,scale)
-   body.rotation.set(0,facing,working?0:side*near*.055);body.updateMatrix()
-   torso.copy(body.matrix)
-   if(!balcony)part(round,0x624735,0,.012,0,.39,.015,.255)
-   if(female||monk)part(skirt,cloth,0,0,0,1,1,.91)
-   part(tunic,cloth,0,0,0,1,1,.72)
-   if((balcony||role)&&d>30){
-     for(const side of [-1,1])part(cylinder,cream,.246*side,1.18,.06,.085,.224,.1,-.28)
-     if(porter)part(box,0xa5602b,0,1.19,.445,.368,.204,.243)
-     if(!female&&!monk)for(const k of [-1,1])part(cylinder,0x513a36,k*.107,.37,0,.099,.352,.104)
-     part(round,skin,0,1.585,0,.133,.178,.128)
-     part(round,female?cream:hair,0,1.69,0,.145,.116,.148)
-     return
+   const aside=walks&&alert?(.31+i%7*.053)*ease(d,4,alert):0
+   const across=cross?ease(d,7,59):0
+   const lateral=space*(1-2*across)-aside
+   const x=activity?center(at)+side*lateral:a.x
+   const turn=walks?Math.atan((center(at+1)-center(at-1))*.5):0
+   const facing=working?-side*1.57:cross?side*(1.57-1.37*ease(8-d,0,10)):
+     talk?(pace>0?0:Math.PI)-side*.11:
+     walks?(pace>0?0:Math.PI)-turn:
+     activity?-side*(.83+(i%9)*.088): -side*(.91+.058*(i%7))
+   // Measure the stride along the actual route. Stopping a crossing eases
+   // both the lift and the arm swing back into an asymmetric resting stance.
+   const distance=cross?space*(1-2*across):walks?-Math.sign(pace)*travel/Math.cos(turn):0
+   const motion=walks?1-Math.tanh(seconds/2.85)**4:
+     cross?ease(d,7,17)*(1-ease(d,49,59)):0
+   const stride=(porter?1.01:guard?1.25:long?1.06:1.16)+(i%7)*.026
+   const cycle=distance/(stride*scale)+i*.371
+   const angle=cycle*Math.PI*2
+   const weight=motion*Math.sin(angle-.21)
+   const breath=Math.sin(t*(1.47+.086*(i%9))+i)
+   const rest=(1-motion)*(.011*breath+(i%2?.014:-.014))
+   const shift=rest-.032*weight
+   // Keep the pelvis within reach of both feet, even downhill. Each
+   // sole samples the street independently of the centre of the body.
+   const groundY=a.balcony??(role?level(at):-11)
+   let hip=.949-motion*(.044+.024*Math.cos(2*angle-.39))-(porter?.015:0)
+   const step=(k:number)=>{
+     const foot=footfall(cycle,stride,motion,k)
+     const floor=role?(level(at-foot.z*scale*Math.cos(facing))-groundY)/scale:0
+     const ankle=.081+foot.lift+floor
+     hip=Math.min(hip,ankle+Math.sqrt(.872**2-foot.z**2))
+     return {...foot,ankle}
    }
-   part(round,leather,0,1,0,.204,.062,.157)
-   part(box,brass,0,1,.16,.047,.03,.008)
-   part(round,cream,0,1.408,.05,.17,.052,.125)
-   if(female&&!balcony&&!working)part(round,cream,0,.59,.22,.187,.417,.052,-.22)
-   if(guard){
-     part(box,0xbfb8a4,0,1.236,.118,.181,.151,.055)
-     part(box,brass,0,1.22,.182,.065,.065,.016,0,0,.78)
-     part(cylinder,leather,-.325,1.18,.34,.026,1.15,.026)
-     part(cylinder,0xb3ada3,-.325,2.4,.34,.057,.12,.057)
-   }
-   if(monk)part(round,cloth,0,1.446,-.113,.24,.21,.194)
-   if(porter){
-     part(box,0xa5602b,0,1.19,.445,.368,.204,.243)
-     for(const a of [-1,1]){
-       part(box,0xe29d4a,a*.286,1.19,.69,.041,.217,.022)
-       part(box,0xcf8e49,0,1.19+a*.16,.69,.376,.038,.02)
-     }
-   }
-   const sway=.03*Math.sin(t*2+i)
+   const left=step(-1),right=step(1)
+   const bounce=hip-.924
+   const look=Math.atan2(px-x,Math.max(d,.2))
+   const glance=Math.atan2(Math.sin(look-facing),Math.cos(look-facing))
+   const attentive=near*(1-ease(Math.abs(glance),1.52,2.38))
+   body.position.set(x,groundY,-s-d-travel)
+   body.rotation.set(0,facing,0)
+   body.scale.set(scale*build,scale,scale);body.updateMatrix()
+   root.copy(body.matrix)
+   if(!balcony)part(round,0x654734,0,.009,0,.314,.012,.231)
    for(const k of [-1,1]){
-     if(!female&&!monk){
-       const offset=walks||cross?.23*k*stride:.08*k*(1+near)
-       part(cylinder,0x513a36,k*.107,.43,offset*.58,.092,.325,.094,-offset*1.49)
-       part(round,leather,k*.11,.12+.065*Math.max(0,k*Math.cos(travel*4.74+i))*Math.abs(stride),offset+.035,.102,.136,.154)
-     }
-     if(working){
-       const blow=k===1?Math.pow(.5+.5*Math.sin(t*5+i),2):0
-       const lift=role==='weaver'?.16*waveAtCustomer:blow*.46
-       const z=.5-.11*lift
-       part(round,cloth,k*.228,1.33,.047,.118,.14,.133)
-       part(round,cream,k*.237,1.23,.178,.098,.218,.088,-.76)
-       part(cylinder,cream,k*.237,1.143+lift*.48,.379,.078,.147+lift*.29,.079,1.57-Math.atan2(lift,.245))
-       part(round,skin,k*.237,1.135+lift,z,.077,.082,.07)
-       if(k===1&&role==='carpenter'){
-         part(cylinder,leather,.237,1.16+lift,z+.096,.031,.194,.032,1.57-blow*.76)
-         part(box,0x454046,.237,1.171+lift+blow*.119,z+.242,.063,.098,.074,-blow*.76)
-       }
-       if(role==='weaver')part(box,cloth,k*.127,1.123+lift,z+.065,.143,.066,.171)
+     const fx=k*.091
+     const foot=k===-1?left:right
+     const {z:toe,ankle}=foot
+     if(far){
+       if(!long)limb(cylinder,hose,fx+shift,hip,0,fx,ankle*.6,toe,.081)
        continue
      }
-     const wave=porter?0:guard&&k===-1?.17:talk&&k===1?.37+.32*Math.sin(t*(1.8+i%4*.32)+i):
-       activity?(i%9===0&&!guard&&k===-side?near*.9:-.36+k*stride*.24):k===-side?(near*(balcony?1.26+.18*Math.sin(t*7+i):i%3===0?.37:1)+(role==='seller'?.39*waveAtCustomer:0)):0
-     const elbowY=1.09+wave*.18
-     part(round,cream,k*.24,1.24+wave*.065,.075,.088,.212,.104,-.42,0,k*(.22+wave*.55))
-     part(round,cloth,k*.224,1.341,.021,.103,.119,.113)
-     const angle=.09+sway+wave*1.36
-     const handY=elbowY+.28*Math.sin(angle),handZ=.13+.28*Math.cos(angle)
-     part(cylinder,cream,k*(.271+wave*.09),(handY+elbowY)*.5,(handZ+.13)*.5,.063,.151,.068,1.57-angle)
-     part(round,skin,k*(.27+wave*.09),handY,handZ,.057,.082,.054,-.31)
+     const joint=knee(hip,ankle,toe)
+     const shoe=guard?stone:leather
+     if(!long){
+       limb(sleeves,hose,fx+shift,hip-.041,joint.z*.09,fx,joint.y,joint.z,.092)
+       part(round,hose,fx,joint.y,joint.z,.073,.076,.078)
+       limb(sleeves,guard?shoe:hose,fx,joint.y,joint.z,fx,ankle,toe,.071)
+       if(close){
+         const z=toe*.24+joint.z*.76,y=ankle*.24+joint.y*.76
+         part(cylinder,guard?leather:accent,fx,y,z,.082,.033,.081,Math.atan2(joint.z-toe,joint.y-ankle))
+       }
+     }
+     part(round,shoe,fx,ankle-.016,toe+.044,.071,.061,.142,foot.pitch,k*.08)
+     if(close)part(round,0x34251e,fx,ankle-.06,toe+.052,.074,.022,.148,foot.pitch,k*.08)
    }
-   if(balcony){
-     part(round,brass,0,1.36,.172,.037,.047,.014)
-   }else if(female&&!working&&(!activity||i%3===0)){
-     part(round,0x8e532b,0,1.07,.343,.215,.146,.148)
-     part(round,0xc2833b,0,1.136,.343,.218,.088,.15)
-     for(let j=0;j<4;j++)part(round,j%2?0xa9a13b:0xecad31,(j-1.5)*.084,1.216+.022*Math.sin(j),.345,.052,.059,.054)
-   }else{
-     part(box,0xd39844,0,1.274,.17,.011,.13,.009)
-     for(let j=0;j<4;j++)part(round,0xffcb74,0,1.179+.066*j,.174,.017,.017,.014)
+   if(long){
+     const rustle=.028*weight
+     part(skirt,monk?cloth:i%4?cloth:accent,shift*.5,bounce*.5,0,1,1+bounce*.42,1+motion*.15,rustle,weight*.088,shift*.4)
+     if(!far){
+       part(hem,trim,shift*.5,bounce*.5,0,1,1+bounce*.42,1+motion*.15,rustle,weight*.088,shift*.4)
+       if(female&&(working||role==='seller'||i%6===0)){
+         part(pinafore,linen,shift*.5,bounce*.5,.027,1,1+bounce*.42,1+motion*.15,rustle,weight*.088,shift*.4)
+         part(round,cream,shift,.976+bounce,.115,.162,.056,.042)
+       }
+     }
    }
-   if(d>22){
-     part(round,skin,0,1.585,0,.133,.178,.128)
-     part(round,female?cream:hair,0,1.69,0,.145,.116,.148)
+   const twist=-motion*Math.cos(angle-.34)*(porter||carrying?.028:.087)
+     +(!activity&&!working?side*.21*attentive:0)
+   const lean=working?.142:porter?-.063:walks?.038:breath*.012
+   const roll=shift*.61+breath*.008
+   // Rotate about the waist, leaving both foot anchors in world space.
+   body.position.set(shift,.99+bounce,0)
+   body.rotation.set(lean,twist,roll,'YXZ')
+   body.scale.set(1,1+.006*breath,1);body.updateMatrix()
+   body.matrix.multiply(pivot).premultiply(root)
+   torso.copy(body.matrix)
+   part(tunic,cloth,0,0,0,female?.927:1,1,1)
+   part(cylinder,skin,0,1.465,.004,.064,.089,.065)
+   const armPhase=Math.cos(angle-.17)*motion
+   if(guard){
+     // The spear is gripped above its balance point, clear of the street.
+     part(cylinder,leather,-.293,1.274,.273,.018,1.166,.018)
+     part(cylinder,0x9babb4,-.293,2.507,.273,.041,.105,.041)
+   }
+   if(far){
+     for(const k of [-1,1]){
+       const busy=carrying||porter||monk||working||(guard&&k===-1)
+       limb(cylinder,monk||guard?cloth:accent,k*.20,1.36,0,k*.24,busy?1.06:.84,busy?.26:.051+k*armPhase*.269,.078)
+     }
+     if(porter)part(box,0xa5602b,0,1.141,.406,.328,.193,.227)
+     if(carrying)part(round,0x906039,0,1.057,.319,.246,.14,.181)
+     part(round,skin,0,1.608,0,.104,.137,.11)
+     const top=guard?iron:veil?linen:monk||female?hair:i%3?accent:cloth
+     part(round,top,0,1.706,-.009,.131,.079,.129)
      return
    }
-   body.position.set(0,1.59,0)
-   body.rotation.set(sway-.08*near,T.MathUtils.clamp(Math.atan2(Math.sin(look-facing),Math.cos(look-facing)),-.92,.92)*near+.13*Math.sin(t+i)*(1-near),-sway)
-   body.scale.setScalar(1);body.updateMatrix();body.matrix.premultiply(torso)
-   part(round,skin,0,-.116,0,.079,.12,.081)
-   part(round,skin,0,0,0,.126,.166,.126)
-   part(round,hair,0,.057,-.04,.138,.152,.135)
-   part(round,skin,0,-.014,.125,.02,.036,.023)
-   part(round,0x85352a,0,-.079,.113,.039,.008+.01*near,.008)
+   part(cylinder,monk?trim:stone,0,1.007,0,.186,monk?.018:.043,.142)
+   part(round,monk?0x503626:linen,0,1.438,0,.159,.036,.126)
+   if(guard){
+     part(round,iron,0,1.25,.019,.221,.209,.162)
+     part(round,0x8e9595,0,1.27,.091,.198,.155,.104)
+     part(box,brass,0,1.26,.196,.055,.055,.009,0,0,.785)
+     part(box,cloth,0,1.26,.206,.038,.038,.008,0,0,.785)
+   }else if(monk){
+     part(round,0x503522,0,1.379,-.095,.233,.125,.147)
+     part(box,trim,-.097,.846,.151,.012,.168,.011,0,0,-.116)
+     part(box,trim,0,1.248,.178,.009,.061,.009)
+     part(box,trim,0,1.262,.178,.039,.009,.01)
+   }else{
+     part(box,brass,0,1.005,.147,.044,.032,.009)
+     part(box,stone,0,1.005,.159,.03,.021,.005)
+     if(close){
+       part(round,stone,.159,.898,.095,.073,.094,.049,0,.47,-.08)
+       part(round,leather,.165,.938,.104,.078,.049,.051,0,.47)
+       part(round,brass,.185,.921,.146,.012,.013,.01)
+     }
+     for(const k of [-1,1]){
+       limb(cylinder,trim,k*.124,1.398,.107,k*.005,female?1.297:1.345,.164,.012)
+       limb(cylinder,accent,k*.041,1.325,.157,k*.035,1.054,.129,.012)
+     }
+     for(let j=0;j<(close?5:3);j++){
+       const y=1.106+j*.052,z=.145+.006*j
+       if(female)part(box,trim,0,y,z,.045,.005,.006,0,0,j%2?.32:-.32)
+       else part(round,brass,0,y,z,.012,.012,.009)
+     }
+   }
+   if(porter){
+     part(box,0xa5602b,0,1.141,.406,.328,.193,.227)
+     for(const k of [-1,1]){
+       part(box,0xd19a59,k*.26,1.141,.64,.029,.198,.014)
+       part(box,0xce9051,0,1.141+k*.161,.64,.336,.032,.015)
+     }
+   }else if(carrying){
+     part(round,0x83532d,0,1.04,.319,.238,.132,.178)
+     part(round,0xc09352,0,1.106,.319,.25,.056,.189)
+     for(let j=0;j<5;j++)part(round,[0xc85425,0x96a140,0xe8a338][(j+i)%3],(j-2)*.082,1.161+.023*Math.sin(j+i),.338,.049,.051,.054)
+   }
+   // Free arms counterbalance the planted leg. Workers and porters reach
+   // directly for their tools, handles or cargo instead.
+   // Asynchronous pauses between gestures keep conversations from
+   // looking like looped waves. No frame-dependent random state.
+   const beat=t*(1.64+i%6*.21)+i
+   const gesture=.68*Math.sin(beat)+.32*Math.sin(beat*1.73+i)
+   const emphasis=ease(Math.sin(beat*.41+.77*i),-.65,.32)
    for(const k of [-1,1]){
-     part(round,skin,k*.122,-.014,0,.024,.044,.024)
-     part(round,0x37221c,k*.051,.019,.115,.014,.017,.009)
-     part(round,hair,k*.05,.054+.02*near,.113,.032,.008,.009,0,0,k*.16)
-     part(round,hair,k*.105,.086,.061,.039,.064,.046)
+     const shoulder=k*(female?.186:.206),sy=1.354
+     const swing=-k*armPhase
+     let ex=k*.243,ey=1.075+.03*swing*swing,ez=-.054-swing*.139
+     let hx=k*.24,hy=.823+.069*swing*swing,hz=.051-swing*.269
+     const blow=(.5+.5*Math.sin(t*(3.74+.28*(i%5))+i))**2*(.22+.78*emphasis)
+     if(working){
+       const lift=role==='weaver'?.074*(1+gesture):k===1?blow*.42:0
+       ex=k*.262;ey=1.112+lift*.53;ez=.18
+       hx=k*.185;hy=1.134+lift;hz=.446-lift*.27
+       if(k===1&&role==='carpenter'){
+         part(cylinder,leather,hx,hy+.038*blow,hz+.054,.024,.168,.026,1.57-blow*.76)
+         part(box,0x444143,hx,hy+.123*blow,hz+.192,.048,.083,.061,-blow*.76)
+       }
+       if(role==='weaver')part(box,cloth,k*.096,hy,hz+.038,.102,.049,.12)
+     }else if(porter||carrying){
+       ex=k*(porter?.326:.251);ey=1.018;ez=.136
+       hx=k*(porter?.33:.215);hy=porter?1.063:1.074;hz=porter?.358:.342
+     }else if(guard&&k===-1){
+       hx=-.293;hy=1.176;hz=.273;ez=.015
+     }else if(monk){
+       hx=k*.042;hy=1.061+.014*breath;hz=.216
+     }else if((talk||role==='seller'||balcony||(!activity&&i%3===0))&&k===(i%3===0?side:-side)){
+       const wave=balcony?near:0
+       const gestureAngle=-.45+(.77+gesture*.55)*emphasis+wave*.92
+       ex=k*(.279+.092*wave);ey=1.111+.18*wave;ez=.082
+       hx=ex+k*(.02+.039*gesture);hy=ey+.26*Math.sin(gestureAngle);hz=ez+.26*Math.cos(gestureAngle)
+     }else if(!walks&&!cross&&i%4===1&&k===1){
+       ex=.33;ez=-.048;hx=.175;hy=1.012;hz=.077
+     }
+     const upper=monk?.102:guard?.086:.083
+     part(round,guard?iron:cloth,shoulder,sy,0,upper*1.1,.099,upper*1.14)
+     limb(sleeves,guard?cloth:monk?cloth:working?linen:accent,shoulder,sy,0,ex,ey,ez,upper)
+     limb(sleeves,monk?cloth:guard?stone:linen,ex,ey,ez,hx,hy,hz,monk?.081:.062)
+     part(round,monk?cloth:guard?leather:cream,ex,ey,ez,.061,.061,.064)
+     if(close){
+       const band=guard?brass:monk?cloth:trim
+       limb(cylinder,band,hx+(ex-hx)*.29,hy+(ey-hy)*.29,hz+(ez-hz)*.29,
+         hx+(ex-hx)*.16,hy+(ey-hy)*.16,hz+(ez-hz)*.16,.06)
+       part(round,guard?leather:skin,hx-k*.033,hy+.015,hz+.021,.019,.035,.02,-.5)
+     }
+     part(round,guard?leather:skin,hx,hy,hz,.042,.076,.048,-Math.atan2(hz-ez,ey-hy))
+   }
+   const speech=talk||seller
+   const speaking=speech?emphasis*(.5+.5*Math.sin(t*12+i)):0
+   const aim=T.MathUtils.clamp(glance,-.84,.84)*attentive
+   const tilt=(working?.32:porter?.084:0)+breath*.039+.045*speaking
+   body.position.set(0,1.603,.018)
+   body.rotation.set(tilt,aim+.096*gesture-twist*.65,-roll*.7+gesture*.026)
+   body.scale.set((.953+i%5*.023)/build,1+(i%3-1)*.042,1)
+   body.updateMatrix();body.matrix.premultiply(torso)
+   if(close)part(face,skin,0,0,0,1,1,1)
+   else part(round,skin,0,0,0,.101,.132,.102)
+   part(round,hair,0,.043,-.034,.109,.114,.103)
+   part(round,hair,0,.087,-.006,.109,.068,.108)
+   const blink=1-.96*Math.max(0,Math.cos(t*(1.27+.11*(i%6))+i))**480
+   for(const k of [-1,1]){
+     part(round,skin,k*.1,-.015,-.004,.017,.032,.019,-.14)
+     part(round,hair,k*.092,.034,-.012,.025,.059,.067,-.17)
+     if(!close)continue
+     const eye=k*.041
+     part(round,0x633922,eye,.01,.088,.022,.009,.009,0,k*.38)
+     part(round,0xffe6c6,eye,.008,.091,.019,.0074*blink,.008,0,k*.38)
+     part(round,i%3?0x473222:0x465147,eye+.003*aim,.008,.098,.0078,.0086*blink,.005)
+     part(round,0x221b19,eye+.003*aim,.008,.101,.0047,.006*blink,.003)
+     part(round,0xffeee6,eye-.002,.011,.104,.002,.0019*blink,.002)
+     part(round,skin,eye,.017-.006*(1-blink),.092,.024,.0082,.009,0,k*.39,-k*.063)
+     part(round,hair,eye,.028+.004*attentive,.099,.026,female?.004:.006,.005,0,k*.43,-k*.11)
+     part(round,0x83452e,k*.008,-.036,.123,.004,.0023,.003)
+     if(!guard)part(round,hair,k*.046,.083,.061,.059,.026,.037,.16,0,k*.27)
+     if(female)part(round,brass,k*.105,-.051,.004,.007,.012,.008)
+   }
+   if(close){
+     part(round,0x71372a,0,-.064,.099,.032,.003+.006*speaking,.008)
+     part(round,0xba6451,0,-.071-.005*speaking,.097,.026,.0045,.008)
+     if(!female&&!monk&&i%3!==1){
+       part(round,hair,0,-.105,.075,.05,.023+i%4*.006,.026)
+       for(const k of [-1,1]){
+         part(round,hair,k*.021,-.054,.103,.025,.008,.009,0,k*.24,-k*.25)
+         part(round,hair,k*.058,-.084,.055,.05,.018,.02,0,k*.76,k*.57)
+       }
+     }
    }
    if(guard){
-     part(round,0x6a7081,0,.102,.008,.176,.143,.173)
-     part(round,brass,0,.082,.019,.19,.021,.19)
-     part(round,0xa91d22,0,.256,-.057,.031,.135,.067,-.7)
+     part(round,iron,0,.081,-.009,.136,.11,.143)
+     part(round,brass,0,.054,.003,.149,.019,.158)
+     part(round,0x8e2222,0,.23,-.047,.024,.096,.042,-.61)
    }else if(female){
-     part(round,cream,0,.115,-.046,.151,.112,.156)
-     part(round,cream,0,.049,-.158,.096,.101,.099)
-   }else{
-     part(round,cloth,.026,.153,-.014,.182,.075,.157,0,0,-.115)
-     part(round,brass,-.126,.139,.068,.018,.02,.019)
-     if(i%3)part(round,hair,0,-.114,.062,.085,.064,.057)
+     part(round,veil?linen:hair,0,.065,-.123,.081,.078,.073)
+     if(veil){
+       part(round,linen,0,.104,-.041,.124,.076,.133,-.28)
+       for(const k of [-1,1])part(round,cream,k*.098,.017,-.068,.025,.111,.076,.39)
+     }else{
+       part(round,trim,0,.082,-.022,.119,.012,.13,-.07)
+       for(let j=0;j<6;j++)part(round,hair,.012*Math.sin(j*3),.015-j*.034,-.147,.032,.032,.033)
+     }
+   }else if(!monk){
+     const cut=i%4
+     part(cap,i%3?accent:cloth,0,.075,0,1+.037*cut,.89+.12*cut,1+.021*cut,0,0,i%5===1?.101:-.086)
+     if(i%5!==1)part(round,brass,-.096,.107,.093,.014,.014,.009)
+     if(close&&i%3===0)for(const k of [-1,1]){
+       for(let j=0;j<3;j++)part(round,hair,k*(.093-j*.019),-.003+.012*j,-.047-.033*j,.036,.071-j*.007,.03,.13*j)
+     }
    }
  }
  const coats=[0xc36a31,0x514950,0xe6cfaa,0x816249,0x392d33]
@@ -317,7 +483,7 @@ export function streetLife(scene:T.Scene){
      if(actors[mid].s<local-7)lo=mid+1
      else hi=mid
    }
-   for(let i=lo;i<actors.length&&actors[i].s<=local+52;i++)trader(actors[i],s,t,x,speed)
+   for(let i=lo;i<actors.length&&actors[i].s<=local+60;i++)trader(actors[i],s,t,x,speed)
  }
  return (s:number,t:number,x:number,animals:Wildlife,seed=0,speed=kmh(s)/3.6)=>{
    if(seed!==currentSeed)populate(seed)
@@ -325,7 +491,7 @@ export function streetLife(scene:T.Scene){
    for(const b of batches)b.count=0
    people(s,s,t,x,speed)
    if(s<7)people(s+finish,s,t,x,speed)
-   if(s>=finish-52)people(s-finish,s,t,x,speed)
+   if(s>=finish-60)people(s-finish,s,t,x,speed)
    for(const group of animals){
      if(group.at>s+44)break
      if(group.at<s-12||group.kind==='swift')continue
