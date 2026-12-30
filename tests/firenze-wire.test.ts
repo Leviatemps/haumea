@@ -16,10 +16,10 @@ for(const fps of [20,30,60,120])for(const side of [-1,1] as const){
        g.input('up')
      }else if(!g.tookWire||g.s>=wire.land){
        const seal=g.items.find(o=>o.kind==='seal'&&!o.done&&o.s>=g.s&&o.s-g.s<9&&(!o.branch||o.branch===g.branch))
-       const lane=n?.kind==='cart'&&n.s-g.s<14?n.lane:seal?.lane??(n?.kind==='chimney'&&n.s-g.s<8&&n.lane===0?1:0)
+       const lane=(n?.kind==='cart'||n?.kind==='load')&&n.s-g.s<14?n.lane:seal?.lane??(n?.kind==='chimney'&&n.s-g.s<8&&n.lane===0?1:0)
        if(lane!==g.lane)g.input(lane>g.lane?'right':'left')
-       if(n&&n.s!==last&&(n.s-g.s)/g.speed<.46&&n.kind!=='chimney'&&n.kind!=='cart'){
-         last=n.s;g.input(n.kind==='linen'?'down':'up')
+       if(n&&n.s!==last&&(n.s-g.s)/g.speed<.46&&n.kind!=='chimney'&&n.kind!=='cart'&&n.kind!=='load'){
+         last=n.s;g.input(n.kind==='linen'||n.kind==='portcullis'?'down':'up')
        }
      }
      const coins=g.coins

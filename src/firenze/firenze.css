@@ -62,3 +62,9 @@
 .fi-practice{display:flex;justify-content:center;gap:.45em;width:100%}
 .fi-practice .fi-switch{margin:.44em 0 0;padding:.6em .8em}
 @media(max-width:360px),(max-height:430px){.fi-practice .fi-switch{padding:.52em;font-size:12px}}
+.fi-practice .fi-switch[data-act=quais]{background:#15413ce6;color:#ffebbe;border-color:#efc879}
+@media(max-width:370px),(max-height:430px){
+ .fi-practice{gap:4px}
+ .fi-practice .fi-switch{font-size:clamp(11px,3.55vw,12px);padding:.75em .55em}
+ #fiTrick{font-size:13px;top:max(18%,55px)}
+}

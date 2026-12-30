@@ -1,5 +1,5 @@
 import {workshops,marketStall,stallX} from './quarter'
-import {clearCrossing} from './course'
+import {clearCrossing,moving} from './course'
 import {terraces} from './life'
 import {silk,type Cloth} from './silk'
 import {pavement} from './pavement'
@@ -660,7 +660,7 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean){
  }
  // Obstacles are drawn at their actual collision station.
  for(const base of makeRoute()){
-   if(base.kind==='florin'||base.kind==='seal'||base.kind==='cart')continue
+   if(base.kind==='florin'||base.kind==='seal'||base.kind==='cart'||moving(base.kind))continue
    const variable=(base.kind==='crate'||base.kind==='linen')&&base.s!==149&&base.s!==191
    for(alternate of variable?[false,true]:[undefined]){
      const o=alternate?{...base,kind:base.kind==='crate'?'linen':'crate'}:base

@@ -3,7 +3,7 @@ import {settings,storage,qa,touch,type Mode} from '../config'
 import {pad,loading,ready} from '../ui/interface'
 import {icon,circle} from '../ui/art'
 import {MobileCadence,HdPacing} from '../render/pacing'
-import {Dispatch,district,finish,wire} from './course'
+import {Dispatch,district,finish,wire,trialPrize,trials} from './course'
 import {view} from './view'
 import './firenze.css'
 
@@ -15,15 +15,15 @@ export async function start(){
  loading(.45)
  el('loader').classList.add('fi-loader')
  el('loader').querySelector('h1')!.textContent='Firenze'
- el('tip').textContent='Pour éviter les charrettes, suivez les florins.'
+ el('tip').textContent='Suivez la flèche pour esquiver les charges suspendues.'
  const ui=el('ui'),world=await view(canvas)
  loading(.97)
  let g=new Dispatch(),mode:Mode='menu',time=0,last=0
  const manual=qa&&new URLSearchParams(location.search).get('qa')!=='live'
  const requested=new URLSearchParams(location.search).get('essai')
- let rehearsal=requested==='marche'||requested==='tyrolienne'?requested:''
- const practiceStart=()=>rehearsal==='marche'?985:134
- const practiceEnd=()=>rehearsal==='marche'?1485:211
+ let rehearsal=requested==='quais'||requested==='marche'||requested==='tyrolienne'?requested:''
+ const practiceStart=()=>rehearsal==='quais'?trials[0].start:rehearsal==='marche'?985:134
+ const practiceEnd=()=>rehearsal==='quais'?trials[0].end:rehearsal==='marche'?1485:211
  let best=storage.read('best_firenze',0)
  const music=new Audio()
  // Load the installed PWA's copy even when the network is unavailable.
@@ -58,19 +58,21 @@ export async function start(){
      counters()
    }else{
      const start=mode==='menu',pause=mode==='pause'
-     const heading=start?'Firenze':pause?'Pause':rehearsal==='marche'?(g.hearts?'Marché traversé':'Nouvel essai'):rehearsal?(!g.hearts?'Chute':g.trick?'360° réussi':g.tookWire?'Traversée réussie':'Arrivée à pied'):'Fin de course'
+     const heading=start?'Firenze':pause?'Pause':rehearsal==='quais'?(g.flawless?'Sans faute !':g.hearts?'Quais franchis':'Nouvel essai'):rehearsal==='marche'?(g.hearts?'Marché traversé':'Nouvel essai'):rehearsal?(!g.hearts?'Chute':g.trick?'360° réussi':g.tookWire?'Traversée réussie':'Arrivée à pied'):'Fin de course'
      ui.innerHTML=`<section class="fi-page ${start?'fi-title':''}">
        <nav>${sound()}</nav><article>
        <div class="fi-place"><span>⚜</span> Florence · 1480${start?' · WIP':''}</div>
        <h1>${heading}</h1>
-       ${rehearsal==='marche'&&!pause?`<h2>Le Grand Marché</h2><p>${start?'Trois charrettes à éviter.<br>Suivez les florins pour passer derrière elles.':g.coins+' florins · '+g.hearts+' cœur'+(g.hearts===1?'':'s')+' sur 3'}</p>`
+       ${rehearsal==='quais'&&!pause?`<h2>Le défi des quais</h2><p>${start?'500 m sans perdre de cœur.<br>Sautez les tonneaux, glissez sous les herses<br>et suivez la flèche sur les charges.':g.coins+' florins · '+g.hearts+' cœur'+(g.hearts===1?'':'s')+' sur 3<br>'+(g.flawless?'Défi réussi · +1 000 points':'Visez une traversée sans perdre de cœur.')}</p>`
+       :rehearsal==='marche'&&!pause?`<h2>Le Grand Marché</h2><p>${start?'Trois charrettes à éviter.<br>Suivez les florins pour passer derrière elles.':g.coins+' florins · '+g.hearts+' cœur'+(g.hearts===1?'':'s')+' sur 3'}</p>`
        :rehearsal&&!pause?`<h2>La tyrolienne de l’Arno</h2><p>${start?'Glissez sous la tenture, puis sautez au signal.<br>Sur le câble, sautez à nouveau au signal pour le 360°.':g.bonus?'Figure réussie · +250 points en course':'Sautez au premier signal pour saisir la poignée.<br>Au second, sautez pour faire un 360°.'}</p>`
        :start?`<h2>Le messager des toits</h2><p>Portez la lettre au palais du Lys.<br>Course infinie · 10 secteurs · 5 000 m</p>`
        :`<p>${Math.floor(g.distance)} m · ${g.coins} florin${g.coins>1?'s':''}${rehearsal?'':' · '+g.seals+' sceaux · '+g.deliveries+' livraison'+(g.deliveries===1?'':'s')}<br>${g.score} points${g.branch?' · '+(g.branch===1?'Quais':'Marché'):''}</p>`}
+       ${g.flawless&&!rehearsal?`<small>Sans-faute · ${g.flawless} × 1 000 points</small>`:''}
        ${g.bonus&&!rehearsal?'<small>360° sur l’Arno · +250 points</small>':''}
        ${best&&!rehearsal?`<small>Record · ${best} points</small>`:''}
        <button class="fi-play" data-act="${pause?'resume':'restart'}">${icon('play')} ${start?(rehearsal?'Essayer':'Partir'):pause?'Reprendre':'Rejouer'}</button>
-       ${pause?'':rehearsal?'<button class="fi-switch" data-act="switch">Course complète</button>':'<div class="fi-practice"><button class="fi-switch" data-act="marche">Essai · Marché</button><button class="fi-switch" data-act="tyrolienne">Essai · Tyrolienne</button></div>'}
+       ${pause?'':rehearsal?'<button class="fi-switch" data-act="switch">Course complète</button>':'<div class="fi-practice" aria-label="Entraînements"><button class="fi-switch" data-act="quais">Défi des quais</button><button class="fi-switch" data-act="marche">Marché</button><button class="fi-switch" data-act="tyrolienne">Tyrolienne</button></div>'}
        ${pause?'<button class="fi-back" data-act="restart">Recommencer</button>':''}
        <button class="fi-back" data-act="home">← Hauméa</button>
        </article>
@@ -99,7 +101,7 @@ export async function start(){
    }
    if(id==='pause'&&mode==='running')screen('pause')
    if(id==='resume'&&mode==='pause')screen('running')
-   if((id==='switch'||id==='marche'||id==='tyrolienne')&&(mode==='menu'||mode==='dead')){
+   if((id==='switch'||id==='quais'||id==='marche'||id==='tyrolienne')&&(mode==='menu'||mode==='dead')){
      rehearsal=id==='switch'?'':id;g=new Dispatch()
      const url=new URL(location.href)
      if(rehearsal)url.searchParams.set('essai',rehearsal)
@@ -110,6 +112,7 @@ export async function start(){
    if(id==='restart'){
      g=new Dispatch()
      if(rehearsal)g.s=practiceStart()
+     if(g.trial)g.trialHearts=g.hearts
      screen('running')
    }
  }
@@ -122,7 +125,10 @@ export async function start(){
    write('health','♥'.repeat(g.hearts)+'♡'.repeat(3-g.hearts))
    const progress=rehearsal?(g.s-practiceStart())/(practiceEnd()-practiceStart()):g.s/finish
    el('distanceBar').style.transform='scaleX('+Math.min(1,progress)+')'
-   write('fiTrick',g.deliveries&&g.s<24?'Lettre livrée · +5 000':g.bonus&&g.s<218?'360° · +250':'')
+   const trial=g.trial
+   const challenge=g.distance-g.lastPrize<24?'Sans faute · +'+trialPrize:
+     trial&&g.trialHearts===g.hearts?'Sans faute · '+Math.ceil(trial.end-g.s)+' m':''
+   write('fiTrick',challenge||(g.deliveries&&g.s<24?'Lettre livrée · +5 000':g.bonus&&g.s<218?'360° · +250':''))
    const fork=el('fork')
    fork.hidden=rehearsal==='tyrolienne'||!g.choosing
    if(g.choice){
@@ -131,17 +137,21 @@ export async function start(){
      if(fork.children[0].textContent!==left)fork.children[0].textContent=left
      if(fork.children[1].textContent!==right)fork.children[1].textContent=right
    }
-   const o=g.next
+   const next=g.next
+   const o=rehearsal&&next&&next.s>=practiceEnd()?undefined:next
    let cue=''
    if(g.invulnerable>.72)cue='Cœur perdu'
    else if(g.offered)cue='↑ Sautez · Tyrolienne'
    else if(g.tookWire&&g.s<wire.catch)cue='Accroche automatique'
    else if(g.canTrick)cue='↑ Sautez · 360°'
    else if(g.tookWire&&g.s<wire.release)cue=g.trick?'360° à la sortie':'Préparez le 360°'
+   else if(o?.kind==='load'&&!g.choosing&&(o.s-g.s)/g.speed<2.1)cue=o.lane<0?'← Charge · À gauche':'Charge · À droite →'
    else if(o?.kind==='cart'&&(o.s-g.s)/g.speed<2.1)cue=o.lane<0?'← Charrette · À gauche':'Charrette · À droite →'
    else if(!g.choosing&&o&&(o.s-g.s)/g.speed<1.6){
      const soon=(o.s-g.s)/g.speed<.77
-     if(o.kind==='linen')cue=soon?'↓ Glissez':'↓ Tenture'
+     if(o.kind==='portcullis')cue=soon?'↓ Glissez':'↓ Herse'
+     else if(o.kind==='barrels')cue=soon?'↑ Sautez':'↑ Tonneaux'
+     else if(o.kind==='linen')cue=soon?'↓ Glissez':'↓ Tenture'
      else if(o.kind==='chimney')cue=g.lane===o.lane?'↔ Décalez-vous':''
      else cue=soon?'↑ Sautez':o.kind==='gap'?'↑ Vide':'↑ Caisses'
    }

@@ -65,7 +65,8 @@ export const crossings=[363,1025,1270,1405,2095,2340,4600,4770,4900]
 export const cartAxle=(remaining:number)=>Math.max(-6.1,.72-.155*remaining)
 export const cartHalfLength=1.14
 export const clearCrossing=(s:number,margin=4)=>crossings.every(at=>Math.abs(at-s)>margin)
-export type Kind='cart'|'crate'|'linen'|'chimney'|'gap'|'florin'|'seal'
+export type Mechanism='barrels'|'load'|'portcullis'
+export type Kind=Mechanism|'cart'|'crate'|'linen'|'chimney'|'gap'|'florin'|'seal'
 export type Item={s:number,branch:Branch,kind:Kind,lane:number,done:boolean,aerial?:boolean}
 // Keep the next neighbourhood within the camera's fog range, including
 // the last few metres behind the runner as the local origin rolls over.
@@ -76,7 +77,34 @@ export function swapGate(at:number,lap:number){
  if(!lap||at===149||at===191)return false
  return ((Math.imul(at+17,lap*37+71)>>>3)%11)<5
 }
-export function makeRoute(lap=0){
+// These stations are shared by all course variants. The scenery can be
+// baked once while the route chooses the machinery and its direction.
+export const moving=(kind:Kind):kind is Mechanism=>kind==='barrels'||kind==='load'||kind==='portcullis'
+export const barrelTravel=(d:number)=>Math.max(-2,Math.min(11,d*.28))
+export const loadX=(lane:number,d:number)=>-lane*1.14*Math.cos(d*.155+.28)
+export const gateHeight=(d:number)=>1.14+2.25*ease(d,6,24)
+export const trials=[
+ {start:1490,end:1990},
+ {start:2500,end:3000},
+ {start:4485,end:4985}
+]
+export const trialPrize=1000
+const machines:Record<string,Mechanism>={B:'barrels',H:'portcullis',L:'load'}
+// A single choice is a landmark, a pair allows a different action on replay.
+const slots:[number,string,Branch?][]=[
+ [256,'B',1],[275,'B',-1],[383,'H'],
+ [625,'L'],[682,'HB'],[723,'B'],[792,'LH'],[870,'BL'],[947,'LB'],
+ [1050,'B'],[1149,'HL',-1],[1149,'BH',1],[1201,'LB',-1],[1348,'BH'],[1468,'L'],
+ [1525,'L'],[1570,'B'],[1669,'BL',-1],[1669,'LH',1],[1721,'HB',-1],
+ [1815,'H'],[1864,'LB'],[1917,'BL'],[1974,'H'],
+ [2054,'BH'],[2199,'LH',-1],[2199,'HB',1],[2251,'BL',-1],[2362,'B'],[2434,'HL'],
+ [2551,'HB'],[2578,'LB'],[2729,'BH',-1],[2729,'HL',1],[2781,'LH',-1],
+ [2880,'L'],[2966,'BH'],[3048,'L'],[3123,'LB'],[3207,'HB'],[3293,'BL'],[3423,'L'],
+ [3545,'HB'],[3689,'LB',-1],[3689,'BH',1],[3741,'HL',-1],[3880,'BH'],[3958,'L'],
+ [4052,'B'],[4195,'HL'],[4244,'B'],[4374,'BL'],[4440,'BH'],
+ [4549,'H'],[4655,'BL'],[4725,'HB'],[4794,'L'],[4949,'H']
+]
+export function makeRoute(lap=0,variant=0){
  const items:Item[]=[]
  const put=(s:number,kind:Kind,lane=0,branch:Branch=0)=>items.push({s,kind,lane,branch,done:false})
  function stretch(start:number,end:number,branch:Branch,obstacles:[number,Kind,number?][]){
@@ -120,6 +148,37 @@ export function makeRoute(lap=0){
      stretch(f.at+134,end,0,obstacles.filter(([at])=>at>f.at))
    }
  }
+ // Add short beats in the long run-outs after forks, leaving time
+ // to re-centre before the next seal or cart.
+ let roll=(variant+Math.imul(lap,7919))>>>0
+ const draw=()=>{roll=(Math.imul(roll,1664525)+1013904223)>>>0;return roll>>>16}
+ put(598,'barrels')
+ put(1594,'portcullis')
+ put(1772,'load')
+ put(2000,'barrels')
+ for(const at of [2488,2630,2826,3500,3786,4492])put(at,draw()%2?'barrels':'portcullis')
+ for(const [at,choices,branch=0] of slots){
+   const o=items.find(o=>o.s===at&&o.branch===branch&&o.kind!=='florin')!
+   o.kind=machines[choices[draw()%choices.length]]
+   // Contrast the two exits, and avoid repeating a mechanism immediately.
+   if(choices.length>1&&items.some(other=>other!==o&&other.kind===o.kind&&(
+     other.s===at&&other.branch!==branch||
+     other.s<at&&at-other.s<36&&(!other.branch||!branch||branch===other.branch)
+   ))){
+     o.kind=machines[choices[0]]===o.kind?machines[choices[1]]:machines[choices[0]]
+   }
+   o.lane=0
+ }
+ const omitted=new Set<Item>()
+ for(const o of items){
+   if(!moving(o.kind))continue
+   if(o.kind==='load')o.lane=draw()%2?1:-1
+   for(const c of items){
+     if(c.kind!=='florin'||c.branch!==o.branch||c.s<o.s-13||c.s>o.s+5)continue
+     if(Math.abs(o.s-c.s)<2.9)omitted.add(c)
+     c.lane=o.lane
+   }
+ }
  for(const [i,at] of crossings.entries()){
    const cart=items.find(o=>o.s===at&&o.kind!=='florin')!
    cart.kind='cart'
@@ -134,7 +193,7 @@ export function makeRoute(lap=0){
    }
  }
  for(const s of skyFlorins)items.push({s,kind:'florin',lane:0,branch:0,done:false,aerial:true})
- return items.sort((a,b)=>a.s-b.s)
+ return items.filter(o=>!omitted.has(o)).sort((a,b)=>a.s-b.s)
 }
 
 export class Dispatch {
@@ -160,8 +219,16 @@ export class Dispatch {
  deliveries=0
  spins=0
  get distance(){return this.deliveries*finish+this.s}
- items=makeRoute()
- upcoming=makeRoute(1)
+ items:Item[]
+ upcoming:Item[]
+ constructor(readonly variant=Math.floor(Math.random()*4294967296)){
+   this.items=makeRoute(0,variant)
+   this.upcoming=makeRoute(1,variant)
+ }
+ flawless=0
+ trialHearts=0
+ lastPrize=-100
+ get trial(){return trials.find(v=>this.s>=v.start&&this.s<v.end)}
  tookWire=false
  trick=false
  private takeoff=wire.launch
@@ -179,7 +246,7 @@ export class Dispatch {
  get choice(){const f=junction(this.s);return f&&this.s<f.at&&this.s>=f.at-(f.at===fork?23:32)?f:undefined}
  get choosing(){return !!this.choice}
  get ended(){return !this.hearts}
- get score(){return Math.floor(this.distance)*5+this.coins*10+this.seals*500+this.bonus+this.deliveries*5000+this.spins*250}
+ get score(){return Math.floor(this.distance)*5+this.coins*10+this.seals*500+this.bonus+this.deliveries*5000+this.spins*250+this.flawless*trialPrize}
  get next(){
    for(let i=this.cursor;i<this.items.length;i++){
      const o=this.items[i]
@@ -231,7 +298,14 @@ export class Dispatch {
      this.trick=this.tookWire=false
      this.branch=0
      this.cursor=0;this.items=this.upcoming
-     this.upcoming=makeRoute(this.deliveries+1)
+     this.upcoming=makeRoute(this.deliveries+1,this.variant)
+   }
+   for(const v of trials){
+     if(before<=v.start&&this.s>=v.start)this.trialHearts=this.hearts
+     if(before<v.end&&this.s>=v.end&&this.trialHearts===this.hearts){
+       this.flawless++
+       this.lastPrize=this.distance
+     }
    }
    this.time+=dt
    const f=junction(this.s)
@@ -282,6 +356,15 @@ export class Dispatch {
          else this.coins++
          o.done=true
        }
+       continue
+     }
+     if(moving(o.kind)){
+       const along=o.kind==='barrels'?d+barrelTravel(d):d
+       if(along>(o.kind==='barrels'?.72:.52))continue
+       const safe=o.kind==='load'?Math.abs(this.x-loadX(o.lane,d))>1.82:
+         o.kind==='barrels'?this.y>.91:this.slide>0&&this.y===0
+       if(!safe&&!this.invulnerable){this.hearts--;this.invulnerable=1.18}
+       o.done=true
        continue
      }
      if(o.kind==='cart'){

@@ -12,11 +12,11 @@ for(const branch of [-1,1] as const)for(const fps of [30,60]){
        if(!g.branch)g.input(branch===1?'right':'left')
      }else{
        const seal=g.items.find(o=>o.kind==='seal'&&!o.done&&o.s>=g.s&&o.s-g.s<9&&(!o.branch||o.branch===g.branch))
-       const lane=n?.kind==='cart'&&n.s-g.s<14?n.lane:seal?.lane??(n?.kind==='chimney'&&n.s-g.s<8&&n.lane===0?1:0)
+       const lane=(n?.kind==='cart'||n?.kind==='load')&&n.s-g.s<14?n.lane:seal?.lane??(n?.kind==='chimney'&&n.s-g.s<8&&n.lane===0?1:0)
        if(lane!==g.lane)g.input(lane>g.lane?'right':'left')
-       if(n&&n.s!==last&&(n.s-g.s)/g.speed<.46&&n.kind!=='chimney'&&n.kind!=='cart'){
+       if(n&&n.s!==last&&(n.s-g.s)/g.speed<.46&&n.kind!=='chimney'&&n.kind!=='cart'&&n.kind!=='load'){
          last=n.s
-         g.input(n.kind==='linen'?'down':'up')
+         g.input(n.kind==='linen'||n.kind==='portcullis'?'down':'up')
        }
      }
      g.update(1/fps)
@@ -70,7 +70,7 @@ test('Both branches meet the main course with the same position and grade',()=>{
 })
 
 for(const fps of [20,60])test('Two full 5 km deliveries, all forks and speed cap at '+fps+' fps',()=>{
- const g=new Dispatch()
+ const g=new Dispatch(1199+fps)
  let last=0,score=0,previous=0
  const patterns=new Set<string>()
  while(g.deliveries<2&&!g.ended&&g.time<840){
@@ -79,10 +79,10 @@ for(const fps of [20,60])test('Two full 5 km deliveries, all forks and speed cap
    else if(lap%2&&(g.offered||g.canTrick))g.input('up')
    else if(!g.flying){
      const seal=g.items.find(o=>o.kind==='seal'&&!o.done&&o.s>=g.s&&o.s-g.s<9&&(!o.branch||o.branch===g.branch))
-     const lane=n?.kind==='cart'&&n.s-g.s<14?n.lane:seal?.lane??(n?.kind==='chimney'&&n.s-g.s<8&&n.lane===0?1:0)
+     const lane=(n?.kind==='cart'||n?.kind==='load')&&n.s-g.s<14?n.lane:seal?.lane??(n?.kind==='chimney'&&n.s-g.s<8&&n.lane===0?1:0)
      if(lane!==g.lane)g.input(lane>g.lane?'right':'left')
-     if(n&&n.s!==last&&(n.s-g.s)/g.speed<.46&&n.kind!=='chimney'&&n.kind!=='cart'){
-       last=n.s;g.input(n.kind==='linen'?'down':'up')
+     if(n&&n.s!==last&&(n.s-g.s)/g.speed<.46&&n.kind!=='chimney'&&n.kind!=='cart'&&n.kind!=='load'){
+       last=n.s;g.input(n.kind==='linen'||n.kind==='portcullis'?'down':'up')
      }
    }
    const distance=g.distance
@@ -101,6 +101,7 @@ for(const fps of [20,60])test('Two full 5 km deliveries, all forks and speed cap
  }
  assert.equal(g.deliveries,2,"Stopped at "+g.distance)
  assert.equal(g.spins,1)
+ assert.equal(g.flawless,6)
  assert.ok(patterns.size===2)
  g.lane=0;g.update(30)
  assert.ok(g.ended&&g.hearts===0)
