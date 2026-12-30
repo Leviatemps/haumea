@@ -1,3 +1,4 @@
+import {reserved} from './festivals'
 import {finish,makeRoute,sector,split} from './course'
 import {random} from './paint'
 
@@ -10,7 +11,7 @@ const obstacles=makeRoute().filter(o=>o.kind!=='florin'&&o.kind!=='seal')
 const sites:number[]=[],squares:number[]=[]
 for(let s=firstSite;s<finish-separation+firstSite;s+=2){
  if(s>146&&s<457||split(s-10)||split(s+10))continue
- if(obstacles.some(o=>o.s>=s-5&&o.s<=s+9))continue
+ if(reserved(s,9,5)||obstacles.some(o=>o.s>=s-5&&o.s<=s+9))continue
  sites.push(s)
  if([2,4,9].includes(sector(s))&&sector(s+8)===sector(s))squares.push(s)
 }

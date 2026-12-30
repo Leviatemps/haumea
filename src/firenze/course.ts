@@ -1,3 +1,4 @@
+import {arrange,festival,type Festival} from './festivals'
 import type {Action} from '../sim'
 
 export const finish=5000
@@ -69,8 +70,8 @@ export const cartAxle=(remaining:number)=>.72-remaining*(.163+.058*ease(remainin
 export const cartHalfLength=1.14
 export const clearCrossing=(s:number,margin=4)=>crossings.every(at=>Math.abs(at-s)>margin)
 export type Mechanism='barrels'|'load'|'portcullis'
-export type Kind=Mechanism|'cart'|'crate'|'linen'|'chimney'|'gap'|'florin'|'seal'
-export type Item={s:number,branch:Branch,kind:Kind,lane:number,done:boolean,aerial?:boolean}
+export type Kind=Festival|Mechanism|'cart'|'crate'|'linen'|'chimney'|'gap'|'florin'|'seal'
+export type Item={s:number,branch:Branch,kind:Kind,lane:number,done:boolean,aerial?:boolean,second?:boolean,plate?:Item,activated?:boolean,impactLane?:number}
 // Keep the next neighbourhood within the camera's fog range, including
 // the last few metres behind the runner as the local origin rolls over.
 export function offset(at:number,s:number){
@@ -207,16 +208,8 @@ export function makeRoute(lap=0,variant=0){
    }
    o.lane=0
  }
- const omitted=new Set<Item>()
- for(const o of items){
-   if(!moving(o.kind))continue
-   if(o.kind==='load')o.lane=draw()%2?1:-1
-   for(const c of items){
-     if(c.kind!=='florin'||c.branch!==o.branch||c.s<o.s-13||c.s>o.s+5)continue
-     if(Math.abs(o.s-c.s)<2.9)omitted.add(c)
-     c.lane=o.lane
-   }
- }
+
+ for(const o of items)if(o.kind==='load')o.lane=draw()%2?1:-1
  for(const [i,at] of crossings.entries()){
    const cart=items.find(o=>o.s===at&&o.kind!=='florin')!
    cart.kind='cart'
@@ -231,7 +224,7 @@ export function makeRoute(lap=0,variant=0){
    }
  }
  for(const s of skyFlorins)items.push({s,kind:'florin',lane:0,branch:0,done:false,aerial:true})
- return items.filter(o=>!omitted.has(o)).sort((a,b)=>a.s-b.s)
+ return arrange(items,variant^Math.imul(lap,0x45d9f3b),s=>kmh(lap*finish+s)/3.6)
 }
 
 // World-space impact, independent of the current lane and of the wind clock.
@@ -407,6 +400,27 @@ export class Dispatch {
          else this.coins++
          o.done=true
        }
+       continue
+     }
+     if(festival(o.kind)){
+       // The pressure plate checks for a foot on the ground. Missing
+       // the plate only hurts on contact with the still-closed door.
+       if(o.kind==='lily'){
+         if(this.y<.09&&dx<.92)o.activated=true
+         if(o.activated||d<-.86)o.done=true
+         continue
+       }
+       if(d>.32||d<-.62)continue
+       const safe=o.kind==='portal'?o.plate?.activated:
+         o.kind==='parade'?dx<.92:
+         o.kind==='winch'?this.y>.9:
+         dx<laneWidth*.5?this.y>.84:this.slide>0&&this.y===0
+       if(!safe){
+         const cloth=o.kind==='dyes'&&dx>=laneWidth*.5
+         if(cloth)o.impactLane=Math.round(this.x/laneWidth)
+         this.damage(cloth?.5:1)
+       }
+       o.done=true
        continue
      }
      if(moving(o.kind)){

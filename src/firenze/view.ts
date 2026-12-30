@@ -1,3 +1,4 @@
+import {pageant} from './pageant'
 import {machinery} from './machinery'
 import {wildlifeForRun} from './wildlife'
 import {traffic} from './traffic'
@@ -65,7 +66,7 @@ export async function view(canvas:HTMLCanvasElement){
  fabricLight(hero.root)
  scene.add(hero.root)
  const chase=new Chase(),dust=settings.fx&&settings.motion?touchdown(scene):null
- const pulley=hoist(scene),carts=traffic(scene),machines=machinery(scene)
+ const pulley=hoist(scene),carts=traffic(scene),machines=machinery(scene),events=pageant(scene)
  const shadow=runnerShadow(scene,hero.root)
  const resize=(scale=1)=>{
    camera.aspect=innerWidth/innerHeight
@@ -82,7 +83,7 @@ export async function view(canvas:HTMLCanvasElement){
    hero.update(dt,pose,g.speed,g.lane-g.x/laneWidth,g.slide?.86-g.slide:g.jumpTime,g.yaw,0,g.slide)
    hero.root.position.set(x+g.x,foot+g.y,-s)
    hero.root.rotation.y=g.yaw-Math.atan((center(s+1,b)-center(s-1,b))/2)
-   pulley(g);carts(g);machines(g)
+   pulley(g);carts(g);machines(g);events(g)
    if(g.grip>0)hero.grip(g.grip)
    chase.update(g,dt)
    const motion=settings.motion&&!menu
@@ -93,7 +94,7 @@ export async function view(canvas:HTMLCanvasElement){
    flutter(t,wind,bank,motion?Math.sin(g.yaw*.5):0)
    shadow(g)
    const animals=wildlife(g)
-   scenery(s,t,g.deliveries,g.linenContact,g.time);life(s,t,x+g.x,animals,g.variant+g.deliveries,g.speed);florins(g,t);seals(g,t)
+   scenery(s,t,g.deliveries,g.linenContact,g.time);life(s,t,x+g.x,animals,g.variant+g.deliveries,g.speed,g.items);florins(g,t);seals(g,t)
    birds?.(s,t,animals)
    // Begin a new crossing on each visit, keeping the global wave phase.
    const segment=g.deliveries*2+Number(s>=1320)

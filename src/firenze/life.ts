@@ -1,3 +1,4 @@
+import type {Item} from './course'
 import {footprint,garment,weave,border,apron,bonnet,doublet,gown,sleeve,visage} from './atelier'
 import {footfall,knee} from './stride'
 import type {Wildlife} from './wildlife'
@@ -78,12 +79,12 @@ export function streetLife(scene:T.Scene){
    if(i%2===0)locals.push({x:w.x+w.side*.48,s:w.s+2.22,i:i+2,side:w.side,role:'apprentice',fabric:w.weaver,platform:w.y})
  }
  let actors:Actor[]=[],currentSeed:number|undefined
- function populate(seed:number){
+ function populate(seed:number,route?:Item[]){
    currentSeed=seed
    const staff=merchants(seed)
    // Change the people at fixed workstations too, without moving the stalls.
    actors=locals.map((a,j)=>({...a,i:(Math.imul(seed+31*j,2246822519)>>>16)+a.i}))
-     .concat(firstMarket(seed),staff,population(seed,staff)).sort((a,b)=>a.s-b.s)
+     .concat(firstMarket(seed),staff,population(seed,staff,route)).sort((a,b)=>a.s-b.s)
  }
  const dyes=[0x772b2a,0x245856,0x2d4565,0x753647,0x6d7036,0x994923,0x463558,0x37534c,0x834326,0x274264]
  const homespun=[0x786952,0x927157,0x62544b,0x85745a,0x625d54,0x726454,0x665144]
@@ -635,8 +636,8 @@ export function streetLife(scene:T.Scene){
    }
    for(let i=lo;i<actors.length&&actors[i].s<=local+60;i++)trader(actors[i],s,t,x,speed)
  }
- return (s:number,t:number,x:number,animals:Wildlife,seed=0,speed=kmh(s)/3.6)=>{
-   if(seed!==currentSeed)populate(seed)
+ return (s:number,t:number,x:number,animals:Wildlife,seed=0,speed=kmh(s)/3.6,route?:Item[])=>{
+   if(seed!==currentSeed)populate(seed,route)
    body.rotation.order='XYZ'
    for(const b of batches)b.count=0
    people(s,s,t,x,speed)

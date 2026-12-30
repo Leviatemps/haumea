@@ -69,7 +69,8 @@ export function merchants(seed:number){
 
 // Alternate short crowds and stretches of breathing room. Reserve space
 // for both ends of a stride, shop customers, carts and each fork.
-export function population(seed:number,staff=merchants(seed)){
+export function population(seed:number,staff=merchants(seed),route=danger){
+ const hazards=route===danger?danger:route.filter(o=>o.kind!=='florin'&&o.kind!=='seal')
  const r=random(seed^0x29ea13)
  const people:Resident[]=[]
  let nextLull=1070+r()*75
@@ -80,7 +81,7 @@ export function population(seed:number,staff=merchants(seed)){
    if(s>=4988)break
    const k=sector(s),wide=k===2||k===4||k===9
    if(s%500<4||s%500>496||k===6||k===8||split(s-8)||split(s+8)||!clearCrossing(s,8))continue
-   if(danger.some(o=>Math.abs(o.s-s)<5))continue
+   if(hazards.some(o=>Math.abs(o.s-s)<5))continue
    const side=r()<.5?1:-1
    const role=()=>{
      if((k===5||k===9)&&r()<(k===5?.63:.23))return 'guard'

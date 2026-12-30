@@ -1,3 +1,4 @@
+import {steer} from './firenze-pilot'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
@@ -9,18 +10,12 @@ for(const fps of [20,30,60,120])for(const side of [-1,1] as const){
    const g=new Dispatch()
    let last=0,airCoins=0,rotated=false
    while(!g.ended&&g.s<600&&g.time<70){
-     const n=g.next
      if(g.choosing){
        if(!g.branch)g.input(side===1?'right':'left')
      }else if(g.offered||g.canTrick){
        g.input('up')
      }else if(!g.tookWire||g.s>=wire.land){
-       const seal=g.items.find(o=>o.kind==='seal'&&!o.done&&o.s>=g.s&&o.s-g.s<9&&(!o.branch||o.branch===g.branch))
-       const lane=(n?.kind==='cart'||n?.kind==='load')&&n.s-g.s<14?n.lane:seal?.lane??(n?.kind==='chimney'&&n.s-g.s<8&&n.lane===0?1:0)
-       if(lane!==g.lane)g.input(lane>g.lane?'right':'left')
-       if(n&&n.s!==last&&(n.s-g.s)/g.speed<.46&&n.kind!=='chimney'&&n.kind!=='cart'&&n.kind!=='load'){
-         last=n.s;g.input(n.kind==='linen'||n.kind==='portcullis'?'down':'up')
-       }
+       last=steer(g,last)
      }
      const coins=g.coins
      g.update(1/fps)

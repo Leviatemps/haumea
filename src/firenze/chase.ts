@@ -10,8 +10,12 @@ export function underLinen(g:Dispatch){
  for(let i=first;i<g.items.length;i++){
    const o=g.items[i],d=g.s-o.s
    if(d< -approach)break
-   if(o.kind!=='linen'||d>14||o.branch&&o.branch!==g.branch)continue
-   duck+=(1-duck)*ease(d,-approach,3.55)*(1-ease(d,6.65,Math.min(14,6.65+g.speed*.65)))
+   if(o.kind!=='linen'&&o.kind!=='dyes'||d>14||o.branch&&o.branch!==g.branch)continue
+   // The higher rolls leave room to recover from a preceding clothesline
+   // before ducking. Keep the lens just above the rim of the dye vat.
+   const rack=o.kind==='dyes'
+   const lead=rack?Math.min(5.75,approach):approach
+   duck+=(1-duck)*(rack?.82:1)*ease(d,-lead,3.55)*(1-ease(d,6.65,Math.min(14,6.65+g.speed*.65)))
  }
  return duck
 }

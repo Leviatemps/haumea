@@ -1,3 +1,4 @@
+import {steer} from './firenze-pilot'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Dispatch,finish,forks,kmh,center,level,fork} from '../src/firenze/course'
@@ -7,17 +8,10 @@ for(const branch of [-1,1] as const)for(const fps of [30,60]){
    const g=new Dispatch()
    let last=0
    while(!g.ended&&g.s<600&&g.time<80){
-     const n=g.next
      if(g.choosing){
        if(!g.branch)g.input(branch===1?'right':'left')
      }else{
-       const seal=g.items.find(o=>o.kind==='seal'&&!o.done&&o.s>=g.s&&o.s-g.s<9&&(!o.branch||o.branch===g.branch))
-       const lane=(n?.kind==='cart'||n?.kind==='load')&&n.s-g.s<14?n.lane:seal?.lane??(n?.kind==='chimney'&&n.s-g.s<8&&n.lane===0?1:0)
-       if(lane!==g.lane)g.input(lane>g.lane?'right':'left')
-       if(n&&n.s!==last&&(n.s-g.s)/g.speed<.46&&n.kind!=='chimney'&&n.kind!=='cart'&&n.kind!=='load'){
-         last=n.s
-         g.input(n.kind==='linen'||n.kind==='portcullis'?'down':'up')
-       }
+       last=steer(g,last)
      }
      g.update(1/fps)
      assert.equal(g.hearts,3,'Damage at '+g.s)
@@ -77,16 +71,11 @@ for(const fps of [20,60])test('Two full 5 km deliveries, all forks and speed cap
  let last=0,score=0,previous=0
  const patterns=new Set<string>()
  while(g.deliveries<2&&!g.ended&&g.time<840){
-   const lap=g.deliveries,n=g.next
+   const lap=g.deliveries
    if(g.choosing)g.input(lap%2?'left':'right')
    else if(lap%2&&(g.offered||g.canTrick))g.input('up')
    else if(!g.flying){
-     const seal=g.items.find(o=>o.kind==='seal'&&!o.done&&o.s>=g.s&&o.s-g.s<9&&(!o.branch||o.branch===g.branch))
-     const lane=(n?.kind==='cart'||n?.kind==='load')&&n.s-g.s<14?n.lane:seal?.lane??(n?.kind==='chimney'&&n.s-g.s<8&&n.lane===0?1:0)
-     if(lane!==g.lane)g.input(lane>g.lane?'right':'left')
-     if(n&&n.s!==last&&(n.s-g.s)/g.speed<.46&&n.kind!=='chimney'&&n.kind!=='cart'&&n.kind!=='load'){
-       last=n.s;g.input(n.kind==='linen'||n.kind==='portcullis'?'down':'up')
-     }
+     last=steer(g,last)
    }
    const distance=g.distance
    g.update(1/fps)
