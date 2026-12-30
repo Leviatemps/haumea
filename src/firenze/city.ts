@@ -1,3 +1,4 @@
+import {leafAtlas,limb} from './sprays'
 import {foliage,nursery} from './foliage'
 import {courts,frontage,opening,passages,portalFrame} from './urban'
 import {districts,quarter,impressions,patchData,roadMaterial,type Mark} from './patina'
@@ -42,7 +43,8 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
  const street=palazzo(),rail=new T.PlaneGeometry()
  const dirt=new T.PlaneGeometry().rotateX(-Math.PI/2)
  const canopy=foliage(mobile)
- const geometry={bough:canopy.geo,coil,dirt,...cargoShapes(),street,rail,cube,ball,cone,drum,arcade,gable,leaf,fruit}
+ canopy.material.map=leafAtlas()
+ const geometry={bough:canopy.geo,olive:canopy.olive,cypress:canopy.cypress,limb:limb(),coil,dirt,...cargoShapes(),street,rail,cube,ball,cone,drum,arcade,gable,leaf,fruit}
  const roof=tiles(),stone=masonry(),boards=masonry(true)
  const road=roof.clone();road.repeat.set(.4,.25);road.needsUpdate=true
  const walk=boards.clone();walk.repeat.y=.375
@@ -74,7 +76,8 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
  const {vine,tree}=nursery(
    (x,y,s,w,h,d,c,a=0)=>add('bough',x,y,s,w,h,d,c,green,0,a),
    (x,y,s,w,h,d,c)=>add('fruit',x,y,s,w,h,d,c),
-   (x,y,s,w,h,d,c,tex,rx,ry,rz)=>add('drum',x,y,s,w,h,d,c,tex,rx,ry,rz))
+   (x,y,s,w,h,d,c,tex,rx,ry,rz)=>add('limb',x,y,s,w,h,d,c,tex,rx,ry,rz),
+   (x,y,s,w,h,d,c,a=0)=>add('olive',x,y,s,w,h,d,c,green,0,a))
  function post(x:number,s:number,y:number,h:number,w=.14,c=wood){box(x,y+h/2,s,w,h,w,c)}
  function roofTop(x:number,y:number,s:number,w:number,d:number){
    const pitch=.237+.155*(.5+.5*Math.sin(21.3*x+4*s))
@@ -105,12 +108,11 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
    if(!gate&&Math.sin(s*3+x)>.05)sources.push({x,y:y+2.18,s})
  }
  function cypress(x:number,y:number,s:number,h:number){
-   post(x,s,y,h*.4,.26)
-   for(let i=0;i<18;i++){
-     const a=i*2.4,z=i/18,u=h*(.12-.073*z)
-     add('ball',x+u*.44*Math.cos(a),y+h*(.29+z*.71),s+u*.42*Math.sin(a),u*1.25,u*2.85,u*1.38,[0x485428,0x606f35,0x364c2a][i%3])
-   }
-   add('cone',x,y+h*.84,s,h*.111,h*.48,h*.115,0x465f2d)
+   const r=random(Math.floor(671*s+116*x)),height=h*(.945+.12*r())
+   const width=Math.min(3.4,height*(.166+.079*r()))
+   const base=height*(.082+r()*.096)
+   add('limb',x,y+height*.21,s,width*.19,height*.43,width*.19,0x765838,18)
+   add('cypress',x,y+base,s,width,height-base,width*(.84+.26*r()),[0x567743,0x66834b,0x5d7846][Math.floor(r()*3)],green,0,r()*6.28)
  }
  const herbRng=random(2453)
  function pot(x:number,y:number,s:number,scale:number,small=false){
@@ -963,14 +965,14 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
      }
      if(k===4&&forkSpace===0&&clearCrossing(s,8)&&!gaps.some(o=>Math.abs(o.s-s)<5)){
        const trunk=edge-d*(.15+rng()*.49),z=s+2.6*(rng()-.5)
-       if(i%3===0)tree(trunk,y+.43,s,4.45+1.27*Math.sin(s),i%2===0)
-       else if(rng()<.8)cypress(trunk,level(z),z,4+rng()*6)
+       if(i%3===0)tree(trunk,y+.31,s,4.45+1.27*Math.sin(s),i%2===0)
+       else if(rng()<.8)cypress(trunk,y+.31,z,4+rng()*6)
        const h=.63+rng()*.56
        box(edge,y-.22,s,1.72,1.11,7.7,0xd0a273,17)
        for(let j=-4;j<=4;j++){
          const u=edge+.12*(rng()-.5),v=s+j*.79
          add('bough',u,y+h*.49+.24,v,1.67,h+.43*rng()+.23,1.67,[0x53752e,0x739139,0x5b7c37][Math.floor(rng()*3)],green,0,j*.63)
-         for(let q=0;q<3;q++)add('leaf',u-d*.58,y+h*(.62+rng()*.43),v+rng()*.57-.28,.4,.39,.45,q===1?0x9ca34a:0x728831)
+         for(let q=0;q<3;q++)add('bough',u-d*.48,y+h*(.65+rng()*.43),v+rng()*.57-.28,.57,.53,.6,q===1?0xa4b750:0x849b48,green,0,j+2*q)
        }
        if(rng()<.62)pot(edge-d*.36,level(s+4.39),s+4.39,1.09+rng()*.45)
        if(i%4===0)tower(edge+d*6,s,y-8,15,4,true)
@@ -1140,10 +1142,6 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
  }
  shade?.finish()
  const lowBall=new T.IcosahedronGeometry(.5,0)
- const farLeaves=new T.IcosahedronGeometry(.418,0)
- const tips=farLeaves.getAttribute('position'),light=new Float32Array(tips.count*3)
- for(let i=0;i<tips.count;i++)light.fill(.65+tips.getY(i)*.45,3*i,3*i+3)
- farLeaves.setAttribute('color',new T.BufferAttribute(light,3))
  const blocks=[...chunks.values()].map(({geo,mat,items,s,gate,line,alternate})=>{
    // Build a contiguous prefix for distant mobile scenery once. Keep the
    // order of gate parts, freight and per-instance texture indices intact.
@@ -1171,12 +1169,16 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
    const mesh=new T.InstancedMesh(geo,mat,items.length)
    items.forEach((v,i)=>{mesh.setMatrixAt(i,v.matrix);mesh.setColorAt(i,new T.Color(v.tint))})
    mesh.computeBoundingSphere();mesh.receiveShadow=mesh.castShadow=true
-   if(mat===mats[soil]||mat===canopy.material)mesh.castShadow=false
+   if(mat===mats[soil])mesh.castShadow=false
+   if(mat===canopy.material){
+     mesh.boundingSphere!.radius+=.25
+     mesh.castShadow=!mobile
+   }
    mesh.matrixAutoUpdate=false
    const cargo=items[0].bundle?items:undefined
    if(cargo)mesh.boundingSphere!.radius+=1
    if(gate&&!line&&!cargo)mat.transparent=true
-   return {mesh,s,gate,line,geo,flat,alternate,cargo,distant,total:items.length,displaced:false}
+   return {mesh,s,gate,line,geo,flat,far:canopy.distant.get(geo),alternate,cargo,distant,total:items.length,displaced:false}
  })
  // Only traverse visible 40 m batches each frame.
  const zones=new Map<number,{root:T.Group,parts:typeof blocks}>()
@@ -1214,7 +1216,7 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
        b.mesh.count=ahead>82?b.distant:b.total
        b.mesh.visible=b.mesh.count>0
        if(b.flat)b.mesh.geometry=ahead>58?b.flat:b.geo
-       if(b.geo===canopy.geo)b.mesh.geometry=ahead>52?farLeaves:b.geo
+       if(b.far)b.mesh.geometry=ahead>64?b.far:b.geo
        if(b.geo===ball)b.mesh.geometry=ahead>46?lowBall:ball
        // Clear the sight line between the follow camera and the runner only
        // once the obstacle has passed behind the runner.

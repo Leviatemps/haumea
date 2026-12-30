@@ -1,53 +1,37 @@
 import * as T from 'three'
 import {random} from './paint'
+import {sprays} from './sprays'
 
-// One shared crown of folded leaves. The stems, fruit and pots stay rigid;
-// only the outer leaves receive the breeze, evaluated on the GPU.
 export function foliage(mobile:boolean){
- const r=random(7284)
- const pos:number[]=[],colors:number[]=[],indices:number[]=[]
- const v=(p:T.Vector3,c:number)=>{
-   pos.push(p.x,p.y,p.z);colors.push(c,c,c*.91)
- }
- const count=mobile?23:43
- for(let i=0;i<count;i++){
-   const a=i*2.39996,y=2*(i+.5)/count-1,h=Math.sqrt(1-y*y)
-   const n=new T.Vector3(h*Math.sin(a),y,h*Math.cos(a))
-   const tangent=new T.Vector3(Math.cos(a),0,-Math.sin(a))
-   const across=new T.Vector3().crossVectors(n,tangent)
-   const u=n.clone().multiplyScalar(.29+.086*r())
-   const axis=tangent.clone().multiplyScalar(.19+.08*r()).addScaledVector(across,(r()-.5)*.24)
-   const side=axis.clone().cross(n).multiplyScalar(.44+r()*.29)
-   const base=pos.length/3,shade=.62+.18*y+.33*r()
-   v(u.clone().sub(axis),shade*.62)
-   v(u.clone().add(side),shade)
-   v(u.clone().add(axis).addScaledVector(n,.088),shade*1.22)
-   v(u.clone().sub(side),shade*.82)
-   v(u.clone().addScaledVector(n,.07),shade*1.08)
-   for(let j=0;j<4;j++)indices.push(base+j,base+4,base+(j+1)%4)
- }
- const geo=new T.BufferGeometry()
- geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
- geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.setIndex(indices)
- geo.computeVertexNormals()
+ const geo=sprays('broad',mobile),olive=sprays('olive',mobile),cypress=sprays('cypress',mobile)
+ const distant=new Map<T.BufferGeometry,T.BufferGeometry>([
+   [geo,sprays('broad',mobile,true)],[olive,sprays('olive',mobile,true)],[cypress,sprays('cypress',mobile,true)]
+ ])
  const clock={value:0}
- const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+ const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,alphaTest:.32})
  material.onBeforeCompile=shader=>{
    shader.uniforms.breezeTime=clock
    shader.vertexShader='uniform float breezeTime;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
      #include <begin_vertex>
-     float phase=instanceMatrix[3].x*.7+instanceMatrix[3].z*.48+breezeTime*1.46;
-     float reach=position.y+.54;
-     transformed.x+=reach*(.041*sin(phase)+.013*sin(phase*2.8+position.z*7.));
-     transformed.z+=reach*.022*cos(phase*.83+position.x*5.);
+     vec3 planted=(instanceMatrix*vec4(position,1.)).xyz;
+     float phase=planted.x*.53+planted.z*.36+breezeTime*1.14;
+     float tip=fract(uv.y*2.);
+     float reach=tip*(.4+max(0.,position.y));
+     transformed.x+=reach*(.032*sin(phase)+.013*sin(phase*2.7+planted.y*3.));
+     transformed.z+=reach*.021*cos(phase*.79+planted.x*1.9);
+   `)
+   // Use the same outward normals on both sides of each leafy spray.
+   shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>',`
+     #include <normal_fragment_begin>
+     normal *= faceDirection;
    `)
  }
- return {geo,material,clock}
+ return {geo,olive,cypress,distant,material,clock}
 }
 
 type Plant=(x:number,y:number,s:number,w:number,h:number,d:number,tint:number,angle?:number)=>void
 type Branch=(x:number,y:number,s:number,w:number,h:number,d:number,tint:number,tex?:number,rx?:number,ry?:number,rz?:number)=>void
-export function nursery(bough:Plant,fruit:Plant,branch:Branch){
+export function nursery(bough:Plant,fruit:Plant,branch:Branch,olive:Plant=bough){
  function vine(x:number,y:number,s:number,span:number,side:number,bloom:boolean){
    const r=random(Math.floor(671*s+116*x))
    const phases=r()*6
@@ -72,26 +56,39 @@ export function nursery(bough:Plant,fruit:Plant,branch:Branch){
  }
  function tree(x:number,y:number,s:number,height:number,lemon:boolean){
    const r=random(Math.floor(9871*s+x*625))
-   const bark=lemon?0x695032:0x796246
-   const h=height*.55,lean=(r()-.5)*.34
-   branch(x-lean*h*.5,y+h*.48,s,.061*height,h*1.07,.059*height,bark,3,0,0,lean)
-   branch(x-lean*h*.125,y+h*.125,s,.074*height,h*.27,.072*height,bark,3,0,0,lean)
-   for(let j=0;j<5;j++){
-     const a=j*2.4+r()*.55,spread=.58+r()*.45,len=height*(.26+.18*r())
-     const dx=-Math.sin(spread)*Math.cos(a)*len,dz=-Math.sin(spread)*Math.sin(a)*len
-     const dy=Math.cos(spread)*len,base=h*(.68+.061*j)
-     const u=x-lean*base
-     branch(u+dx/2,y+base+dy/2,s+dz/2,height*.038,len*1.09,height*.037,bark,3,0,a,spread)
-     const cx=u+dx,cy=y+base+dy,cz=s+dz
-     const size=height*(lemon?.52:.62)
-     const color=lemon?[0x657d21,0x405e20,0x8c9b32]:[0x8b9660,0x627947,0x85905e]
-     bough(cx,cy,cz,size,size*(lemon?.95:.63),size,color[j%3],a)
-     for(let l=0;l<3;l++){
-       const angle=a+l*2.05,ox=cx+size*.28*Math.cos(angle),oz=cz+size*.28*Math.sin(angle)
-       bough(ox,cy+.13*size,oz,size*.69,size*(lemon?.72:.48),size*.69,color[(j+l+1)%3],angle)
-       if(lemon&&r()<.75){
-         const len=.127+.043*r()
-         fruit(ox,cy-size*(.21+.13*r()),oz,len,len*1.39,len,0xffcf31)
+   const bark=lemon?0x876846:0x8c816d
+   const leaves=lemon?bough:olive
+   const palette=lemon?[0x6d913d,0x849e40,0x9bb346]:[0x91aa78,0xb7bf8a,0x94a76d]
+   // Normalised local coordinates make every fork start on its parent.
+   type Point=[number,number,number]
+   function grow(from:Point,a:number,run:number,rise:number,width:number):Point{
+     const dx=Math.cos(a)*run,dz=Math.sin(a)*run
+     const [u,v,w]=from
+     branch(x+height*(u+dx*.5),y+height*(v+rise*.5),s+height*(w+dz*.5),
+       width*height,Math.hypot(run,rise)*height*1.09,width*height,bark,18,0,a,-Math.atan2(run,rise))
+     return [u+dx,v+rise,w+dz]
+   }
+   const turn=r()*6.28
+   const foot=grow([0,0,0],turn,.027+r()*.041,.146,lemon?.099:.131)
+   const fork=grow(foot,turn+2.6,.028+r()*.042,.14+.089*r(),lemon?.068:.092)
+   const n=4+Math.floor(r()*3)
+   for(let j=0;j<n;j++){
+     const a=turn+j*6.28/n+.44*r(),high=j===n-1
+     const joint=grow(fork,a,high?.034:.115+.087*r(),high?.32:.12+.155*r(),.039+.016*r())
+     const sprigs=2+Math.floor(r()*2)
+     for(let i=0;i<sprigs;i++){
+       const angle=a+(i-1)*1.32+r()*.52
+       const [u,v,w]=grow(joint,angle,.081+.095*r(),.065+.13*r(),.019+.013*r())
+       const size=height*(lemon?.34+.164*r():.4+.176*r())
+       const cx=x+u*height,cy=y+v*height,cz=s+w*height
+       const h=size*(lemon?.86:.59)
+       leaves(cx,cy,cz,size,h,size*.89,palette[Math.floor(3*r())],angle)
+       const end=angle+.67+r()
+       leaves(cx+size*.22*Math.cos(end),cy+h*(.12+r()*.26),cz+size*.22*Math.sin(end),
+         size*.73,h*.78,size*.68,palette[1],end)
+       if(lemon&&r()<.59){
+         const len=.077+.038*r()
+         fruit(cx+size*.15*Math.cos(angle),cy-h*.251,cz+size*.15*Math.sin(angle),len,len*1.34,len,r()<.5?0xffcc34:0xedd54b)
        }
      }
    }
