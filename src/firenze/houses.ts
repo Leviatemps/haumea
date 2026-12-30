@@ -92,7 +92,7 @@ export function patina(p:CanvasRenderingContext2D,k:number){
    const corner=r()<.5
    const x=corner?(r()<.5?38:474):[73,225,373][Math.floor(r()*3)]
    const y=corner?490+r()*256:158+192*Math.floor(r()*4)
-   const w=12+r()*31,h=corner?15+r()*30:5+r()*14
+   const w=16+r()*39,h=corner?24+r()*42:8+r()*18
    const lean=r()-.5
    p.beginPath()
    for(let n=0;n<40;n++){
@@ -110,9 +110,12 @@ export function patina(p:CanvasRenderingContext2D,k:number){
      p.restore();continue
    }
    p.fillStyle='#87684e';p.fillRect(x-78,y-50,156,100)
-   for(let j=0;j<10;j++)for(let q=-4;q<=3;q++){
-     p.fillStyle=r()<.5?'#bb7452':'#cf976b'
-     p.fillRect(x+q*24+(j%2)*12,y-50+10*j,22,8)
+   for(let j=-2;j<12;j++)for(let q=-4;q<=3;q++){
+     const u=x+q*24+(j%2)*12,v=y-50+10*j
+     p.fillStyle=['#a75839','#b16747','#a94e31','#ca8051'][Math.floor(r()*4)]
+     p.fillRect(u,v,22,8)
+     p.fillStyle='#ffcb8796';p.fillRect(u,v,21,1)
+     p.fillStyle='#4d271b90';p.fillRect(u,v+7,22,1.3)
    }
    p.restore()
  }
@@ -157,6 +160,10 @@ export function facade(k:number){
    rect(['#eac99b','#d3905b','#ffddaa','#e2a76e'][k],0,0,512,768)
    for(let i=0;i<5000;i++)rect(r()<.5?'#57240208':'#fff4c008',r()*512,r()*768,r()*33,r()*20)
    patina(p,k)
+   const edge=p.createLinearGradient(0,0,512,0)
+   edge.addColorStop(0,'#3b1c1847');edge.addColorStop(.14,'#48292000')
+   edge.addColorStop(.92,'#34161c00');edge.addColorStop(1,'#37171d3a')
+   p.fillStyle=edge;p.fillRect(0,0,512,768)
    for(const x of [0,487])for(let i=0;i<24;i++){
      rect('#9e7b5b88',x,i*32,26,31)
      rect('#ffefc880',x,i*32,26,2)

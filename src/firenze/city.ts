@@ -1,3 +1,4 @@
+import {mineralField,relief,weather} from './relief'
 import {leafAtlas,limb} from './sprays'
 import {foliage,nursery} from './foliage'
 import {courts,frontage,opening,passages,portalFrame} from './urban'
@@ -17,7 +18,7 @@ import {ground,ridge,fall,roofs} from './roofs'
 import * as T from 'three'
 import {belfry,chapel,cupolaPanel} from './inlay'
 import {plasterMaterial,palazzo,ironwork} from './houses'
-import {masonry,paint,sandstone,paving,random,tiles} from './paint'
+import {masonry,paint,sandstone,paving,random,tiles,roofCourse} from './paint'
 import {finish,sector,junction,split,center,level,makeRoute,offset,swapGate,type Branch,type Item,type LinenContact,type Contact} from './course'
 const pi=Math.PI
 const milk=0xffefd7,jade=0x465e54,rose=0xb65a43,ochre=0xc28b5b,coal=0x443938,wood=0x895032,gold=0xffbd47
@@ -46,7 +47,7 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
  canopy.material.map=leafAtlas()
  const geometry={bough:canopy.geo,olive:canopy.olive,cypress:canopy.cypress,limb:limb(),coil,dirt,...cargoShapes(),street,rail,cube,ball,cone,drum,arcade,gable,leaf,fruit}
  const roof=tiles(),stone=masonry(),boards=masonry(true)
- const road=roof.clone();road.repeat.set(.4,.25);road.needsUpdate=true
+ const road=roofCourse()
  const walk=boards.clone();walk.repeat.y=.375
  const mats=[null,roof,stone,boards,null,null,null,null,paint(256,256,p=>{
    p.fillStyle='#ffedcc';p.fillRect(0,0,256,256)
@@ -56,6 +57,21 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
  const green=mats.push(canopy.material)-1
  const soil=mats.push(roadMaterial())-1
  const plaster=plasterMaterial()
+ const field=mineralField()
+ relief(mats[9],.74)
+ relief(mats[10],.98)
+ relief(mats[11],.66)
+ if(!mobile){
+   relief(mats[2],.54)
+   relief(mats[17],.62)
+   relief(mats[3],.48)
+ }
+ weather(mats[10],field,'street')
+ weather(mats[11],field,'timber')
+ weather(mats[9],field,'ramp')
+ weather(plaster,field,'wall')
+ weather(mats[2],field,'wall')
+ weather(mats[17],field,'wall')
  mats[15].alphaTest=.4;mats[15].side=T.DoubleSide
  const chunks=new Map<string,{geo:T.BufferGeometry,mat:T.MeshLambertMaterial,items:Instance[],s:number,gate:number,line:boolean,alternate:boolean|undefined}>()
  let baseHeight=0
@@ -73,11 +89,15 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
    batch.items.push({matrix:temp.matrix.clone(),tint,finish:tex-4,detail,bundle,mark})
  }
  const box=(x:number,y:number,s:number,w:number,h:number,d:number,c:number,tex=0,rx=0,ry=0,rz=0)=>add('cube',x,y,s,w,h,d,c,tex,rx,ry,rz)
- const {vine,tree}=nursery(
+ const {vine,tree:plant}=nursery(
    (x,y,s,w,h,d,c,a=0)=>add('bough',x,y,s,w,h,d,c,green,0,a),
    (x,y,s,w,h,d,c)=>add('fruit',x,y,s,w,h,d,c),
    (x,y,s,w,h,d,c,tex,rx,ry,rz)=>add('limb',x,y,s,w,h,d,c,tex,rx,ry,rz),
    (x,y,s,w,h,d,c,a=0)=>add('olive',x,y,s,w,h,d,c,green,0,a))
+ function tree(x:number,y:number,s:number,h:number,lemon:boolean){
+   plant(x,y,s,h,lemon)
+   shade?.crown(x,s,y-ground(s,0),h,false)
+ }
  function post(x:number,s:number,y:number,h:number,w=.14,c=wood){box(x,y+h/2,s,w,h,w,c)}
  function roofTop(x:number,y:number,s:number,w:number,d:number){
    const pitch=.237+.155*(.5+.5*Math.sin(21.3*x+4*s))
@@ -112,6 +132,7 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
    const width=Math.min(3.4,height*(.166+.079*r()))
    const base=height*(.082+r()*.096)
    add('limb',x,y+height*.21,s,width*.19,height*.43,width*.19,0x765838,18)
+   shade?.crown(x,s,y-ground(s,0),height,true)
    add('cypress',x,y+base,s,width,height-base,width*(.84+.26*r()),[0x567743,0x66834b,0x5d7846][Math.floor(r()*3)],green,0,r()*6.28)
  }
  const herbRng=random(2453)
@@ -1108,7 +1129,11 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
  // stay glued to the roof when the next delivery comes into view.
  gate=0;line=false;alternate=undefined
  const repairs=random(9927)
- const showTiles=roofs(scene,shade?.receive,stacks,(s,x)=>{
+ const showTiles=roofs(scene,mat=>{
+   shade?.receive(mat)
+   relief(mat,.52)
+   weather(mat,field,'terracotta')
+ },stacks,(s,x)=>{
    const y=ground(s,x),roll=-Math.sign(x)*Math.atan(fall(s,1))
    const pitch=Math.atan(ground(s+.5,x)-ground(s-.5,x))
    box(x,y-.171,s,.494,.18,.352,0x523021,0,pitch,0,roll)

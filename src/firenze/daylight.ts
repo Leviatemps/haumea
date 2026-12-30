@@ -15,20 +15,21 @@ export function exposure(s:number,branch:number){
  const alleys=window(610,660,735,762)+window(867,888,973,1000)+window(3005,3040,3140,3180)+window(3520,3590,3640,3700)
  const shade=window(29,55,86,111)+window(207,233,324,349)*(1-(branch===1?split(s):0))+
    window(448,469,482,504)+window(563,583,590,600)
- const cover=Math.min(1,shade+.28*alleys+.94*enclosure(s))
- const warmth=.52+.22*Math.cos(s*Math.PI/500)+.23*plaza-.28*cover
- return {sun:4.22+.24*plaza+.30*river-.84*cover,sky:1.55+.16*cover,bounce:.62+.22*cover-.19*river,warmth}
+ const narrows=window(3512,3540,3580,3608)+window(4402,4428,4476,4502)
+ const cover=Math.min(1,shade+.61*alleys+.65*narrows+.96*enclosure(s))
+ const warmth=.58+.16*Math.cos(s*Math.PI/500)+.25*plaza-.41*cover
+ return {sun:4.31+.35*plaza+.38*river-.97*cover,sky:1.77-.26*cover,bounce:.63+.08*cover-.18*river,warmth}
 }
 
 export function afternoon(scene:T.Scene,renderer:T.WebGLRenderer,mobile:boolean,shadows:boolean){
  const sun=new T.DirectionalLight(0xffcf8a)
- const skylight=new T.HemisphereLight(0xd0e2ff,0xf6ae87)
+ const skylight=new T.HemisphereLight(0xc0dcff,0xefaf87)
  const bounce=new T.DirectionalLight(0xffbd83)
  bounce.position.set(-5,-1,4)
  scene.add(sun,sun.target,skylight,bounce)
  const fog=new T.Fog(horizon,25,178)
  scene.fog=fog
- const honey=new T.Color(0xffc686),day=new T.Color(0xffe6c6)
+ const honey=new T.Color(0xffbf78),day=new T.Color(0xffe6c2)
  renderer.shadowMap.enabled=shadows
  renderer.shadowMap.type=T.PCFShadowMap
  renderer.shadowMap.autoUpdate=false
@@ -39,7 +40,7 @@ export function afternoon(scene:T.Scene,renderer:T.WebGLRenderer,mobile:boolean,
  cam.updateProjectionMatrix()
  sun.shadow.mapSize.setScalar(size)
  sun.shadow.bias=-.00022;sun.shadow.normalBias=.047
- sun.shadow.radius=mobile?1.65:2.55;sun.shadow.intensity=.89
+ sun.shadow.radius=mobile?1.85:3.24;sun.shadow.intensity=.89
  // Snap the cached map to the sun's texel grid so refreshes do not move
  // shadows on stationary walls. Level changes use the same grid.
  const u=new T.Vector3().crossVectors(cam.up,sunward).normalize()
@@ -50,6 +51,9 @@ export function afternoon(scene:T.Scene,renderer:T.WebGLRenderer,mobile:boolean,
    const light=exposure(s,branch)
    sun.intensity=light.sun;skylight.intensity=light.sky;bounce.intensity=light.bounce
    sun.color.lerpColors(day,honey,light.warmth)
+   // Cool skylight remains in the shade while direct light warms at openings.
+   skylight.color.setRGB(.48+.09*light.warmth,.68+.045*light.warmth,1)
+   fog.color.setRGB(.736+.15*light.warmth,.633+.044*light.warmth,.52-.17*light.warmth)
    fog.near=24+light.warmth*7
    fog.far=164+light.warmth*18
    if(Math.abs(anchor-s)<10)return

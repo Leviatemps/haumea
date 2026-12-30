@@ -51,8 +51,39 @@ export function masonry(wood=false){
      p.fillStyle=wood?'#b17f54':'#dac8ab';p.fillRect(x,y,w,30)
      p.fillStyle='rgba(74,38,12,'+r()*.23+')';p.fillRect(x,y,w,30)
      p.fillStyle='#fff7cd88';p.fillRect(x,y,w,2)
+     p.fillStyle='#44271955';p.fillRect(x,y+28,w,2)
+     if(!wood){
+       const cut=1+r()*6
+       p.fillStyle='#766252';p.beginPath();p.moveTo(x,y+30);p.lineTo(x+cut,y+30);p.lineTo(x,y+29-cut);p.fill()
+       p.fillStyle='#fff2ca88';p.fillRect(x+w-2,y+2,2,25)
+       for(let n=0;n<12;n++){
+         p.fillStyle=n%2?'#69352222':'#fcf5d435'
+         p.fillRect(x+r()*114,y+r()*26,2+r()*10,.6+r()*3)
+       }
+     }
      if(wood){
-       for(let n=0;n<45;n++){p.fillStyle='#3f1c0c2e';p.fillRect(r()*512,y+r()*30,r()*176,r()*2)}
+       p.save();p.beginPath();p.rect(x,y+1,w,28);p.clip()
+       const knot=40+r()*430,mid=y+8+r()*15
+       for(let n=0;n<27;n++){
+         const base=y+1+n+r(),bend=1+r()*4
+         p.beginPath();p.moveTo(0,base)
+         for(let u=0;u<=512;u+=8){
+           const drift=Math.sign(base-mid)*bend*Math.exp(-((u-knot)**2)/560)
+           p.lineTo(u,base+drift+Math.sin(u*.032+i)*1.3+r()*1.14)
+         }
+         p.strokeStyle=n%3?'#3f1c0c40':'#fff4c35d';p.lineWidth=.35+r()*.94;p.stroke()
+       }
+       if(r()<.7)for(let k=3;k>0;k--){
+         p.beginPath();p.ellipse(knot,mid,k*4,k*1.22,.1,0,Math.PI*2)
+         p.strokeStyle='#4b210cab';p.lineWidth=.9;p.stroke()
+       }
+       for(let j=0;j<2;j++){
+         const end=j*512,deep=22+r()*154,base=y+4+r()*22
+         p.beginPath();p.moveTo(end,base-1.6)
+         for(let t=1;t<=8;t++)p.lineTo(end+(1-2*j)*deep*t/8,base+r()*2)
+         p.lineTo(end,base+2);p.fillStyle='#38190998';p.fill()
+       }
+       p.restore()
        for(const dx of [18,494]){p.fillStyle='#49372a';p.fillRect(dx,y+13,3,3)}
        break
      }
@@ -105,8 +136,6 @@ export function sky(scene:T.Scene,sun:T.Vector3){
  return dome
 }
 
-// A panel is two metres long. Join the course boundaries exactly and vary
-// the dressed stones along each row, keeping the joints narrow in portrait.
 // Broad, uneven limestone courses for the low parapets.
 export function sandstone(){
  const r=random(215)
@@ -127,20 +156,24 @@ export function sandstone(){
 }
 export function paving(){
  const r=random(1480)
- return paint(1536,256,p=>{
-   p.fillStyle='#725843';p.fillRect(0,0,1536,256)
-   for(let j=0;j<5;j++){
+ return paint(1024,512,p=>{
+   p.fillStyle='#725843';p.fillRect(0,0,1024,512)
+   for(let j=0;j<10;j++){
      const y=j*51.2
-     for(let x=-90*r();x<1536;){
-       const w=62+r()*65
+     const start=-22-r()*36
+     const stones=10+Math.floor(4*r())
+     // Wrap the first block across the border so the pattern tiles at any street width.
+     for(let i=0,x=start;i<stones;i++){
+       const remaining=stones-i
+       const w=(1024+start-x)/remaining+(remaining===1?0:(r()-.5)*Math.min(39,remaining*8))
        const rect=(u:number,v:number,a:number,b:number,color:string)=>{
          p.beginPath();p.roundRect(u,v,a,b,2+r()*4)
          p.fillStyle=color;p.fill()
        }
-       rect(x,y,w-.7,50.7,'#86644b')
+       rect(x,y,w-.7,50.7,'#634e41')
        rect(x+.7,y+1,w-1.6,48,'#eed5af')
-       const t=r()*31-5
-       rect(x+1.4,y+2.9,w-2.9,45.9,'rgb('+(177+t)+','+(150+t)+','+(126+t)+')')
+       const t=r()*42-11
+       rect(x+1.6,y+3.1,w-3.7,44.1,'rgb('+(177+t)+','+(150+t)+','+(126+t)+')')
        for(let n=0;n<21;n++){
          p.fillStyle=n%2?'#58413910':'#fff4cf19'
          p.beginPath();p.ellipse(x+r()*w,y+48*r(),r()*19,r()*5,r()*.8,0,7);p.fill()
@@ -159,12 +192,45 @@ export function paving(){
          for(let q=1;q<=4;q++)p.lineTo(x+w*(start+q*drift)+r()*5,y+q*6)
          p.stroke()
        }
+       if(i===0){
+         // The canvas clips the negative part. Complete the block at
+         // the opposite edge with its original tint and bevel.
+         rect(1024+x,y+1,-x+9,48,'#eed5af')
+         rect(1024+x+1.6,y+3.1,-x+8,44.1,'rgb('+(177+t)+','+(150+t)+','+(126+t)+')')
+       }
        x+=w
      }
    }
-   const edge=p.createLinearGradient(0,0,1536,0)
-   edge.addColorStop(0,'#3f2a2a82');edge.addColorStop(.24,'#59352b0b')
-   edge.addColorStop(.76,'#ad743500');edge.addColorStop(1,'#48263167')
-   p.fillStyle=edge;p.fillRect(0,0,1536,256)
- },31)
+ },29)
+}
+
+// A continuous field of overlapping pantiles for the long ramps. Lay a
+// complete course across the rise, even when a fork changes the deck width.
+export function roofCourse(){
+ const r=random(1276)
+ return paint(512,512,p=>{
+   p.fillStyle='#522d20';p.fillRect(0,0,512,512)
+   for(let j=0;j<16;j++)for(let i=0;i<16;i++){
+     const x=32*i,y=32*j,w=31.25
+     const tone=125+r()*66
+     p.fillStyle='rgb('+tone+','+tone*.56+','+tone*.374+')'
+     p.fillRect(x,y,w,31.7)
+     const sun=p.createLinearGradient(x,0,x+w,0)
+     sun.addColorStop(0,'#2c140aa0');sun.addColorStop(.24,'#55241622')
+     sun.addColorStop(.68,'#ffe19f34');sun.addColorStop(.94,'#72362240');sun.addColorStop(1,'#3b1a14a9')
+     p.fillStyle=sun;p.fillRect(x,y,w,31.7)
+     for(let q=0;q<16;q++){
+       p.fillStyle=q%2?'#5824101c':'#f9d59427'
+       p.fillRect(x+r()*26,y+r()*28,r()*6,1+3*r())
+     }
+     p.fillStyle='#49201675';p.fillRect(x,y,w,2+r()*2)
+     p.fillStyle='#ffcb8659';p.fillRect(x+4,y+29,20+r()*6,1.4)
+     if(r()<.054){
+       const cut=4+r()*8
+       p.fillStyle='#49221b';p.beginPath();p.moveTo(x,y+31)
+       p.lineTo(x,y+31-cut);p.lineTo(x+cut*.43,y+29-cut*.34)
+       p.lineTo(x+cut,y+32);p.fill()
+     }
+   }
+ },26)
 }

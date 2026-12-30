@@ -9,15 +9,16 @@ export function runnerShadow(scene:T.Scene,root:T.Group){
  const names=['Head','neck_01','pelvis','lowerarm_l','hand_l','lowerarm_r','hand_r','calf_l','foot_l','calf_r','foot_r']
  const nodes=names.map(name=>root.getObjectByName(name)!)
  const points=nodes.map(()=>new T.Vector2())
+ const soles=[new T.Vector3(),new T.Vector3()]
  const material=new T.ShaderMaterial({
    transparent:true,depthWrite:false,
-   uniforms:{bone:{value:points},strength:{value:1}},
+   uniforms:{bone:{value:points},sole:{value:soles},strength:{value:1}},
    vertexShader:`varying vec2 q;
    void main(){
      q=position.xz;
      gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
    }`,
-   fragmentShader:`varying vec2 q;uniform vec2 bone[11];uniform float strength;
+   fragmentShader:`varying vec2 q;uniform vec2 bone[11];uniform vec3 sole[2];uniform float strength;
    float limb(vec2 a,vec2 b,float radius){
      vec2 v=b-a;
      return length(q-a-v*clamp(dot(q-a,v)/max(dot(v,v),.0001),0.,1.))-radius;
@@ -32,8 +33,13 @@ export function runnerShadow(scene:T.Scene,root:T.Group){
        d=min(d,limb(bone[2],bone[i],.118));
        d=min(d,limb(bone[i],bone[i+1],.095));
      }
-     float contact=.63*max(0.,1.-length(q*vec2(1.38,1.66)));
-     gl_FragColor=vec4(.055,.042,.118,strength*max(contact,.48*(1.-smoothstep(-.085,.11+.039*max(q.y,0.),d))));
+     float contact=.54*(1.-smoothstep(.0,.8,length(q*vec2(1.28,1.47))));
+     for(int i=0;i<2;i++){
+       float radius=length((q-sole[i].xy)*vec2(1.35,.86));
+       contact=max(contact,sole[i].z*(1.-smoothstep(.02,.255,radius)));
+     }
+     float feather=.105+.062*max(q.y,0.);
+     gl_FragColor=vec4(.075,.054,.096,strength*max(contact,.44*(1.-smoothstep(-feather,feather,d))));
    }`
  })
  const widthX=5.3,axisX=-1.32
@@ -55,6 +61,13 @@ export function runnerShadow(scene:T.Scene,root:T.Group){
    nodes.forEach((node,i)=>{
      v.setFromMatrixPosition(node.matrixWorld).sub(root.position)
      points[i].set(v.x+v.y*castX,v.z+v.y*castZ)
+     // Contact stays under the sole. Only the longer silhouette follows
+     // the sun. Measure height against the local slope at each ankle.
+     if(i===8||i===10){
+       const at=s-v.z,side=x+v.x-center(at,b)
+       const lift=root.position.y+v.y-(level(at,b)+ridge(at)-fall(at,side))
+       soles[i===8?0:1].set(v.x,v.z-.035,.64*(1-ease(lift,.105,.32)))
+     }
    })
    for(let j=0;j<=10;j++){
      // Clip the long silhouette at the lip of the missing two-metre panel.

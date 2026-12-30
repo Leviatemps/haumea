@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {castX,castZ} from './daylight'
-import {center,laneWidth,makeRoute} from './course'
+import {random} from './paint'
 
 // Cheap diffuse shading for the mobile profile, where the depth pass is
 // normally disabled. Project real prop footprints onto two strips.
@@ -13,7 +13,7 @@ export function pavement(){
  const p=canvas.getContext('2d')!
  p.fillStyle='white';p.fillRect(0,0,320,4096)
 
- function project(x:number,s:number,w:number,d:number,lo:number,hi:number,tone=88){
+ function strip(s:number){
    p.save()
    p.beginPath()
    if(s>=600){
@@ -23,6 +23,10 @@ export function pavement(){
      p.rect(0,0,192,4096);p.clip()
      p.setTransform(8,0,0,6.4,96,102.4)
    }
+   p.globalCompositeOperation='darken'
+ }
+ function project(x:number,s:number,w:number,d:number,lo:number,hi:number,tone=88){
+   strip(s)
    const dx=castX,ds=-castZ
    const l=x-w/2,r=x+w/2,a=s-d/2,b=s+d/2
    p.fillStyle='rgb('+tone+','+tone+','+tone+')'
@@ -35,11 +39,24 @@ export function pavement(){
  // The drum and the flanking chapels cast across the cathedral square.
  project(15.7,84,17.4,17.4,0,13,99)
  project(8.66,75.5,5.9,5.9,0,5.6)
- for(const o of makeRoute()){
-   const x=center(o.s,o.branch)
-   if(o.kind==='crate')project(x,o.s,6.1,.88,0,.89)
-   if(o.kind==='chimney')project(x+laneWidth*o.lane,o.s,1,1,0,2.1)
-   if(o.kind==='linen')project(x,o.s,6.12,.1,1.2,3.2,115)
+ // Moving obstacles use their own contacts. Baking one fixed route would
+ // leave a ghost shadow behind when the player starts another variant.
+ function crown(x:number,s:number,base:number,height:number,pine:boolean){
+   if(x< -3&&s<600||base+height<.1)return
+   const rng=random(Math.floor(s*371+x*103))
+   const radius=height*(pine?.102:.31)
+   strip(s)
+   for(let j=0;j<34;j++){
+     const k=rng(),reach=radius*Math.sqrt(rng())*(pine?1-k*.63:1)
+     const angle=6.283*rng()
+     const h=base+height*(pine?.17+k*.77:.49+k*.39)
+     if(h<0)continue
+     const u=x+castX*h+reach*Math.sin(angle),v=s-castZ*h+reach*Math.cos(angle)
+     const size=radius*(.21+.46*rng())
+     p.fillStyle='rgba(78,78,78,'+(.18+.45*rng())+')'
+     p.beginPath();p.ellipse(u,v,size*.72,size*1.21,.6,0,Math.PI*2);p.fill()
+   }
+   p.restore()
  }
  const map=new T.CanvasTexture(canvas)
  map.flipY=false
@@ -59,15 +76,16 @@ export function pavement(){
          :vec2(clamp(256.+streetUV.x*2.,193.,319.)/320.,(streetUV.y-550.)*.9/4096.);
        float shade=texture2D(streetShade,tile).r;
        reflectedLight.directDiffuse*=shade*shade;
+       reflectedLight.indirectDiffuse*=mix(vec3(.87,.93,1.04),vec3(1.),shade);
      `)
    }
  }
  function finish(){
    // Copy through a small blur once. Mipmaps handle the distant penumbra.
    p.resetTransform()
-   p.filter='blur(1.25px)'
+   p.filter='blur(.77px)'
    p.drawImage(canvas,0,0)
    map.needsUpdate=true
  }
- return {project,receive,finish}
+ return {project,crown,receive,finish}
 }

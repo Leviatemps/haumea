@@ -1,6 +1,6 @@
 import {portraits,surface} from './surfaces'
 import {jolts} from './responses'
-import {visage,bonnet} from './atelier'
+import {visage,bonnet,footprint} from './atelier'
 import * as T from 'three'
 import {crossings,cartAxle,cartHalfLength,center,level,ease,type Dispatch} from './course'
 
@@ -13,7 +13,7 @@ export function traffic(scene:T.Scene,motion=true){
  const parts:T.InstancedMesh[]=[]
  function batch(geometry:T.BufferGeometry,capacity:number){
    const b=new T.InstancedMesh(geometry,geometry.hasAttribute('color')?detailed:paint,capacity)
-   b.frustumCulled=false;b.receiveShadow=true;b.castShadow=true
+   b.frustumCulled=false;b.receiveShadow=true;b.castShadow=false
    b.instanceMatrix.setUsage(T.DynamicDrawUsage)
    parts.push(b);rig.add(b)
    return b
@@ -50,9 +50,16 @@ export function traffic(scene:T.Scene,motion=true){
  const coats=[0x67523d,0x405e56,0x85402e,0x244864,0x7d673c]
  const hems=[0x57352b,0x8e352b,0xdfc79c,0x39332e]
  const dye=[0x8c3832,0xc09248,0x4e6766,0xcdb488,0x432c3c]
- const shadow=new T.MeshBasicMaterial({color:0x301526,transparent:true,opacity:.32,depthWrite:false})
- const shade=new T.Mesh(new T.CircleGeometry(1,24),shadow)
- shade.rotation.x=-Math.PI/2;shade.scale.set(.93,2.77,1);shade.position.set(-.1,.028,1.19);rig.add(shade)
+ // The sun map is cached for several metres. Never stamp moving carts
+ // into it. These contact lobes travel with the axle and trotting hooves.
+ const shadow=new T.MeshBasicMaterial({color:0x241926,vertexColors:true,transparent:true,depthWrite:false})
+ const shade=new T.InstancedMesh(footprint(),shadow,10)
+ shade.frustumCulled=false;shade.instanceMatrix.setUsage(T.DynamicDrawUsage);rig.add(shade)
+ function contact(x:number,z:number,w:number,d:number){
+   temp.position.set(x,.023,z);temp.scale.set(w,1,d);temp.rotation.set(0,0,0)
+   temp.updateMatrix()
+   shade.setMatrixAt(shade.count++,temp.matrix)
+ }
  function wagon(travel:number,stop:number,age:number,approach:number,person:number,time:number){
    const {pitch,roll,lift,kick}=jolts(travel,stop,age)
    // The axle does not bounce. The bed rocks about it and the freight
@@ -203,6 +210,8 @@ export function traffic(scene:T.Scene,motion=true){
        bar(front===1?mane:coat,x,.539+lift*.45,knee,x,.152+lift,hoof,.067)
        shape(sphere,linen,x,.186+lift,hoof,.082,.084,.093)
        shape(sphere,black,x,.086+lift,hoof+.026,.098,.087,.132)
+       const contactScale=1-lift*2.9
+       contact(x,hoof+.026,.195*contactScale,.248*contactScale)
      }
    }
    for(let j=0;j<6;j++)shape(sphere,mane,.087*Math.sin(phase-j*.31),1.42-.14*j+bob,1.405-.057*j,.116,.216,.12,.38)
@@ -221,13 +230,20 @@ export function traffic(scene:T.Scene,motion=true){
      paint.opacity=ease(remaining,-2.6,-1)*ease(remaining,59,48)
      face.material instanceof T.Material&&(face.material.opacity=paint.opacity)
      fur.opacity=detailed.opacity=paint.opacity
-     shadow.opacity=paint.opacity*.32
+     shadow.opacity=paint.opacity*.88
+     shade.count=0
+     contact(0,0,1.19,1.6)
+     contact(0,2.38,.79,1.53)
+     for(const side of [-1,1])contact(side*.84,0,.23,.49)
+     contact(-direction*.77,-direction*.53,1.29,1.71)
+     contact(-direction*.85,2.39-direction*.59,.78,1.56)
      for(const b of parts)b.count=0
      const age=motion&&o.impact?g.time-o.impact.time:10
      const person=Math.imul(o.s^(g.variant+g.deliveries),0x6d2b79f5)>>>0
      wagon(travel,crossings.indexOf(o.s),age,direction*ease(remaining,18,3),person,g.time)
      support=undefined
      horse(travel,[0x8d4227,0xbda991,0x583228][o.s%3])
+     shade.instanceMatrix.needsUpdate=true
      for(const b of parts){b.instanceMatrix.needsUpdate=true;b.instanceColor!.needsUpdate=true}
      return
    }

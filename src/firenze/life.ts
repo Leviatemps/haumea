@@ -46,7 +46,7 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
  const wool=new T.MeshLambertMaterial({vertexColors:true,map:weave(false),side:T.DoubleSide})
  const smock=batch(garment('smock'),52),mantle=batch(garment('mantle'),42)
  const robe=batch(garment('overgown'),44),hood=batch(garment('hood'),40,wool)
- const shadow=batch(footprint(),180,new T.MeshBasicMaterial({transparent:true,vertexColors:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}))
+ const shadow=batch(footprint(),256,new T.MeshBasicMaterial({transparent:true,vertexColors:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}))
  const lap=batch(seatedGown(),8)
  const puffed=fabric(puff(),84)
  const coat=batch(fittedCoat(),2),dressTop=batch(bodice(),2)
@@ -376,8 +376,19 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
      // Align the soft contact patch to the gradient in the street frame.
      const grade=working||apprentice?0:Math.atan((level(at+.5)-level(at-.5)))
      body.rotation.set(grade,0,0);body.updateMatrix()
-     part(shadow,0x271916,0,.019,0,.52,1,.408)
-     if(close&&!seated)part(shadow,0x37221c,-.346,.017,.508,.343,1,.89,0,-.60)
+     part(shadow,0x241928,0,.019,0,.58,1,.49)
+     if(close&&!seated){
+       part(shadow,0x372632,-.378,.017,.558,.39,1,1.02,0,-.60)
+       for(const side of [-1,1]){
+         const foot=side<0?left:right
+         const contact=1-ease(foot.lift,.01,.16)
+         if(contact<=0)continue
+         const fx=side*profile.width*build,fz=foot.z+.062
+         const u=(fx*Math.cos(facing)+fz*Math.sin(facing))/build
+         const v=fz*Math.cos(facing)-fx*Math.sin(facing)
+         part(shadow,0x271922,u,.021,v,.16*contact,1,.27*contact,0,facing)
+       }
+     }
      body.matrix.copy(root)
    }
    for(const k of [-1,1]){
