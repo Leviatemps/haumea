@@ -150,7 +150,15 @@ export function features(mesh:T.InstancedMesh,atlas:T.Texture){
      float feminine=mod(person.x,2.);
      float jaw=1.-smoothstep(-.108,-.033,position.y);
      float bridge=smoothstep(.096,.132,position.z);
-     transformed.x*=1.+jaw*(person.w*.22-.084*feminine);
+     float cheek=1.-smoothstep(.0,.043,abs(position.y+.021));
+     float cheekbone=cheek*smoothstep(.021,.055,abs(position.x));
+     float brow=1.-smoothstep(.0,.019,abs(position.y-.026));
+     float face=smoothstep(.018,.074,position.z);
+     float mature=step(1.5,person.x)*(1.-step(2.5,person.x));
+     transformed.x*=1.+jaw*(person.w*.22-.105*feminine+.061*mature)+.035*cheekbone*feminine;
+     transformed.z+=face*(.004*cheekbone+.003*brow+.003*mature*jaw);
+     transformed.y+=face*(.0018*sign(position.x)*brow*person.w);
+     transformed.z-=.005*person.z*jaw;
      transformed.y-=jaw*.006*person.z;
      transformed.z+=bridge*(person.w*.013-.006*feminine);
    `)
@@ -172,7 +180,10 @@ export function features(mesh:T.InstancedMesh,atlas:T.Texture){
      float wide=smoothstep(.032,.086,abs(p.x));
      float u=.5+p.x*(6.09-.98*wide);
      float eyelid=(1.-smoothstep(.006,.013,abs(p.y-.008)))*smoothstep(.008,.025,abs(p.x));
-     along+=.079*person.y*eyelid;
+     // Draw the upper lid down, leaving the tear line at full closure.
+     float lid=person.y*eyelid;
+     float openEye=along-eyeY;
+     along-=.092*lid*(1.-smoothstep(.01,.06,openEye));
      float talk=person.z*(1.-smoothstep(.078,.158,abs(u-.5)));
      along-=talk*.04*smoothstep(mouthY-.012,mouthY+.06,along);
      vec2 st=(vec2(column,2.-row)+clamp(vec2(u,1.-along),.032,.968))/vec2(4.,3.);
@@ -181,11 +192,14 @@ export function features(mesh:T.InstancedMesh,atlas:T.Texture){
      // Shade the iris, preserving a small catchlight when the eye is open.
      vec2 eye=vec2(abs(u-.5)-.241,(along-eyeY)*1.13);
      float iris=(1.-smoothstep(.021,.051,length(eye)))*(1.-person.y);
-     pigment*=1.-iris*.39;
+     pigment*=1.-iris*.42;
+     pigment*=1.-lid*.51*(1.-smoothstep(.003,.019,abs(openEye-.017)));
      pigment+=iris*vec3(.21,.195,.16)*(1.-smoothstep(.003,.011,length(eye+vec2(.004,.012))));
      float mask=smoothstep(.017,.062,p.z)*(1.-smoothstep(.029,.049,p.y))*
        (1.-smoothstep(.086,.112,-p.y))*(1.-smoothstep(.075,.096,abs(p.x)));
-     float brow=1.-.19*smoothstep(.02,.076,p.y);
+     float brow=1.-.24*smoothstep(.024,.068,p.y);
+     float cheek=1.-smoothstep(.01,.04,length(vec2(abs(p.x)-.052,p.y+.026)));
+     pigment*=vec3(1.+.064*cheek,1.-.028*cheek,1.-.016*cheek);
      float pores=fract(sin(dot(floor(p.xy*1630.),vec2(17.83,33.97)))*184.36);
      float matte=(.78+.079*(pores-.5)*(1.-smoothstep(.00045,.0018,fwidth(p.y))))*(1.-.25*smoothstep(.015,.118,-p.y));
      diffuseColor.rgb=brow*mix(matte*diffuseColor.rgb,1.065*pigment+.007*diffuseColor.rgb,.992*mask);

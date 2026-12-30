@@ -1,6 +1,7 @@
 import * as T from 'three'
 
 let faces:T.Texture|undefined
+export let silkAtlas:T.Texture|undefined
 export let portraitAtlas:T.Texture|undefined, clothAtlas:T.Texture|undefined
 const maps:T.Texture[]=[]
 export async function preloadSurfaces(){
@@ -10,8 +11,8 @@ export async function preloadSurfaces(){
    if(image){image.colorSpace=T.SRGBColorSpace;image.anisotropy=4}
    return image
  }
- const [skin,weave,portraits,drapery]=await Promise.all([read('faces'),read('weave'),read('visages'),read('draperie')])
- portraitAtlas=portraits;clothAtlas=drapery
+ const [skin,weave,portraits,drapery,silk]=await Promise.all([read('faces'),read('weave'),read('visages'),read('draperie'),read('seta')])
+ silkAtlas=silk;portraitAtlas=portraits;clothAtlas=drapery
  faces=skin
  if(!weave)return
  for(let i=0;i<4;i++){

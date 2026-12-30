@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {silkAtlas} from './surfaces'
 import {wardrobe} from './encounters'
 
 // Pack four thread patterns into one repeatable, mipmapped swatch. Values
@@ -91,7 +92,10 @@ export function tailor(batches:T.InstancedMesh[],atlas?:T.Texture){
    geo.setAttribute('strideZ',new T.InstancedBufferAttribute(new Float32Array(batch.instanceMatrix.count*2),2).setUsage(T.DynamicDrawUsage))
    batch.material=material
  }
- material.customProgramCacheKey=()=>atlas?'florentine-drape':'florentine-weave'
+ // The atelier renders V22 and V23 on the same WebGL context. A shared
+ // program key would silently reuse V22's shader on the new panels.
+ const silk=atlas&&silkAtlas
+ material.customProgramCacheKey=()=>silk?'florentine-seta-v23':atlas?'florentine-drape':'florentine-weave'
  material.onBeforeCompile=shader=>{
    const shared='varying vec3 vThread; varying vec4 vWeave;\n'
    if(tex)shader.uniforms.swatch={value:tex}
@@ -108,8 +112,9 @@ export function tailor(batches:T.InstancedMesh[],atlas?:T.Texture){
      vThread=vec3(panel,cut.x);
      vWeave=weave;
    `)
+   if(silk)shader.uniforms.silkMap={value:silk}
    if(atlas)shader.uniforms.drapeMap={value:atlas}
-   shader.fragmentShader=shared+'uniform sampler2D drapeMap; uniform sampler2D swatch;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+   shader.fragmentShader=shared+'uniform sampler2D silkMap; uniform sampler2D drapeMap; uniform sampler2D swatch;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
      #include <color_fragment>
      ${atlas?`
      float kind=vWeave.w;
@@ -147,6 +152,16 @@ export function tailor(batches:T.InstancedMesh[],atlas?:T.Texture){
      float seam=1.-.28*exp(-abs(y-1.)*22.);
      if(ornate)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.51,.28,.086),gold*.76);
      else if(tile.x<.5)diffuseColor.rgb+=gold*vec3(.195,.109,.04);
+     ${silk?`
+     if(kind>8.5){
+       bool dress=kind>9.5;
+       // The embroidered opening is on the front panel only.
+       float sv=dress?(y-.923)*2.12:(y-.506)*1.047;
+       float su=mix(.106+.06*u,u,smoothstep(.0,.032,vWeave.z));
+       vec2 sampleUV=.5*(clamp(vec2(su,sv),.019,.981)+(dress?vec2(0.):vec2(1.)));
+       vec3 silk=texture2D(silkMap,sampleUV).rgb;
+       diffuseColor.rgb=vColor.rgb*(silk*1.52+vec3(.005));
+     }else`:''}
      diffuseColor.rgb*=seam*relief;
      `:`
      vec4 thread=texture2D(swatch,vThread.xy);

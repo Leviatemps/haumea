@@ -131,4 +131,4 @@ La musique en jeu est le morceau fourni par le propriétaire du projet, `monume-
 
 ### Firenze · étude des personnages
 
-Les deux planches `firenze-visages.webp` (douze portraits fictifs) et `firenze-draperie.webp` (quatre tissus) ont été générées pour cette étude avec OpenAI Image. Les volumes des têtes, coiffures, mains et chaussures des passants proches sont des adaptations du modèle Quaternius cité plus haut. Ils sont extraits en mémoire de la pose de référence de `hero.glb` et partagés entre les instances. Les autres coupes et textures procédurales sont créées dans le moteur.
+Les planches `firenze-visages.webp` (douze portraits fictifs), `firenze-draperie.webp` (quatre tissus) et `firenze-seta.webp` (cape brodée, velours, brocart et lin de la V23) ont été générées pour Firenze avec OpenAI Image. Les volumes des têtes, coiffures, mains et chaussures des passants proches sont des adaptations du modèle Quaternius cité plus haut. Ils sont extraits en mémoire de la pose de référence de `hero.glb` et partagés entre les instances. Les autres coupes et textures procédurales sont créées dans le moteur.

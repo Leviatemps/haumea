@@ -127,7 +127,9 @@ export function atmosphere(scene:T.Scene,mobile:boolean,motion:boolean){
 export function fabricLight(root:T.Object3D){
  const cloth=new Set<T.MeshStandardMaterial>()
  root.traverse(node=>{
-   if(node instanceof T.Mesh&&node.material instanceof T.MeshStandardMaterial)cloth.add(node.material)
+   // Portraits already use onBeforeCompile to animate the eyelids and
+   // project the skin. Do not replace that shader with the fabric rim.
+   if(node instanceof T.Mesh&&!node.geometry.hasAttribute('likeness')&&node.material instanceof T.MeshStandardMaterial)cloth.add(node.material)
  })
  for(const material of cloth){
    material.onBeforeCompile=shader=>{

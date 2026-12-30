@@ -5,7 +5,7 @@ import type {Resident} from './quarter'
 
 export type Neighbour={
  s:number,x:number,i:number,side:number,platform?:number,balcony?:number,role?:string
- companion?:Part,seat?:'reading'|'resting'|'watching',game?:Play,player?:-1|1
+ principal?:'merchant'|'florentine',companion?:Part,seat?:'reading'|'resting'|'watching',game?:Play,player?:-1|1
 }&Partial<Pick<Resident,'activity'|'pace'|'alert'|'space'|'part'|'fabric'|'load'|'stroll'>>
 
 type Play={at:number,phase:number,period:number,side:number,space:number,loft:number}
@@ -29,6 +29,7 @@ export function neighbourhood(seed:number,route:Item[]=[]){
    pair.forEach((a,i)=>{
      a.activity='pass';a.pace=pace;a.companion=parts[i]
    })
+   return pair
  }
  function bench(s:number,side:number,space:number,play=false){
    const a=add(s,side,space,'elder')
@@ -41,7 +42,9 @@ export function neighbourhood(seed:number,route:Item[]=[]){
      child.game=game;child.player=player
    }
  }
- friends(222,1,4.04+r()*.62)
+ const quay=friends(222,1,4.04+r()*.62)
+ quay[0].principal='merchant'
+ quay[1].principal='florentine'
  if(r()<.59)bench(374,-1,4.92,true)
  else bench(374,1,4.49)
  friends(r()<.5?629:607,1)
@@ -113,6 +116,11 @@ export function chaseBall(game:Play,player:number,t:number){
 // wardrobe and walk use separate streams, including for uniformed workers.
 export function character(a:Neighbour){
  const person=figure(a.i,a.role,a.part,a.s)
+ if(a.principal){
+   const lady=a.principal==='florentine'
+   Object.assign(person,{older:false,young:false,child:false,cane:false,
+     status:lady?'silk':'merchant',build:lady?.988:1.074,scale:lady?.961:1.047})
+ }
  const r=random(Math.imul(a.i+177,0x56372b1d))
  const {older,young,child,build}=person
  const heavy=build>1.13

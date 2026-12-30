@@ -3,7 +3,7 @@ import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {build} from 'vite'
 
 // Use the actual released renderer, separate from the game and PWA bundle.
-const revision='c1bd150f05a8b96a12a2d8ffe909ec9790c01dc3'
+const revision='ddc234923b72524efa4d909cb3e3f1450f356680'
 const web=process.argv.includes('--web')
 const baseline='.build/portraits/v22'
 if(spawnSync('git',['cat-file','-e',revision],{stdio:'ignore'}).status!==0){
@@ -16,10 +16,10 @@ if(spawnSync('git',['cat-file','-e',revision],{stdio:'ignore'}).status!==0){
   }else throw new Error('La comparaison nécessite la révision Git '+revision)
 }
 mkdirSync(baseline,{recursive:true})
-const archive=execFileSync('git',['archive',revision,'src/firenze'],{maxBuffer:10*1024*1024})
+const archive=execFileSync('git',['archive',revision,'src/firenze','src/hero.ts'],{maxBuffer:10*1024*1024})
 execFileSync('tar',['-xf','-','-C',baseline],{input:archive})
 const {output}=await build({
-  configFile:false,publicDir:false,
+  configFile:false,publicDir:false,resolve:{alias:{'three/webgpu':'three'}},
   build:{write:false,reportCompressedSize:false,chunkSizeWarningLimit:850,
     rollupOptions:{input:'scripts/portraits/main.js',output:{inlineDynamicImports:true}}}
 })
@@ -31,7 +31,7 @@ function data(file,mime){
 const assets={}
 if(!web){
   assets['hero.glb']=data('models/hero.glb','model/gltf-binary')
-  for(const sample of ['faces','weave','visages','draperie']){
+  for(const sample of ['faces','weave','visages','draperie','seta']){
     const name='firenze-'+sample+'.webp'
     assets[name]=data('textures/'+name,'image/webp')
   }
