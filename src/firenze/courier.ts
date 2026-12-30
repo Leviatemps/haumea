@@ -1,7 +1,6 @@
 import {textile,surface} from './surfaces'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
-import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {Hero} from '../hero'
 import {paint} from './paint'
@@ -48,7 +47,7 @@ export async function courier(ready?:Promise<void>){
    group.position.set(x,y,z);body.add(group);body.getObjectByName(name)!.attach(group)
    return group
  }
- const sphere=new T.SphereGeometry(1,20,12),box=new RoundedBoxGeometry(2,2,2,2,.19)
+ const sphere=new T.SphereGeometry(1,20,12)
  function piece(group:T.Group,shape:T.BufferGeometry,col:number,x:number,y:number,z:number,w:number,h:number,d:number){
    const mesh=new T.Mesh(shape,new T.MeshStandardMaterial({color:col}))
    mesh.position.set(x,y,z);mesh.scale.set(w,h,d);group.add(mesh)
@@ -66,28 +65,7 @@ export async function courier(ready?:Promise<void>){
  piece(head,sphere,0x313166,.027,.049,0,.17,.073,.165).rotation.z=-.13
  piece(head,sphere,0xe3aa49,-.124,.016,-.075,.019,.02,.018)
  piece(head,sphere,0x96252a,-.132,.016,-.088,.011,.012,.008)
- const sack=mount('pelvis',.209,.889,-.197)
  const lily=new Path2D('M0 -123 Q-36 -76 -17 -42 Q0 -3 0 24 Q0 -3 17 -42 Q36 -76 0 -123 M0 18 Q-16 -57 -74 -55 C-133 -53 -120 26 -68 6 C-96 -3 -72 -48 -31 2 L-13 22 M0 18 Q16 -57 74 -55 C133 -53 120 26 68 6 C96 -3 72 -48 31 2 L13 22 M-36 19 H36 V32 H-36 Z M-7 32 Q-9 68 -35 57 Q-33 79 -9 63 L0 92 L9 63 Q33 79 35 57 Q9 68 7 32')
- const flap=paint(256,192,p=>{
-   const g=p.createLinearGradient(0,0,0,192)
-   g.addColorStop(0,'#532411');g.addColorStop(.24,'#ae6031');g.addColorStop(1,'#763821')
-   p.fillStyle=g;p.fillRect(0,0,256,192)
-   p.strokeStyle='#e7ae6a';p.lineWidth=3;p.setLineDash([6,5]);p.strokeRect(12,13,232,164)
-   p.strokeStyle='#4a210d';p.setLineDash([]);p.lineWidth=5;p.strokeRect(6,7,244,176)
-   p.save();p.translate(128,85);p.scale(.42,.42)
-   p.fillStyle='#552915';p.fill(lily)
-   p.translate(0,-5);p.fillStyle='#d29251';p.fill(lily)
-   p.restore()
- },32)
- piece(sack,box,0x522a1c,0,0,0,.151,.127,.065)
- const cover=piece(sack,box,0xffffff,0,.047,-.071,.16,.09,.019)
- cover.material.map=flap;cover.material.bumpMap=textile(2);cover.material.bumpScale=.035
- piece(sack,box,0x663219,0,-.036,-.1,.029,.068,.011)
- piece(sack,box,0xeeb15a,0,-.021,-.113,.036,.027,.008)
- piece(sack,box,0x6f3417,0,-.021,-.122,.023,.014,.006)
- const belt=mount('spine_03',0,1.235,-.163)
- piece(belt,box,0x5d301b,0,0,0,.035,.337,.017).rotation.z=.624
- for(const x of [-.024,.024])piece(belt,box,0xb67c48,x,0,-.019,.0023,.325,.002).rotation.z=.624
  const back=mount('spine_03',0,1.538,-.195)
  piece(back,sphere,0x1e2b51,0,.015,.075,.224,.069,.17)
  piece(back,sphere,0x253361,0,-.013,.071,.236,.065,.181)
@@ -126,8 +104,8 @@ export async function courier(ready?:Promise<void>){
  const cloth=new T.PlaneGeometry(1,1,24,18)
  const cape=new T.Mesh(cloth,new T.MeshStandardMaterial({map:fabric,roughness:.82,bumpMap:textile(3),bumpScale:.045}))
  const lining=new T.Mesh(cloth,new T.MeshLambertMaterial({color:0xb76c1c,side:T.BackSide}))
- // Batch the rigid ornaments once per bone. The flap keeps its leather map.
- for(const group of [head,sack,belt,back]){
+ // Batch the rigid ornaments once per bone.
+ for(const group of [head,back]){
    const pieces=group.children.filter((piece):piece is T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>=>piece instanceof T.Mesh&&!piece.material.map)
    const geometry=pieces.map(piece=>{
      const g=piece.geometry.index?piece.geometry.toNonIndexed():piece.geometry.clone()
