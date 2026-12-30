@@ -10,7 +10,14 @@ export function underLinen(g:Dispatch){
  for(let i=first;i<g.items.length;i++){
    const o=g.items[i],d=g.s-o.s
    if(d< -approach)break
-   if(o.kind!=='linen'&&o.kind!=='dyes'&&o.kind!=='scaffold'||d>14||o.branch&&o.branch!==g.branch)continue
+   if(d>14||o.branch&&o.branch!==g.branch)continue
+   // Follow a sliding courier under a lowered awning or portcullis.
+   // The mechanism itself fades within three metres behind the player.
+   if(o.kind==='portcullis'){
+     duck+=(1-duck)*ease(d,-approach,.32)*(1-ease(d,2.4,8.4))
+     continue
+   }
+   if(o.kind!=='linen'&&o.kind!=='dyes'&&o.kind!=='scaffold')continue
    // The higher rolls leave room to recover from a preceding clothesline
    // before ducking. Keep the lens just above the rim of the dye vat.
    const rack=o.kind==='dyes'

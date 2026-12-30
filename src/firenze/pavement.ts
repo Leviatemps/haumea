@@ -3,15 +3,26 @@ import {castX,castZ} from './daylight'
 import {center,laneWidth,makeRoute} from './course'
 
 // Cheap diffuse shading for the mobile profile, where the depth pass is
-// normally disabled. Project real prop footprints onto a 24 x 640 m strip.
+// normally disabled. Project real prop footprints onto two strips.
+// The close roofs retain fine detail. A second band records broad
+// shadows for the remaining districts using the same texture sample.
 // One filtered sample covers all paved, tiled and timber running surfaces.
 export function pavement(){
  const canvas=document.createElement('canvas')
- canvas.width=192;canvas.height=4096
+ canvas.width=320;canvas.height=4096
  const p=canvas.getContext('2d')!
- p.fillStyle='white';p.fillRect(0,0,192,4096)
- p.setTransform(8,0,0,6.4,96,102.4)
+ p.fillStyle='white';p.fillRect(0,0,320,4096)
+
  function project(x:number,s:number,w:number,d:number,lo:number,hi:number,tone=88){
+   p.save()
+   p.beginPath()
+   if(s>=600){
+     p.rect(192,0,128,4096);p.clip()
+     p.setTransform(2,0,0,.9,256,-495)
+   }else{
+     p.rect(0,0,192,4096);p.clip()
+     p.setTransform(8,0,0,6.4,96,102.4)
+   }
    const dx=castX,ds=-castZ
    const l=x-w/2,r=x+w/2,a=s-d/2,b=s+d/2
    p.fillStyle='rgb('+tone+','+tone+','+tone+')'
@@ -19,7 +30,7 @@ export function pavement(){
    p.moveTo(l+dx*hi,a+ds*hi);p.lineTo(r+dx*hi,a+ds*hi)
    p.lineTo(r+dx*lo,a+ds*lo);p.lineTo(r+dx*lo,b+ds*lo)
    p.lineTo(l+dx*lo,b+ds*lo);p.lineTo(l+dx*hi,b+ds*hi)
-   p.closePath();p.fill()
+   p.closePath();p.fill();p.restore()
  }
  // The drum and the flanking chapels cast across the cathedral square.
  project(15.7,84,17.4,17.4,0,13,99)
@@ -39,11 +50,14 @@ export function pavement(){
      shader.vertexShader='varying vec2 streetUV;\n'+shader.vertexShader.replace('#include <project_vertex>',`
        #include <project_vertex>
        vec4 wp=instanceMatrix*vec4(transformed,1.);
-       streetUV=vec2((wp.x+12.)/24.,(16.-wp.z)/640.);
+       streetUV=vec2(wp.x,-wp.z);
      `)
      shader.fragmentShader='varying vec2 streetUV; uniform sampler2D streetShade;\n'+shader.fragmentShader.replace('#include <lights_fragment_end>',`
        #include <lights_fragment_end>
-       float shade=texture2D(streetShade,streetUV).r;
+       vec2 tile=streetUV.y<600.
+         ?vec2(clamp(96.+streetUV.x*8.,1.,191.)/320.,(16.+streetUV.y)/640.)
+         :vec2(clamp(256.+streetUV.x*2.,193.,319.)/320.,(streetUV.y-550.)*.9/4096.);
+       float shade=texture2D(streetShade,tile).r;
        reflectedLight.directDiffuse*=shade*shade;
      `)
    }

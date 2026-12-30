@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {ease,level,split} from './course'
+import {center,ease,level,split} from './course'
+import {enclosure,opening,sunGaps} from './urban'
 import {random} from './paint'
 
 // Shared by the panorama, the river, the roof light map and the courier.
@@ -9,11 +10,14 @@ export const castX=-sunward.x/sunward.y,castZ=-sunward.z/sunward.y
 export const horizon=0xefd1ac
 export function exposure(s:number,branch:number){
  const window=(a:number,b:number,c:number,d:number)=>ease(s,a,b)*(1-ease(s,c,d))
- const plaza=window(96,115,148,165)
- const river=window(148,185,392,444)
+ const plaza=window(96,115,148,165)+opening(s)
+ const river=window(148,185,392,444)+window(1470,1540,1950,2040)
+ const alleys=window(610,660,735,762)+window(867,888,973,1000)+window(3005,3040,3140,3180)+window(3520,3590,3640,3700)
  const shade=window(29,55,86,111)+window(207,233,324,349)*(1-(branch===1?split(s):0))+
    window(448,469,482,504)+window(563,583,590,600)
- return {sun:4.22+.24*plaza+.30*river-.76*shade,sky:1.55+.16*shade,bounce:.62+.22*shade-.19*river}
+ const cover=Math.min(1,shade+.28*alleys+.94*enclosure(s))
+ const warmth=.52+.22*Math.cos(s*Math.PI/500)+.23*plaza-.28*cover
+ return {sun:4.22+.24*plaza+.30*river-.84*cover,sky:1.55+.16*cover,bounce:.62+.22*cover-.19*river,warmth}
 }
 
 export function afternoon(scene:T.Scene,renderer:T.WebGLRenderer,mobile:boolean,shadows:boolean){
@@ -22,7 +26,9 @@ export function afternoon(scene:T.Scene,renderer:T.WebGLRenderer,mobile:boolean,
  const bounce=new T.DirectionalLight(0xffbd83)
  bounce.position.set(-5,-1,4)
  scene.add(sun,sun.target,skylight,bounce)
- scene.fog=new T.Fog(horizon,25,178)
+ const fog=new T.Fog(horizon,25,178)
+ scene.fog=fog
+ const honey=new T.Color(0xffc686),day=new T.Color(0xffe6c6)
  renderer.shadowMap.enabled=shadows
  renderer.shadowMap.type=T.PCFShadowMap
  renderer.shadowMap.autoUpdate=false
@@ -43,9 +49,12 @@ export function afternoon(scene:T.Scene,renderer:T.WebGLRenderer,mobile:boolean,
  return (s:number,branch:number)=>{
    const light=exposure(s,branch)
    sun.intensity=light.sun;skylight.intensity=light.sky;bounce.intensity=light.bounce
+   sun.color.lerpColors(day,honey,light.warmth)
+   fog.near=24+light.warmth*7
+   fog.far=164+light.warmth*18
    if(Math.abs(anchor-s)<10)return
    anchor=s
-   const aim=sun.target.position.set(0,level(s+15),-s-15)
+   const aim=sun.target.position.set(center(s+15),level(s+15),-s-15)
    for(const axis of [u,v]){
      const d=aim.dot(axis)
      aim.addScaledVector(axis,Math.round(d/pitch)*pitch-d)
@@ -60,8 +69,8 @@ export function afternoon(scene:T.Scene,renderer:T.WebGLRenderer,mobile:boolean,
 export function atmosphere(scene:T.Scene,mobile:boolean,motion:boolean){
  const r=random(1484)
  const pos:number[]=[],uv:number[]=[],indices:number[]=[]
- for(const at of [11,31,53,92,122,145,192,233,264,288,315,351,387,429,462,495,538,564,598]){
-   const z=-at,y=level(at),x=at>=233&&at<=315?-6:-2.7+r()*3.4
+ for(const at of [11,31,53,92,122,145,192,233,264,288,315,351,387,429,462,495,538,564,598,...sunGaps]){
+   const z=-at,y=level(at),x=at>=233&&at<=315?-6:center(at)-2.7+r()*3.4
    const h=3.1+r()*2.2,w=1.15+1.62*r()
    const n=pos.length/3
    for(const high of [0,1])for(const side of [-1,1]){
