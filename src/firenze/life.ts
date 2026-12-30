@@ -1,6 +1,7 @@
+import type {Wildlife} from './wildlife'
 import * as T from 'three'
 import {workshops,walkers,marketStall,stallX} from './quarter'
-import {center,ease,finish,offset,level,sector,type Branch} from './course'
+import {center,ease,finish,offset,level,sector} from './course'
 import {ground} from './roofs'
 
 export const terraces=[[-1,4],[1,19],[-1,36],[1,110],[-1,137],[1,467],[-1,525],[1,566]]
@@ -183,85 +184,112 @@ export function streetLife(scene:T.Scene){
      if(i%3)part(round,hair,0,-.114,.062,.085,.064,.057)
    }
  }
- // Distance drives the retreat so the animals always leave the runner's line.
- const cats=[14,58,115,480,538,647,813,934,1563,1880,2670,2978,3240,3578,3909,4254,4426,4940]
- const dogs=[228,343,1008,1072,1299,1387,1478,2080,2140,2371,2480,4558,4756,4881]
- const hens=[243,1063,1255,1330,1435,1490,2116,2310,2447]
- const animals=[...cats,...dogs,...hens]
- function pets(s:number,t:number){
-   for(const at of animals){
-     const dist=at+offset(at,s)-s
-     if(dist>39||dist< -6)continue
-     const hen=hens.includes(at),dog=dogs.includes(at)
-     for(let i=0;i<(hen?3:1);i++){
-       const side=(at+i)%2?1:-1
-       const flee=ease(17-dist-i,0,14),step=t*12+i
-       const x=side*(1.21+flee*(hen||dog?2.36:1.75)+i*.22)
-       const a=at+flee*4+i*.65
-       const coat=dog?0x885020:at%3?0xcb7030:0x544448
-       body.position.set(center(a)+x,ground(a,x)+flee*.06*Math.abs(Math.sin(step)),-a-offset(at,s))
-       body.scale.setScalar(hen?1:dog?1.38:1)
-       body.rotation.set(0,side*(2.33+.36*flee),0)
-       body.updateMatrix()
-       part(round,0x684930,0,.012,0,.16,.012,.33)
-       if(hen){
-         const c=i===1?cream:0x96401f
-         const h=.37-.14*(1-flee)*Math.max(0,Math.sin(t*5+i))
-         part(round,c,0,.22,0,.151,.172,.216)
-         part(round,c,0,h,.157,.082,.112,.088)
-         part(round,0xb5201b,0,h+.1,.162,.026,.057,.058)
-         part(round,brass,0,h,.247,.037,.036,.055)
-         part(round,0x422924,0,.286,-.186,.092,.057,.133,.82)
-         for(const d of [-1,1]){
-           part(round,0x261826,d*.071,h+.019,.192,.013,.013,.013)
-           part(cylinder,brass,d*.051,.065,0,.016,.063,.016,flee*d*Math.sin(step))
-           part(round,0xc3894e,d*(.126+.054*flee),.247,0,.052,.113,.17,0,0,d*flee*Math.cos(step))
-         }
-         continue
-       }
-       const h=.48+.032*Math.sin(t*4)
-       part(round,coat,0,.311,0,.145,.145,.334)
-       part(round,cream,0,.33,.204,.107,.136,.099)
-       part(round,coat,0,h,.297,.126,.127,.143)
-       part(round,cream,0,h-.039,.412,.092,.065,dog?.132:.058)
-       part(round,0x261b18,0,h-.012,dog?.532:.465,.034,.023,.02)
-       if(dog)part(round,0xad2621,0,h-.119,.256,.142,.058,.141)
+ const coats=[0xc36a31,0x514950,0xe6cfaa,0x816249,0x392d33]
+ const plumage=[0x697584,0x94a2b3,0x535868,0x847879,0xc0c1bc]
+ function pets(group:Wildlife[number],s:number,t:number){
+   const {at,kind,alert,duration,manner,direction,angle}=group
+   const hen=kind==='hen',dog=kind==='dog'
+   // Calm cats watch from outside the running lanes. Others pad along
+   // the edge or bound away, turning the head independently of the body.
+   const watch=!hen&&!dog&&manner<.38
+   const stroll=!hen&&!dog&&manner>=.38&&manner<.65
+   for(const p of group.members){
+     const {side,phase,stride}=p
+     const dist=at+p.z-s
+     const u=ease(alert-dist-p.delay,0,duration)
+     const flee=watch?0:u
+     const motion=4*flee*(1-flee)
+     const step=phase+flee*stride*(stroll?15:23)
+     const bound=!hen&&!dog&&!stroll&&!watch&&direction===1
+     const travel=stroll?1.7:2.1+p.reach*.33
+     const start=watch||stroll?2.59+p.x*.12:1.04+p.x*.31
+     const edge=dog||hen?3.15+p.x*.28:2.68+p.x*.09
+     const x=side*(start+(edge-start)*flee+.09*p.bend*Math.sin(flee*Math.PI))
+     const a=at+p.z+flee*travel
+     const coat=coats[p.tone]
+     const lift=(bound?.16:.044)*motion*Math.abs(Math.sin(step))
+     const facing=watch?-side*(angle+.16*Math.sin(t+phase)):
+       side*(Math.PI-Math.atan2(edge-start,travel)+(1-u)*.27*p.bend)
+     body.position.set(center(a)+x,ground(a,x),-a)
+     body.scale.setScalar((dog?1.32:1)*p.scale)
+     body.rotation.set(0,facing,0)
+     body.updateMatrix()
+     part(round,0x684930,0,.012,0,.16,.012,.33)
+     body.position.y+=lift
+     body.updateMatrix()
+     if(hen){
+       const c=p.tone<2?cream:0x96401f
+       const h=.37-.14*(1-motion)*Math.max(0,Math.sin(t*5*stride+phase))
+       part(round,c,0,.22,0,.151,.172,.216)
+       part(round,c,0,h,.157,.082,.112,.088)
+       part(round,0xb5201b,0,h+.1,.162,.026,.057,.058)
+       part(round,brass,0,h,.247,.037,.036,.055)
+       part(round,0x422924,0,.286,-.186,.092,.057,.133,.82)
        for(const d of [-1,1]){
-         part(round,0x2a2022,d*.063,h+.022,.406,.019,.022,.019)
-         part(round,dog?leather:coat,d*(dog?.118:.076),h+(dog?.015:.114),.271,.047,dog?.136:.085,.062,0,0,-d*.24)
-         for(const leg of [-1,1]){
-           const sweep=flee*Math.sin(step)*d*leg
-           part(cylinder,coat,d*.076,.174,leg*.203+sweep*.069,.042,.149,.046,-sweep*.64)
-           part(round,cream,d*.076,.042+.064*sweep*sweep,leg*.203+sweep*.148+.027,.045,.045,.069)
-         }
+         part(round,0x261826,d*.071,h+.019,.192,.013,.013,.013)
+         part(cylinder,brass,d*.051,.065,0,.016,.063,.016,motion*d*Math.sin(step))
+         part(round,0xc3894e,d*(.126+.054*motion),.247,0,.052,.113,.17,0,0,d*motion*Math.cos(step))
        }
-       for(let j=0;j<6;j++)part(round,j===5?cream:coat,.031*j*Math.sin(3*t-j*.26),.322+j*.065,-.265-j*.044,.044,.067,.051,.48)
+       continue
+     }
+     const h=.48+.018*Math.sin(t*3*stride+phase)+.055*(watch?u:0)
+     part(round,coat,0,.311,0,.145,.145,.334)
+     part(round,cream,0,.33,.204,.107,.136,.099)
+     if(dog)part(round,0xad2621,0,h-.119,.256,.142,.058,.141)
+     for(const d of [-1,1]){
+       for(const leg of [-1,1]){
+         const sweep=motion*Math.sin(step)*leg*(bound?1:d)
+         part(cylinder,coat,d*.076,.174,leg*.203+sweep*.069,.042,.149,.046,-sweep*.64)
+         part(round,cream,d*.076,.042+.064*sweep*sweep,leg*.203+sweep*.148+.027,.045,.045,.069)
+       }
+     }
+     for(let j=0;j<6;j++){
+       const curl=.023*j*Math.sin((dog?6:2)*stride*t+phase-j*.26)
+       part(round,j===5?cream:coat,curl,.322+j*(.065-.044*motion),-.265-j*(.044+.023*motion),.044,.067,.051,.48)
+     }
+     torso.copy(body.matrix)
+     body.position.set(0,h,.297)
+     const glance=watch?side*(angle-Math.atan2(Math.abs(x),Math.max(.1,dist)))*u:side*.54*(1-u)
+     body.rotation.set(.1*Math.sin(t*stride+phase),glance+.13*Math.cos(t*2+phase),.08*Math.sin(phase+t))
+     body.scale.setScalar(1);body.updateMatrix();body.matrix.premultiply(torso)
+     part(round,coat,0,0,0,.126,.127,.143)
+     part(round,cream,0,-.039,.115,.092,.065,dog?.132:.058)
+     part(round,0x261b18,0,-.012,dog?.235:.168,.034,.023,.02)
+     for(const d of [-1,1]){
+       part(round,0x2a2022,d*.063,.022,.109,.019,.022,.019)
+       part(round,dog?leather:coat,d*(dog?.118:.076),dog?.015:.114,-.026,.047,dog?.136:.085,.062,0,0,-d*.24)
      }
    }
  }
- const flocks=[8,42,97,145,214,238,270,303,352,468,513,573,661,784,914,1009,1084,1249,1370,1486,1560,1810,1926,2040,2134,2307,2421,2559,2681,2858,3004,3157,3326,3504,3603,3839,3993,4155,4377,4581,4690,4834,4980]
- function birds(s:number,t:number,branch:Branch){
-   for(const at of flocks){
-     const dist=at+offset(at,s)-s
-     if(dist>34||dist< -10)continue
-     for(let i=0;i<5;i++){
-       const side=i%2?1:-1
-       const station=at+i*.49
-       const local=side*(1.14+.26*i),x=local+center(station,branch)
-       const a=ease(10-dist-i*.68,0,16),b=ease(a,0,.22)
-       body.position.set(x+side*6.4*a,ground(station,local)+level(station,branch)-level(station)+.16+a*4.4+.041*b*Math.sin(t*14+i),-s-dist-i*.49-4*a)
-       body.rotation.set(.41*b,Math.PI-side*(.48+a*.58),0)
-       body.scale.setScalar(.91);body.updateMatrix()
-       const c=i%3?0x677381:0xb8b3a5
-       part(round,c,0,0,0,.089,.092,.158,-.33)
-       part(round,0x415962,0,.099,.107,.057,.073,.059)
-       part(round,0xd78b46,0,.095,.173,.016,.014,.039)
-       part(box,0x374150,0,-.018,-.158,.062,.019,.102,.18)
-       for(const k of [-1,1]){
-         part(round,0x49525b,k*.066,.017,-.026,.041,.067,.14)
-         if(b>.01)part(wing,c,k*.05,.048,0,k*b,b,b,Math.PI/2,0,k*Math.sin(t*19+i)*1.13)
-         else part(cylinder,0xae6038,k*.042,-.104,0,.009,.052,.01)
-       }
+ function pigeons(group:Wildlife[number],s:number,t:number){
+   const {at,alert,duration,angle,manner}=group
+   for(const p of group.members){
+     const {side,scale,phase}=p
+     const station=at+p.z,local=side*p.x
+     // Accelerate out of the first wingbeat, then keep flying past the
+     // camera. Clamping the whole flight would leave birds hovering.
+     const flight=Math.max(0,alert-(station-s)-p.delay)*p.stride/duration
+     const a=flight<.22?flight*flight/.44:flight-.11
+     const b=ease(flight,0,.19),arc=Math.sin(Math.min(1,a)*Math.PI)**2
+     const climb=1-Math.exp(-1.6*a)
+     const beat=t*p.beat+phase
+     const peck=(1-b)*Math.max(0,Math.sin(phase+t*4*p.stride))**4
+     const across=p.reach+(manner<.4?2:0),forward=1+angle*3
+     const x=local+center(station)+side*(across*a+p.bend*arc)
+     const y=ground(station,local)+.16+p.rise*climb+.49*arc+.034*b*Math.sin(beat)
+     body.position.set(x,y,-station-forward*a)
+     const heading=Math.PI-side*Math.atan2(across+(a<1?Math.PI*p.bend*Math.sin(2*Math.PI*a):0),forward)
+     body.rotation.set(-.54*b*(1-climb),heading+(1-b)*p.bend*1.6,side*.18*arc,'YXZ')
+     body.scale.setScalar(scale);body.updateMatrix()
+     const c=plumage[p.tone]
+     part(round,c,0,0,0,.089,.092,.158,-.33+.36*peck)
+     part(round,0x415962,0,.099-.144*peck,.107+.034*peck,.057,.073,.059)
+     part(round,0xd78b46,0,.095-.183*peck,.173+.017*peck,.016,.014,.039)
+     part(box,0x374150,0,-.018,-.158,.062,.019,.102,.18)
+     for(const k of [-1,1]){
+       part(round,0x49525b,k*.066,.017,-.026,.041,.067,.14)
+       if(b>.01)part(wing,c,k*.05,.048,0,k*b,b,b,Math.PI/2,0,k*Math.sin(beat)*(1.13-.5*climb))
+       else part(cylinder,0xae6038,k*.042,-.104,0,.009,.052,.01)
      }
    }
  }
@@ -275,13 +303,18 @@ export function streetLife(scene:T.Scene){
    }
    for(let i=lo;i<actors.length&&actors[i].s<=local+52;i++)trader(actors[i],s,t,x)
  }
- return (s:number,t:number,x:number,branch:Branch=0)=>{
+ return (s:number,t:number,x:number,animals:Wildlife)=>{
+   body.rotation.order='XYZ'
    for(const b of batches)b.count=0
    people(s,s,t,x)
    if(s<7)people(s+finish,s,t,x)
    if(s>=finish-52)people(s-finish,s,t,x)
-   pets(s,t)
-   birds(s,t,branch)
+   for(const group of animals){
+     if(group.at>s+44)break
+     if(group.at<s-12||group.kind==='swift')continue
+     if(group.kind==='pigeon')pigeons(group,s,t)
+     else pets(group,s,t)
+   }
    for(const b of batches){
      b.visible=b.count>0
      if(!b.visible)continue

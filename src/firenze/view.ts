@@ -1,3 +1,4 @@
+import {wildlifeForRun} from './wildlife'
 import {traffic} from './traffic'
 import {hoist} from './hoist'
 import {Chase,touchdown} from './chase'
@@ -52,6 +53,7 @@ export async function view(canvas:HTMLCanvasElement){
  const dome=sky(scene,sunward)
  const light=afternoon(scene,renderer,touch,settings.shadows)
  const air=settings.fx?atmosphere(scene,touch,settings.motion):null
+ const wildlife=wildlifeForRun()
  const birds=settings.fx&&settings.motion?swifts(scene):null
  const boats=flotilla(scene,settings.fx)
  const life=streetLife(scene),scenery=city(scene,!settings.shadows&&settings.fx,touch,settings.motion),florins=treasure(scene,false),seals=treasure(scene,true)
@@ -86,8 +88,9 @@ export async function view(canvas:HTMLCanvasElement){
    const wind=menu?.14:motion?.79+.28*Math.min(1,g.distance/finish)+.18*chase.lift-.29*impact:1
    flutter(t,wind,bank,motion?Math.sin(g.yaw*.5):0)
    shadow(g)
-   scenery(s,t,g.deliveries);life(s,t,x+g.x,b);florins(g,t);seals(g,t)
-   birds?.(s,t)
+   const animals=wildlife(g)
+   scenery(s,t,g.deliveries);life(s,t,x+g.x,animals);florins(g,t);seals(g,t)
+   birds?.(s,t,animals)
    boats(s,settings.motion?g.time:0)
    light(s,b)
    air?.(s,t,x,level(s,b),renderer.getPixelRatio())

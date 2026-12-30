@@ -1,3 +1,4 @@
+import {wildlife} from '../src/firenze/wildlife'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
@@ -50,10 +51,10 @@ test('Rig follows the collision axle, animated parts are bounded and pause is de
  }
 })
 test('All neighbourhoods fit the crowd and animal pools, including both sides of the lap seam',()=>{
- const scene=new T.Scene(),draw=streetLife(scene)
+ const scene=new T.Scene(),draw=streetLife(scene),animals=wildlife(48098222)
  assert.ok(walkers.length>300&&workshops.length>=20)
  for(let s=0;s<5000;s+=1.25){
-   draw(s,s*.12,center(s),s%2?1:-1)
+   draw(s,s*.12,center(s),animals)
    for(const b of scene.children as T.InstancedMesh[]){
      assert.ok(b.count<=b.instanceMatrix.count,'Pool at '+s+': '+b.count+'/'+b.instanceMatrix.count)
    }

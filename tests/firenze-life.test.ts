@@ -1,3 +1,4 @@
+import {wildlife} from '../src/firenze/wildlife'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
@@ -64,17 +65,19 @@ test('Silk batches survive jumps in distance and retain the obstacle until it ha
 
 test('Swift flocks share a bounded mesh and follow the paused clock',()=>{
  const scene=new T.Scene(),update=swifts(scene)
+ const animals=wildlife(48098222)
+ const at=animals.find(a=>a.kind==='swift')!.at
  const geo=(scene.children[0] as T.Mesh).geometry
  const p=geo.attributes.position
  for(let s=0;s<5000;s+=5){
-   update(s,s*.08)
+   update(s,s*.08,animals)
    assert.ok(geo.drawRange.count<=p.count)
    for(let i=0;i<geo.drawRange.count;i++)assert.ok(Number.isFinite(p.getY(i)))
  }
- update(23,1)
+ update(at,1,animals)
  const first=p.array.slice()
- update(23,1)
+ update(at,1,animals)
  assert.deepEqual(p.array,first)
- update(23,1.3)
+ update(at,1.3,animals)
  assert.notDeepEqual(p.array,first)
 })
