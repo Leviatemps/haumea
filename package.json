@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "atelier": "node scripts/portraits/build.mjs",
     "build": "tsc --noEmit && vite build && node scripts/pwa.mjs",
     "preview": "vite preview",
     "test": "tsx --test tests/*.test.ts",

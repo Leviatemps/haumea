@@ -48,29 +48,54 @@ export function dressFor(i:number,nearby:number[],companionOf?:ReturnType<typeof
    hatTilt:((h>>>17)%13-6)*.028,detail:(h>>>22)%8,locks:(h>>>26)%6}
 }
 
-// The knee displacements, hem depth and billow change per person.
-// All of the cuts share a material and a single program on mobile.
-export function tailor(batches:T.InstancedMesh[]){
- const tex=brocade()
+// The top right sample has no opening, so it can also wrap around a
+// shoulder, a coif or a cap. Keep a safe inset for mobile mip levels.
+export function drape(geo:T.BufferGeometry,atlas:T.Texture|undefined){
+ if(!atlas)return geo
+ geo.computeBoundingBox()
+ const bounds=geo.boundingBox!,p=geo.attributes.position,c=geo.attributes.color
+ const height=bounds.max.y-bounds.min.y
+ const uv=new T.BufferAttribute(new Float32Array(p.count*2),2)
+ for(let i=0;i<p.count;i++){
+   const x=p.getX(i),z=p.getZ(i),h=(p.getY(i)-bounds.min.y)/height
+   uv.setXY(i,.75+.228*Math.atan2(x,Math.abs(z)+.0001)*2/Math.PI,.525+.451*h)
+   c.setXYZ(i,c.getX(i)*2.65,c.getY(i)*2.58,c.getZ(i)*2.65)
+ }
+ geo.setAttribute('uv',uv)
+ return geo
+}
+
+// Cut order corresponds to the panel types in streetLife. All the patterns
+// share a shader. Only the fallback needs the old procedural thread map.
+export function tailor(batches:T.InstancedMesh[],atlas?:T.Texture){
+ const tex=atlas?null:brocade()
  const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
- for(const batch of batches){
+ for(const [kind,batch] of batches.entries()){
    const geo=batch.geometry
    const position=geo.attributes.position
    if(!geo.hasAttribute('color'))geo.setAttribute('color',new T.BufferAttribute(new Float32Array(position.count*3).fill(1),3))
    const panel=new T.BufferAttribute(new Float32Array(position.count*2),2)
+   const weave=new T.BufferAttribute(new Float32Array(position.count*4),4)
    for(let j=0;j<position.count;j++){
      const x=position.getX(j),z=position.getZ(j),y=position.getY(j)
+     // Project across the warp on each side so the pattern meets without
+     // a seam at the back. A flat apron and a bent lap have distinct origins.
+     const a=Math.atan2(x,Math.abs(z-(kind===8?.35:0))+.00001)
+     const u=kind===3?.5+2.42*x:.5+.944*a/Math.PI
+     weave.setXYZW(j,u,y,z,kind)
      panel.setXY(j,geo.attributes.uv?geo.attributes.uv.getX(j):x*4.4+z*2.7,y*4.3)
    }
    geo.setAttribute('panel',panel)
+   geo.setAttribute('weave',weave)
    geo.setAttribute('cut',new T.InstancedBufferAttribute(new Float32Array(batch.instanceMatrix.count*4),4).setUsage(T.DynamicDrawUsage))
    geo.setAttribute('strideZ',new T.InstancedBufferAttribute(new Float32Array(batch.instanceMatrix.count*2),2).setUsage(T.DynamicDrawUsage))
    batch.material=material
  }
+ material.customProgramCacheKey=()=>atlas?'florentine-drape':'florentine-weave'
  material.onBeforeCompile=shader=>{
-   const shared='varying vec3 vThread;\n'
-   shader.uniforms.swatch={value:tex}
-   shader.vertexShader=shared+'attribute vec2 panel; attribute vec4 cut; attribute vec2 strideZ;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+   const shared='varying vec3 vThread; varying vec4 vWeave;\n'
+   if(tex)shader.uniforms.swatch={value:tex}
+   shader.vertexShader=shared+'attribute vec4 weave; attribute vec2 panel; attribute vec4 cut; attribute vec2 strideZ;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
      #include <begin_vertex>
      float hem=1.-smoothstep(.20,1.0,position.y);
      float leading=mix(strideZ.x,strideZ.y,smoothstep(-.075,.075,position.x));
@@ -81,14 +106,55 @@ export function tailor(batches:T.InstancedMesh[]){
      transformed.x+=cut.z*hem;
      transformed.z-=cut.w*hem*hem;
      vThread=vec3(panel,cut.x);
+     vWeave=weave;
    `)
-   shader.fragmentShader=shared+'uniform sampler2D swatch;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+   if(atlas)shader.uniforms.drapeMap={value:atlas}
+   shader.fragmentShader=shared+'uniform sampler2D drapeMap; uniform sampler2D swatch;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
      #include <color_fragment>
+     ${atlas?`
+     float kind=vWeave.w;
+     float y=vWeave.y;
+     float u=vWeave.x;
+     float v=clamp((y-.06)/.92,.025,.975);
+     float design=vThread.z;
+     bool ornate=design>.5&&design<2.5;
+     bool cape=kind>6.5&&kind<7.5;
+     bool top=kind<.5||(kind>3.5&&kind<4.5)||(kind>5.5&&kind<6.5);
+     bool front=vWeave.z>.025;
+     vec2 tile=vec2(1.,0.);
+     if(cape||kind>4.5&&kind<5.5){
+       v=cape?(y-1.14)*2.7:(y-.33)*.86;
+     }else if(top&&y>1.003){
+       v=(y-1.)*2.18;
+       tile=vec2(front&&design<2.5?0.:1.,1.);
+     }else if(kind>7.5){
+       v=(y-.05)*1.62;
+     }else if(kind>2.5&&kind<3.5){
+       v=(y-.236)*1.32;
+     }
+     if(ornate){
+       // Small gold threads against the dye. Keep the cloth scale
+       // continuous from the fitted bodice into the skirt.
+       tile=vec2(0.);
+       v=cape?(y-1.14)*2.68:(y-.06)*.715;
+       if(design>1.5)u=.82-.64*u;
+     }
+     vec2 uvCloth=.5*(tile+clamp(vec2(u,v),.028,.972));
+     vec3 thread=texture2D(drapeMap,uvCloth).rgb;
+     float shade=dot(thread,vec3(.31,.56,.13));
+     float relief=clamp(.104+shade*2.56,.16,2.38);
+     float gold=clamp((thread.r-thread.b)*2.84,0.,1.);
+     float seam=1.-.28*exp(-abs(y-1.)*22.);
+     if(ornate)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.51,.28,.086),gold*.76);
+     else if(tile.x<.5)diffuseColor.rgb+=gold*vec3(.195,.109,.04);
+     diffuseColor.rgb*=seam*relief;
+     `:`
      vec4 thread=texture2D(swatch,vThread.xy);
      float design=vThread.z;
      float stitch=design<.5?0.:(design<1.5?thread.g:design<2.5?thread.b:thread.a);
      diffuseColor.rgb*=thread.r+.065;
      diffuseColor.rgb+=stitch*(.33*diffuseColor.rgb+vec3(.118,.067,.017));
+     `}
    `)
  }
  return {

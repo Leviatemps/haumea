@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="fr"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#201d19"><title>Firenze – Atelier des portraits</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./style.css">
+</head><body>
+<header>
+<div class="brand"><svg class="lily" viewBox="0 0 42 46" aria-hidden="true"><path d="M21 1C13 13 13 14 19 29h4c6-15 6-16-2-28ZM16 29C15 16 1 11 1 22c0 3 2 6 6 5-2-6 4-5 6 2Zm10 0c1-13 15-18 15-7 0 3-2 6-6 5 2-6-4-5-6 2ZM12 30h18v3H12zm4 4c0 5-5 5-6 4 3 4 8 3 9-4Zm10 0c0 5 5 5 6 4-3 4-8 3-9-4Zm-6 0-2 6 3 5 3-5-2-6Z"/></svg><h1>Firenze</h1><span>Atelier des portraits</span></div>
+<span class="edition">ÉTUDE 3D</span>
+</header>
+<main>
+<section id="stage" aria-label="Comparaison des personnages en 3D">
+ <div class="backdrop"></div><div class="backdrop second"></div>
+ <canvas aria-label="Modèles de la course, éclairage et poses identiques" role="img"></canvas>
+ <div id="status" role="status">Préparation des portraits…</div>
+ <div class="flag"><b>V22</b> <span>En ligne</span></div>
+ <div class="flag new"><b>Essai</b> <span>Nouveau rendu</span></div>
+ <div class="phone switch" aria-label="Version affichée"><button id="before" aria-pressed="false">V22</button><button id="after" aria-pressed="true">Essai</button></div>
+ <div class="hint"><svg viewBox="0 0 24 16" aria-hidden="true"><path d="m6 3-5 5 5 5M1 8h22M18 3l5 5-5 5"/></svg> Glisser pour tourner</div>
+</section>
+<nav aria-label="Réglages de la vue">
+ <div class="picker">
+  <button id="prev" aria-label="Personnage précédent"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+  <div id="title" aria-live="polite"><small id="number">Portrait 01 / 06</small><span id="name">Sur le quai</span></div>
+  <button id="next" aria-label="Personnage suivant"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+ </div>
+ <div class="switch" aria-label="Cadrage"><button id="portrait" aria-pressed="true">Portrait</button><button id="full" aria-pressed="false">En pied</button></div>
+ <div class="playback">
+  <button id="reset" title="Revenir à la pose de départ" aria-label="Rétablir la pose de départ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 7m-1-7h6m-6 0V4"/></svg></button>
+  <button id="play" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="playIcon" d="M6 4v16l13-8Z"/><path class="stopIcon" d="M7 4h3v16H7zm7 0h3v16h-3z"/></svg> <span>Animer</span></button>
+ </div>
+</nav>
+</main>
+<footer><span>Même pose, même lumière · Modèles 3D du jeu</span><span>Firenze · 1480</span></footer>
+<script type="module" src="./main.js"></script></body></html>

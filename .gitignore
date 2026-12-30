@@ -7,3 +7,5 @@ audio-sources/
 __pycache__/
 *.pyc
 *.log
+
+/Firenze-Atelier.html

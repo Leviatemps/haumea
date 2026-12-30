@@ -63,8 +63,9 @@ export async function view(canvas:HTMLCanvasElement){
  const boats=flotilla(scene,settings.fx,flow,touch)
  let reach=-1,departure=0
  await ready
- const life=streetLife(scene),scenery=city(scene,!settings.shadows&&settings.fx,touch,settings.motion,flow,boats.mirror),florins=treasure(scene,false),seals=treasure(scene,true)
- const {hero,flutter}=await player
+ const scenery=city(scene,!settings.shadows&&settings.fx,touch,settings.motion,flow,boats.mirror),florins=treasure(scene,false),seals=treasure(scene,true)
+ const {hero,flutter,study}=await player
+ const life=streetLife(scene,study)
  fabricLight(hero.root)
  scene.add(hero.root)
  const chase=new Chase(),dust=settings.fx&&settings.motion?touchdown(scene):null

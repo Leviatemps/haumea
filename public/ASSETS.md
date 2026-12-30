@@ -128,3 +128,7 @@ Les outils de compilation, Blender et les logiciels de test ne font pas partie d
 ## Bande sonore de la version 11.7
 
 La musique en jeu est le morceau fourni par le propriétaire du projet, `monume-gameplay-shorts-636280.mp3`, intégré sous le nom `monume.mp3`. Les fichiers `aurore.mp3` et `fuite.mp3` correspondent à l’ancienne musique. Le fichier `foret.mp3` est une version filtrée de `canopee.mp3`. Les droits de chaque ressource restent ceux de son auteur.
+
+### Firenze · étude des personnages
+
+Les deux planches `firenze-visages.webp` (douze portraits fictifs) et `firenze-draperie.webp` (quatre tissus) ont été générées pour cette étude avec OpenAI Image. Les volumes des têtes, coiffures, mains et chaussures des passants proches sont des adaptations du modèle Quaternius cité plus haut. Ils sont extraits en mémoire de la pose de référence de `hero.glb` et partagés entre les instances. Les autres coupes et textures procédurales sont créées dans le moteur.

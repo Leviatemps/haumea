@@ -1,3 +1,4 @@
+import {anatomy} from './anatomy'
 import {textile,surface} from './surfaces'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
@@ -8,6 +9,7 @@ import {paint} from './paint'
 export async function courier(ready?:Promise<void>){
  const model=await new GLTFLoader().loadAsync('./assets/models/hero.glb')
  await ready
+ const study=anatomy(model)
  const body=model.scene
  // Keep the original skin and animation rig. Accessories are replaced in bind space.
  body.traverse(node=>{
@@ -141,5 +143,5 @@ export async function courier(ready?:Promise<void>){
    pos.needsUpdate=true
    cloth.computeVertexNormals()
  }
- return {hero,flutter}
+ return {hero,flutter,study}
 }

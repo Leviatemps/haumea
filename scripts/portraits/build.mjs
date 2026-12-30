@@ -1,0 +1,34 @@
+import {execFileSync} from 'node:child_process'
+import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
+import {build} from 'vite'
+
+// Use the actual released renderer. The reference stays fixed even if the
+// current branch changes, and never enters the production or PWA bundle.
+const revision='c1bd150f05a8b96a12a2d8ffe909ec9790c01dc3'
+const baseline='.build/portraits/v22'
+mkdirSync(baseline,{recursive:true})
+const archive=execFileSync('git',['archive',revision,'src/firenze'],{maxBuffer:10*1024*1024})
+execFileSync('tar',['-xf','-','-C',baseline],{input:archive})
+const {output}=await build({
+  configFile:false,publicDir:false,
+  build:{write:false,reportCompressedSize:false,chunkSizeWarningLimit:850,
+    rollupOptions:{input:'scripts/portraits/main.js',output:{inlineDynamicImports:true}}}
+})
+const script=output.find(chunk=>chunk.type==='chunk'&&chunk.isEntry).code
+const source=name=>readFileSync('scripts/portraits/'+name,'utf8')
+function data(file,mime){
+  return 'data:'+mime+';base64,'+readFileSync('public/assets/'+file).toString('base64')
+}
+const assets={'hero.glb':data('models/hero.glb','model/gltf-binary')}
+for(const sample of ['faces','weave','visages','draperie']){
+  const name='firenze-'+sample+'.webp'
+  assets[name]=data('textures/'+name,'image/webp')
+}
+const css=source('style.css').replace(/\/assets\/fonts\/([\w-]+\.woff2)/g,
+  (_,font)=>data('fonts/'+font,'font/woff2'))
+const code='globalThis.localFirenze='+JSON.stringify(assets)+';\n'+script.replaceAll('</script','<\\/script')
+const page=source('index.html')
+  .replace('<link rel="stylesheet" href="./style.css">',()=>'<style>'+css+'</style>')
+  .replace('<script type="module" src="./main.js"></script>',()=>'<script type="module">'+code+'</script>')
+writeFileSync('Firenze-Atelier.html',page)
+console.log('Atelier autonome prêt dans Firenze-Atelier.html')

@@ -1,6 +1,7 @@
 import * as T from 'three'
 
 let faces:T.Texture|undefined
+export let portraitAtlas:T.Texture|undefined, clothAtlas:T.Texture|undefined
 const maps:T.Texture[]=[]
 export async function preloadSurfaces(){
  const loader=new T.TextureLoader()
@@ -9,7 +10,8 @@ export async function preloadSurfaces(){
    if(image){image.colorSpace=T.SRGBColorSpace;image.anisotropy=4}
    return image
  }
- const [skin,weave]=await Promise.all([read('faces'),read('weave')])
+ const [skin,weave,portraits,drapery]=await Promise.all([read('faces'),read('weave'),read('visages'),read('draperie')])
+ portraitAtlas=portraits;clothAtlas=drapery
  faces=skin
  if(!weave)return
  for(let i=0;i<4;i++){
@@ -40,7 +42,7 @@ export function portraits(mesh:T.InstancedMesh){
      vec3 p=vFace;
      vec2 f=vec2(.5+p.x*4.85,.33+(.008-p.y)*6.12);
      f.y+=.078*vPerson.y*(1.-smoothstep(.02,.09,abs(f.y-.33)));
-     float tile=max(0.,vPerson.x);
+     float tile=max(0.,floor(vPerson.x+.5));
      // Vary the width of the brow and jaw independently. The lower
      // lip follows the speaking turn while the upper face stays still.
      float jaw=smoothstep(.43,.88,f.y);

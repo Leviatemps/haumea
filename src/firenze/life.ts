@@ -1,8 +1,9 @@
-import {portraits,surface} from './surfaces'
+import {hairFibre,features,likeness,type Anatomy} from './anatomy'
+import {portraitAtlas,clothAtlas,portraits,surface} from './surfaces'
 import type {Item} from './course'
-import {tailor,dressFor} from './tailoring'
+import {tailor,dressFor,drape} from './tailoring'
 import {character,neighbourhood,makeRoom,passBall,chaseBall,personalGesture,progress,walkingClock,crossing,type Neighbour} from './neighbours'
-import {puff,seatedGown,capelet,strawHat,footprint,garment,weave,border,apron,bonnet,doublet,gown,sleeve,visage} from './atelier'
+import {forearm,waistband,coif,fittedSleeve,collar,throat,puff,seatedGown,capelet,strawHat,footprint,garment,weave,border,apron,bonnet,doublet,gown,sleeve,visage} from './atelier'
 import {bendArm,footfall,knee} from './stride'
 import type {Wildlife} from './wildlife'
 import * as T from 'three'
@@ -14,7 +15,7 @@ import {ground} from './roofs'
 export const terraces=[[-1,4],[1,19],[-1,36],[1,110],[-1,137],[1,467],[-1,525],[1,566]]
 
 // All villagers and birds use a few shared draws, including the moving limbs.
-export function streetLife(scene:T.Scene){
+export function streetLife(scene:T.Scene,study?:Anatomy){
  const material=new T.MeshLambertMaterial({side:T.DoubleSide})
  const tailored=new T.MeshLambertMaterial({vertexColors:true})
  const pivot=new T.Matrix4().makeTranslation(0,-.99,0)
@@ -30,18 +31,46 @@ export function streetLife(scene:T.Scene){
  const round=batch(new T.SphereGeometry(1,9,6),1750)
  const box=batch(new T.BoxGeometry(2,2,2),280)
  const cylinder=batch(new T.CylinderGeometry(.86,1,2,10),340)
+ const fabricMaterial=new T.MeshLambertMaterial({vertexColors:true,map:clothAtlas??null,side:T.DoubleSide})
+ const fabric=(geo:T.BufferGeometry,n:number)=>batch(drape(geo,clothAtlas),n,fabricMaterial)
+ const upperSleeves=fabric(fittedSleeve(true),108),cuffs=fabric(fittedSleeve(false),108)
+ const veils=fabric(coif(),40),belts=fabric(waistband(),64)
+ const collars=fabric(collar(),56),necks=batch(throat(),56)
  const skirt=batch(gown(),40),tunic=batch(doublet(),56)
- const face=batch(visage(),26),sleeves=batch(sleeve(),280),cap=batch(bonnet(),36)
- const wrap=batch(capelet(),40),brim=batch(strawHat(),40)
+ const face=batch(visage(),26),sleeves=batch(sleeve(),280),cap=fabric(bonnet(),36)
+ const wrap=batch(capelet(),40),brim=batch(strawHat(),40,new T.MeshLambertMaterial({vertexColors:true,map:weave(false),side:T.DoubleSide}))
  const portrait=portraits(face)
  const hem=batch(border(),32),pinafore=batch(apron(),32)
  const wool=new T.MeshLambertMaterial({vertexColors:true,map:weave(false),side:T.DoubleSide})
  const smock=batch(garment('smock'),52),mantle=batch(garment('mantle'),42)
  const robe=batch(garment('overgown'),44),hood=batch(garment('hood'),40,wool)
- const shadow=batch(footprint(),112,new T.MeshBasicMaterial({transparent:true,vertexColors:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}))
+ const shadow=batch(footprint(),180,new T.MeshBasicMaterial({transparent:true,vertexColors:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}))
  const lap=batch(seatedGown(),8)
- const puffed=batch(puff(),84)
- const clothes=tailor([tunic,skirt,hem,pinafore,smock,mantle,robe,wrap,lap])
+ const puffed=fabric(puff(),84)
+ const clothes=tailor([tunic,skirt,hem,pinafore,smock,mantle,robe,wrap,lap],clothAtlas)
+ // The detailed shapes are shared across the street. Only figures
+ // near the runner need individual fingers and the portrait surface.
+ const bareSkin=new T.MeshStandardMaterial({roughness:.82,vertexColors:true,color:new T.Color().setScalar(.77)})
+ const detail=study&&portraitAtlas?{
+   arms:batch(forearm(),80,bareSkin),
+   face:batch(study.head,36),locks:batch(study.locks,36,hairFibre()),
+   left:batch(study.left,34,bareSkin),right:batch(study.right,34,bareSkin),
+   shoe:batch(study.shoe,72,new T.MeshStandardMaterial({roughness:.6,vertexColors:true}))
+ }:undefined
+ const likenesses=detail&&portraitAtlas?features(detail.face,portraitAtlas):undefined
+ const palmX=new T.Vector3(),palmY=new T.Vector3(),palmZ=new T.Vector3(),basis=new T.Matrix4()
+ function palm(batch:T.InstancedMesh,skin:number,size:number,x:number,y:number,z:number,ex:number,ey:number,ez:number){
+   // Track the wrist, stabilising the palm normal through pointing gestures.
+   palmY.set(ex-x,ey-y,ez-z).normalize()
+   palmX.set(1,0,0)
+   if(Math.abs(palmY.x)>.95)palmX.set(0,0,1)
+   palmZ.crossVectors(palmX,palmY).normalize();palmX.crossVectors(palmY,palmZ)
+   basis.makeBasis(palmX,palmY,palmZ)
+   pen.position.set(x,y,z);pen.scale.setScalar(size)
+   pen.quaternion.setFromRotationMatrix(basis);pen.updateMatrix()
+   mat.multiplyMatrices(body.matrix,pen.matrix)
+   batch.setMatrixAt(batch.count,mat);batch.setColorAt(batch.count++,color.setHex(skin))
+ }
  const wingShape=new T.Shape()
  wingShape.moveTo(-.05,0);wingShape.lineTo(.18,-.094);wingShape.lineTo(.393,.068)
  for(let j=8;j>=0;j--)wingShape.lineTo(.036*j,.095+.04*Math.sin(j*.44)+.019*(j%2))
@@ -61,7 +90,8 @@ export function streetLife(scene:T.Scene){
    b.setMatrixAt(b.count,mat);b.setColorAt(b.count++,color.setHex(c))
  }
  const cream=0xffe6bf,brass=0xd79842,leather=0x66341f
- type Actor=Neighbour&{nature:ReturnType<typeof character>,dress:ReturnType<typeof dressFor>}
+ type Actor=Neighbour&{nature:ReturnType<typeof character>,dress:ReturnType<typeof dressFor>,
+   female:boolean,identity:ReturnType<typeof likeness>|null}
  const locals:Neighbour[]=[]
  for(const [index,[side,s]] of terraces.entries()){
    for(const k of [0,1]){
@@ -107,14 +137,18 @@ export function streetLife(scene:T.Scene){
    }
    const events=neighbourhood(seed,route)
    const crowd=makeRoom(population(seed,staff,route),events.reserved)
-   const recent:number[]=[]
+   const recent:number[]=[],faces:number[]=[]
    const companions=new Map<NonNullable<Neighbour['companion']>['scene'],ReturnType<typeof wardrobe>>()
    actors=residents.concat(firstMarket(seed),staff,crowd,events.people).sort((a,b)=>a.s-b.s)
      .map(a=>{
        const scene=a.companion?.scene
        const dress=dressFor(a.i,recent,scene&&companions.get(scene))
        if(scene)companions.set(scene,dress)
-       return Object.assign(a,{nature:character(a),dress})
+       const nature=character(a)
+       const female=a.role==='weaver'||(!['carpenter','guard','porter','monk'].includes(a.role??'')&&a.i%2===0)
+       const {young,older,child}=nature.person
+       const identity=detail&&!child?likeness(a.i,female,young,older,faces):null
+       return Object.assign(a,{nature,dress,female,identity})
      })
  }
  const dyes=[0x772b2a,0x245856,0x2d4565,0x753647,0x6d7036,0x994923,0x463558,0x37534c,0x834326,0x274264,0xb38952,0x798365,0x866779]
@@ -197,7 +231,7 @@ export function streetLife(scene:T.Scene){
    const walks=activity==='pass'||activity==='patrol'
    const apprentice=role==='apprentice'
    const balcony=a.balcony!==undefined
-   const female=role==='weaver'||(!working&&!guard&&!porter&&!monk&&i%2===0)
+   const {female,identity}=a
    const long=female&&!playing||monk,far=d>29&&!seated&&!playing,close=d<16
    const person=profile.person
    const {scale,older,young,child,status,cut,shade}=person
@@ -214,7 +248,8 @@ export function streetLife(scene:T.Scene){
    const rough=!seated&&!apronOn&&!pleated&&(simple&&style.coat!==3&&style.coat!==7||child)
    const bald=!child&&!female&&!guard&&!young&&!cowl&&(older?cut%3!==1:monk||cut===5)
    const build=person.build*(female?.96:1)
-   const skin=skinTones[(i*3)%skinTones.length],hair=older?[0x857a6a,0xb6a991,0x645149][i%3]:hairColors[(i*5+Math.floor(i/6))%6]
+   const skin=identity?.skin??skinTones[(i*3)%skinTones.length]
+   const hair=older?[0x857a6a,0xb6a991,0x645149][i%3]:hairColors[(i*5+Math.floor(i/6))%6]
    const cloth=guard?[0x932e27,0x84292c,0x8e3932][style.dyer%3]:monk?[0x694633,0x524033,0x725942,0x53463f][style.sash]:humble?homespun[style.tone]:
      fine?velvet[style.tone]:simple&&style.dyer===0?0xc0ad8e:dyes[style.tone]
    const trim=guard?0xe0b05e:monk?0xc0a37a:fine?0xf9cd73:humble?0x998365:trade?0xd4a75d:0xdbc69e
@@ -327,6 +362,7 @@ export function streetLife(scene:T.Scene){
      const grade=working||apprentice?0:Math.atan((level(at+.5)-level(at-.5)))
      body.rotation.set(grade,0,0);body.updateMatrix()
      part(shadow,0x271916,0,.019,0,.52,1,.408)
+     if(close&&!seated)part(shadow,0x37221c,-.346,.017,.508,.343,1,.89,0,-.60)
      body.matrix.copy(root)
    }
    for(const k of [-1,1]){
@@ -348,8 +384,9 @@ export function streetLife(scene:T.Scene){
          part(cylinder,guard?leather:accent,fx,y,z,.082,.033,.081,Math.atan2(joint.z-toe,joint.y-ankle))
        }
      }
-     part(round,shoe,fx,ankle-.016,toe+.044,.071,.061,.142,foot.pitch,k*profile.toe)
-     if(close)part(round,0x34251e,fx,ankle-.06,toe+.052,.074,.022,.148,foot.pitch,k*profile.toe)
+     if(detail&&close){
+       part(detail.shoe,shoe,fx,ankle+.009,toe,1,1,1,foot.pitch,k*profile.toe)
+     }else part(round,shoe,fx,ankle-.016,toe+.044,.071,.061,.142,foot.pitch,k*profile.toe)
    }
    const motif=fine?style.grain||1:trade?style.grain:!simple||humble?0:style.detail===2?3:0
    const sway=.022*motion*Math.sin(angle-.63)+.005*breath
@@ -398,14 +435,14 @@ export function streetLife(scene:T.Scene){
    part(topLayer,cloth,0,0,0,female?.927:1,1,1)
    if(shawl){
      clothes.fit(wrap,motif,0,0,0)
-     part(wrap,accent,0,0,0,1.055,1,1,0,.08*side,.013*side)
+     part(wrap,accent,0,0,0,1.067,1,1.034,0,.08*side,.013*side)
    }
    if(cloak){
      clothes.fit(mantle,motif,.04+style.cutLength*1.35,sway*2.7,.035+.064*motion)
      part(mantle,accent,0,0,-.021,1,1,1,-.027)
    }
    if(cowl)part(hood,accent,0,0,0,1,1,1)
-   part(cylinder,skin,0,1.465,.004,.064,.089,.065)
+   part(necks,skin,0,0,0,1,1,1)
    const armPhase=Math.cos(angle-profile.lag)*motion*profile.arm*(stroll?.54+.058*style.habit:playing?1.19:1)
    if(guard){
      // The spear is gripped above its balance point, clear of the street.
@@ -425,9 +462,9 @@ export function streetLife(scene:T.Scene){
      return
    }
    const sash=!guard&&!monk&&style.sash===2
-   part(cylinder,sash?accent:monk?trim:humble?0x977755:stone,0,1.007,0,.192,sash?.068:monk||humble?.017:.043,.151)
-   if(sash&&close)part(round,accent,-.121,.985,.124,.06,.052,.043,0,-.38)
-   part(round,monk?0x503626:lining,0,1.438,0,.159,.036,.126)
+   part(belts,sash?accent:monk?trim:humble?0x977755:stone,0,1.007,0,.184,sash?.058:monk||humble?.017:.039,.153)
+   if(sash&&close)part(cuffs,accent,-.098,.962,.146,.032,.073,.028,-.26,-.38,.22)
+   part(collars,monk?0x503626:lining,0,0,0,female?.904:1,1,1)
    if(guard){
      part(round,iron,0,1.25,.019,.221,.209,.162)
      part(round,0x8e9595,0,1.27,.091,.198,.155,.104)
@@ -443,7 +480,7 @@ export function streetLife(scene:T.Scene){
      part(round,leather,-.062,1.008,.134,.024,.021,.022)
      for(const k of [-1,1])limb(cylinder,humble?0xaa8857:leather,-.062,1.004,.137,
        -.062+k*.031,.866+k*.034,.201,.008)
-     if(!cowl)limb(cylinder,lining,0,1.432,.139,0,1.31,.168,.014)
+     if(!clothAtlas&&!cowl)limb(cylinder,lining,0,1.432,.139,0,1.31,.168,.014)
      if(humble&&close&&!walks&&!cross){
        const x=cut%2?.089:-.089
        part(box,accent,x,.776,.191,.054,.059,.009,.19,Math.sign(x)*.39,.14)
@@ -452,10 +489,10 @@ export function streetLife(scene:T.Scene){
    }else{
      part(box,brass,0,1.005,.157,.044,.032,.009)
      part(box,stone,0,1.005,.168,.03,.021,.005)
-     if(fine&&!shawl&&style.sash!==3){
+     if(fine&&!shawl&&!cloak&&style.sash!==3){
        // A broad fur collar, two chains and an enamel pendant.
        for(const k of [-1,1]){
-         part(round,cut%3?0xd6c09f:0x6a4432,k*.158,1.429,.043,.144,cut%2?.062:.033,.141,.04,0,-k*.21)
+         part(round,cut%3?0xd6c09f:0x6a4432,k*.128,1.418,.043,.115,cut%2?.038:.026,.119,.04,0,-k*.21)
          limb(cylinder,trim,k*.189,1.41,.138,k*.08,1.302,.18,.011)
          limb(cylinder,trim,k*.08,1.302,.18,0,1.276,.19,.01)
        }
@@ -470,10 +507,10 @@ export function streetLife(scene:T.Scene){
        part(round,brass,.185,.921,.146,.012,.013,.01)
      }
      for(const k of [-1,1]){
-       if(!fine)limb(cylinder,trim,k*.124,1.398,.107,k*.005,female?1.297:1.345,.164,.012)
-       limb(cylinder,accent,k*.041,1.325,.157,k*.035,1.054,.129,.012)
+       if(!fine&&!clothAtlas)limb(cylinder,trim,k*.124,1.398,.107,k*.005,female?1.297:1.345,.164,.012)
+       if(!clothAtlas)limb(cylinder,accent,k*.041,1.325,.157,k*.035,1.054,.129,.012)
      }
-     for(let j=0;j<(close?5:3);j++){
+     if(!clothAtlas)for(let j=0;j<(close?5:3);j++){
        const y=1.106+j*.052,z=.145+.006*j
        if(female)part(box,trim,0,y,z,.045,.005,.006,0,0,j%2?.32:-.32)
        else part(round,brass,0,y,z,.012,.012,.009)
@@ -678,19 +715,21 @@ export function streetLife(scene:T.Scene){
      const rolled=!fine&&!guard&&!monk&&style.sleeve>=5
      const upper=gathered?.113:monk||fine?.099:guard?.086:humble?.073:.083
      const cuff=monk||fine?cloth:guard?stone:rolled?skin:style.sleeve===3?accent:lining
-     part(round,guard?iron:shawl?accent:cloth,shoulder,sy,0,upper*(shawl?.88:1.08),shawl?.071:.094,upper*1.09)
-     limb(gathered?puffed:sleeves,guard||monk||humble||style.sleeve===4?cloth:working?lining:accent,shoulder,sy,0,ex,ey,ez,upper)
-     limb(sleeves,cuff,ex,ey,ez,hx,hy,hz,monk?.081:rolled?.052:.062)
-     if(rolled||gathered)limb(cylinder,rolled?lining:trim,ex,ey,ez,
+     if(guard)part(round,iron,shoulder,sy,0,upper*1.16,.093,upper*1.21)
+     limb(gathered?puffed:upperSleeves,guard||monk||humble||style.sleeve===4?cloth:working?lining:accent,shoulder,sy,0,ex,ey,ez,upper)
+     limb(rolled?(detail&&close?detail.arms:sleeves):cuffs,cuff,ex,ey,ez,hx,hy,hz,monk?.081:rolled?.052:.062)
+     if(rolled||gathered)limb(rolled?cuffs:cylinder,rolled?lining:trim,ex,ey,ez,
        ex+(hx-ex)*.21,ey+(hy-ey)*.21,ez+(hz-ez)*.21,rolled?.077:.086)
-     part(round,monk||fine?cloth:guard?leather:lining,ex,ey,ez,.061,.061,.064)
+     if(rolled||gathered)part(round,monk||fine?cloth:guard?leather:lining,ex,ey,ez,.054,.054,.056)
      if(close){
        const band=guard?brass:monk?cloth:trim
        if(!rolled)limb(cylinder,band,hx+(ex-hx)*.29,hy+(ey-hy)*.29,hz+(ez-hz)*.29,
          hx+(ex-hx)*.16,hy+(ey-hy)*.16,hz+(ez-hz)*.16,.06)
-       part(round,guard?leather:skin,hx-k*.033,hy+.015,hz+.021,.019,.035,.02,-.5)
+       if(!detail)part(round,guard?leather:skin,hx-k*.033,hy+.015,hz+.021,.019,.035,.02,-.5)
      }
-     part(round,guard?leather:skin,hx,hy,hz,.042,.076,.048,-Math.atan2(hz-ez,ey-hy))
+     if(detail&&close){
+       palm(k===1?detail.right:detail.left,guard?leather:skin,female?.84:.935,hx,hy,hz,ex,ey,ez)
+     }else part(round,guard?leather:skin,hx,hy,hz,.042,.076,.048,-Math.atan2(hz-ez,ey-hy))
    }
    const speech=talk||seller&&!sorter
    const speaking=speech?emphasis*(.52+.31*Math.sin(t*(11+profile.phase*4)+i)+.17*Math.sin(t*19+i*.29)):0
@@ -703,60 +742,72 @@ export function streetLife(scene:T.Scene){
    body.updateMatrix();body.matrix.premultiply(torso)
    const blink=1-.96*Math.max(0,Math.cos(t*(1.27+.11*(i%6))+i))**480
    const photo=portrait&&!child
-   if(close)portrait?.setXYZW(face.count,child?-1:(older?2:0)+(female?1:0),1-blink,speaking,profile.bias)
-   if(close)part(face,skin,0,0,0,1,1,1)
-   else part(round,skin,0,0,0,.101,.132,.102)
-   if(!cowl){
-     part(round,hair,0,bald?.008:.043,-.034,.105,bald?.069:.114,.103)
-     if(!bald)part(round,hair,0,.087,-.006,.109,.068,.108)
-   }
-   for(const k of [-1,1]){
-     part(round,skin,k*.1,-.015,-.004,.017,.032,.019,-.14)
-     part(round,hair,k*.092,.034,-.012,.025,.059,.067,-.17)
-     if(!close)continue
-     if(!photo){
-       const eye=k*.041
-       part(round,0x633922,eye,.01,.088,.022,.009,.009,0,k*.38)
-       part(round,0xffe6c6,eye,.008,.091,.019,.0074*blink,.008,0,k*.38)
-       part(round,i%3?0x473222:0x465147,eye+.003*aim,.008,.098,.0078,.0086*blink,.005)
-       part(round,0x221b19,eye+.003*aim,.008,.101,.0047,.006*blink,.003)
-       part(round,0xffeee6,eye-.002,.011,.104,.002,.0019*blink,.002)
-       part(round,skin,eye,.017-.006*(1-blink),.092,.024,.0082,.009,0,k*.39,-k*.063)
-       part(round,hair,eye,.028+.004*attentive,.099,.026,female?.004:.006,.005,0,k*.43,-k*.11)
-       part(round,0x83452e,k*.008,-.036,.123,.004,.0023,.003)
+   if(identity&&detail&&likenesses&&d<19){
+     likenesses.setXYZW(detail.face.count,identity.tile,1-blink,speaking,profile.bias)
+     part(detail.face,skin,0,0,0,1,1,1)
+     if(!cowl&&!bald){
+       part(detail.locks,hair,0,0,0,female?1.06:1,guard||!female&&!bare?.89:1,veil?.976:1.02)
+     }else if(bald){
+       part(round,hair,0,.002,-.077,.091,.068,.054)
+       for(const k of [-1,1])part(round,hair,k*.079,.023,-.043,.017,.041,.046,-.25)
      }
-     if(!guard&&!bald&&!cowl&&style.locks!==1)part(round,hair,k*.046,.083,.061,.059,.026,.037,.16,0,k*.27)
-     if(!bald&&!cowl&&!guard&&!veil&&(style.locks===1||style.locks===3)){
-       // Curls over the ears, with a different part and fall on each side.
-       const sign=style.locks===3?1:-1
-       for(let j=0;j<4;j++)part(round,hair,k*(.093+.007*Math.sin(i+j)),
-         .064-j*.028+.012*k*sign,.048-.035*j,.033,.036,.034,.22,k*.09)
+     if(female&&(fine||trade))for(const k of [-1,1])part(round,brass,k*.097,-.031,.003,.004,.009,.005)
+   }else{
+     if(close)portrait?.setXYZW(face.count,child?-1:(older?2:0)+(female?1:0),1-blink,speaking,profile.bias)
+     if(close)part(face,skin,0,0,0,1,1,1)
+     else part(round,skin,0,0,0,.101,.132,.102)
+     if(!cowl){
+       part(round,hair,0,bald?.008:.043,-.034,.105,bald?.069:.114,.103)
+       if(!bald)part(round,hair,0,.087,-.006,.109,.068,.108)
      }
-     if(older)part(round,0x965e46,k*.047,-.004,.088,.016,.0018,.004,0,k*.46,-k*.09)
-     if(female&&(fine||trade)&&!child)part(round,brass,k*.105,-.051,.004,.007,.012,.008)
-   }
-   if(close&&!photo){
-     part(round,0x71372a,0,-.064,.099,.032,.003+.006*speaking,.008)
-     part(round,0xba6451,0,-.071-.005*speaking,.097,.026,.0045,.008)
-     if(older&&!female&&(bald||cut%2===1)){
-       part(round,hair,0,-.116,.069,.061,.071,.036,-.16)
-       for(const k of [-1,1])part(round,hair,k*.055,-.079,.057,.044,.026,.026,0,k*.73,k*.61)
+     for(const k of [-1,1]){
+       part(round,skin,k*.1,-.015,-.004,.017,.032,.019,-.14)
+       part(round,hair,k*.092,.034,-.012,.025,.059,.067,-.17)
+       if(!close)continue
+       if(!photo){
+         const eye=k*.041
+         part(round,0x633922,eye,.01,.088,.022,.009,.009,0,k*.38)
+         part(round,0xffe6c6,eye,.008,.091,.019,.0074*blink,.008,0,k*.38)
+         part(round,i%3?0x473222:0x465147,eye+.003*aim,.008,.098,.0078,.0086*blink,.005)
+         part(round,0x221b19,eye+.003*aim,.008,.101,.0047,.006*blink,.003)
+         part(round,0xffeee6,eye-.002,.011,.104,.002,.0019*blink,.002)
+         part(round,skin,eye,.017-.006*(1-blink),.092,.024,.0082,.009,0,k*.39,-k*.063)
+         part(round,hair,eye,.028+.004*attentive,.099,.026,female?.004:.006,.005,0,k*.43,-k*.11)
+         part(round,0x83452e,k*.008,-.036,.123,.004,.0023,.003)
+       }
+       if(!guard&&!bald&&!cowl&&style.locks!==1)part(round,hair,k*.046,.083,.061,.059,.026,.037,.16,0,k*.27)
+       if(!bald&&!cowl&&!guard&&!veil&&(style.locks===1||style.locks===3)){
+         // Curls over the ears, with a different part and fall on each side.
+         const sign=style.locks===3?1:-1
+         for(let j=0;j<4;j++)part(round,hair,k*(.093+.007*Math.sin(i+j)),
+           .064-j*.028+.012*k*sign,.048-.035*j,.033,.036,.034,.22,k*.09)
+       }
+       if(older)part(round,0x965e46,k*.047,-.004,.088,.016,.0018,.004,0,k*.46,-k*.09)
+       if(female&&(fine||trade)&&!child)part(round,brass,k*.105,-.051,.004,.007,.012,.008)
      }
-     if(!young&&!female&&!monk&&i%3!==1){
-       part(round,hair,0,-.105,.075,.05,.023+i%4*.006,.026)
-       for(const k of [-1,1]){
-         part(round,hair,k*.021,-.054,.103,.025,.008,.009,0,k*.24,-k*.25)
-         part(round,hair,k*.058,-.084,.055,.05,.018,.02,0,k*.76,k*.57)
+     if(close&&!photo){
+       part(round,0x71372a,0,-.064,.099,.032,.003+.006*speaking,.008)
+       part(round,0xba6451,0,-.071-.005*speaking,.097,.026,.0045,.008)
+       if(older&&!female&&(bald||cut%2===1)){
+         part(round,hair,0,-.116,.069,.061,.071,.036,-.16)
+         for(const k of [-1,1])part(round,hair,k*.055,-.079,.057,.044,.026,.026,0,k*.73,k*.61)
+       }
+       if(!young&&!female&&!monk&&i%3!==1){
+         part(round,hair,0,-.105,.075,.05,.023+i%4*.006,.026)
+         for(const k of [-1,1]){
+           part(round,hair,k*.021,-.054,.103,.025,.008,.009,0,k*.24,-k*.25)
+           part(round,hair,k*.058,-.084,.055,.05,.018,.02,0,k*.76,k*.57)
+         }
        }
      }
-   }
-   if(photo&&close&&!female&&!young&&!monk&&(style.detail===1||style.detail===6)){
-     // The beard wraps around the sculpted chin, leaving the lips visible.
-     const length=style.detail===6?.07:.038
-     part(round,hair,0,-.116,.065,.056,length,.034,-.14)
-     for(const k of [-1,1]){
-       part(round,hair,k*.056,-.083,.062,.047,.021,.022,0,k*.68,k*.67)
-       part(round,hair,k*.076,-.057,.042,.026,.042,.02,-.41,k*.74,k*.22)
+     if(photo&&close&&!female&&!young&&!monk&&(style.detail===1||style.detail===6)){
+       // The beard wraps around the sculpted chin, leaving the lips visible.
+       const length=style.detail===6?.07:.038
+       part(round,hair,0,-.116,.065,.056,length,.034,-.14)
+       for(const k of [-1,1]){
+         part(round,hair,k*.056,-.083,.062,.047,.021,.022,0,k*.68,k*.67)
+         part(round,hair,k*.076,-.057,.042,.026,.042,.02,-.41,k*.74,k*.22)
+       }
      }
    }
    if(guard){
@@ -772,17 +823,13 @@ export function streetLife(scene:T.Scene){
      const tie=style.habit%2?trim:accent
      if(veil){
        const fabric=[0xf1dfbd,0xbba488,0xccc6a9,0xcdab83][style.detail%4]
-       part(round,fabric,0,.066,-.12,.081,.078,.073)
-       part(round,fabric,0,.109,-.041,.124,.076,.133,-.28)
-       const length=.101+.016*style.locks
-       for(const k of [-1,1])part(round,fabric,k*.101,.123-length,-.068,.026,length,.08,.23)
-       part(round,fabric,0,.072-length,-.143,.106,length,.058,.24)
+       part(veils,fabric,0,.003,-.003,1.022,.98+.018*style.locks,1.023,-.005,0,style.hatTilt*.24)
        if(trade)part(round,trim,0,.101,-.024,.121,.009,.139,-.04,0,style.hatTilt*.3)
      }else{
        if(fine&&cut%3!==0){
          part(round,brass,0,.107,-.023,.124,.016,.143,-.081)
          for(let j=-3;j<=3;j++)part(round,cream,.109*Math.sin(j*.42),.096,.125*Math.cos(j*.42)-.011,.011,.011,.011)
-       }else if(style.locks!==3)part(round,tie,0,.082,-.022,.119,.012,.13,-.07,0,style.hatTilt*.4)
+       }
        if(style.locks<2){
          // A linen ribbon holds a coiled plait high or low at the nape.
          const height=style.locks===1?.108:.018
@@ -802,7 +849,7 @@ export function streetLife(scene:T.Scene){
        }
      }
    }else if(bare&&!monk){
-     if(!bald)for(let j=-2;j<=2;j++){
+     if(!bald&&(!identity||d>=19))for(let j=-2;j<=2;j++){
        const a=j*.69
        part(round,hair,.082*Math.sin(a),.089+.008*Math.cos(j+i),.076*Math.cos(a),.043,.038,.037,.14,0,.23*j)
      }
@@ -810,7 +857,7 @@ export function streetLife(scene:T.Scene){
      const shape=style.hat%4
      const capDye=i%3?accent:cloth
      part(cap,capDye,0,.075,0,1+.057*shape,.71+.22*shape,1+.031*shape,0,0,style.hatTilt)
-     if(style.detail===4||style.detail===5){
+     if((style.detail===4||style.detail===5)&&!identity){
        // A rolled chaperon with a short tail falling beside one ear.
        const k=style.hatTilt<0?-1:1
        part(round,capDye,0,.126,-.019,.155,.069,.153,.12,0,style.hatTilt)
@@ -818,11 +865,11 @@ export function streetLife(scene:T.Scene){
        part(round,capDye,k*.13,-.112,-.16,.045,.086,.049,.46,0,.15*k)
      }
      if(fine){
-       part(round,trim,0,.1,0,.131,.011,.136)
+       if(!identity)part(round,trim,0,.1,0,.131,.011,.136)
        if(cut%3===0)part(round,cream,-.106,.182,.014,.026,.108,.019,-.55,0,.27)
      }
-     if((trade||fine)&&i%5!==1)part(round,brass,-.096,.107,.093,.014,.014,.009)
-     if(close&&i%3===0)for(const k of [-1,1]){
+     if((trade||fine)&&i%5!==1)part(round,brass,-.091,.119-.091*style.hatTilt,.105,.01,.01,.009)
+     if(close&&i%3===0&&!identity)for(const k of [-1,1]){
        for(let j=0;j<3;j++)part(round,hair,k*(.093-j*.019),-.003+.012*j,-.047-.033*j,.036,.071-j*.007,.03,.13*j)
      }
    }
@@ -968,6 +1015,7 @@ export function streetLife(scene:T.Scene){
      if(group.kind==='pigeon')pigeons(group,s,t)
      else pets(group,s,t)
    }
+   if(likenesses&&detail?.face.count)likenesses.needsUpdate=true
    if(portrait)portrait.needsUpdate=true
    clothes.update()
    for(const b of batches){
