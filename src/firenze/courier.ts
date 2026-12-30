@@ -1,3 +1,4 @@
+import {textile,surface} from './surfaces'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -5,8 +6,9 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {Hero} from '../hero'
 import {paint} from './paint'
 
-export async function courier(){
+export async function courier(ready?:Promise<void>){
  const model=await new GLTFLoader().loadAsync('./assets/models/hero.glb')
+ await ready
  const body=model.scene
  // Keep the original skin and animation rig. Accessories are replaced in bind space.
  body.traverse(node=>{
@@ -14,6 +16,10 @@ export async function courier(){
    const m=node.material as T.MeshStandardMaterial
    const id=model.parser.associations.get(m)?.materials
    if(id===8||id===10)node.visible=false
+   if(id===1||id===2||id===5||id===6||id===9){
+     m.bumpMap=textile(id<=2?3:2)
+     m.bumpScale=id<=2?.023:.015
+   }
    if(id===1){
      const geo=node.geometry as T.BufferGeometry
      const p=geo.attributes.position,colors=[],c=new T.Color()
@@ -75,7 +81,7 @@ export async function courier(){
  },32)
  piece(sack,box,0x522a1c,0,0,0,.151,.127,.065)
  const cover=piece(sack,box,0xffffff,0,.047,-.071,.16,.09,.019)
- cover.material.map=flap
+ cover.material.map=flap;cover.material.bumpMap=textile(2);cover.material.bumpScale=.035
  piece(sack,box,0x663219,0,-.036,-.1,.029,.068,.011)
  piece(sack,box,0xeeb15a,0,-.021,-.113,.036,.027,.008)
  piece(sack,box,0x6f3417,0,-.021,-.122,.023,.014,.006)
@@ -118,7 +124,7 @@ export async function courier(){
    p.restore()
  },13)
  const cloth=new T.PlaneGeometry(1,1,24,18)
- const cape=new T.Mesh(cloth,new T.MeshStandardMaterial({map:fabric,roughness:.82}))
+ const cape=new T.Mesh(cloth,new T.MeshStandardMaterial({map:fabric,roughness:.82,bumpMap:textile(3),bumpScale:.045}))
  const lining=new T.Mesh(cloth,new T.MeshLambertMaterial({color:0xb76c1c,side:T.BackSide}))
  // Batch the rigid ornaments once per bone. The flap keeps its leather map.
  for(const group of [head,sack,belt,back]){
@@ -132,7 +138,8 @@ export async function courier(){
    })
    const merged=mergeGeometries(geometry)
    group.remove(...pieces)
-   group.add(new T.Mesh(merged,new T.MeshStandardMaterial({vertexColors:true})))
+   const finish=surface(group===head?3:2);finish.vertexColors=true
+   group.add(new T.Mesh(merged,finish))
  }
  const hero=new Hero(model,false)
  hero.root.add(cape);cape.add(lining);cape.frustumCulled=lining.frustumCulled=false

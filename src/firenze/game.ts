@@ -1,7 +1,7 @@
 import {festival,festivalCue} from './festivals'
 import {controls} from '../input'
 import {settings,storage,qa,touch,type Mode} from '../config'
-import {pad,loading,ready} from '../ui/interface'
+import {loading,ready} from '../ui/interface'
 import {icon,circle} from '../ui/art'
 import {MobileCadence,HdPacing} from '../render/pacing'
 import {Dispatch,fortified,district,finish,wire,trialPrize,trials} from './course'
@@ -65,8 +65,8 @@ export async function start(){
        ${circle('pause','Pause','pause')}</header>
        <div class="fi-line"><div id="distanceBar"></div></div>
        <div id="fiTrick"></div>
-       ${pad()}<aside id="fiCue"></aside>
-       <div id="fork" hidden><button data-move="left">← Marché</button><button data-move="right">Quais →</button></div>
+       <aside id="fiCue"></aside>
+       <div id="fork" hidden><span>Marché</span><span>Quais</span></div>
      </section>`
      counters()
    }else{
@@ -74,7 +74,7 @@ export async function start(){
      const heading=start?'Firenze':pause?'Pause':rehearsal==='metiers'?(g.hearts?'Ateliers franchis':'Nouvel essai'):rehearsal==='quais'?(g.flawless?'Sans faute !':g.hearts?'Quais franchis':'Nouvel essai'):rehearsal==='marche'?(g.hearts?'Marché traversé':'Nouvel essai'):rehearsal?(!g.hearts?'Chute':g.trick?'360° réussi':g.tookWire?'Traversée réussie':'Arrivée à pied'):'Fin de course'
      ui.innerHTML=`<section class="fi-page ${start?'fi-title':''}">
        <nav>${sound()}</nav><article>
-       <div class="fi-place"><span>⚜</span> Florence · 1480${start?' · WIP V19.1':''}</div>
+       <div class="fi-place"><span>⚜</span> Florence · 1480${start?' · WIP V20':''}</div>
        <h1>${heading}</h1>
        ${rehearsal==='metiers'&&!pause?`<h2>Les métiers de Florence</h2><p>${start?'Sautez les cuves ou glissez sous les étoffes.<br>Un seul saut suffit pour les deux cordes.<br>Marchez sur le lys et traversez le cortège.':g.coins+' florins · '+lifeLabel(g.hearts)}</p>`
        :rehearsal==='quais'&&!pause?`<h2>Le défi des quais</h2><p>${start?'500 m sans perdre de cœur.<br>Sautez les tonneaux, glissez sous les toiles<br>et suivez la flèche sur les charges.':g.coins+' florins · '+lifeLabel(g.hearts)+'<br>'+(g.flawless?'Défi réussi · +1 000 points':'Visez une traversée sans perdre de cœur.')}</p>`
@@ -90,7 +90,7 @@ export async function start(){
        ${pause?'<button class="fi-back" data-act="restart">Recommencer</button>':''}
        <button class="fi-back" data-act="home">← Hauméa</button>
        </article>
-       ${start||pause?`<footer>${touch?'Balayez l’écran':'Flèches'}　 ↑ Sauter　 ↓ Glisser　 ↔ Se décaler</footer>`:''}
+       ${!touch&&(start||pause)?`<footer>Flèches　 ↑ Sauter　 ↓ Glisser　 ↔ Se décaler</footer>`:''}
      </section>`
    }
    world.draw(g,0,time,state==='menu')
@@ -147,7 +147,7 @@ export async function start(){
    fork.hidden=rehearsal==='tyrolienne'||!g.choosing
    if(g.choice){
      fork.dataset.route=String(g.branch)
-     const left='← '+g.choice.left,right=g.choice.right+' →'
+     const left=g.choice.left,right=g.choice.right
      if(fork.children[0].textContent!==left)fork.children[0].textContent=left
      if(fork.children[1].textContent!==right)fork.children[1].textContent=right
    }
@@ -155,6 +155,7 @@ export async function start(){
    const o=rehearsal&&next&&next.s>=practiceEnd()?undefined:next
    let cue=''
    if(g.invulnerable>.72)cue=g.lastDamage===.5?'½ cœur perdu':'Cœur perdu'
+   else if(touch)cue=''
    else if(g.offered)cue='↑ Sautez · Tyrolienne'
    else if(g.tookWire&&g.s<wire.catch)cue='Accroche automatique'
    else if(g.canTrick)cue='↑ Sautez · 360°'

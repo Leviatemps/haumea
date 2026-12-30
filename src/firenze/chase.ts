@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {ease,type Dispatch} from './course'
+import {center,split,ease,type Dispatch} from './course'
 
 // Read the actual lane and lap, including a line already marked as hit.
 // Blend nearby lines when the next approach overlaps the recovery.
@@ -26,6 +26,9 @@ export class Chase {
  private station=0
  private airborne=false
  private lastX=0
+ private route=0
+ heading=0
+ road(at:number){return center(at)+5*split(at)*this.route}
  lane=0
  bank=0
  lift=0
@@ -35,6 +38,14 @@ export class Chase {
  update(g:Dispatch,dt:number){
    const reset=this.previous!==g||g.distance<this.station||g.distance-this.station>3
    const air=g.jumpTime>0
+   // Keep the rear camera on the outgoing branch until it too
+   // crosses the merge. Ease look-ahead when a late swipe changes paths.
+   const side=g.branch||(!reset&&split(g.s-7)>0?this.route:0)
+   this.route=reset?g.branch:T.MathUtils.damp(this.route,side,9,dt)
+   const slope=(this.road(g.s+2)-this.road(g.s-2))*.25
+   const velocity=reset||dt<=0?0:(g.x-this.lastX)/(g.speed*dt)
+   const heading=-Math.atan(slope+Math.max(-.42,Math.min(.42,velocity)))
+   this.heading=reset?heading:T.MathUtils.damp(this.heading,heading,12,dt)
    if(reset){
      this.lane=this.lastX=g.x
      this.lift=g.y

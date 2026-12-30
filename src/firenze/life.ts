@@ -1,3 +1,4 @@
+import {portraits,surface} from './surfaces'
 import type {Item} from './course'
 import {footprint,garment,weave,border,apron,bonnet,doublet,gown,sleeve,visage} from './atelier'
 import {footfall,knee} from './stride'
@@ -29,6 +30,7 @@ export function streetLife(scene:T.Scene){
  const cylinder=batch(new T.CylinderGeometry(.86,1,2,10),340)
  const skirt=batch(gown(),40),tunic=batch(doublet(),56)
  const face=batch(visage(),26),sleeves=batch(sleeve(),280),cap=batch(bonnet(),36)
+ const portrait=portraits(face)
  const hem=batch(border(),32),pinafore=batch(apron(),32)
  const wool=new T.MeshLambertMaterial({vertexColors:true,map:weave(false),side:T.DoubleSide})
  const silk=new T.MeshLambertMaterial({vertexColors:true,map:weave(true),side:T.DoubleSide})
@@ -57,7 +59,14 @@ export function streetLife(scene:T.Scene){
  const wingShape=new T.Shape()
  wingShape.moveTo(-.05,0);wingShape.lineTo(.18,-.094);wingShape.lineTo(.393,.068)
  for(let j=8;j>=0;j--)wingShape.lineTo(.036*j,.095+.04*Math.sin(j*.44)+.019*(j%2))
- const wing=batch(new T.ShapeGeometry(wingShape),80)
+ const fur=batch(new T.SphereGeometry(1,18,12),192,surface(0))
+ const feathers=batch(new T.SphereGeometry(1,14,10),192,surface(1))
+ const ears=batch(new T.ConeGeometry(1,2,10),36,surface(0))
+ const plume=surface(1);plume.side=T.DoubleSide
+ const wingGeo=new T.ShapeGeometry(wingShape)
+ const uv=wingGeo.attributes.uv
+ for(let i=0;i<uv.count;i++)uv.setXY(i,(uv.getY(i)+.1)*3.9,.88-uv.getX(i)*2.1)
+ const wing=batch(wingGeo,80,plume)
  const torso=new T.Matrix4(),mat=new T.Matrix4(),color=new T.Color()
  function part(b:T.InstancedMesh,c:number,x:number,y:number,z:number,w:number,h:number,d:number,rx=0,ry=0,rz=0){
    pen.position.set(x,y,z);pen.scale.set(w,h,d)
@@ -452,31 +461,35 @@ export function streetLife(scene:T.Scene){
    const head=child?1.21:young?1.075:1
    body.scale.set(head*(.93+i%5*.036)/build,head*(1+(i%3-1)*.057),head)
    body.updateMatrix();body.matrix.premultiply(torso)
+   const blink=1-.96*Math.max(0,Math.cos(t*(1.27+.11*(i%6))+i))**480
+   const photo=portrait&&!child
+   if(close)portrait?.setXY(face.count,child?-1:(older?2:0)+(female?1:0),1-blink)
    if(close)part(face,skin,0,0,0,1,1,1)
    else part(round,skin,0,0,0,.101,.132,.102)
    if(!cowl){
      part(round,hair,0,bald?.008:.043,-.034,.105,bald?.069:.114,.103)
      if(!bald)part(round,hair,0,.087,-.006,.109,.068,.108)
    }
-   const blink=1-.96*Math.max(0,Math.cos(t*(1.27+.11*(i%6))+i))**480
    for(const k of [-1,1]){
      part(round,skin,k*.1,-.015,-.004,.017,.032,.019,-.14)
      part(round,hair,k*.092,.034,-.012,.025,.059,.067,-.17)
      if(!close)continue
-     const eye=k*.041
-     part(round,0x633922,eye,.01,.088,.022,.009,.009,0,k*.38)
-     part(round,0xffe6c6,eye,.008,.091,.019,.0074*blink,.008,0,k*.38)
-     part(round,i%3?0x473222:0x465147,eye+.003*aim,.008,.098,.0078,.0086*blink,.005)
-     part(round,0x221b19,eye+.003*aim,.008,.101,.0047,.006*blink,.003)
-     part(round,0xffeee6,eye-.002,.011,.104,.002,.0019*blink,.002)
-     part(round,skin,eye,.017-.006*(1-blink),.092,.024,.0082,.009,0,k*.39,-k*.063)
-     part(round,hair,eye,.028+.004*attentive,.099,.026,female?.004:.006,.005,0,k*.43,-k*.11)
-     part(round,0x83452e,k*.008,-.036,.123,.004,.0023,.003)
+     if(!photo){
+       const eye=k*.041
+       part(round,0x633922,eye,.01,.088,.022,.009,.009,0,k*.38)
+       part(round,0xffe6c6,eye,.008,.091,.019,.0074*blink,.008,0,k*.38)
+       part(round,i%3?0x473222:0x465147,eye+.003*aim,.008,.098,.0078,.0086*blink,.005)
+       part(round,0x221b19,eye+.003*aim,.008,.101,.0047,.006*blink,.003)
+       part(round,0xffeee6,eye-.002,.011,.104,.002,.0019*blink,.002)
+       part(round,skin,eye,.017-.006*(1-blink),.092,.024,.0082,.009,0,k*.39,-k*.063)
+       part(round,hair,eye,.028+.004*attentive,.099,.026,female?.004:.006,.005,0,k*.43,-k*.11)
+       part(round,0x83452e,k*.008,-.036,.123,.004,.0023,.003)
+     }
      if(!guard&&!bald&&!cowl)part(round,hair,k*.046,.083,.061,.059,.026,.037,.16,0,k*.27)
      if(older)part(round,0x965e46,k*.047,-.004,.088,.016,.0018,.004,0,k*.46,-k*.09)
      if(female&&(fine||trade)&&!child)part(round,brass,k*.105,-.051,.004,.007,.012,.008)
    }
-   if(close){
+   if(close&&!photo){
      part(round,0x71372a,0,-.064,.099,.032,.003+.006*speaking,.008)
      part(round,0xba6451,0,-.071-.005*speaking,.097,.026,.0045,.008)
      if(older&&!female&&(bald||cut%2===1)){
@@ -563,8 +576,8 @@ export function streetLife(scene:T.Scene){
      if(hen){
        const c=p.tone<2?cream:0x96401f
        const h=.37-.14*(1-motion)*Math.max(0,Math.sin(t*5*stride+phase))
-       part(round,c,0,.22,0,.151,.172,.216)
-       part(round,c,0,h,.157,.082,.112,.088)
+       part(feathers,c,0,.22,0,.151,.172,.216)
+       part(feathers,c,0,h,.157,.082,.112,.088)
        part(round,0xb5201b,0,h+.1,.162,.026,.057,.058)
        part(round,brass,0,h,.247,.037,.036,.055)
        part(round,0x422924,0,.286,-.186,.092,.057,.133,.82)
@@ -576,31 +589,39 @@ export function streetLife(scene:T.Scene){
        continue
      }
      const h=.48+.018*Math.sin(t*3*stride+phase)+.055*(watch?u:0)
-     part(round,coat,0,.311,0,.145,.145,.334)
+     part(fur,coat,0,.311,0,.145,.145,.334)
      part(round,cream,0,.33,.204,.107,.136,.099)
      if(dog)part(round,0xad2621,0,h-.119,.256,.142,.058,.141)
      for(const d of [-1,1]){
        for(const leg of [-1,1]){
          const sweep=motion*Math.sin(step)*leg*(bound?1:d)
+         part(fur,coat,d*.079,.26,leg*.19+sweep*.03,.077,.124,.103,-sweep*.46)
          part(cylinder,coat,d*.076,.174,leg*.203+sweep*.069,.042,.149,.046,-sweep*.64)
          part(round,cream,d*.076,.042+.064*sweep*sweep,leg*.203+sweep*.148+.027,.045,.045,.069)
        }
      }
      for(let j=0;j<6;j++){
        const curl=.023*j*Math.sin((dog?6:2)*stride*t+phase-j*.26)
-       part(round,j===5?cream:coat,curl,.322+j*(.065-.044*motion),-.265-j*(.044+.023*motion),.044,.067,.051,.48)
+       part(fur,j===5?cream:coat,curl,.322+j*(.065-.044*motion),-.265-j*(.044+.023*motion),.044,.067,.051,.48)
      }
      torso.copy(body.matrix)
      body.position.set(0,h,.297)
      const glance=watch?side*(angle-Math.atan2(Math.abs(x),Math.max(.1,dist)))*u:side*.54*(1-u)
      body.rotation.set(.1*Math.sin(t*stride+phase),glance+.13*Math.cos(t*2+phase),.08*Math.sin(phase+t))
      body.scale.setScalar(1);body.updateMatrix();body.matrix.premultiply(torso)
-     part(round,coat,0,0,0,.126,.127,.143)
+     part(fur,coat,0,0,0,.126,.127,.143)
      part(round,cream,0,-.039,.115,.092,.065,dog?.132:.058)
      part(round,0x261b18,0,-.012,dog?.235:.168,.034,.023,.02)
      for(const d of [-1,1]){
        part(round,0x2a2022,d*.063,.022,.109,.019,.022,.019)
-       part(round,dog?leather:coat,d*(dog?.118:.076),dog?.015:.114,-.026,.047,dog?.136:.085,.062,0,0,-d*.24)
+       part(round,0xe6bc61,d*.063,.024,.122,.014,.015,.008)
+       part(round,0x161310,d*.063,.024,.129,dog?.009:.004,.012,.004)
+       part(round,0xffffff,d*.061,.029,.132,.003,.003,.002)
+       if(!dog){
+         part(ears,coat,d*.078,.118,-.018,.059,.089,.056,.16,0,-d*.28)
+         part(ears,0xb87561,d*.078,.118,.004,.04,.067,.042,.16,0,-d*.28)
+         for(let j=-1;j<=1;j++)limb(cylinder,cream,d*.048,-.045,.154,d*.205,-.054+j*.026,.167,.0016)
+       }else part(fur,leather,d*.118,.015,-.026,.047,.136,.062,0,0,-d*.24)
      }
    }
  }
@@ -625,12 +646,13 @@ export function streetLife(scene:T.Scene){
      body.rotation.set(-.54*b*(1-climb),heading+(1-b)*p.bend*1.6,side*.18*arc,'YXZ')
      body.scale.setScalar(scale);body.updateMatrix()
      const c=plumage[p.tone]
-     part(round,c,0,0,0,.089,.092,.158,-.33+.36*peck)
-     part(round,0x415962,0,.099-.144*peck,.107+.034*peck,.057,.073,.059)
+     part(feathers,c,0,0,0,.089,.092,.158,-.33+.36*peck)
+     part(feathers,0x415962,0,.099-.144*peck,.107+.034*peck,.057,.073,.059)
      part(round,0xd78b46,0,.095-.183*peck,.173+.017*peck,.016,.014,.039)
      part(box,0x374150,0,-.018,-.158,.062,.019,.102,.18)
      for(const k of [-1,1]){
-       part(round,0x49525b,k*.066,.017,-.026,.041,.067,.14)
+       part(round,0x241709,k*.05,.115-.144*peck,.13+.034*peck,.009,.009,.009)
+       part(feathers,0x49525b,k*.066,.017,-.026,.041,.067,.14)
        if(b>.01)part(wing,c,k*.05,.048,0,k*b,b,b,Math.PI/2,0,k*Math.sin(beat)*(1.13-.5*climb))
        else part(cylinder,0xae6038,k*.042,-.104,0,.009,.052,.01)
      }
@@ -659,6 +681,7 @@ export function streetLife(scene:T.Scene){
      if(group.kind==='pigeon')pigeons(group,s,t)
      else pets(group,s,t)
    }
+   if(portrait)portrait.needsUpdate=true
    smockBend.needsUpdate=robeBend.needsUpdate=true
    for(const b of batches){
      b.visible=b.count>0

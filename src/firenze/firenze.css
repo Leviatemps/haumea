@@ -27,11 +27,10 @@
 #fiCue,#fork{position:absolute;left:50%;transform:translateX(-50%);bottom:7%;white-space:nowrap}
 #fiCue{padding:.52em 1.5em;background:linear-gradient(90deg,transparent,#17112af0 15% 85%,transparent);font-size:clamp(14px,1.5vw,23px)}
 #fiCue:empty{display:none}
-#fork{display:flex;gap:1em}
-#fork button{padding:.8em;border:1px solid #ffd587;background:#201c38e8;color:#ffe5ac;min-width:120px}
-#fork[data-route="-1"] button:first-child,#fork[data-route="1"] button:last-child{background:#ffda8d;color:#181229}
+#fork{display:flex;gap:1.75em;pointer-events:none;text-align:center;text-shadow:0 2px 6px #160d04}
+#fork span{padding:.45em;color:#ffefcf;min-width:95px;background:linear-gradient(90deg,transparent,#180e0bd1 20% 80%,transparent)}
+#fork[data-route="-1"] span:first-child,#fork[data-route="1"] span:last-child{color:#ffcb54;text-decoration:underline;text-underline-offset:.25em}
 .fi-run .disc{background-color:#1d1939bd}
-.fi-run .pad~:is(#fiCue,#fork){bottom:calc(100px + env(safe-area-inset-bottom))}
 @media(max-aspect-ratio: 87/100){
  .fi-page{background:linear-gradient(#15132ade,#22193660 30%,transparent 50%,#1a1424dc 84%);padding:0;justify-content:center}
  .fi-page article{width:100%;padding:0 4%}
@@ -51,7 +50,6 @@
  .fi-page p{line-height:1.35;margin:1vh auto}
  .fi-play{margin:2vh auto 1vh}
  .fi-back{padding:.55em}
- .fi-run .pad~:is(#fiCue,#fork){bottom:7%}
 }
 #loader.fi-loader{background:radial-gradient(ellipse at 50% 28%,#734139,#221e36 69%,#141427);color:#ffe7c0}
 #loader.fi-loader .crest{display:none}

@@ -1,3 +1,4 @@
+import {preloadSurfaces} from './surfaces'
 import {pageant} from './pageant'
 import {machinery} from './machinery'
 import {wildlifeForRun} from './wildlife'
@@ -49,7 +50,7 @@ function treasure(scene:T.Scene,seal:boolean){
 }
 
 export async function view(canvas:HTMLCanvasElement){
- const player=courier()
+ const ready=preloadSurfaces(),player=courier(ready)
  const renderer=new T.WebGLRenderer({canvas,antialias:!touch,powerPreference:'high-performance'})
  const camera=new T.PerspectiveCamera(56,1,.09,350)
  const scene=new T.Scene()
@@ -61,6 +62,7 @@ export async function view(canvas:HTMLCanvasElement){
  const flow=currentMap()
  const boats=flotilla(scene,settings.fx,flow,touch)
  let reach=-1,departure=0
+ await ready
  const life=streetLife(scene),scenery=city(scene,!settings.shadows&&settings.fx,touch,settings.motion,flow,boats.mirror),florins=treasure(scene,false),seals=treasure(scene,true)
  const {hero,flutter}=await player
  fabricLight(hero.root)
@@ -80,12 +82,12 @@ export async function view(canvas:HTMLCanvasElement){
  function draw(g:Dispatch,dt:number,t:number,menu:boolean){
    const b=g.branch,s=g.s,x=center(s,b),y=level(s,b)+ridge(s),foot=y-fall(s,g.x)
    const pose=menu?'idle':!g.hearts?'death':g.ended?'victory':g.invulnerable>.91&&g.lastDamage===1?'hit':g.slide?'slide':g.onWire?'zip':g.jumpTime?'jump':'run'
-   hero.update(dt,pose,g.speed,g.lane-g.x/laneWidth,g.slide?.86-g.slide:g.jumpTime,g.yaw,0,g.slide)
+   chase.update(g,dt)
+   hero.update(dt,pose,g.speed,chase.bank,g.slide?.86-g.slide:g.jumpTime,g.yaw,0,g.slide)
    hero.root.position.set(x+g.x,foot+g.y,-s)
-   hero.root.rotation.y=g.yaw-Math.atan((center(s+1,b)-center(s-1,b))/2)
+   hero.root.rotation.y=g.yaw+chase.heading
    pulley(g);carts(g);machines(g);events(g)
    if(g.grip>0)hero.grip(g.grip)
-   chase.update(g,dt)
    const motion=settings.motion&&!menu
    const bank=motion?chase.bank:0
    const impact=motion?chase.impact:0
@@ -114,10 +116,10 @@ export async function view(canvas:HTMLCanvasElement){
    const rise=(level(s+4,b)-level(s-4,b))/8
    // With a centred camera, stay below the cable throughout the descent.
    const followHeight=.32+(motion?.41:.18)*glide
-   camera.position.set(center(s-z,b)+lane*(portrait?.78:.52)-(motion?glide*(portrait?.72:1.55):0),y+2.56+lift*followHeight-rise*z-.105*impact-.31*slide,-s+z)
+   camera.position.set(chase.road(s-z)+lane*(portrait?.78:.52)-(motion?glide*(portrait?.72:1.55):0),y+2.56+lift*followHeight-rise*z-.105*impact-.31*slide,-s+z)
    const under=level(s-z,b)+ridge(s-z)+.69
    camera.position.y=T.MathUtils.lerp(camera.position.y,under,duck)
-   camera.lookAt(center(s+7,b)+lane*(portrait?.55:.25)+bank*.16,level(s+7,b)+1.04+ridge(s)*.72+lift*(.21+.53*glide)-.15*slide,-s-7)
+   camera.lookAt(chase.road(s+7)+lane*(portrait?.55:.25)+bank*.16,level(s+7,b)+1.04+ridge(s)*.72+lift*(.21+.53*glide)-.15*slide,-s-7)
    camera.rotateZ(-bank*(portrait?.012:.022))
    if(menu){
      camera.position.set(portrait?-.65:-1.64,1.72,portrait?3.4:4.08)

@@ -1,3 +1,4 @@
+import {portraits} from './surfaces'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {bonnet,doublet,footprint,visage} from './atelier'
@@ -302,6 +303,7 @@ export function pageant(scene:T.Scene,motion=true){
    pose.quaternion.setFromUnitVectors(up,direction.normalize());pose.updateMatrix()
    limbs.setColorAt(limbs.count,tint.setHex(c));limbs.setMatrixAt(limbs.count++,pose.matrix)
  }
+ const portrait=portraits(faces)
  const shades=[0xc58959,0xde9d66,0xbb7448,0xe3aa74]
  const bath=[0x3f347b,0x73223c,0x175659,0x9b4422]
  let wind=0
@@ -330,7 +332,7 @@ export function pageant(scene:T.Scene,motion=true){
      const h=y+bob+(k===side?1.286:.879)
      bar(linen,x+.267*k,y+1.104+bob,z+elbow,x+.314*k,h,z+hand,.064)
      bead(skin,k*.314,h-y,hand,.061,.073,.064)
-     bead(iron,k*.043,1.576+bob,.137,.016,.009,.012)
+     if(!portrait)bead(iron,k*.043,1.576+bob,.137,.016,.009,.012)
    }
    const tilt=.018*swing+.012*Math.sin(id+wind*1.41)
    const poleX=x+side*.314+tilt*1.205

@@ -287,6 +287,9 @@ export class Dispatch {
  get grip(){
    return this.tookWire?ease(this.s,wire.catch-1.8,wire.catch)*(1-ease(this.s,wire.release,wire.release+1.2)):0
  }
+ private entryOffset=0
+ private entrySpeed=0
+ private steerSpeed=0
  private cursor=0
  get firstVisible(){return this.cursor}
  get speed(){return kmh(this.distance)/3.6}
@@ -359,11 +362,29 @@ export class Dispatch {
    if(this.crateContact&&this.time-this.crateContact.time>1.5)this.crateContact=undefined
    const f=junction(this.s)
    if(!f)this.branch=0
-   if(f&&before<f.at&&this.s>=f.at){this.branch||=this.lane>0?1:-1;this.lane=0}
-   // Keep the courier on the chosen side until the paths separate.
-   const carry=f&&this.s>=f.at?this.branch*(1-ease(this.s,f.at,f.at+18)):0
-   const aim=this.lane===0?carry:this.lane
-   this.x+=(laneWidth*aim-this.x)*(1-Math.exp(-15*dt))
+   if(f&&before<f.at&&this.s>=f.at){
+     this.branch||=this.lane>0?1:-1
+     this.entryOffset=this.x
+     this.entrySpeed=this.steerSpeed
+     this.lane=0
+   }
+   // Ease the choice over a few strides. At the split preserve the
+   // actual offset (zero for a neutral approach) and follow the road.
+   if(f&&this.s<f.at&&this.choosing){
+     const error=this.x-laneWidth*this.lane
+     const w=10,decay=Math.exp(-w*dt),k=this.steerSpeed+w*error
+     this.x=this.lane*laneWidth+(error+k*dt)*decay
+     this.steerSpeed=(this.steerSpeed-w*k*dt)*decay
+   }else{
+     this.steerSpeed=0
+     if(this.lane!==0)this.entryOffset=this.entrySpeed=0
+     if(f&&this.s>=f.at&&this.s<f.at+28&&this.entryOffset!==0){
+       // A last-second reversal keeps its momentum for the next stride.
+       this.entrySpeed*=Math.exp(-12*dt)
+       this.entryOffset=Math.max(-laneWidth,Math.min(laneWidth,this.entryOffset+dt*this.entrySpeed))
+       this.x=this.entryOffset*(1-split(this.s))
+     }else this.x+=(laneWidth*this.lane-this.x)*(1-Math.exp(-15*dt))
+   }
    this.slide=Math.max(0,this.slide-dt)
    this.invulnerable=Math.max(0,this.invulnerable-dt)
    if(this.flying){

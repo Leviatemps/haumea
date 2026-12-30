@@ -1,3 +1,4 @@
+import {portraits,surface} from './surfaces'
 import {jolts} from './responses'
 import {visage,bonnet} from './atelier'
 import * as T from 'three'
@@ -18,6 +19,9 @@ export function traffic(scene:T.Scene,motion=true){
    return b
  }
  const face=batch(visage(),1),cap=batch(bonnet(),1)
+ const portrait=portraits(face)
+ const hide=batch(new T.SphereGeometry(1,20,14),48)
+ const fur=surface(0);fur.transparent=true;hide.material=fur
  const sphere=batch(new T.SphereGeometry(1,14,10),140)
  const cube=batch(new T.BoxGeometry(2,2,2),100)
  const rim=batch(new T.TorusGeometry(.575,.049,7,32),8)
@@ -133,9 +137,11 @@ export function traffic(scene:T.Scene,motion=true){
    shape(sphere,brass,0,1.59,.898,.046,.039,.017)
    for(const d of [-1,1]){
      shape(sphere,skin,d*.104,h-.011,.71,.019,.034,.021)
-     shape(sphere,linen,d*.043,h+.008,.802,.021,.009,.008)
-     shape(sphere,black,d*.043,h+.008,.81,.008,.009,.005)
-     shape(sphere,black,d*.042,h+.027,.81,.028,.007,.006,0,0,-.08*d)
+     if(!portrait){
+       shape(sphere,linen,d*.043,h+.008,.802,.021,.009,.008)
+       shape(sphere,black,d*.043,h+.008,.81,.008,.009,.005)
+       shape(sphere,black,d*.042,h+.027,.81,.028,.007,.006,0,0,-.08*d)
+     }
      shape(sphere,hair,d*.087,h+.029,.684,.029,.071,.071)
      bar(brass,d*.106,1.991,.829,0,1.898,.866,.012)
      bar(black,d*.13,1.44,.69,d*.16,1.42,1.24,.103)
@@ -151,21 +157,22 @@ export function traffic(scene:T.Scene,motion=true){
  function horse(travel:number,coat:number){
    const phase=travel*3.86,bob=.035*Math.cos(phase*2),head=.046*Math.sin(phase*2)
    const mane=coat===0xbda991?0x564137:black
-   shape(sphere,coat,0,1.24+bob,2.35,.383,.442,.873)
-   shape(sphere,coat,0,1.26+bob,1.835,.415,.452,.51)
-   shape(sphere,coat,0,1.28+bob,2.88,.386,.524,.436)
-   shape(sphere,coat,0,1.765+bob,3.035,.297,.689,.357,.33)
+   shape(hide,coat,0,1.24+bob,2.35,.383,.442,.873)
+   shape(hide,coat,0,1.26+bob,1.835,.415,.452,.51)
+   shape(hide,coat,0,1.28+bob,2.88,.386,.524,.436)
+   shape(hide,coat,0,1.765+bob,3.035,.297,.689,.357,.33)
    for(let i=0;i<7;i++)shape(sphere,mane,0,1.7+i*.105+bob,2.657+i*.049,.101,.207,.135,.38)
    shape(sphere,leather,0,1.265+bob,2.48,.406,.473,.101)
    shape(sphere,leather,0,1.34+bob,2.92,.403,.5,.068,.28)
    const h=2.24+head
-   shape(sphere,coat,0,h,3.399,.225,.327,.349,-.25)
-   shape(sphere,coat,0,h-.172,3.68,.176,.204,.387,.65)
+   shape(hide,coat,0,h,3.399,.225,.327,.349,-.25)
+   shape(hide,coat,0,h-.172,3.68,.176,.204,.387,.65)
    shape(sphere,0x453132,0,h-.366,3.909,.192,.166,.197,.38)
    shape(sphere,linen,0,h+.016,3.704,.057,.091,.26,.81)
    shape(sphere,leather,0,h-.284,3.789,.209,.191,.057,.7)
    for(const d of [-1,1]){
-     shape(sphere,coat,d*.126,h+.331,3.287,.073,.178,.068,-.16,0,-d*.2)
+     shape(hide,coat,d*.144,h-.058,3.407,.111,.156,.171)
+     shape(hide,coat,d*.126,h+.331,3.287,.073,.178,.068,-.16,0,-d*.2)
      shape(sphere,mane,d*.13,h+.342,3.338,.042,.113,.031,-.16,0,-d*.2)
      shape(sphere,black,d*.191,h+.04,3.542,.033,.043,.039)
      shape(sphere,linen,d*.217,h+.051,3.552,.01,.011,.011)
@@ -180,9 +187,9 @@ export function traffic(scene:T.Scene,motion=true){
        const base=2.36+front*.552,step=Math.asin(.98*Math.sin(p))*.31
        const lift=.243*Math.max(0,Math.cos(p)),hoof=base+step
        const knee=base+step*.48+front*(.097+lift*.61)
-       shape(sphere,coat,x,1.016+bob,base,.164,.371,.21,step*-.43)
+       shape(hide,coat,x,1.016+bob,base,.164,.371,.21,step*-.43)
        bar(coat,x,1+bob,base,x,.539+lift*.45,knee,.109)
-       shape(sphere,coat,x,.539+lift*.45,knee,.112,.128,.116)
+       shape(hide,coat,x,.539+lift*.45,knee,.112,.128,.116)
        bar(front===1?mane:coat,x,.539+lift*.45,knee,x,.152+lift,hoof,.067)
        shape(sphere,linen,x,.186+lift,hoof,.082,.084,.093)
        shape(sphere,black,x,.086+lift,hoof+.026,.098,.087,.132)
@@ -202,7 +209,8 @@ export function traffic(scene:T.Scene,motion=true){
      rig.position.set(center(o.s)+direction*travel,level(o.s),-o.s)
      rig.rotation.y=direction*Math.PI/2
      paint.opacity=ease(remaining,-2.6,-1)*ease(remaining,59,48)
-     detailed.opacity=paint.opacity
+     face.material instanceof T.Material&&(face.material.opacity=paint.opacity)
+     fur.opacity=detailed.opacity=paint.opacity
      shadow.opacity=paint.opacity*.32
      for(const b of parts)b.count=0
      const age=motion&&o.impact?g.time-o.impact.time:10
