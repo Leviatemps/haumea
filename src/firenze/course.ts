@@ -1,3 +1,4 @@
+import {clearHazard,isHazard,streetHazards,type Hazard} from './hazards'
 import {arrange,festival,type Festival} from './festivals'
 import type {Action} from '../sim'
 
@@ -53,7 +54,20 @@ export function district(s:number,b:Branch){
  if(f&&s>=f.at&&s<f.at+f.length-28)return b===1?f.right:f.left
  return districts[sector(s)]
 }
-export const kmh=(distance:number)=>Math.min(68,32+distance*.006)
+// Target pace by kilometre. Each rise or descent adds a bounded, smooth
+// correction. Sample once per metre so the 120 Hz physics stays cheap.
+const pace=[38,48,55,61,66,72]
+const gradient=Float32Array.from({length:finish+1},(_,s)=>
+ Math.max(-2.2,Math.min(3.2,(level(s-7)-level(s+7))*.55)))
+export function kmh(distance:number){
+ const km=Math.min(4,Math.floor(distance/1000))
+ return distance>=finish?72:pace[km]+(pace[km+1]-pace[km])*(distance/1000-km)
+}
+export function roadSpeed(distance:number){
+ const cruising=kmh(distance)
+ const s=distance%finish,i=Math.floor(s)
+ return Math.min(72,cruising+gradient[i]+(gradient[i+1]-gradient[i])*(s-i))
+}
 // Shared by the rig, camera, input windows and simulation. The downhill
 // cable has a shallow sag and a clear run-out before the fork.
 export const wire={start:158,offer:150.5,launch:159,close:160.8,catch:164,trick:181,release:193,land:202,end:207}
@@ -70,7 +84,7 @@ export const cartAxle=(remaining:number)=>.72-remaining*(.163+.058*ease(remainin
 export const cartHalfLength=1.14
 export const clearCrossing=(s:number,margin=4)=>crossings.every(at=>Math.abs(at-s)>margin)
 export type Mechanism='barrels'|'load'|'portcullis'
-export type Kind=Festival|Mechanism|'cart'|'crate'|'linen'|'chimney'|'gap'|'florin'|'seal'
+export type Kind=Hazard|Festival|Mechanism|'cart'|'crate'|'linen'|'chimney'|'gap'|'florin'|'seal'
 export type Item={s:number,branch:Branch,kind:Kind,lane:number,done:boolean,aerial?:boolean,second?:boolean,plate?:Item,activated?:boolean,impactLane?:number,impact?:Contact,follower?:Item,releasedAt?:number}
 // Keep the next neighbourhood within the camera's fog range, including
 // the last few metres behind the runner as the local origin rolls over.
@@ -150,7 +164,7 @@ export function makeRoute(lap=0,variant=0){
  }
  stretch(250,325,-1,[[255,'linen'],[275,'crate'],[291,'seal',1],[310,'linen'],[325,'crate']])
  stretch(250,325,1,[[256,'crate'],[279,'gap'],[295,'seal',-1],[313,'chimney',0],[325,'linen']])
- stretch(355,598,0,[[363,'crate'],[383,'linen'],[406,'crate'],[428,'chimney',0],[451,'gap'],[473,'linen'],[493,'crate'],[510,'seal',1],[529,'chimney',-1],[551,'gap'],[576,'linen']])
+ stretch(355,598,0,[[363,'crate'],[383,'linen'],[406,'crate'],[428,'chimney',0],[451,'gap'],[473,'linen'],[493,'crate'],[510,'seal',1],[529,'crate'],[551,'gap'],[576,'linen']])
  // Hand-authored rhythms. J = jump, L = slide, G = gap, C = dodge, S = seal.
  const patterns=['','JCLSJGLCJ','LJCJSLLC','CGJSLGJC','LCSCLJLC','GCJGLSCJ','CLGJCSGL','JLCLGSJC','GJSLGJCL','JLCJGLSC']
  const kinds:Record<string,Kind>={J:'crate',G:'gap',L:'linen',C:'chimney',S:'seal'}
@@ -161,7 +175,7 @@ export function makeRoute(lap=0,variant=0){
    const rhythm=patterns[k]
    for(let i=0,at=start+25;at<end-17;i++,at+=20+(k*7+i*11)%10){
      if(f&&at>f.at-58&&at<f.at+Math.max(142,f.length+6))continue
-     const kind=kinds[rhythm[i%rhythm.length]]
+     const kind=at===898?'crate':kinds[rhythm[i%rhythm.length]]
      // Gaps align with the edges of two-metre paving panels.
      obstacles.push([kind==='gap'?at+(1-at%2):at,kind,kind==='seal'||kind==='chimney'?(k+i*2)%3-1:0])
    }
@@ -224,7 +238,13 @@ export function makeRoute(lap=0,variant=0){
    }
  }
  for(const s of skyFlorins)items.push({s,kind:'florin',lane:0,branch:0,done:false,aerial:true})
- return arrange(items,variant^Math.imul(lap,0x45d9f3b),s=>kmh(lap*finish+s)/3.6)
+ // Mark the broken crossing with a denser approach of florins.
+ for(const f of forks.slice(1)){
+   for(let j=0;j<5;j++)put(f.at+15.5+j*3,'florin',0,f.gapSide as Branch)
+ }
+ const speedAt=(s:number)=>roadSpeed(lap*finish+s)/3.6
+ const route=arrange(items,variant^Math.imul(lap,0x45d9f3b),speedAt)
+ return streetHazards(route,()=>draw()/65536,speedAt)
 }
 
 // World-space impact, independent of the current lane and of the wind clock.
@@ -292,7 +312,7 @@ export class Dispatch {
  private steerSpeed=0
  private cursor=0
  get firstVisible(){return this.cursor}
- get speed(){return kmh(this.distance)/3.6}
+ get speed(){return roadSpeed(this.distance)/3.6}
  get choice(){const f=junction(this.s);return f&&this.s<f.at&&this.s>=f.at-(f.at===fork?23:32)?f:undefined}
  get choosing(){return !!this.choice}
  get ended(){return !this.hearts}
@@ -427,6 +447,14 @@ export class Dispatch {
          else this.coins++
          o.done=true
        }
+       continue
+     }
+     if(isHazard(o.kind)){
+       if(d>0)continue
+       if(!clearHazard(o.kind,o.lane,this.x,this.y,this.slide>0)){
+         this.touch(o);this.damage(1)
+       }
+       o.done=true
        continue
      }
      if(festival(o.kind)){

@@ -26,7 +26,7 @@ export function pantile(distant=false,chipped=false){
    for(let j=0;j<=n;j++){
      const a=j/n,z=(a-.5)*(.328+u*.013)
      const y=Math.pow(Math.sin(Math.PI*a),.82)*.077
-     const chip=chipped&&u>.93&&j===1?.072:0
+     const chip=chipped&&u>.93?(j===1?.169:j===2?.087:j===4?.054:0):0
      pos.push(.486*u-chip,y+h-chip*.26,z)
      uv.push(u,a)
      const ao=c*(.78+y*3)
@@ -66,7 +66,8 @@ export function roofs(scene:T.Scene,receive?:(mat:T.MeshLambertMaterial)=>void){
      p.beginPath()
      p.moveTo(257,38+j*89)
      for(let i=1;i<=13;i++)p.lineTo(257-i*11,38+j*89+Math.sin(i*.68)*15+wear()*14)
-     p.strokeStyle='#4b2218af';p.lineWidth=2;p.stroke()
+     p.strokeStyle='#f9b88288';p.lineWidth=6;p.stroke()
+     p.strokeStyle='#321912dc';p.lineWidth=3.5;p.stroke()
    }
    for(let i=0;i<620;i++){
      const x=wear()*256,y=wear()*192
@@ -88,14 +89,18 @@ export function roofs(scene:T.Scene,receive?:(mat:T.MeshLambertMaterial)=>void){
    clean.count=weathered.count=0
    const tile=(x:number,y:number,s:number,rx:number,ry:number,rz:number,sx:number,sz:number)=>{
      const edge=Math.abs(x)>2.7
-     const moss=wear()<(edge?.21+.15*Math.sin(s*1.7+x):.042)
+     // Broken edges cluster below chimney stacks and around old repairs.
+     const stain=Math.sin(s*.81+x*.8)+.68*Math.cos(x*3.1-s*.43)+.4*Math.cos(s*1.35)
+     const repair=stain< -1.32
+     const moss=!repair&&wear()<(edge?.15:.033)+.72*ease(stain,.62,1.52)
      const mesh=moss?weathered:clean
-     const wobble=x===0?0:(wear()-.5)*.045
-     temp.position.set(x,y,-s)
-     temp.rotation.set(rx,ry+wobble,rz,'XYZ')
+     const wobble=x===0?0:(wear()-.5)*(moss?.184:.049)
+     const loose=moss&&x!==0&&wear()<.35
+     temp.position.set(x,y+(loose?.022:0),-s+wobble*.49)
+     temp.rotation.set(rx,ry+wobble,rz+(loose?.096:0),'XYZ')
      temp.scale.set(sx,.86+rng()*.23,sz);temp.updateMatrix()
      mesh.setMatrixAt(mesh.count,temp.matrix)
-     mesh.setColorAt(mesh.count++,new T.Color(shades[Math.floor(rng()*shades.length)]).multiplyScalar(moss?.78:1))
+     mesh.setColorAt(mesh.count++,new T.Color(repair?(wear()<.55?0xdb9067:0xd68152):shades[Math.floor(rng()*shades.length)]).multiplyScalar(moss?.66:1-.23*ease(stain,.34,1.51)))
    }
    for(let j=0;j<24;j++){
      const s=a+(j+.5)/3

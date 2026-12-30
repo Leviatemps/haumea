@@ -1,3 +1,4 @@
+import {workZone} from './hazards'
 import type {Item,Branch} from './course'
 
 // A window replaces only movable props. Gaps, intersections, carts and
@@ -31,7 +32,7 @@ function fixedProp(o:Item){return !windows.some(w=>inWindow(o,w))}
 
 // Keep ground animals away from every possible encounter position.
 export function reserved(s:number,before:number,after:number){
- return windows.some(([a,b])=>s>=a-6-before&&s<=b+6+after)
+ return workZone(s,before,after)||windows.some(([a,b])=>s>=a-6-before&&s<=b+6+after)
 }
 
 export function arrange(items:Item[],seed:number,speedAt:(s:number)=>number){

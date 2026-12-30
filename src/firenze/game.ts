@@ -1,3 +1,4 @@
+import {hazardCue,isHazard} from './hazards'
 import {festival,festivalCue} from './festivals'
 import {controls} from '../input'
 import {settings,storage,qa,touch,type Mode} from '../config'
@@ -28,7 +29,7 @@ export async function start(){
  loading(.45)
  el('loader').classList.add('fi-loader')
  el('loader').querySelector('h1')!.textContent='Firenze'
- el('tip').textContent='Suivez la flèche pour esquiver les charges suspendues.'
+ el('tip').textContent='Suivez les florins pour trouver le passage.'
  const ui=el('ui'),world=await view(canvas)
  loading(.97)
  let g=new Dispatch(),mode:Mode='menu',time=0,last=0
@@ -76,12 +77,12 @@ export async function start(){
      const heading=start?'Firenze':pause?'Pause':rehearsal==='jardins'?(g.hearts?'Jardins traversés':'Nouvel essai'):rehearsal==='metiers'?(g.hearts?'Ateliers franchis':'Nouvel essai'):rehearsal==='quais'?(g.flawless?'Sans faute !':g.hearts?'Quais franchis':'Nouvel essai'):rehearsal==='marche'?(g.hearts?'Marché traversé':'Nouvel essai'):rehearsal?(!g.hearts?'Chute':g.trick?'360° réussi':g.tookWire?'Traversée réussie':'Arrivée à pied'):'Fin de course'
      ui.innerHTML=`<section class="fi-page ${start?'fi-title':''}">
        <nav>${sound()}</nav><article>
-       <div class="fi-place"><span>⚜</span> Florence · 1480${start?' · V23 · Portraits':''}</div>
+       <div class="fi-place"><span>⚜</span> Florence · 1480${start?' · V24':''}</div>
        <h1>${heading}</h1>
        ${rehearsal==='jardins'&&!pause?`<h2>Les jardins des Médicis</h2><p>${start?'Suivez les florins jusqu’à la charrette.<br>Un peu plus loin, deux enfants jouent<br>au ballon près des haies.':g.coins+' florins · '+lifeLabel(g.hearts)}</p>`
        :rehearsal==='metiers'&&!pause?`<h2>Les métiers de Florence</h2><p>${start?'Sautez les cuves ou glissez sous les étoffes.<br>Un seul saut suffit pour les deux cordes.<br>Marchez sur le lys et traversez le cortège.':g.coins+' florins · '+lifeLabel(g.hearts)}</p>`
-       :rehearsal==='quais'&&!pause?`<h2>Le défi des quais</h2><p>${start?'500 m sans perdre de cœur.<br>Sautez les tonneaux, glissez sous les toiles<br>et suivez la flèche sur les charges.':g.coins+' florins · '+lifeLabel(g.hearts)+'<br>'+(g.flawless?'Défi réussi · +1 000 points':'Visez une traversée sans perdre de cœur.')}</p>`
-       :rehearsal==='marche'&&!pause?`<h2>Le Grand Marché</h2><p>${start?'Trois charrettes à éviter.<br>Suivez les florins pour passer derrière elles.':g.coins+' florins · '+lifeLabel(g.hearts)}</p>`
+       :rehearsal==='quais'&&!pause?`<h2>Le défi des quais</h2><p>${start?'500 m sans perdre de cœur.<br>Sautez les tonneaux et glissez sous les toiles.<br>Surveillez le seau suspendu au quai.':g.coins+' florins · '+lifeLabel(g.hearts)+'<br>'+(g.flawless?'Défi réussi · +1 000 points':'Visez une traversée sans perdre de cœur.')}</p>`
+       :rehearsal==='marche'&&!pause?`<h2>Le Grand Marché</h2><p>${start?'Suivez les florins pour éviter les charrettes.<br>Sautez ou contournez l’étal renversé.':g.coins+' florins · '+lifeLabel(g.hearts)}</p>`
        :rehearsal&&!pause?`<h2>La tyrolienne de l’Arno</h2><p>${start?'Glissez sous la tenture, puis sautez au signal.<br>Sur le câble, sautez à nouveau au signal pour le 360°.':g.bonus?'Figure réussie · +250 points en course':'Sautez au premier signal pour saisir la poignée.<br>Au second, sautez pour faire un 360°.'}</p>`
        :start?`<h2>Le messager des toits</h2><p>Portez la lettre au palais du Lys.<br>Course infinie · 10 secteurs · 5 000 m</p>`
        :`<p>${Math.floor(g.distance)} m · ${g.coins} florin${g.coins>1?'s':''}${rehearsal?'':' · '+g.seals+' sceaux · '+g.deliveries+' livraison'+(g.deliveries===1?'':'s')}<br>${g.score} points${g.branch?' · '+district(g.s,g.branch):''}</p>`}
@@ -163,6 +164,7 @@ export async function start(){
    else if(g.tookWire&&g.s<wire.catch)cue='Accroche automatique'
    else if(g.canTrick)cue='↑ Sautez · 360°'
    else if(g.tookWire&&g.s<wire.release)cue=g.trick?'360° à la sortie':'Préparez le 360°'
+   else if(o&&isHazard(o.kind)&&!g.choosing&&(o.s-g.s)/g.speed<2.1)cue=hazardCue(o.kind,o.lane,(o.s-g.s)/g.speed<.77)
    else if(o&&festival(o.kind)&&!g.choosing&&(o.s-g.s)/g.speed<2.2)cue=festivalCue(o,g.lane,(o.s-g.s)/g.speed)
    else if(o?.kind==='load'&&!g.choosing&&(o.s-g.s)/g.speed<2.1)cue=o.lane<0?'← Charge · À gauche':'Charge · À droite →'
    else if(o?.kind==='cart'&&(o.s-g.s)/g.speed<2.1)cue=o.lane<0?'← Charrette · À gauche':'Charrette · À droite →'

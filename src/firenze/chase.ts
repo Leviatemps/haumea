@@ -10,7 +10,7 @@ export function underLinen(g:Dispatch){
  for(let i=first;i<g.items.length;i++){
    const o=g.items[i],d=g.s-o.s
    if(d< -approach)break
-   if(o.kind!=='linen'&&o.kind!=='dyes'||d>14||o.branch&&o.branch!==g.branch)continue
+   if(o.kind!=='linen'&&o.kind!=='dyes'&&o.kind!=='scaffold'||d>14||o.branch&&o.branch!==g.branch)continue
    // The higher rolls leave room to recover from a preceding clothesline
    // before ducking. Keep the lens just above the rim of the dye vat.
    const rack=o.kind==='dyes'

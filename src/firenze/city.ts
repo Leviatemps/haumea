@@ -1,4 +1,5 @@
 import {furnish,residentialHeight,type WindowSeat} from './windows'
+import {isHazard} from './hazards'
 import {festival} from './festivals'
 import {cargoShapes,domesticLine,freight,oakGrain,displace,type Bundle} from './freight'
 import {pennants,workshops,marketStall,stallX} from './quarter'
@@ -12,7 +13,7 @@ import {ground,ridge,fall,roofs} from './roofs'
 import * as T from 'three'
 import {belfry,chapel,cupolaPanel} from './inlay'
 import {plasterMaterial,palazzo,ironwork} from './houses'
-import {masonry,paint,sandstone,paving,random,tiles} from './paint'
+import {masonry,paint,sandstone,paving,streetDust,random,tiles} from './paint'
 import {finish,sector,junction,split,center,level,makeRoute,offset,swapGate,type Branch,type Item,type LinenContact,type Contact} from './course'
 const pi=Math.PI
 const milk=0xffefd7,jade=0x465e54,rose=0xb65a43,ochre=0xc28b5b,coal=0x443938,wood=0x895032,gold=0xffbd47
@@ -35,7 +36,8 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
  gable.translate(0,0,-.5)
  const leaf=new T.OctahedronGeometry(.5),fruit=new T.IcosahedronGeometry(.5,0)
  const street=palazzo(),rail=new T.PlaneGeometry()
- const geometry={...cargoShapes(),street,rail,cube,ball,cone,drum,arcade,gable,leaf,fruit}
+ const dirt=new T.PlaneGeometry().rotateX(-Math.PI/2),scatter=random(921)
+ const geometry={dirt,...cargoShapes(),street,rail,cube,ball,cone,drum,arcade,gable,leaf,fruit}
  const roof=tiles(),stone=masonry(),boards=masonry(true)
  const road=roof.clone();road.repeat.set(.4,.25);road.needsUpdate=true
  const walk=boards.clone();walk.repeat.y=.375
@@ -44,6 +46,7 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
    p.fillStyle='#af2530';p.font='210px serif';p.textAlign='center';p.fillText('⚜',128,200)
  }),road,paving(),walk,chapel(),cupolaPanel(),belfry(),ironwork(),brickwork(),sandstone(),oakGrain()].map(map=>new T.MeshLambertMaterial({map}))
  for(const i of [9,10,11])shade?.receive(mats[i])
+ const soil=mats.push(new T.MeshLambertMaterial({map:streetDust(),transparent:true,opacity:.73,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}))-1
  const plaster=plasterMaterial()
  mats[15].alphaTest=.4;mats[15].side=T.DoubleSide
  const chunks=new Map<string,{geo:T.BufferGeometry,mat:T.MeshLambertMaterial,items:Instance[],s:number,gate:number,line:boolean,alternate:boolean|undefined}>()
@@ -558,6 +561,20 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
    const k=sector(s),timber=texture===11
    shear=[x0-x1,y0-y1]
    box(x,y-.19,s,width,.38,2.008,0xffffff,texture)
+   // Follow the exact same slope and sideways shear as the deck. Flood
+   // stains on the quay, market waste and lime dust among the builders.
+   const chance=[.22,.36,.53,.39,.093,.23,.49,.11,.14,.12][k]
+   if(scatter()<chance){
+     const side=scatter()<.5?1:-1
+     const drift=side*(scatter()<.29?scatter()*1.42:width*(.23+scatter()*.12))
+     const span=Math.min(width-2*Math.abs(drift),1.34+scatter()*3.7)
+     const length=.88+1.09*scatter(),offset=(scatter()-.5)*(2-length)
+     shear=[(x0-x1)*length/2,(y0-y1)*length/2]
+     const color=k===3?0xdddab5:k===6?0xffefdb:0xffffff
+     add('dirt',x+drift+(x1-x0)*offset/2,y+.009+(y1-y0)*offset/2,s+offset,
+       span,1,length,color,soil)
+     shear=[x0-x1,y0-y1]
+   }
    if(!timber)box(x,y-9.37,s,width-.18,18,2,0xd1a481,2)
    for(const d of [-1,1]){
      const edge=x+d*(width/2-.09)
@@ -785,7 +802,7 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
  }
  // Obstacles are drawn at their actual collision station.
  for(const base of makeRoute()){
-   if(base.kind==='florin'||base.kind==='seal'||base.kind==='cart'||moving(base.kind)||festival(base.kind))continue
+   if(base.kind==='florin'||base.kind==='seal'||base.kind==='cart'||moving(base.kind)||festival(base.kind)||isHazard(base.kind))continue
    const variable=(base.kind==='crate'||base.kind==='linen')&&base.s!==149&&base.s!==191
    for(alternate of variable?[false,true]:[undefined]){
      const o=alternate?{...base,kind:base.kind==='crate'?'linen':'crate'}:base
@@ -853,6 +870,7 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
    const mesh=new T.InstancedMesh(geo,mat,items.length)
    items.forEach((v,i)=>{mesh.setMatrixAt(i,v.matrix);mesh.setColorAt(i,new T.Color(v.tint))})
    mesh.computeBoundingSphere();mesh.receiveShadow=mesh.castShadow=true
+   if(geo===dirt)mesh.castShadow=false
    mesh.matrixAutoUpdate=false
    const cargo=items[0].bundle?items:undefined
    if(cargo)mesh.boundingSphere!.radius+=1

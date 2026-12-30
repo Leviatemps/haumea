@@ -106,6 +106,16 @@ export async function courier(ready?:Promise<void>){
    color:fabric?new T.Color().setScalar(1.7):new T.Color(0x19295a),
    roughness:.72,bumpMap:fabric??null,bumpScale:.0018}))
  const lining=new T.Mesh(cloth,new T.MeshLambertMaterial({color:0xb76c1c,side:T.BackSide}))
+ // Widen the courier's sprint around the mean hip pose. Keep each
+ // footfall at the original phase and leave the landing clips alone.
+ const sprint=model.animations.find(c=>c.name==='Sprint_Loop')!
+ for(const track of sprint.tracks){
+   if(!/^thigh_[lr]\.quaternion$/.test(track.name))continue
+   const q=new T.Quaternion(),mean=new T.Quaternion()
+   for(let j=0;j<track.values.length;j+=4)mean.slerp(q.fromArray(track.values,j),4/(j+4))
+   for(let j=0;j<track.values.length;j+=4)
+     q.fromArray(track.values,j).slerp(mean,-.06).normalize().toArray(track.values,j)
+ }
  const hero=new Hero(model,false)
  hero.root.add(cape);cape.add(lining);cape.frustumCulled=lining.frustumCulled=false
  body.traverse(node=>node.castShadow=false)

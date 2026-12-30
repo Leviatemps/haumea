@@ -79,8 +79,9 @@ for(const fps of [20,60])test('Two full 5 km deliveries, all forks and speed cap
    }
    const distance=g.distance
    g.update(1/fps)
-   assert.ok(g.distance>distance&&g.distance-distance<19/fps)
-   assert.ok(g.speed>=previous&&g.speed<=68/3.6)
+   assert.ok(g.distance>distance&&g.distance-distance<=20/fps+1e-8)
+   assert.ok(g.speed>=38/3.6&&g.speed<=72/3.6)
+   assert.ok(!previous||Math.abs(g.speed-previous)<.18)
    previous=g.speed
    assert.ok(g.score>=score)
    score=g.score
@@ -99,10 +100,9 @@ for(const fps of [20,60])test('Two full 5 km deliveries, all forks and speed cap
  assert.ok(g.ended&&g.hearts===0)
 })
 
-test('Every sector adds 3 km/h and all six junctions reconnect at grade',()=>{
+test('New pace targets and all six junctions reconnect at grade',()=>{
  assert.equal(finish,5000)
- for(let i=0;i<=12;i++)assert.equal(kmh(i*500),32+i*3)
- assert.equal(kmh(10000),68)
+ assert.deepEqual([0,500,1000,2000,3000,4000,5000,10000].map(kmh),[38,43,48,55,61,66,72,72])
  assert.equal(forks.length,6)
  for(const f of forks)for(const at of [f.at,f.at+f.length]){
    assert.equal(center(at,-1),center(at,1))

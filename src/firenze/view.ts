@@ -1,3 +1,4 @@
+import {worksites} from './worksites'
 import type {WindowSeat} from './windows'
 import {preloadSurfaces} from './surfaces'
 import {pageant} from './pageant'
@@ -71,7 +72,7 @@ export async function view(canvas:HTMLCanvasElement){
  fabricLight(hero.root)
  scene.add(hero.root)
  const chase=new Chase(),dust=settings.fx&&settings.motion?touchdown(scene):null
- const pulley=hoist(scene),carts=traffic(scene,settings.motion),machines=machinery(scene),events=pageant(scene,settings.motion)
+ const trades=worksites(scene,settings.motion),pulley=hoist(scene),carts=traffic(scene,settings.motion),machines=machinery(scene),events=pageant(scene,settings.motion)
  const shadow=runnerShadow(scene,hero.root)
  const resize=(scale=1)=>{
    camera.aspect=innerWidth/innerHeight
@@ -89,13 +90,14 @@ export async function view(canvas:HTMLCanvasElement){
    hero.update(dt,pose,g.speed,chase.bank,g.slide?.86-g.slide:g.jumpTime,g.yaw,0,g.slide)
    hero.root.position.set(x+g.x,foot+g.y,-s)
    hero.root.rotation.y=g.yaw+chase.heading
-   pulley(g);carts(g);machines(g);events(g)
+   pulley(g);carts(g);machines(g);events(g);trades(g)
    if(g.grip>0)hero.grip(g.grip)
    const motion=settings.motion&&!menu
    const bank=motion?chase.bank:0
    const impact=motion?chase.impact:0
    dust?.(chase.age,hero.root)
-   const wind=menu?.14:motion?.79+.28*Math.min(1,g.distance/finish)+.18*chase.lift-.29*impact:1
+   const pace=ease(g.speed*3.6,38,72)
+   const wind=menu?.14:motion?.82+.52*pace+.18*chase.lift-.29*impact:1
    flutter(t,wind,bank,motion?Math.sin(g.yaw*.5):0)
    shadow(g)
    const animals=wildlife(g)
@@ -115,7 +117,7 @@ export async function view(canvas:HTMLCanvasElement){
    // Pass under the hem like the courier. Opaque cloth stays in the scene
    // until the camera is clear, without masking the next obstacle.
    const duck=underLinen(g)
-   const z=duck*.51+(portrait?4.36:5.35)+(motion?.33*Math.min(1,g.distance/finish)+.09*lift+.64*glide:0)
+   const z=duck*.51+(portrait?4.36:5.35)+(motion?.72*pace+.09*lift+.64*glide:0)
    const rise=(level(s+4,b)-level(s-4,b))/8
    // With a centred camera, stay below the cable throughout the descent.
    const followHeight=.32+(motion?.41:.18)*glide

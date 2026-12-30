@@ -87,18 +87,31 @@ export function patina(p:CanvasRenderingContext2D,k:number){
    const x=r()*512,y=r()*768
    p.beginPath()
    for(let n=0;n<32;n++){
-     const a=n*Math.PI/16,d=9+r()*17
+     const a=n*Math.PI/16,d=(9+r()*17)*(i%4===0&&k!==2?1.67:1)
      p.lineTo(x+Math.cos(a)*d*1.6,y+Math.sin(a)*d)
    }
    p.closePath();p.strokeStyle='#ead4af';p.lineWidth=3;p.stroke();p.clip()
-   p.fillStyle='#87684e';p.fillRect(x-50,y-35,100,70)
-   for(let j=0;j<7;j++)for(let q=-3;q<=2;q++){
+   p.fillStyle='#87684e';p.fillRect(x-78,y-50,156,100)
+   for(let j=0;j<10;j++)for(let q=-4;q<=3;q++){
      p.fillStyle=r()<.5?'#bb7452':'#cf976b'
-     p.fillRect(x+q*24+(j%2)*12,y-35+10*j,22,8)
+     p.fillRect(x+q*24+(j%2)*12,y-50+10*j,22,8)
    }
    p.restore()
  }
+ // Rain streaks begin at the sill corners. Rising damp and salt
+ // deposits collect at the foot of the wall, especially on old ochre.
+ for(let x=0;x<512;x+=2){
+   const h=38+13*Math.cos(x*.033+k)+11*Math.sin(x*.087)+27*r()
+   p.fillStyle='#50432430';p.fillRect(x,768-h,2,h)
+   p.fillStyle='#f1d8a947';p.fillRect(x,768-h-r()*8,2,r()*8)
+ }
  for(let y=0;y<768;y+=192){
+   for(const x of [57,143,213,299,369,455]){
+     const fade=p.createLinearGradient(0,y+147,0,y+193)
+     fade.addColorStop(0,'#513b29a8');fade.addColorStop(1,'#67452000')
+     p.fillStyle=fade
+     for(let j=-9;j<=9;j+=2)p.fillRect(x+j,y+147,2,7+42*r()*(1-Math.abs(j)*.08))
+   }
    for(let i=0;i<125;i++){
      p.fillStyle='#4b2e2214';p.fillRect(r()*512,y,2+r()*13,64*r()**3)
    }

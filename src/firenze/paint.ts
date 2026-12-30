@@ -33,6 +33,11 @@ export function tiles(){
      p.globalAlpha=1
      p.fillStyle='#ffde9e88';p.fillRect(x+5,y+59,18,3)
      p.fillStyle='#37130977';p.fillRect(x,y,32,6)
+     if(r()<.103){
+       p.fillStyle='#502814ae'
+       p.beginPath();p.moveTo(x,y+64);p.lineTo(x+7,y+44);p.lineTo(x+11,y+49)
+       p.lineTo(x+19,y+36);p.lineTo(x+16,y+56);p.lineTo(x+28,y+64);p.fill()
+     }
      for(let k=0;k<8;k++){p.fillStyle='#fff0bb22';p.fillRect(x+r()*31,y+r()*63,r()*5,r()*8)}
    }
  },27)
@@ -153,4 +158,30 @@ export function paving(){
    edge.addColorStop(.76,'#ad743500');edge.addColorStop(1,'#48263167')
    p.fillStyle=edge;p.fillRect(0,0,1536,256)
  },31)
+}
+
+// A soft, ragged stain with loose straw and grit. Individual patches
+// are scaled and scattered along the street, away from the tile atlas.
+export function streetDust(){
+ const r=random(2181)
+ return paint(512,256,p=>{
+   for(let j=0;j<68;j++){
+     const x=256+(r()-.5)*312,y=126+(r()-.5)*84+Math.sin(x*.013)*15
+     const size=13+r()*47
+     const g=p.createRadialGradient(x,y,0,x,y,size)
+     g.addColorStop(0,j%3?'#553c242e':'#8c704d22');g.addColorStop(1,'#67473000')
+     p.fillStyle=g;p.fillRect(x-size,y-size,size*2,size*2)
+   }
+   for(let j=0;j<920;j++){
+     const x=256+(r()-.5)*375,y=128+(r()-.5)*152
+     const w=1+r()**4*5
+     p.fillStyle=['#311c1270','#83603e76','#e4bc806a'][j%3]
+     p.beginPath();p.ellipse(x,y,w,w*.69,r()*3,0,7);p.fill()
+   }
+   for(let i=0;i<38;i++){
+     const x=256+(r()-.5)*331,y=128+(r()-.5)*131
+     p.strokeStyle=i%3?'#e4b466bb':'#b98146af';p.lineWidth=1.1+r()*2
+     p.beginPath();p.moveTo(x,y);p.lineTo(x+r()*61-32,y+r()*38-19);p.stroke()
+   }
+ })
 }
