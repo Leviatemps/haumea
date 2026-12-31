@@ -5,10 +5,11 @@ const moves:Record<string,Action>={
   arrowup:'up',' ':'up',w:'up',z:'up',arrowdown:'down',s:'down'
 }
 const actions:Record<string,string>={escape:'escape',r:'restart',m:'sound',f:'full',f3:'info',enter:'enter'}
-export function controls(canvas:HTMLCanvasElement,command:(id:string)=>void,move:(a:Action)=>void){
+export function controls(canvas:HTMLCanvasElement,command:(id:string)=>void,move:(a:Action)=>void,grip?:(held:boolean)=>void){
   document.addEventListener('keydown',e=>{
     if(e.ctrlKey||e.altKey||e.metaKey)return
     const k=e.key.toLowerCase()
+    if(grip&&k==="s"){e.preventDefault();if(!e.repeat)grip(true);return}
     const control=e.target instanceof HTMLElement&&e.target.matches('button,input,select,a')
     if(control&&(k===' '||k==='enter'||(e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement)&&k.startsWith('arrow')))return
     if(!actions[k]&&!moves[k])return
@@ -21,6 +22,19 @@ export function controls(canvas:HTMLCanvasElement,command:(id:string)=>void,move
     const button=(e.target as HTMLElement).closest<HTMLElement>('[data-act]')
     if(button?.dataset.act){button.blur();command(button.dataset.act)}
   })
+  if(grip){
+    document.addEventListener('keyup',e=>{if(e.key.toLowerCase()==='s')grip(false)})
+    let finger:number|undefined
+    const release=(e:PointerEvent)=>{
+      if(finger===e.pointerId){finger=undefined;grip(false)}
+    }
+    canvas.addEventListener('pointerdown',e=>{
+      if(finger!==undefined||e.button!==0)return
+      finger=e.pointerId
+      grip(true)
+    })
+    for(const event of ['pointerup','pointercancel','lostpointercapture'] as const)canvas.addEventListener(event,release)
+  }
   // React on contact so either thumb can act while the other is down.
   const padKey=(e:Event)=>(e.target as Element).closest<HTMLElement>('[data-move]')?.dataset.move as Action|undefined
   document.addEventListener('pointerdown',e=>{

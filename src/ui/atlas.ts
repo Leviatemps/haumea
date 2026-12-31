@@ -3,8 +3,9 @@ import {circle,crest,icon,primary} from './art'
 import {configHTML} from './interface'
 import './atlas.css'
 
-type World='haumea'|'firenze'
-const names={haumea:'Hauméa',firenze:'Firenze'}
+const worlds=['haumea','firenze','shanghai'] as const
+export type World=typeof worlds[number]
+const names={haumea:'Hauméa',firenze:'Firenze',shanghai:'Shanghai'}
 export function returnToMap(world:World){
  storage.write('destination',world)
  // Use the PWA shell even if a run started from a versioned release link.
@@ -15,7 +16,7 @@ const pin=(world:World)=>`<button class="region ${world}" data-world="${world}" 
  <span class="nameplate"><span>${names[world]}</span><b aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M6 17l7 6L26 8" stroke="#ffe182" stroke-width="4" fill="none"/></svg></b></span></button>`
 
 // Animated details use coordinates relative to the illustrated sheet, not
-// the viewport. Keep two compositions so neither city gets cropped off.
+// the viewport. Keep two compositions so no city gets cropped off.
 const details=`<div class="ripples" aria-hidden="true">${['falls','river','lagoon'].map(area=>
  `<div class="${area}">${Array.from({length:7},(_,i)=>`<i style="left:${(i*43)%78}%;top:${i*13}%;animation-delay:-${i*.71}s"></i>`).join('')}</div>`).join('')}
  <div class="swifts">${[0,1,2].map(()=>'<svg viewBox="0 0 40 14"><path d="M0 1Q14 0 20 9Q26 0 40 1Q25 4 20 14Q14 4 0 1"/></svg>').join('')}</div>
@@ -24,7 +25,7 @@ const details=`<div class="ripples" aria-hidden="true">${['falls','river','lagoo
 export function atlas(launch:(world:World,play:boolean)=>void){
  const params=new URLSearchParams(location.search)
  const last=params.get('carte')||storage.read('destination','haumea')
- let destination:World=last==='firenze'?'firenze':'haumea'
+ let destination:World=worlds.find(w=>w===last)??'haumea'
  const loader=document.getElementById('loader')!
  loader.hidden=true
  const map=document.createElement('main')
@@ -33,7 +34,7 @@ export function atlas(launch:(world:World,play:boolean)=>void){
    <picture><source media="(max-aspect-ratio: 1/1)" srcset="./assets/ui/atlas-p.webp">
    <img alt="" fetchpriority="high" src="./assets/ui/atlas-l.webp"></picture>
    ${details}
-   ${pin('haumea')}${pin('firenze')}
+   ${worlds.map(pin).join('')}
  </div>
  <div class="binding" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
  <header>${crest}<h1>Les mondes</h1><div aria-hidden="true">◆</div></header>
@@ -51,7 +52,7 @@ export function atlas(launch:(world:World,play:boolean)=>void){
    storage.write('destination',world)
    for(const button of region)button.setAttribute('aria-pressed',String(button.dataset.world===world))
    play.setAttribute('aria-label','Jouer à '+names[world])
-   routes.innerHTML=(world==='haumea'?'Parcours et commandes':'Entraînements')+icon('right')
+   routes.innerHTML=(world==='haumea'?'Parcours et commandes':world==='shanghai'?'Découvrir le parcours':'Entraînements')+icon('right')
  }
  select(destination)
  const motion=()=>map.classList.toggle('still',!settings.motion)
@@ -109,7 +110,8 @@ export function atlas(launch:(world:World,play:boolean)=>void){
    if(dialog.open||e.altKey||e.ctrlKey||e.metaKey||e.repeat)return
    if(e.key.startsWith('Arrow')){
      e.preventDefault()
-     select(e.key==='ArrowLeft'||e.key==='ArrowUp'?'haumea':'firenze')
+     const step=e.key==='ArrowLeft'||e.key==='ArrowUp'?-1:1
+     select(worlds[(worlds.indexOf(destination)+step+worlds.length)%worlds.length])
      play.focus({preventScroll:true})
    }else if(e.key==='Enter'&&(!(e.target instanceof HTMLButtonElement)||e.target.dataset.world)){
      e.preventDefault();enter(true)

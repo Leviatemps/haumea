@@ -1,0 +1,69 @@
+import * as T from 'three'
+import {shade} from './materials'
+
+// One submission per material per visible block. Reuse the same shapes
+// and buffers for animated objects, rewriting only the active range.
+export const cube=new T.BoxGeometry()
+export const ball=new T.SphereGeometry(.5,9,7)
+export const drum=new T.CylinderGeometry(.5,.5,1,14)
+export const flat=new T.PlaneGeometry()
+export const matte=new T.MeshLambertMaterial()
+export const glow=new T.MeshBasicMaterial()
+export function shadowMaterial(){
+ return new T.MeshBasicMaterial({map:shade(),transparent:true,opacity:.74,depthWrite:false})
+}
+export function quad(start:number,end:number){
+ const geo=flat.clone(),uv=geo.attributes.uv
+ for(let i=0;i<uv.count;i++)uv.setX(i,start+(end-start)*uv.getX(i))
+ return geo
+}
+type Instance={mesh:T.InstancedMesh,capacity:number}
+export class Parts{
+ private pen=new T.Object3D()
+ private color=new T.Color()
+ private parts=new Map<string,Instance>()
+ constructor(private parent:T.Object3D,private dynamic=false){}
+ put(geo:T.BufferGeometry,mat:T.Material,c:number,x:number,y:number,z:number,w:number,h:number,d:number,rx=0,ry=0,rz=0){
+   const key=geo.id+'-'+mat.uuid
+   let batch=this.parts.get(key)
+   if(!batch||batch.mesh.count>=batch.capacity){
+     const n=batch?batch.capacity*2:32
+     const mesh=new T.InstancedMesh(geo,mat,n)
+     mesh.count=0;mesh.receiveShadow=mat!==glow;mesh.castShadow=mat===matte
+     if(this.dynamic){mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)}
+     if(batch){
+       const old=batch.mesh
+       mesh.count=old.count
+       mesh.instanceMatrix.array.set(old.instanceMatrix.array)
+       mesh.setColorAt(0,this.color)
+       mesh.instanceColor!.array.set(old.instanceColor!.array)
+       this.parent.remove(old);old.dispose()
+     }
+     batch={mesh,capacity:n};this.parts.set(key,batch)
+     this.parent.add(mesh)
+   }
+   const o=this.pen
+   o.position.set(x,y,-z);o.scale.set(w,h,d)
+   o.rotation.set(rx,ry,rz,'YXZ');o.updateMatrix()
+   const m=batch.mesh
+   m.setMatrixAt(m.count,o.matrix);m.setColorAt(m.count++,this.color.setHex(c))
+ }
+ box(c:number,x:number,y:number,z:number,w:number,h:number,d:number,rx=0,ry=0,rz=0){
+   this.put(cube,matte,c,x,y,z,w,h,d,rx,ry,rz)
+ }
+ ellipse(c:number,x:number,y:number,z:number,w:number,h:number,d:number,rx=0,ry=0,rz=0){
+   this.put(ball,matte,c,x,y,z,w,h,d,rx,ry,rz)
+ }
+ rod(c:number,x:number,y:number,z:number,w:number,h:number,d:number,rx=0,ry=0,rz=0){
+   this.put(drum,matte,c,x,y,z,w,h,d,rx,ry,rz)
+ }
+ reset(){for(const {mesh:m} of this.parts.values())m.count=0}
+ flush(){
+   for(const {mesh:m} of this.parts.values()){
+     m.visible=m.count>0
+     for(const a of [m.instanceMatrix,m.instanceColor!]){
+       a.clearUpdateRanges();a.addUpdateRange(0,m.count*a.itemSize);a.needsUpdate=true
+     }
+   }
+ }
+}

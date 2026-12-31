@@ -1,0 +1,115 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {Run,along,entry,exit,finish,floor,height,liftDuration,obstacleX,ramps,spans} from '../src/shanghai/course'
+
+test('Shanghai · arrêt dans la cabine, 64 m verticaux et ouverture avant le départ',()=>{
+ const g=new Run(0,406)
+ while(!g.elevator)g.update(.03)
+ assert.equal(g.distance,entry)
+ assert.equal(g.speed,0)
+ g.move('up');g.move('left');g.move('down')
+ assert.equal(g.jumps+g.lane+g.slide,0)
+ g.update(liftDuration/2)
+ assert.ok(Math.abs(floor(g.distance)-height/2)<.5)
+ assert.equal(along(g.distance),entry)
+ assert.equal(g.door,0)
+ g.update(liftDuration/2-.2)
+ assert.equal(g.door,1)
+ g.update(.21)
+ assert.ok(g.distance>=exit&&g.distance<exit+.3)
+ assert.equal(floor(g.distance),height)
+ assert.equal(along(finish)+height,1000)
+})
+
+test('Shanghai · deux sauts maximum et glissade au sol',()=>{
+ const g=new Run()
+ g.move('up');g.move('up')
+ assert.equal(g.jumps,1)
+ g.update(.31);g.move('up');g.update(.23)
+ const v=g.vy
+ g.move('up')
+ assert.equal(g.vy,v)
+ assert.ok(g.y>1.8)
+ g.move('down');g.update(.25);g.move('down')
+ assert.equal(g.y,0)
+ assert.ok(g.slide>0)
+})
+
+test('Shanghai · esquive murale sur les deux côtés puis retour au sol',()=>{
+ for(const a of ramps){
+   const g=new Run(0,a.start-4)
+   g.move(a.side===1?'right':'left')
+   while(g.distance<a.start)g.update(.02)
+   g.move('up');g.update(.3)
+   assert.equal(g.wall,a.side)
+   while(g.distance<a.end+5)g.update(.03)
+   assert.equal(g.wall,0)
+   assert.equal(g.y,0)
+   assert.equal(g.hearts,3)
+ }
+})
+
+test('Shanghai · lâcher précis, tardif, prématuré, assisté et absence de filin',()=>{
+ for(const span of spans)for(const when of [0,.28,.59,.78,.92,.99,1]){
+   const g=new Run(0,span.start-15)
+   if(when)g.grip(true)
+   while(g.distance<span.end){
+     if(g.holding&&g.window>=when)g.grip(false)
+     g.update(.016)
+     assert.ok(Number.isFinite(g.y)&&g.y>=-8)
+   }
+   assert.equal(g.hearts,when>=.48?3:2)
+   assert.equal(g.bonus,when>=.55&&when<.94?250:0)
+   assert.equal(g.attached,false)
+   assert.ok(g.next!.s>span.end)
+   assert.ok(g.y>=0)
+   g.update(.68)
+   assert.equal(g.y,0)
+ }
+})
+
+test('Shanghai · une chute dans un intervalle ne coûte qu’un seul cœur',()=>{
+ const g=new Run(0,784)
+ g.update(.9)
+ assert.equal(g.hearts,2)
+ assert.equal(g.hit,'Vide')
+ assert.ok(g.next!.s>794)
+})
+
+test('Shanghai · la course s’arrête au troisième choc, jamais après',()=>{
+ const g=new Run()
+ g.update(100)
+ const s=g.distance
+ assert.ok(g.done&&g.hearts===0)
+ assert.ok(s>96&&s<200)
+ g.update(2);g.move('up');g.grip(true)
+ assert.equal(g.distance,s)
+ assert.equal(g.holding,false)
+})
+
+test('Shanghai · 1 km et trois cœurs en suivant les signaux sur les deux tracés à 15, 30, 60 et 120 Hz',()=>{
+ for(const seed of [0,1])for(const fps of [15,30,60,120]){
+   const g=new Run(seed)
+   let cue='',delay=0
+   for(let frame=0;!g.done&&frame<fps*105;frame++){
+     const n=g.next
+     if(cue!==g.cue){cue=g.cue;delay=0}
+     if(delay>=.15){
+       if(cue==='Accroche')g.grip(true)
+       if(cue==='Relâche')g.grip(false)
+       if(cue==='↑  Saute !'||cue==='↑  Encore !')g.move('up')
+       if(cue==='↓  Glisse !')g.move('down')
+       if(n&&cue==='↔  Esquive'&&Math.abs(g.x-obstacleX(n,n.s))<n.width){
+         g.move(g.lane>0?'left':'right'); delay=0
+       }
+     }
+     delay+=1/fps
+     g.update(1/fps)
+     assert.equal(g.hearts,3,seed+' / '+fps+' Hz · '+g.hit+' à '+g.distance)
+   }
+   assert.equal(g.distance,finish)
+   assert.equal(g.bonus,500)
+   assert.equal(g.cursor,g.obstacles.length)
+   assert.ok(g.coins>10)
+ }
+})

@@ -1,0 +1,251 @@
+// s measures travelled metres, including the vertical part inside the lift.
+// z is horizontal distance down the avenue, independent of lift progress.
+export const entry=416,exit=480,height=exit-entry,finish=1000,lane=1.94
+export const clamp=(n:number,a=0,b=1)=>Math.min(b,Math.max(a,n))
+export const smooth=(t:number,a:number,b:number)=>{
+ const f=clamp((t-a)/(b-a))
+ return f*f*(3-2*f)
+}
+export const along=(s:number)=>s-clamp(s-entry,0,height)
+export const floor=(s:number)=>clamp(s-entry,0,height)
+export function center(s:number){
+ if(s>=entry)return 0
+ return Math.sin(s*.024)*4.4*smooth(s,25,100)*(1-smooth(s,320,400))
+}
+export type Move='left'|'right'|'up'|'down'
+export type Kind='cart'|'work'|'scooter'|'beam'|'fan'|'gap'|'duct'|'crane'
+export type Hazard={s:number,kind:Kind,lane:number,width:number}
+export const spans=[{start:656,end:696,side:1},{start:881,end:926,side:-1}]
+export const shortGaps=[{start:566,end:571},{start:785,end:794}]
+export const gaps=[...shortGaps,...spans].sort((a,b)=>a.start-b.start)
+export const ramps=[{start:263,end:287,side:-1},{start:730,end:754,side:1}]
+export const names:Record<Kind,string>={cart:'Livraison',work:'Travaux',scooter:'Scooter',beam:'Passage bas',fan:'Ventilation',gap:'Vide',duct:'Conduite',crane:'Filin'}
+export function route(seed:number){
+ const mirror=(seed&1)?-1:1
+ const list:Hazard[]=[]
+ const add=(s:number,kind:Kind,x=0,width=3.4)=>list.push({s,kind,lane:x*mirror,width})
+ add(35,'cart',0,.95);add(66,'work',1,1.05);add(96,'beam')
+ add(132,'scooter',-1,.88);add(162,'cart',1,1);add(194,'work',0,1.05)
+ add(223,'beam');add(249,'scooter',1,.84);add(275,'duct')
+ add(309,'cart',0,1);add(335,'beam');add(363,'work',-1,1.04);add(385,'cart',1,1)
+ add(514,'fan',0,1.05);add(540,'duct');add(597,'beam');add(619,'fan',1,1.05)
+ add(744,'duct');add(764,'fan',-1,1.05);add(817,'beam');add(841,'duct')
+ add(957,'fan',0,1.1);add(978,'duct')
+ for(const g of shortGaps)add(g.start,'gap')
+ for(const g of spans)add(g.start,'crane')
+ return list.sort((a,b)=>a.s-b.s)
+}
+export function obstacleX(o:Hazard,s:number){
+ return o.lane*lane*(o.kind==='scooter'?1-smooth(s,o.s-26,o.s-4):1)
+}
+export const district=(s:number)=>s<entry?'Nanjing Road':s<exit?'Ascenseur panoramique':s<656?'Toits du Bund':s<926?'Au-dessus de la ville':'Héliport'
+export const liftDuration=7.6
+export class Run{
+ distance=0;time=0;lane=0;x=0;y=0;vy=0;slide=0;jumps=0;air=0
+ hearts=3;coins=0;bonus=0;invulnerable=0;hit='';wall=0;lift=0
+ attached=false;holding=false;released=false;missed=false;feedback='';notice=0
+ readonly obstacles:Hazard[]
+ readonly tokens:{s:number,x:number,y:number,taken:boolean}[]=[]
+ cursor=0
+ constructor(seed=0,from=0){
+   this.distance=from
+   this.obstacles=route(seed)
+   while(this.next&&this.next.s<from)this.cursor++
+   for(const [i,o] of this.obstacles.entries()){
+     if(o.kind==='crane')continue
+     const x=o.kind==='fan'||o.kind==='work'||o.kind==='scooter'?
+        (o.lane===0||o.kind==='scooter'?(i%2?lane:-lane):0):o.lane*lane
+     for(let j=0;j<5;j++){
+       const s=o.s-16+j*3.1
+       if(spans.some(g=>s<g.end+10&&s>g.start-32))continue
+       const high=(o.kind==='duct'||o.kind==='gap'||o.kind==='cart')&&j>=3
+       this.tokens.push({s,x,y:high?(j===4?2.08:1.55):.9,taken:false})
+     }
+   }
+ }
+ get next():Hazard|undefined{return this.obstacles[this.cursor]}
+ get done(){return this.distance>=finish||this.hearts<=0}
+ get elevator(){return this.distance>=entry&&this.distance<exit}
+ get span(){return spans.find(a=>this.distance>=a.start-30&&this.distance<a.end)}
+ get flying(){const g=this.span;return !!g&&this.distance>=g.start}
+ get speed(){
+   if(this.elevator){
+     const t=clamp((this.lift-.95)/(liftDuration-1.9))
+     return height*6*t*(1-t)/(liftDuration-1.9)
+   }
+   return (10.4+.0056*this.distance)*(1-.66*smooth(this.distance,407,416)*(this.distance<entry?1:0))*
+    (this.distance>=exit?.42+.58*smooth(this.distance,exit,exit+8):1)
+ }
+ get score(){return Math.floor(this.distance)*5+this.coins*25+this.bonus}
+ get window(){
+   const g=this.span
+   return g?(this.distance-g.start)/(g.end-g.start):0
+ }
+ get door(){return this.distance>=exit?1:smooth(this.lift,liftDuration-.96,liftDuration-.3)}
+ get promptNow(){
+   const o=this.next
+   if(!o||this.elevator||this.span)return false
+   const dt=(o.s-this.distance)/this.speed
+   switch(o.kind){
+     case 'gap':return this.jumps===0?dt<.32:o.s===785&&this.jumps===1&&this.air>.28
+     case 'cart':case 'duct':return dt<.53&&!this.jumps&&!this.wall
+     case 'beam':return dt<.69&&!this.slide
+     default:return false
+   }
+ }
+ get cue(){
+   const g=this.span
+   if(g){
+     if(this.missed)return 'Rattrapage'
+     if(this.released)return 'Envol'
+     if(!this.holding&&!this.attached)return 'Accroche'
+     return this.window>=.55?'Relâche':'Maintiens'
+   }
+   if(this.notice>0)return this.feedback
+   if(this.elevator)return this.door>.4?'Sortie sur les toits':'↑  '+Math.round(floor(this.distance))+' m'
+   if(this.distance>394&&this.distance<entry)return 'Ascenseur'
+   const n=this.next
+   if(this.wall)return 'Course murale'
+   const wall=ramps.find(a=>this.distance>a.start-13&&this.distance<a.start+5)
+   if(wall)return wall.side===1?'Mur à droite  ↗':'Mur à gauche  ↖'
+   if(!n||n.s-this.distance>this.speed*1.48)return ''
+   if(this.promptNow){
+     if(n.kind==='beam')return '↓  Glisse !'
+     return this.jumps?'↑  Encore !':'↑  Saute !'
+   }
+   if((n.kind==='gap'||n.kind==='cart'||n.kind==='duct')&&this.jumps||n.kind==='beam'&&this.slide)return ''
+   if(['work','fan','scooter'].includes(n.kind)&&Math.abs(this.x-obstacleX(n,n.s))>n.width)return ''
+   switch(n.kind){
+     case 'gap':return n.s===785?'↑ ↑  Double saut':'↑  Saut'
+     case 'cart':case 'duct':return '↑  Saut'
+     case 'beam':return '↓  Glissade'
+     case 'work':case 'fan':case 'scooter':return '↔  Esquive'
+     default:return ''
+   }
+ }
+ move(key:Move){
+   if(this.done||this.elevator||this.flying||this.distance>=401&&this.distance<entry)return
+   if(key==='down'){
+     if(this.y>.01)this.vy=-14
+     else this.slide=.83
+   }else if(key==='up'){
+     if(this.jumps>=2||this.jumps&&this.air<.10)return
+     this.vy=this.jumps?6.2:7.7
+     this.jumps++;this.slide=this.air=0
+   }else{
+     this.lane=clamp(this.lane+(key==='right'?1:-1),-1,1)
+   }
+ }
+ grip(down:boolean){
+   if(this.done)return
+   this.holding=down
+   const span=this.span
+   if(!span||this.released||this.missed)return
+   if(down&&this.flying)this.attached=true
+   if(!down&&this.attached){
+     this.attached=false
+     if(this.window<.48)this.miss()
+     else {
+       this.released=true
+       // Choose a release speed that clears the far edge even on a late input.
+       const remaining=Math.max(.08,(span.end-this.distance)/this.speed)
+       this.vy=clamp(-this.y/remaining+3.5*remaining+1.3,0,14)
+       if(this.window>=.55&&this.window<.94)this.bonus+=250
+     }
+   }
+ }
+ private damage(what:string){
+   if(this.invulnerable>0)return
+   this.hearts--;this.hit=what;this.invulnerable=1.28
+ }
+ private miss(){
+   this.missed=true;this.attached=false
+   this.damage('Filin')
+ }
+ update(dt:number){
+   // Bounded simulation steps also catch fast crossings at low refresh rates.
+   for(let left=dt;left>1e-8&&!this.done;left-=1/120)this.tick(Math.min(left,1/120))
+ }
+ private tick(dt:number){
+   this.time+=dt
+   this.invulnerable=Math.max(0,this.invulnerable-dt)
+   this.slide=Math.max(0,this.slide-dt)
+   this.notice=Math.max(0,this.notice-dt)
+   const prev=this.distance
+   if(this.elevator){
+     this.lift+=dt
+     this.distance=this.lift>=liftDuration?exit:entry+(height-.001)*smooth(this.lift,.95,liftDuration-.95)
+     return
+   }
+   const g=this.span
+   this.distance=Math.min(finish,prev+dt*this.speed)
+   const s=this.distance
+   if(s>=401&&s<exit)this.lane=0
+   if(s>=entry&&s<exit){
+     this.distance=entry;this.x=this.y=this.vy=this.slide=this.jumps=this.wall=0;return
+   }
+   this.x+=(lane*this.lane-this.x)*(1-Math.exp(-dt*13))
+   const wall=ramps.find(a=>a.side===this.lane&&s>=a.start&&s<a.end-2)
+   if(this.y>0&&wall&&Math.abs(this.x)>1.65)this.wall=wall.side
+   if(!wall||this.wall!==this.lane)this.wall=0
+   if(g&&s>=g.start){
+     const u=clamp((s-g.start)/(g.end-g.start))
+     if(this.holding&&!this.released&&!this.missed)this.attached=true
+     if(!this.attached&&!this.released&&!this.missed&&u>.16)this.miss()
+     this.wall=this.slide=0
+     this.x*=1-smooth(u,0,.32)
+     this.lane=0;this.jumps=1;this.air+=dt
+     if(this.attached){
+       // A circular swing under a fixed sheave, followed by a free ballistic arc.
+       const len=g.end-g.start,r=Math.hypot(len*.51,30)
+       const target=30-Math.sqrt(r*r-((u-.51)*len)**2)
+       this.y+= (target-this.y)*Math.min(1,dt*22)
+       this.vy=0
+     }else if(this.released){
+       this.vy-=dt*7
+       this.y+=this.vy*dt
+       this.y=Math.max(this.y,-7*(1-smooth(u,.89,1)))
+     }else this.y+=(-4.5*Math.sin(Math.PI*u)**2-this.y)*Math.min(1,dt*22)
+     if(s>=g.end){
+       if(!this.missed){
+         this.feedback=this.released?'Traversée réussie':'Décrochage auto'
+         this.notice=1.05
+       }
+       this.y=Math.max(0,this.y);this.vy=this.y>0?Math.min(3,this.vy):0
+       this.attached=this.released=this.missed=this.holding=false
+       this.jumps=this.y>0?1:0
+       this.cursor++
+     }
+   }else{
+     if(this.wall){
+       this.y+=(1.28-this.y)*(1-Math.exp(-dt*9));this.vy=0;this.air+=dt
+     }else if(this.jumps){
+       this.air+=dt;this.vy-=dt*23;this.y+=this.vy*dt
+       if(this.y<=0)this.y=this.vy=this.jumps=this.air=0
+     }
+     const n=this.next
+     if(n&&n.kind!=='crane'&&s>=n.s){
+       const across=Math.abs(this.x-obstacleX(n,s))<n.width
+       if(n.kind==='gap'){
+         const end=shortGaps.find(a=>a.start===n.s)!.end
+         if(!this.y&&s<end){
+           this.damage('Vide')
+           this.jumps=1;this.vy=8;this.air=0
+           this.notice=.7;this.feedback='Rattrapage'
+         }
+         if(s>=end)this.cursor++
+       }else{
+         const clear=n.kind==='beam'?this.slide>0:n.kind==='cart'||n.kind==='duct'?this.y>.65:false
+         if(across&&!clear)this.damage(names[n.kind])
+         this.cursor++
+       }
+     }
+   }
+   for(const t of this.tokens){
+     if(t.s>s+.75)break
+     if(!t.taken&&Math.abs(t.s-s)<.74&&Math.abs(t.x-this.x)<.95&&Math.abs(t.y-this.y-.9)<1.17){
+       t.taken=true;this.coins++
+     }
+   }
+ }
+}

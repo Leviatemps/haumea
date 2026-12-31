@@ -3,7 +3,7 @@ import {fluidPreset,hdPreset} from './config'
 import {codes} from './sim/duels'
 import {transfer} from './sim/transfer'
 import {variedSeed,selectedMode,paths,type ModeName} from './sim/expedition'
-import {atlas,returnToMap} from './ui/atlas'
+import {atlas,returnToMap,type World} from './ui/atlas'
 import {Sim, type Action} from './sim'
 import {Sound} from './audio'
 import {qa,settings,storage,touch,type Mode} from './config'
@@ -289,17 +289,18 @@ ${x.heap!==null?'Tas JS ≈ '+x.heap+' Mio  ·  ':''}Graine ${sim.seed}`
 const params=new URLSearchParams(location.search)
 const loader=document.getElementById('loader')!
 loader.hidden=false
-async function launch(world:'firenze'|'haumea',play:boolean){
+async function launch(world:World,play:boolean){
  if(world==='haumea')return boot(play)
  // Unlock mobile audio in the actual Play gesture, before loading the city.
  let context:AudioContext|undefined
  if(play&&!settings.muted&&window.AudioContext){
    try{context=new AudioContext();void context.resume().catch(()=>{})}catch{}
  }
- const city=await import('./firenze/game')
+ const city=world==='shanghai'?await import('./shanghai/shanghai'):await import('./firenze/game')
  await city.start(play,context)
 }
-if(params.get('univers')==='firenze')launch('firenze',false).catch(fault)
+if(params.get('univers')==='shanghai')launch('shanghai',false).catch(fault)
+else if(params.get('univers')==='firenze')launch('firenze',false).catch(fault)
 else if(!params.has('carte')&&['univers','gardien','marees','cascades','spirale','cimes','qa','seed','gl'].some(k=>params.has(k)))boot().catch(fault)
 else atlas((world,play)=>launch(world,play).catch(fault))
 

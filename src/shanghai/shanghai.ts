@@ -1,0 +1,140 @@
+import {Run,district,finish} from './course'
+import {view} from './view'
+import {ShanghaiSounds} from './sounds'
+import {icon,circle} from '../ui/art'
+import {raceBar,updateRace,bindStats,num} from '../ui/race'
+import {ready,loading} from '../ui/interface'
+import {returnToMap} from '../ui/atlas'
+import {controls} from '../input'
+import {settings,storage,touch,qa} from '../config'
+import './game.css'
+
+type Screen='menu'|'run'|'pause'|'end'|'help'
+const el=(name:string)=>document.getElementById(name)!
+const button=(act:string,title:string,main=false)=>`<button data-act="${act}" class="${main?'sh-play':'sh-text'}">${title}${main?icon('right'):''}</button>`
+export async function start(play=false,context?:AudioContext){
+ const canvas=el('scene') as HTMLCanvasElement
+ document.title='Shanghai 2026 · Hauméa'
+ document.body.classList.add('sh')
+ canvas.setAttribute('aria-label','Shanghai · course urbaine')
+ el('loader').querySelector('h1')!.textContent='Shanghai'
+ el('tip').textContent='Traversez Nanjing Road et rejoignez les toits.'
+ const ui=el('ui'),params=new URLSearchParams(location.search)
+ const manual=qa&&params.get('qa')!=='live'
+ let practice=params.get('essai')==='filin'
+ const audio=new ShanghaiSounds(context)
+ loading(.14)
+ const world=await view(canvas)
+ let g=new Run(),mode:Screen='menu',last=0,best=storage.read('shanghai_best',0),index=0
+ let previous:Screen='menu'
+ loading(.83)
+ world.draw(g,0)
+ const hold=touch?'Appui long':'Maintiens S'
+ const mute=()=>circle('sound',settings.muted?'Réactiver le son':'Couper le son',settings.muted?'muted':'sound')
+ const header=()=>`<nav>${mute()}${circle('full','Plein écran','full')}</nav>`
+ function render(next:Screen){
+   mode=next;last=0
+   if(next==='run'){
+     ui.innerHTML=`<section class="hud sh-race">${raceBar('firenze',true)}
+       <div id="sh-location"></div><div class="sh-progress"><i id="sh-bar"></i></div>
+       <div id="sh-cue"></div><div id="sh-hit"></div></section>`
+     audio.enable(true);hud();return
+   }
+   audio.enable(false)
+   const start=mode==='menu',pause=mode==='pause',help=mode==='help',won=g.distance>=finish
+   const label=start?'上海　/　2026':help?'Shanghai　/　2026':pause?'Shanghai　/　'+num(g.distance)+' m':won?'Héliport du Bund':g.hit
+   const title=start?'Shanghai':help?'Commandes':pause?'Pause':won?'Arrivée':'Fin de course'
+   let actions=''
+   if(start)actions=button('restart',practice?'Essayer le filin':'Courir',true)+button('help','Commandes')
+   if(pause)actions=button('resume','Reprendre',true)+button('restart','Recommencer')+button('help','Commandes')
+   if(help)actions=button('back','Retour',true)
+   if(mode==='end')actions=button('restart','Rejouer',true)+(practice?button('all','Parcours complet'):button('training','Essayer le filin'))
+   ui.innerHTML=`<section class="sh-page ${start?'sh-main':''}">${header()}
+    <article><div class="sh-tag">${label}</div><h1>${title}</h1>
+    ${start?`<p>${practice?'Les grues du Bund　·　Filin':'Nanjing Road　·　1 000 m'}</p>`:
+    help?`<div class="sh-guide"><p><b>${touch?'Balaye à gauche ou à droite':'←　→'}</b>Change de voie</p><p><b>${touch?'Balaye vers le haut':'↑　/　Espace'}</b>Saute une ou deux fois</p><p><b>${touch?'Balaye vers le bas':'↓'}</b>Glisse sous les poutres</p><p><b>Mur orange</b>Saute dans la voie qui longe le mur</p><p><b>${hold} · Filin</b>Relâche au signal vert</p></div>`:
+    pause?'':`<p>${num(g.distance)} m · ${num(g.score)} pts · ${g.coins} pièces</p><p>${practice?'Entraînement':('Record　'+num(best)+' pts')}</p>`}
+    <div class="sh-actions">${actions}</div></article>
+    ${help?'':button('map','←　Carte des mondes')}</section>`
+ }
+ function command(id:string){
+   switch(id){
+     case 'sound':
+       settings.muted=!settings.muted;storage.write('options',settings)
+       audio.enable(mode==='run')
+       if(mode!=='run')ui.querySelector('nav')!.innerHTML=mute()+circle('full','Plein écran','full')
+       break
+     case 'full':
+       if(document.fullscreenElement)void document.exitFullscreen().catch(()=>{})
+       else void document.documentElement.requestFullscreen?.().catch(()=>{})
+       break
+     case 'map':returnToMap('shanghai');break
+     case 'all':case 'training':{
+       practice=id==='training'
+       const url=new URL(location.href)
+       if(practice)url.searchParams.set('essai','filin')
+       else url.searchParams.delete('essai')
+       history.replaceState(null,'',url)
+       command('restart')
+       break
+     }
+     case 'back':render(previous);break
+     case 'help':previous=mode;render('help');break
+     case 'escape':case 'enter':
+       if(mode==='run'){if(id==='escape')command('pause')}
+       else if(mode==='help')command('back')
+       else if(mode==='pause')command('resume')
+       else if(id==='enter')command('restart')
+       else command('map')
+       break
+     case 'pause':
+       if(mode==='run'){
+         if(!g.attached)g.holding=false
+         render('pause')
+       }
+       break
+     case 'resume':if(mode==='pause')render('run');break
+     case 'restart':
+       g=new Run(index++,practice?623:0)
+       world.draw(g,0);render('run');break
+   }
+ }
+ function hud(){
+   updateRace({distance:g.distance,speed:g.speed,hearts:g.hearts,score:g.score,coins:g.coins,seals:0},16)
+   bindStats('sh-location',district(g.distance))
+   el('sh-bar').style.transform='scaleX('+g.distance/finish+')'
+   const hint=g.cue
+   bindStats('sh-cue',hint==='Accroche'?hold+' · Filin':hint==='Relâche'?'Relâche !':hint)
+   el('sh-cue').dataset.release=String(hint==='Relâche'||g.promptNow)
+   el('sh-hit').hidden=g.invulnerable<.88
+ }
+ function advance(dt:number){
+   if(mode!=='run')return
+   g.update(dt)
+   const phase=world.draw(g,dt)
+   audio.update(g,phase);hud()
+   if(g.done){
+     if(!practice&&!qa&&g.score>best){best=g.score;storage.write('shanghai_best',best)}
+     render('end')
+   }
+ }
+ function tick(t:number){
+   if(mode==='run'){
+     const dt=last?(t-last)/1000:0
+     last=t;advance(Math.min(.075,dt));world.adapt(dt)
+   }
+   requestAnimationFrame(tick)
+ }
+ controls(canvas,command,key=>{if(mode==='run')g.move(key)},down=>{if(mode==='run')g.grip(down)})
+ window.addEventListener('resize',()=>{world.resize();world.draw(g,0)})
+ const pause=()=>{if(mode==='run')command('pause')}
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
+ window.addEventListener('blur',pause)
+ if(manual)Object.assign(window,{shanghai:{state:()=>g,screen:()=>mode,advance,metrics:world.metrics,
+   seek:(s:number)=>{g=new Run(0,s);world.draw(g,.22);hud()}}})
+ loading(1)
+ if(play)command('restart')
+ else render('menu')
+ ready()
+ if(!manual)requestAnimationFrame(tick)
+}

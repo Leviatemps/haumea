@@ -3,8 +3,9 @@
  position:absolute;overflow:hidden;background:#ecc48a;color:#08312b;
  z-index:10;isolation:isolate;transition:opacity .32s;
 }
-#atlas .sheet{position:absolute;inset:0;transform-origin:25% 51%}
-#atlas[data-selected=firenze] .sheet{transform-origin:75% 51%}
+#atlas .sheet{position:absolute;inset:0;transform-origin:17% 51%}
+#atlas[data-selected=firenze] .sheet{transform-origin:50% 51%}
+#atlas[data-selected=shanghai] .sheet{transform-origin:83% 51%}
 #atlas picture,#atlas picture img,.ripples{display:block;width:100%;height:100%;position:absolute;inset:0}
 #atlas header{
  position:absolute;top:max(1.7%,env(safe-area-inset-top));left:50%;transform:translateX(-50%);
@@ -21,8 +22,8 @@
  background:radial-gradient(#155341,#04251d 74%);border:2px solid #ffc968;
  box-shadow:0 2px 0 #572d0b,0 3px 6px #55260099,inset 0 0 0 2px #70411a,inset 0 0 0 3px #ffd483
 }
-#atlas .region{position:absolute;width:49%;height:62%;top:18%;font:800 var(--type)/1 var(--display);color:#411f0d;outline:none}
-#atlas .haumea{left:1%}#atlas .firenze{right:1%}
+#atlas .region{position:absolute;width:33%;height:59%;top:18%;font:800 var(--type)/1 var(--display);color:#411f0d;outline:none}
+#atlas .haumea{left:0}#atlas .firenze{left:33.5%}#atlas .shanghai{right:0}
 #atlas .region:is(:hover,:active){transform:none;filter:none}
 #atlas .nameplate{
  position:absolute;left:50%;bottom:3%;transform:translateX(-50%);white-space:nowrap;
@@ -74,14 +75,14 @@
 #atlas .binding i:nth-child(4){rotate:180deg}
 .ripples{pointer-events:none}
 .ripples>div,.ripples>em,.ripples i,.swifts svg{position:absolute}
-.ripples .lagoon{left:22%;top:56%;width:9%;height:6%}
-.ripples .river{left:56%;top:60%;width:10%;height:6%}
+.ripples .lagoon{left:14%;top:58%;width:9%;height:6%}
+.ripples .river{left:77%;top:61%;width:10%;height:6%}
 .ripples i{width:24%;height:5%;border-radius:50%;background:#fffadd;box-shadow:0 0 4px #fffceb;opacity:0}
-.ripples .falls{left:18.5%;top:48%;width:3%;height:6%;overflow:hidden}
+.ripples .falls{left:15.7%;top:52%;width:3%;height:6%;overflow:hidden}
 .ripples .falls i{width:6%;height:70%;background:#fff;top:0!important}
 .ripples em{width:3%;aspect-ratio:1;transform:translate(-50%,-50%);background:radial-gradient(closest-side,#fffbd5,#ffd14470 50%,transparent);opacity:0}
-.ripples .sunlight{left:22.45%;top:38.2%}
-.ripples .spire{left:83.45%;top:18.5%}
+.ripples .sunlight{left:16.5%;top:44%}
+.ripples .spire{left:54.3%;top:29.5%}
 .ripples .swifts{left:32%;top:26%;width:7%;height:5%;opacity:0}
 .swifts svg{fill:#4c3525;width:29%}
 .swifts svg:nth-child(2){left:32%;top:54%;width:22%}
@@ -96,13 +97,14 @@
  #atlas picture{mask-image:linear-gradient(transparent,#000 10% 90%,transparent)}
  #atlas header{font-size:6.7vh}
  #atlas .primary{font-size:4.7vh}
- #atlas .region{font-size:3.3vw}
+ #atlas .region{font-size:2.9vw}
 }
 @media(max-aspect-ratio:1/1){
  #atlas .sheet{top:-4%;bottom:-3%}
- #atlas .region{width:72%;height:29%;top:19%;font-size:clamp(17px,min(6vw,3.55vh),38px)}
+ #atlas .region{width:60%;height:20%;top:18.5%;font-size:clamp(15px,min(5vw,2.95vh),34px)}
  #atlas .haumea{left:0}
- #atlas .firenze{right:0;top:49%;height:28.5%}
+ #atlas .firenze{left:auto;right:0;top:37%}
+ #atlas .shanghai{left:2%;top:57%;height:19.2%}
  #atlas .nameplate{bottom:0}
  #atlas .haumea .nameplate{left:46%}
  #atlas .firenze .nameplate{left:58%}
@@ -113,13 +115,14 @@
  #atlas .primary{font-size:min(8.15vw,4.55vh);width:7.95em}
  #atlas .itinerary{min-height:44px;font-size:clamp(12px,1.65vh,18px)}
  #atlas .sheet{transform-origin:34% 34%}
- #atlas[data-selected=firenze] .sheet{transform-origin:71% 64%}
+ #atlas[data-selected=firenze] .sheet{transform-origin:71% 46%}
+ #atlas[data-selected=shanghai] .sheet{transform-origin:31% 68%}
  .ripples .swifts{width:12%;left:47%;top:22%}
- .ripples .river{left:29%;top:69%;width:13%;height:3%}
- .ripples .lagoon{left:31%;top:40%;width:15%;height:2.5%}
- .ripples .falls{left:28%;top:34.5%;width:4%;height:4.35%}
- .ripples .sunlight{left:33.5%;top:30%}
- .ripples .spire{left:80%;top:44.8%}
+ .ripples .river{left:43%;top:71%;width:13%;height:3%}
+ .ripples .lagoon{left:35%;top:33%;width:15%;height:2.5%}
+ .ripples .falls{left:23%;top:29%;width:4%;height:4.35%}
+ .ripples .sunlight{left:29.2%;top:26.3%}
+ .ripples .spire{left:77.4%;top:35.5%}
  .ripples em{width:7%}
 }
 @media(max-aspect-ratio:1/1) and (min-aspect-ratio:73/100){

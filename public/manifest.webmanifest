@@ -1,6 +1,6 @@
 {
   "id":"./","name":"Hauméa","short_name":"Hauméa","lang":"fr",
-  "description":"Course d’aventure en 3D entre les temples d’Hauméa et les toits de Florence.",
+  "description":"Course d’aventure en 3D entre les temples d’Hauméa, les toits de Florence et les tours de Shanghai.",
   "start_url":"./","scope":"./","display":"standalone",
   "background_color":"#061811","theme_color":"#061811","categories":["games"],
   "icons":[
