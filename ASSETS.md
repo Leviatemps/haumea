@@ -150,3 +150,7 @@ Les planches `firenze-visages.webp` (douze portraits fictifs), `firenze-draperie
 ### Shanghai · traversée du Huangpu
 
 Le fichier `shanghai/rotor.mp3` est un bruitage original généré avec Sound, converti en mono avec un fondu croisé pour une boucle de 7,5 secondes. L’hélicoptère, les deux héliports, les enseignes et le mobilier des commerces sont modélisés ou dessinés par le jeu.
+
+### Shanghai · personnages
+
+Les textures `shanghai/lin.webp` (héros fictif) et `shanghai/cast.webp` (24 visages fictifs supplémentaires) ont été créées avec OpenAI Image pour Shanghai. Les passants proches réutilisent des éléments du modèle Quaternius cité plus haut. Le jeu échantillonne son animation `Walk_Loop` au chargement, puis adapte les appuis, les gestes et la posture à chaque passant.

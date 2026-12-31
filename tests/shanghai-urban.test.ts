@@ -106,17 +106,19 @@ test('Shanghai · coupes et accessoires variés, indépendants du choix du visag
  for(const seed of [0,1,2,3,4]){
    const people=residents(seed)
    assert.equal(new Set(people.map(p=>p.cut)).size,10)
+   assert.equal(new Set(people.map(p=>p.build)).size,12)
+   assert.equal(new Set(people.map(p=>p.hair)).size,20)
    for(const [i,p] of people.entries()){
      assert.notEqual(p.cut,people[i-1]?.cut)
      assert.ok(!p.skirt||!p.shorts)
      assert.ok(p.cut!==3||p.skirt)
-     assert.ok(p.tile>=0&&p.tile<12)
+     assert.ok(p.tile>=0&&p.tile<36)
      assert.ok(p.length>0&&p.stride>0&&p.swing>0)
      if(!faces.has(p.tile))faces.set(p.tile,new Set())
      faces.get(p.tile)!.add(p.cut)
    }
  }
- assert.equal(faces.size,12)
+ assert.equal(faces.size,36)
  for(const looks of faces.values())assert.ok(looks.size>=3)
 })
 
@@ -142,5 +144,26 @@ test('Shanghai · vitrines, entrée, sortie et portes synchronisées sur les deu
      assert.equal(Math.abs(location(p,visit.at+16,seed).side)<front,visit.exiting)
    }
    assert.ok(cases.size>=2)
+ }
+})
+
+test('Shanghai · les marcheurs ralentissent sans saut de pose et dégagent le passage',()=>{
+ for(const seed of [0,1,7]){
+   const walkers=residents(seed).filter(p=>p.speed>0&&!p.visit&&p.role!=='cross')
+   const close=walkers.filter(p=>Math.abs(p.x)<3.6)
+   assert.ok(close.length>0)
+   for(const p of close){
+     assert.ok(Math.abs(location(p,p.s,seed).side)>Math.abs(p.x)+.20)
+   }
+   for(const p of walkers){
+     let prev=location(p,p.s-30,seed)
+     for(let i=-119;i<=18;i++){
+       const v=location(p,p.s+i*.25,seed)
+       assert.ok(Math.hypot(v.x-prev.x,v.z-prev.z)<.07)
+       assert.ok(v.cycle>=prev.cycle&&v.cycle-prev.cycle<.05)
+       assert.ok(Math.abs(v.side)>lane+1)
+       prev=v
+     }
+   }
  }
 })

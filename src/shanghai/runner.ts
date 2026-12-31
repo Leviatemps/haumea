@@ -1,3 +1,4 @@
+import {walking} from './walk'
 import {portrait} from './portrait'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
@@ -7,12 +8,13 @@ import {Hero} from '../hero'
 // Refit the shared animation rig in bind space. No new skeleton or duplicate
 // animation download when the player changes worlds.
 export async function runner(){
- const [model,atlas]=await Promise.all([new GLTFLoader().loadAsync('./assets/models/hero.glb'),
-   new T.TextureLoader().loadAsync('./assets/shanghai/portraits.webp')])
- atlas.colorSpace=T.SRGBColorSpace
- atlas.anisotropy=4
+ const [model,classic,extra,lin]=await Promise.all([new GLTFLoader().loadAsync('./assets/models/hero.glb'),
+   ...['portraits','cast','lin'].map(name=>new T.TextureLoader().loadAsync('./assets/shanghai/'+name+'.webp'))])
+ for(const tex of [classic,extra,lin]){tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4}
+ const atlas={classic,extra},lead={classic:lin,extra:lin}
+ const expression=new T.Vector4()
  const wind={value:new T.Vector2()}
- const scene=model.scene
+ const scene=model.scene,walkCycle=walking(model)
  scene.traverse(node=>{
    if(!(node instanceof T.Mesh))return
    const m=node.material as T.MeshStandardMaterial
@@ -20,7 +22,7 @@ export async function runner(){
    if(id==null)return
    // The new portrait provides the eyes. Retain the eyeball geometry for
    // its volume but project the same skin coordinates across the eyelids.
-   if(id===4)portrait(m,atlas,true)
+   if(id===4)portrait(m,lead,expression)
    if(id>=8&&id!==9){node.visible=false;return}
    const geo=node.geometry as T.BufferGeometry
    const tri=geo.index!,pos=geo.attributes.position
@@ -73,13 +75,16 @@ export async function runner(){
            if(weave.z>.031&&zip<.01)diffuseColor.rgb=zip<.002?vec3(.32,.33,.31):vec3(.008,.015,.022);
            if(piping<.003||cuff<.003)diffuseColor.rgb*=.5;
            float fold=sin(weave.y*155.+sin(weave.x*37.)*1.7+weave.z*34.);
-           diffuseColor.rgb*=1.-.095*fold*(1.-smoothstep(1.13,1.35,weave.y));
+           diffuseColor.rgb*=1.-.17*fold*(1.-smoothstep(1.13,1.35,weave.y));
+           float warp=654.*(weave.x+weave.z)+243.*weave.y;
+           diffuseColor.rgb*=1.+.065*sin(warp)*(1.-smoothstep(1.,4.,fwidth(warp)));
+           if(weave.z<-.06&&trim<.011&&zip<.145&&mod(weave.x,.014)<.007)diffuseColor.rgb*=1.38;
          `)
        }
      }
    }
    if(id===0){
-     portrait(m,atlas,true)
+     portrait(m,lead,expression)
      m.color.set(0xffe6d1)
      m.roughness=.76
      for(let i=0;i<pos.count;i++){
@@ -91,9 +96,34 @@ export async function runner(){
      }
      geo.computeVertexNormals()
    }
-   if(id===3)m.color.set(0x292835)
+   if(id===3||id===2||id===6){
+     if(id===3){m.color.set(0x231e21);m.roughness=.54}
+     m.customProgramCacheKey=()=>'sh-weave-'+id
+     m.onBeforeCompile=shader=>{
+       const vars='varying vec3 thread;\n'
+       shader.vertexShader=vars+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+         thread=position;
+       `)
+       shader.fragmentShader=vars+shader.fragmentShader.replace('#include <color_fragment>',`
+         #include <color_fragment>
+         float x=abs(thread.x),y=thread.y,z=thread.z;
+         ${id===3?`
+           float fibre=thread.x*953.+y*336.+z*532.+4.*sin(65.*y+32.*z);
+           diffuseColor.rgb*=1.33+.36*sin(fibre*.19)+.59*sin(fibre)*(1.-smoothstep(1.,4.,fwidth(fibre)));
+         `:id===2?`
+           float fold=cos(113.*y+4.*sin(18.*y)+2.*sin(33.*x)+47.*z);
+           float seam=1.-smoothstep(.001,.005,abs(z+.024+.012*sin(14.*y)));
+           diffuseColor.rgb*=1.12-.33*seam-.19*fold*smoothstep(.71,.91,1.-abs(y-.53));
+         `:`
+           float lace=abs(fract(z*50.+.5)-.5);
+           if(y<.128&&y>.061&&z>-.034&&z<.069&&abs(x-.12)<.038&&lace<.125)diffuseColor.rgb=vec3(.92);
+         `}
+       `)
+     }
+   }
  })
  const shell=new T.MeshStandardMaterial({color:0x132e3f,roughness:.71})
+ const collar=new T.MeshStandardMaterial({color:0x175168,roughness:.8})
  const cuff=new T.MeshStandardMaterial({color:0x192331,metalness:.29})
  const flare=new T.MeshStandardMaterial({color:0xff741e})
  function part(bone:string,geometry:T.BufferGeometry,material:T.Material,x:number,y:number,z:number,w:number,h:number,d:number,angle=0){
@@ -103,6 +133,8 @@ export async function runner(){
  }
  const ball=new T.SphereGeometry(1,20,12),block=new T.BoxGeometry()
  part('spine_03',ball,shell,0,1.485,-.134,.174,.091,.092)
+ part('spine_03',ball,collar,0,1.525,-.041,.172,.037,.119)
+ part('spine_03',ball,cuff,0,1.546,-.041,.135,.026,.097)
  for(const k of [-1,1]){
    const side=k===1?'l':'r'
    part('spine_03',ball,shell,.072*k,1.495,-.116,.132,.087,.089,.39*k)
@@ -115,5 +147,16 @@ export async function runner(){
  }
  const body=anatomy(model)!
  const hero=new Hero(model,false)
- return {hero,wind,body,atlas,wrist:scene.getObjectByName('hand_r')!}
+ const head=scene.getObjectByName('Head')!
+ const original=head.quaternion.clone()
+ let gaze=0
+ function look(t:number,turn:number,effort:number,dt:number){
+   original.copy(head.quaternion)
+   gaze=T.MathUtils.damp(gaze,turn,8,dt)
+   head.rotateY(gaze*.24)
+   head.rotateX(.013*Math.sin(3.9*t)*effort)
+   const blink=T.MathUtils.smoothstep(Math.cos(1.65*t+.46*Math.sin(1.17*t)-2),.988,1)
+   expression.set(effort,blink,effort*(.47+.31*Math.sin(t*4.7)),gaze)
+ }
+ return {hero,wind,body,atlas,walkCycle,look,resetHead:()=>head.quaternion.copy(original),wrist:scene.getObjectByName('hand_r')!}
 }

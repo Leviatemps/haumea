@@ -9,16 +9,33 @@ type Role='phone'|'chat'|'stroll'|'pair'|'cross'|'coffee'|'shop'
 export function residents(seed:number){
  const r=random(seed*985+9453)
  const tailor=random(2047+seed*10007)
+ // Separate random streams keep new faces and movement from shifting shops or traffic.
+ const traits=random(4913+seed*309)
+ const groups=[[0,12,2,14,16],[18,4,20,6,22],[24,26,28],[30,8,32,10,34]]
+ const cursor=Array.from({length:8},()=>Math.floor(traits()*17))
  let previous=-1
  const pick=(a:number[])=>a[Math.floor(r()*a.length)]
  function person(s:number,x:number,role:Role,heading:number,speed:number,phase:number,partner:number,visit?:Visit,staff=false){
    const female=r()<.5,age=r(),older=age>.855
-   const scale=(female?.87:.925)+r()*.096-(older?.046:0)
+   const build=Math.floor(traits()*12)
+   const frame=build%4,stature=Math.floor(build/4)
+   const scale=(female?.862:.92)+r()*.083-(older?.038:0)+.044*(stature-1)
    const outfit=wardrobe(tailor,s,female,older,previous)
    previous=outfit.cut
-   const hair=female?(r()<.4?1:2):r()<.75?0:3
-   const tile=(older?8:age>.51?4:0)+Number(female)+2*Math.floor(2*r())
-   return {s,x,role,visit,staff,tile,meeting:s,heading,speed,phase,partner,female,older,scale,hair,...outfit,
+   const hair=Math.floor(r()*10)+(female?10:0)
+   const group=older?3:age>.66?2:age>.346?1:0
+   const list=groups[group],slot=group*2+Number(female)
+   const tile=list[cursor[slot]++%list.length]+Number(female)
+   const width=outfit.width*.75+.25+(.076*(frame-1.5))
+   const bulk=.86+frame*.092
+   const weight=(older?.65:.81)+traits()*.35
+   const drift=traits()-.5
+   const focus=traits()
+   const blinkRate=1.09+traits()*1.04
+   const earphones=!older&&role!=='chat'&&traits()<.22
+   const watch=traits()<.27
+   const earCall=role==='phone'&&traits()<.36
+   return {s,x,role,visit,staff,tile,meeting:s,heading,speed,phase,partner,female,older,scale,hair,...outfit,build,width,bulk,weight,drift,focus,blinkRate,earphones,watch,earCall,
      length:(older?1.09:1.26)*scale*outfit.stride,offset:r()*8,style:r(),skin:pick(skin),
      hairColor:older?pick([0x645d56,0x999891,0x383430]):pick([0x1f1b1b,0x17181c,0x352421,0x432d24])}
  }
@@ -95,7 +112,7 @@ export function location(p:Resident,s:number,seed=0){
  const pace=1.2*(10.4+.0056*p.meeting)
  const elapsed=delta/pace
  const dir=Math.cos(p.heading)
- const x=p.x
+ let x=p.x
  let z=p.s,walk=p.speed>0?1:0,metres=0
  if(p.visit){
    const f=passage(p.visit,s),q=at(f.z,f.x)
@@ -113,7 +130,9 @@ export function location(p:Resident,s:number,seed=0){
    const section=streets.find(([lo,hi])=>p.s>=lo&&p.s<=hi)!
    const margin=dir>0?p.s-section[0]-1:section[1]-p.s-1
    const limit=dir>0?section[1]-p.s-1:p.s-section[0]-1
-   const target=elapsed*p.speed
+   // The phase of two companions may differ, but they share their forward speed.
+   const tempo=p.role==='pair'?.07:.12
+   const target=p.speed*(elapsed+tempo*(Math.sin(p.phase+elapsed)-Math.sin(p.phase)))
    // Walkers slow to a halt before the kerb.
    const stop=target<0?margin:limit
    const d=Math.abs(target),range=Math.min(1.8,stop*.46)
@@ -121,8 +140,10 @@ export function location(p:Resident,s:number,seed=0){
    walk=1-blend
    metres=Math.sign(target)*(d>=stop+range?stop:d-range*blend*blend)
    z+=metres*dir
+   const yielding=Math.abs(x)<3.6?smooth(delta,-12,-2)*(1-smooth(delta,1,7)):0
+   x+=Math.sign(x)*(.31*yielding+.182*p.drift*Math.sin(p.phase+.89*elapsed)*walk)
  }
- const q=at(z,x),gaze=Math.sin((s-p.meeting)*1.53/pace+p.phase)
+ const q=at(z,x),gaze=Math.sin((s-p.meeting)*1.53/pace+p.phase+.48*Math.sin((s-p.meeting)*.09+p.phase))
  const talking=p.staff?gaze>.22:(p.role==='chat'||p.role==='pair')&&p.partner*gaze>.13
  const cycle=metres/p.length+p.offset
  return {x:q.x,z:q.z,yaw:q.a+p.heading,walk,metres,cycle,talking,gaze,elapsed,side:x,station:z}

@@ -1,3 +1,5 @@
+import type {WalkCycle} from './walk'
+import type {Cast} from './portrait'
 import {activity} from './storefront'
 import * as T from 'three'
 import {bund} from './transfer'
@@ -10,9 +12,9 @@ import {cube,drum,flat,glow,Parts,shadowMaterial} from './geometry'
 import {disc} from './materials'
 
 const dark=0x203042,yellow=0xffac20,red=0xe74828
-export function street(scene:T.Scene,body:Anatomy,atlas:T.Texture){
+export function street(scene:T.Scene,body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
  const shops=activity()
- const people=crowd(body,atlas)
+ const people=crowd(body,atlas,walkCycle)
  const p=new Parts(scene,true)
  const shade=shadowMaterial()
  const token=new T.MeshBasicMaterial({map:disc(),transparent:true,depthWrite:false,side:T.DoubleSide})

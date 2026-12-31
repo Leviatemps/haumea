@@ -1,3 +1,6 @@
+import type {WalkCycle} from './walk'
+import {limbs} from './limbs'
+import type {Cast} from './portrait'
 import {portrait} from './portrait'
 import {hairFibre} from '../firenze/anatomy'
 import * as T from 'three'
@@ -106,9 +109,11 @@ const tops=Array.from({length:10},(_,i)=>{
 })
 const dress=garment([[.416,.304,.283,.78],[.455,.291,.275,1],[.79,.248,.199,.96],[1.04,.17,.126,.93]],3)
 const skirt=garment([[.526,.267,.247,.85],[.552,.264,.245,1],[.83,.22,.186,.95],[1.02,.163,.123,.93]])
-const shoes=garment([[.013,.079,.139,.61],[.044,.08,.14,1],[.087,.071,.118,.98],[.122,.048,.077,.79]])
+const shoes=garment([[.006,.068,.134,.45],[.038,.073,.138,1],[.078,.065,.114,.95],[.123,.046,.069,.76]])
+const leather=new T.MeshLambertMaterial({vertexColors:true})
 const tau=2*Math.PI
-export function crowd(body:Anatomy,atlas:T.Texture){
+export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
+ const rig=limbs()
  const face=new T.MeshStandardMaterial({roughness:.72,vertexColors:true})
  portrait(face,atlas)
  const hair=hairFibre()
@@ -130,10 +135,11 @@ export function crowd(body:Anatomy,atlas:T.Texture){
      if(!clip.intersectsSphere(bounds))continue
      const near=distance<(touch?13:15),mid=distance<((a.visit||a.staff)?32:touch?19:24)
      const size=a.scale,phase=v.cycle*tau,walk=v.walk,sw=Math.sin(phase),t=g.time+a.phase
-     const bob=walk*.017*Math.cos(2*phase-.45)+.003*Math.sin(t*2.4)
+     const sample=walkCycle(v.cycle)
+     const bob=walk*(sample(1)-.954)*a.weight+.004*Math.sin(t*(1.71+a.focus))
      const hip=.966-.027*walk+bob,shoulder=1.38+bob,head=1.614+bob-(a.older?.026:0)
-     const sway=walk*.025*sw+.022*(1-walk)*Math.sin(t*.85),coat=a.top,skin=a.skin
-     const yaw=v.yaw
+     const sway=walk*(sample(0)-.004)*a.weight+(1-walk)*(.026*Math.sin(t*.85)+a.drift*.049)
+     const coat=a.top,skin=a.skin,yaw=v.yaw
      const person=(geo:T.BufferGeometry,c:number,x:number,y:number,z:number,w:number,h:number,l:number,rx=0,ry=0,rz=0)=>{
        p.put(geo,geo.hasAttribute('color')?cloth:matte,c,x*size,y*size,z*size,w*size,h*size,l*size,rx,ry,rz)
      }
@@ -152,20 +158,26 @@ export function crowd(body:Anatomy,atlas:T.Texture){
        joint(skin,0,head,0,.233,.297,.25)
        joint(a.hairColor,0,head+.088,0,.248,.18,.264)
        for(const k of [-1,1]){
-         segment(a.shorts||a.skirt?skin:a.base,k*.097,.954,0,k*.105,.078,.243*walk*sw*k,.167)
+         segment(a.shorts||a.skirt?skin:a.base,k*.097,.954,0,k*.105,.078,.26*walk*Math.cos(phase)*k,.167)
          if(a.shorts)joint(a.base,k*.104,.772,0,.194,.483,.202)
-         joint(coat,k*.22,1.144,0,.132,.57,.155,-.33*walk*sw*k)
+         joint(coat,k*.22,1.144,0,.132,.57,.155,-.33*walk*Math.cos(phase)*k)
        }
        continue
      }
      const listen=a.role==='chat'||a.role==='pair'||a.staff||a.role==='shop'&&a.partner!==0
-     const glance=listen?(a.role==='pair'?.38*a.partner*Math.sign(a.x)*Math.cos(a.heading):.1)*(.78+.36*v.gaze):
-       a.role==='phone'?-.145:Math.sin(t*.73)*.13
-     const crouch=a.older?.079:a.role==='phone'?.05:0
-     const pitch=a.role==='phone'?.32:crouch+.033*Math.sin(t*(v.talking?6:1.75))
-     const lean=.04*walk+crouch
-     person(tops[a.cut],coat,sway,bob,-lean*.98,a.width,1,1,-lean,.087*sw*walk,.029*sw*walk)
-     joint(a.base,0,hip,.004,.377,.214,.276)
+     // A companion looks back while listening. A passing runner draws
+     // a brief glance, strongest on the same side of the road.
+     const notice=(!listen&&!a.visit&&Math.abs(v.side)<4&&a.focus>.17)?
+       T.MathUtils.smoothstep(-distance,-9,-3)*(1-T.MathUtils.smoothstep(-distance,0,3))*(.62+g.x*Math.sign(v.side)*.16):0
+     const glance=listen?(a.role==='pair'?.56*a.partner*Math.sign(a.x)*Math.cos(a.heading):.13)*(.71+.34*v.gaze):
+       (a.role==='phone'&&!a.earCall?-.145:Math.sin(t*.73)*.13)+notice*Math.sign(v.side)*.72
+     const crouch=(a.older?.079:a.role==='phone'&&!a.earCall?.05:0)+.036*a.drift
+     const pitch=a.role==='phone'&&!a.earCall?.35*(1-notice):crouch+.033*Math.sin(t*(v.talking?6:1.75))+
+       (listen&&!v.talking?.055*Math.sin(5.1*t):0)
+     const lean=.037*walk+crouch
+     const rotation=walk*(sample(11)+.017)*4.3*a.weight,roll=.013*sw*walk
+     person(tops[a.cut],coat,sway+roll*1.38+lean*rotation,bob,-lean*.98,a.width,1,a.bulk,-lean,rotation,roll)
+     joint(a.base,sway,hip,.004,.377*a.width,.214,.276*a.bulk)
      if(a.skirt)person(a.cut===3?dress:skirt,a.base,0,bob,.049*walk,1,1,1,-.037*sw*walk,.065*sw*walk)
      if(near){
        segment(skin,sway,head-.054,lean*.71,sway,shoulder+.025,lean*.36,.124)
@@ -177,23 +189,49 @@ export function crowd(body:Anatomy,atlas:T.Texture){
        }
      }
      // Local +z runs down the road, so the positive-Z bind face needs a half turn.
-     const faceZ=lean*.87
+     const faceZ=lean*.87+(sample(14)-.076)*walk
      if(near){
        const width=(a.female?.94:1.02)*(.97+a.style*.085)
        const h=a.female?.96:1
        const id=p.put(body.head,face,skin,sway*size,head*size,faceZ*size,width*size,h*size,.986*size,pitch,Math.PI-glance)
-       ids.setXYZW(id,a.tile,T.MathUtils.smoothstep(Math.sin(t*1.64),.993,1),
+       ids.setXYZW(id,a.tile,T.MathUtils.smoothstep(Math.sin(t*a.blinkRate+.32*Math.sin(t*.5)),.991,1),
          v.talking?.36+.32*Math.sin(t*18):0,a.style-.5)
-       p.put(body.locks,hair,a.hairColor,sway*size,head*size,faceZ*size,width*1.09*size,h*(a.hair===3?.94:1.04)*size,1.06*size,pitch,Math.PI-glance)
+       p.put(body.locks,hair,a.hairColor,sway*size,head*size,faceZ*size,width*1.09*size,h*(.935+.031*(a.hair%5))*size,1.06*size,pitch,Math.PI-glance)
        const hx=v.x+Math.cos(yaw)*size*sway+Math.sin(yaw)*faceZ*size
        const hz=v.z-Math.sin(yaw)*size*sway+Math.cos(yaw)*faceZ*size
        p.frame(hx,hz,yaw+glance)
+       if(!a.hat){
+         const cut=a.hair%10,part=cut%2?1:-1
+         const colour=a.hairColor
+         if(!a.female&&(cut===0||cut===4||cut===8)){
+           joint(colour,0,head+.062,-.026,.218,.14+.012*cut,.216)
+         }
+         if(cut===1||cut===2||cut>=6){
+           joint(colour,part*.035,head+.082,.042,.162,.076+.008*(cut%3),.15,-.15,0,-.22*part)
+         }
+         if(a.female||cut===3||cut===5){
+           const long=a.female&&cut>=5
+           joint(colour,0,head+.006, -.077,.234,long?.32:.216,.162)
+           if(a.female&&(cut===0||cut===3))joint(colour,0,head+(cut?.108:.038),-.12,.129,.124,.13)
+           if(a.female&&(cut===1||cut===4||cut===5)){
+             const length=cut===4?.33:.215
+             joint(colour,.03*sw*walk,head+.079-length*.5,-.159,.103,length,.115,.22+.15*walk*sw)
+           }
+           if(long)for(const k of [-1,1]){
+             joint(colour,k*.096,head-.034,-.018,.065,cut===9?.36:.249,.143,.097,0,.067*k)
+           }
+         }
+       }
        if(a.hat){
          joint(a.bag,0,head+.095,0,.269,.163,.292)
          if(a.cut===6)joint(a.bag,0,head+.067,.11,.235,.029,.223,.09)
        }
        for(const k of [-1,1]){
          const x=k*.039*width
+         if(a.earphones){
+           joint(white,k*.099,head-.007,.007,.024,.027,.025)
+           person(line,white,k*.099,head-.019,.007,.009,.034,.009)
+         }
          if(a.style>.81){
            for(const j of [-1,1]){
              person(cube,black,x,head+.008+j*.018-.105*pitch,.107,.068,.004,.005)
@@ -207,43 +245,43 @@ export function crowd(body:Anatomy,atlas:T.Texture){
        joint(skin,sway,head,faceZ,.225,.289,.24)
        joint(a.hairColor,sway,head+.073,faceZ-.015,.246,.176,.26)
      }
-     if(a.hair===1)joint(a.hairColor,sway,head-.042,faceZ-.088,.248,.354,.165)
-     if(a.hair===2&&a.style>.53)joint(a.hairColor,sway+.04*Math.sin(t*5)*walk,head-.025,faceZ-.146,.097,.271,.13,.31)
-     if(a.hair===2&&a.style<=.53)joint(a.hairColor,sway,head+.063,faceZ-.136,.135,.139,.133)
      for(const k of [-1,1]){
-       const f=footfall(v.cycle,a.length/size,walk,k)
-       const x=k*.097,y=.098+f.lift,z=f.z
+       const f=footfall(v.cycle,a.length/size,walk,-k)
+       const x=k*.097*a.width,lift=f.lift*(a.older?.43:.61+.14*a.focus)
+       const y=.097+lift,z=f.z
        const leg=knee(hip,y,z)
-       const pants=a.shorts||a.skirt?skin:a.base
-       segment(a.skirt?skin:a.base,x,hip,0,x,leg.y,leg.z,a.shorts?.19:.173)
-       segment(pants,x,leg.y,leg.z,x,y,z,a.shorts||a.skirt?.108:.139)
-       joint(pants,x,leg.y,leg.z,.149,.16,.152)
-       person(shoes,a.shoes,x,f.lift,z+.044,1,1,1,-f.pitch)
-       if(near)person(cube,white,x,f.lift+.022,z+.046,.13,.029,.223,-f.pitch)
+       rig.draw(p,size,true,a.bulk,a.skirt?skin:a.base,skin,a.shorts||a.skirt?.45:2,
+         x+sway,hip,0,x+sway*.53,leg.y,leg.z,x,y,z)
+       if(distance<(touch?5:8))p.put(body.shoe,leather,a.shoes,x*size,y*size,z*size,size,size,size,-f.pitch*.69,Math.PI+k*.065)
+       else person(shoes,a.shoes,x,lift,z+.055,1,1,1,-f.pitch*.69,k*.065)
        // Blend the speaking hand in and out instead of snapping at turn-taking.
        const salon=a.staff&&a.partner===6
        const working=a.staff?.66+.25*Math.sin(t*(1.9+a.phase*.23)+k*1.1):0
        const emphasis=a.staff?working:listen&&k===(a.style>.48?1:-1)?T.MathUtils.smoothstep(a.partner*v.gaze,.12,.75):0
        const phone=a.role==='phone'&&k===1,cup=a.role==='coffee'&&k===-1
-       const reach=.203*a.swing*walk*(a.older?.69:1)
-       const hx=phone?.092:k*(.249*a.width+.073*emphasis)
-       const hy=salon?1.69+.089*Math.sin(t*5+k):phone?1.298:cup?1.137:.87+.045*sw*sw*walk+emphasis*(.326+.085*Math.sin(t*4.4))
-       const hz=salon?.36:phone?.349:cup?.327:.064-k*reach*sw+emphasis*(.281+.054*Math.sin(t*3.1))
-       const sx=k*.193*a.width+sway
-       const arm=bendArm(sx,shoulder,k*.257,1.101,-.112,hx,hy,hz)
-       const {ex,ey,ez}=arm
+       const call=phone&&a.earCall
+       const reach=a.swing*walk*(a.older?.69:1)
+       const hx=call?.135:phone?.092:k*(.249*a.width+.073*emphasis+(sample(3,k)-.306)*walk*.64)+sway
+       const hy=salon?1.69+.089*Math.sin(t*5+k):call?head-.059:phone?1.298:cup?1.137:
+         .88+(sample(4,k)-.976)*reach*.63+emphasis*(.326+.085*Math.sin(t*4.4))
+       const hz=salon?.36:call?.037:phone?.349:cup?.327:.075+(sample(5,k)-.066)*reach+emphasis*(.281+.054*Math.sin(t*3.1))
+       const sx=k*.184*a.width+sway,sz=rotation*k*.184+lean*.4
+       const arm=bendArm(sx,shoulder,k*.257,1.101,call?.18:-.091+.44*walk*sample(8,k),hx,hy,hz-sz)
+       arm.hz+=sz
        const sleeve=a.cut===8?white:coat
-       segment(sleeve,sx,shoulder,0,ex,ey,ez,.137)
-       joint(sleeve,sx,shoulder-.034,0,.155,.16,.161)
-       segment(a.cut===3||a.cut===4?skin:sleeve,ex,ey,ez,arm.hx,arm.hy,arm.hz,.104)
-       if(distance<7&&near&&!touch)person(k===1?body.right:body.left,skin,arm.hx,arm.hy,arm.hz,.83,.68,.89,phone?.99:.21+.78*emphasis,Math.PI)
+       rig.draw(p,size,false,a.bulk,sleeve,skin,a.cut===3||a.cut===4?.445:2,
+          sx,shoulder,sz,arm.ex,arm.ey,arm.ez+sz,arm.hx,arm.hy,arm.hz)
+       if(distance<(touch?4:7)) p.put(k===1?body.right:body.left,leather,skin,arm.hx*size,arm.hy*size,arm.hz*size,
+         .83*size,.68*size,.89*size,phone?.99:.21+.78*emphasis,Math.PI)
        else joint(skin,arm.hx,arm.hy,arm.hz,.088,.138,.081)
+       if(a.watch&&near&&k===-1)joint(black,arm.hx*.8+arm.ex*.2,arm.hy*.8+arm.ey*.2,arm.hz*.8+(arm.ez+sz)*.2,.094,.049,.097)
        if(salon)person(line,0xc0c4c6,arm.hx,arm.hy+.041,arm.hz+.077,.021,.154,.021,.24*Math.sin(t*9))
        if(a.visit?.delivery&&k===1){
          person(cube,0x956742,arm.hx+.053,arm.hy-.116,arm.hz,.216,.279,.265)
          person(cube,0xeed4a1,arm.hx+.053,arm.hy-.116,arm.hz,.054,.285,.271)
        }
-       if(phone)person(cube,black,arm.hx,arm.hy+.035,arm.hz+.04,.089,.16,.017,-.37)
+       if(call)person(cube,black,arm.hx-.016,arm.hy+.035,arm.hz,.016,.143,.076,.13)
+       else if(phone)person(cube,black,arm.hx,arm.hy+.035,arm.hz+.04,.089,.16,.017,-.37)
        if(cup){
          person(line,0xc08652,arm.hx,arm.hy+.026,arm.hz+.045,.089,.14,.089)
          person(line,white,arm.hx,arm.hy+.094,arm.hz+.045,.102,.018,.102)
@@ -255,6 +293,7 @@ export function crowd(body:Anatomy,atlas:T.Texture){
        }
      }
    }
+   rig.update()
    ids.needsUpdate=true
  }
 }

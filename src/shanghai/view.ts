@@ -24,10 +24,10 @@ export async function view(canvas:HTMLCanvasElement){
    Object.assign(sun.shadow.camera,{left:-22,right:22,top:22,bottom:-22,near:.5,far:110})
    sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.036;sun.shadow.bias=-.0002
  }
- const [city,{hero,wind,wrist,body,atlas}]=await Promise.all([district(scene),runner()])
+ const [city,{hero,wind,wrist,body,atlas,walkCycle,look,resetHead}]=await Promise.all([district(scene),runner()])
  scene.add(hero.root)
  const flight=airlift(scene)
- const life=street(scene,body,atlas)
+ const life=street(scene,body,atlas,walkCycle)
  const cable=new T.Mesh(new T.CylinderGeometry(.019,.019,1,7),new T.MeshBasicMaterial({color:0xfff0cf}))
  scene.add(cable)
  const hand=new T.Vector3(),target=new T.Vector3(),axis=new T.Vector3(0,1,0)
@@ -58,7 +58,7 @@ export async function view(canvas:HTMLCanvasElement){
    const offset=swing*(span?.side??0)*(portrait?1.84:3.88)*(settings.motion?1:0)
    const camZ=z-dist
    const pan=panorama*(settings.motion?1:.42)
-   const a=pan*2.19
+   const a=pan*2.62,close=pan*pan
    // Anticipate the exit without cutting across the inside pavement.
    const turn=heading(z+5)-heading(z-5)
    const theta=origin.a+turn*(portrait?.058:.105)
@@ -70,8 +70,8 @@ export async function view(canvas:HTMLCanvasElement){
      cam.z=origin.z-x*Math.sin(origin.a)-Math.cos(theta)*dist
    }
    // Orbit around the chest, with the entire camera path inside the closed car.
-   const radius=portrait?2.36:2.68
-   camera.position.set(cam.x+lift*radius*Math.sin(a),y+g.y*(g.flying?.62:.33)+2.45+1.55*swing-1.19*lift,
+   const radius=T.MathUtils.lerp(portrait?2.36:2.68,portrait?.92:.855,close)
+   camera.position.set(cam.x+lift*radius*Math.sin(a),y+g.y*(g.flying?.62:.33)+2.45+1.55*swing-1.19*lift+.32*close,
      -cam.z+lift*(radius*Math.cos(a)-dist))
    const aim=at(aimZ,u*.45-offset*1.36)
    if(z<400){
@@ -80,13 +80,15 @@ export async function view(canvas:HTMLCanvasElement){
    }
    const tx=aim.x
    const ty=y+g.y*(g.flying?.85:.18)+.93-2.7*swing+.08*lift
-   camera.lookAt(tx,ty+.088*lift,-aim.z+lift*9)
+   camera.lookAt(tx,ty+.088*lift+.449*close,-aim.z+lift*9)
    if(settings.motion)camera.rotateZ(.072*turn-.038*u-.094*swing*(span?.side??0))
    sun.position.set(origin.x+21,y+30,-origin.z-12);sun.target.position.set(origin.x,y,-origin.z-4)
    wind.value.set(settings.motion?smooth(s,978,997)*(1-smooth(s,1000,1013)):0,g.time)
    const pose=g.airborne?(g.transfer<1.53||g.transfer>16.45?'run':'walk'):g.elevator?'idle':g.flying?'zip':g.wall?'run':g.y?'jump':g.slide?'slide':g.invulnerable>1.09?'hit':'run'
    wall=T.MathUtils.damp(wall,g.wall,11,dt)
+   resetHead()
    hero.update(dt,pose,g.speed,(g.lane*1.94-u)*.58,g.slide?.83-g.slide:g.air,0,0,g.slide,false,g.jumps===2,Math.abs(wall))
+   look(g.time,pan*.45-turn*.66-(g.lane*1.94-u)*.24,.32+.65*smooth(s,0,350),dt)
    const runnerPos=at(z,u+wall*.46)
    hero.root.position.set(runnerPos.x,y+g.y+.016,-runnerPos.z)
    hero.root.rotation.set(0,-origin.a-.32*pan,.51*wall-.22*turn,'YXZ')

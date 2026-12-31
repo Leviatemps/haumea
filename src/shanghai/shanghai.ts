@@ -23,7 +23,8 @@ export async function start(play=false,context?:AudioContext){
  const ui=el('ui'),params=new URLSearchParams(location.search)
  const manual=qa&&params.get('qa')!=='live'
  let helicopter=params.get('essai')==='vol'
- let practice=helicopter||params.get('essai')==='filin'
+ let portrait=params.get('essai')==='portrait'
+ let practice=portrait||helicopter||params.get('essai')==='filin'
  let seen=storage.read('shanghai_flight',false)
  const audio=new ShanghaiSounds(context)
  loading(.14)
@@ -48,13 +49,13 @@ export async function start(play=false,context?:AudioContext){
    const label=start?'上海　/　2026':help?'Shanghai　/　2026':pause?'Shanghai　/　'+num(g.distance)+' m':won?'Lujiazui · Pudong':g.hit
    const title=start?'Shanghai':help?'Commandes':pause?'Pause':won?'Arrivée':'Fin de course'
    let actions=''
-   if(start)actions=button('restart',helicopter?'Vers l’héliport':practice?'Essayer le filin':'Courir',true)+button('help','Commandes')
+   if(start)actions=button('restart',portrait?'Prendre l’ascenseur':helicopter?'Vers l’héliport':practice?'Essayer le filin':'Courir',true)+button('help','Commandes')
    if(pause)actions=button('resume','Reprendre',true)+button('restart','Recommencer')+button('help','Commandes')
    if(help)actions=button('back','Retour',true)
    if(mode==='end')actions=button('restart','Rejouer',true)+(practice?button('all','Parcours complet'):button('training','Essayer le filin'))
    ui.innerHTML=`<section class="sh-page ${start?'sh-main':''}">${header()}
     <article><div class="sh-tag">${label}</div><h1>${title}</h1>
-    ${start?`<p>${helicopter?'Du Bund à Pudong　·　Entraînement':practice?'Les grues du Bund　·　Filin':'Nanjing Road → Lujiazui　·　1 300 m'}</p>`:
+    ${start?`<p>${portrait?'Ascenseur panoramique　·　Entraînement':helicopter?'Du Bund à Pudong　·　Entraînement':practice?'Les grues du Bund　·　Filin':'Nanjing Road → Lujiazui　·　1 300 m'}</p>`:
     help?`<div class="sh-guide"><p><b>${touch?'Balaye à gauche ou à droite':'←　→'}</b>Change de voie</p><p><b>${touch?'Balaye vers le haut':'↑　/　Espace'}</b>Saute une ou deux fois</p><p><b>${touch?'Balaye vers le bas':'↓'}</b>Glisse sous les poutres</p><p><b>Mur orange</b>Saute dans la voie qui longe le mur</p><p><b>${hold} · Filin</b>Relâche au signal vert</p></div>`:
     pause?'':`<p>${num(g.distance)} m · ${num(g.score)} pts · ${g.coins} pièces</p><p>${practice?'Entraînement':('Record　'+num(best)+' pts')}</p>`}
     <div class="sh-actions">${actions}</div></article>
@@ -76,7 +77,7 @@ export async function start(play=false,context?:AudioContext){
        if(mode==='run'&&g.airborne&&seen){g.skipFlight();advance(0)}
        break
      case 'all':case 'training':{
-       helicopter=false
+       portrait=helicopter=false
        practice=id==='training'
        const url=new URL(location.href)
        if(practice)url.searchParams.set('essai','filin')
@@ -102,7 +103,7 @@ export async function start(play=false,context?:AudioContext){
        break
      case 'resume':if(mode==='pause')render('run');break
      case 'restart':
-       g=new Run(index++,helicopter?985:practice?623:0)
+       g=new Run(index++,portrait?399:helicopter?985:practice?623:0)
        world.draw(g,0);render('run');break
    }
  }
