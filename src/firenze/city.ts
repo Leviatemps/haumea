@@ -804,6 +804,25 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
      }
      box(edge,y+.018,s,.18,.072,2.018,timber?ochre:k===9?jade:milk)
      if(k===5&&!b){
+       // A recessed stable court replaces the battlements at each
+       // entry or exit. Keep the same shear as the adjoining roadway.
+       const yard=d===1&&[2579,2599,2907].find(at=>Math.abs(s-at)<=5)
+       if(yard){
+         box(edge+4.74,y-.21,s,9.52,.4,2.01,0xd3a877,10)
+         box(edge+4.74,y-9.16,s,9.52,17.55,2.01,0xcc9264,2)
+         box(edge+9.36,y+1.95,s,.37,4,2.02,0xc89068,2)
+         box(edge+6.34,y+4.01,s,6.9,.26,2.01,0xae5d37,9)
+         box(edge+3.06,y+3.79,s,.22,.33,2.01,wood,3)
+         if(Math.abs(s-yard)===4){
+           for(const lift of [0,5.8]){
+             box(edge+3.06+lift,y+1.86,s,.32,3.8,.34,wood,3)
+             box(edge+3.06+lift,y+.29,s,.53,.58,.52,milk,2)
+           }
+           box(edge+6,y+3.71,s,6.28,.25,.34,wood,3)
+           box(edge+9.09,y+1.56,s,.25,3.12,1.97,wood,3)
+         }
+         continue
+       }
        // The bed, coping and merlon share the same two endpoints, even
        // as the road spreads around the tower fork.
        const u=x0+d*(3.55+5*split(a)+1.08),v=x1+d*(3.55+5*split(a+2)+1.08)
@@ -860,7 +879,7 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
    // followed by the guild court and its marching ground.
    const court=a>=600&&a<640||a>=748&&a<864||a>=930&&a<968
    const landing=a>=3844&&a<3896||a>=3922&&a<3974
-   const planks=k===1&&!court||k===6||k===8&&a<4350
+   const planks=a>=2906&&a<2918||k===1&&!court||k===6||k===8&&a<4350
    const tex=planks?11:k===7||k===8?9:10
    if(f&&a>=f.at+28&&a<f.at+f.length-28){
      deck(a,-1,7,tex,true)

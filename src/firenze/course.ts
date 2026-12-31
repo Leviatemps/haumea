@@ -1,3 +1,4 @@
+import {bridleway,clears,equestrian,relay,type Jump} from './ride'
 import {clearHazard,isHazard,streetHazards,type Hazard} from './hazards'
 import {arrange,festival,type Festival} from './festivals'
 import type {Action} from '../sim'
@@ -88,7 +89,7 @@ export const cartAxle=(remaining:number)=>.72-remaining*(.163+.058*ease(remainin
 export const cartHalfLength=1.14
 export const clearCrossing=(s:number,margin=4)=>crossings.every(at=>Math.abs(at-s)>margin)
 export type Mechanism='barrels'|'load'|'portcullis'
-export type Kind=Hazard|Festival|Mechanism|'cart'|'crate'|'linen'|'chimney'|'gap'|'arch'|'florin'|'seal'
+export type Kind=Jump|Hazard|Festival|Mechanism|'cart'|'crate'|'linen'|'chimney'|'gap'|'arch'|'florin'|'seal'
 export type Item={s:number,branch:Branch,kind:Kind,lane:number,done:boolean,aerial?:boolean,second?:boolean,plate?:Item,activated?:boolean,impactLane?:number,impact?:Contact,follower?:Item,releasedAt?:number}
 // Keep the next neighbourhood within the camera's fog range, including
 // the last few metres behind the runner as the local origin rolls over.
@@ -316,6 +317,20 @@ export class Dispatch {
  trialHearts=0
  lastPrize=-100
  get trial(){return trials.find(v=>this.s>=v.start&&this.s<v.end)}
+ mountAt=0
+ mountX=0
+ exitX=0
+ dismount=false
+ rides=0
+ get offeredHorse(){return !this.mountAt&&this.s>=relay.offer&&this.s<=relay.last}
+ get riding(){return !!this.mountAt&&this.s>=relay.mount&&this.s<relay.end}
+ get vault(){return !!this.mountAt&&this.s<relay.mount}
+ get leaving(){return !!this.mountAt&&this.s>=relay.end&&this.s<relay.land}
+ get rolling(){return !!this.mountAt&&this.s>=relay.land&&this.s<relay.finish&&!this.jumpTime}
+ get seat(){
+   return this.mountAt?ease(this.s,this.mountAt,relay.mount)*(1-ease(this.s,relay.end,relay.land)):0
+ }
+ get horseJump(){return this.riding&&this.jumpTime?Math.sin(Math.PI*Math.min(1,this.jumpTime/.98)):0}
  tookWire=false
  trick=false
  private takeoff=wire.launch
@@ -332,11 +347,16 @@ export class Dispatch {
  private steerSpeed=0
  private cursor=0
  get firstVisible(){return this.cursor}
- get speed(){return this.promenade==='locals'?2.4:this.promenade?3.5:roadSpeed(this.distance)/3.6}
+ get speed(){
+   if(this.promenade)return this.promenade==='locals'?2.4:3.5
+   const pace=roadSpeed(this.distance)/3.6
+   if(!this.riding)return pace
+   return pace+(20-pace)*ease(this.s,2600,2650)*(1-ease(this.s,2850,2900))
+ }
  get choice(){const f=junction(this.s);return f&&this.s<f.at&&this.s>=f.at-forkLead(f)?f:undefined}
  get choosing(){return !!this.choice}
  get ended(){return !this.hearts}
- get score(){return Math.floor(this.distance)*5+this.coins*10+this.seals*500+this.bonus+this.deliveries*5000+this.spins*250+this.flawless*trialPrize}
+ get score(){return Math.floor(this.distance)*5+this.rides*250+this.coins*10+this.seals*500+this.bonus+this.deliveries*5000+this.spins*250+this.flawless*trialPrize}
  get next(){
    for(let i=this.cursor;i<this.items.length;i++){
      const o=this.items[i]
@@ -347,6 +367,23 @@ export class Dispatch {
  get yaw(){return this.trick&&this.flying?Math.PI*2*ease(this.s,wire.release+1,wire.land-.4):this.direction*2*Math.PI*ease(this.spin,0,.62)}
  input(action:Action){
    if(this.ended)return
+   if(action==='up'&&this.offeredHorse){
+     this.mountAt=this.s;this.mountX=this.x
+     this.jumpTime=this.y=this.direction=this.slide=this.spin=0
+     this.second=this.diving=false
+     this.lane=1;this.steerSpeed=0
+     this.items=bridleway(this.items,this.variant+this.deliveries)
+     return
+   }
+   if(this.vault||this.leaving)return
+   if(this.riding){
+     if(action==='up'&&this.s>=relay.leave){this.dismount=true;return}
+     if(action==='down'){if(!this.jumpTime)this.slide=.98;return}
+     if(action==='up'){
+       if(!this.jumpTime){this.jumpTime=1e-8;this.slide=0}
+       return
+     }
+   }
    if(action==='up'&&this.offered){
      this.tookWire=true;this.takeoff=Math.max(wire.launch,this.s)
      this.lane=this.side=this.direction=0
@@ -363,7 +400,7 @@ export class Dispatch {
      if(this.choosing){this.branch=side;this.lane=side;return}
      this.lane=Math.max(-1,Math.min(1,this.lane+side))
      this.lastSide=this.time;this.side=side
-     if(this.jumpTime>0&&this.jumpTime<.14&&!this.direction)this.direction=side
+     if(!this.riding&&this.jumpTime>0&&this.jumpTime<.14&&!this.direction)this.direction=side
    }else if(action==='up'){
      if(this.jumpTime&&this.second)return
      this.second=this.jumpTime>0
@@ -385,6 +422,7 @@ export class Dispatch {
      this.s-=finish
      this.deliveries++
      if(this.trick)this.spins++
+     this.mountAt=0;this.dismount=false
      this.trick=this.tookWire=false
      this.branch=0
      this.cursor=0;this.items=this.upcoming
@@ -436,7 +474,20 @@ export class Dispatch {
    }
    this.slide=Math.max(0,this.slide-dt)
    this.invulnerable=Math.max(0,this.invulnerable-dt)
-   if(this.flying){
+   if(this.vault){
+     this.x=this.mountX+(laneWidth-this.mountX)*this.seat
+   }else if(this.riding){
+     if(before<relay.mount)this.x=laneWidth
+     if(this.jumpTime){
+       this.jumpTime+=dt
+       this.y=1.29*this.horseJump
+       if(this.jumpTime>=.98)this.jumpTime=this.y=0
+     }
+   }else if(this.leaving){
+     if(before<relay.end){this.exitX=this.x;this.lane=0;if(this.dismount)this.rides++}
+     this.x=this.exitX*this.seat
+     this.jumpTime=this.y=this.slide=0
+   }else if(this.flying){
      this.jumpTime=(this.s-this.takeoff)/this.speed
      if(this.s<wire.catch){
        const u=(this.s-this.takeoff)/(wire.catch-this.takeoff)
@@ -479,6 +530,12 @@ export class Dispatch {
          else this.coins++
          o.done=true
        }
+       continue
+     }
+     if(equestrian(o.kind)){
+       if(d>.24)continue
+       if(!clears(o.kind,o.lane,this.x,this.y,this.slide>0))this.damage(1)
+       o.done=true
        continue
      }
      if(isHazard(o.kind)){

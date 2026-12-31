@@ -23,7 +23,7 @@ export function listen(ui:HTMLElement,messenger=false){
    <div class="fi-records">${names.map((title,i)=>`<button aria-pressed="false">
      <span>${String(i+1).padStart(2,'0')}</span><strong>${title}</strong><small>${descriptions[i]}</small>
      <i aria-hidden="true"></i></button>`).join('')}</div>
-   <a href="./jouer.html?univers=firenze&amp;v=31">Jouer à Firenze　→</a>
+   <a href="./jouer.html?univers=firenze&amp;v=32">Jouer à Firenze　→</a>
  </article></section>`
  const buttons=Array.from(ui.querySelectorAll('button'))
  const status=ui.querySelector('p')!

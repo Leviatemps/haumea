@@ -1,3 +1,4 @@
+import {Hooves} from './hooves'
 import type {Craft,performance as actPose} from './artists'
 import {Soundscape} from './soundscape'
 import {Footfalls,type Surface} from './footfalls'
@@ -32,6 +33,7 @@ export class StreetSounds{
  private buffers:Partial<Record<Clip,AudioBuffer>>={}
  private voices=new Set<Voice>()
  private courier?:Footfalls
+ private hooves?:Hooves
  private cable?:Voice
  private bird?:Voice
  private called=new WeakSet<object>()
@@ -212,6 +214,11 @@ export class StreetSounds{
  }
  runner(g:Dispatch,phase:number,material:Surface|undefined){
    const ctx=this.context
+   if(this.active&&ctx&&this.effects&&g.s>=2554&&g.s<2914){
+     this.hooves??=new Hooves(ctx,this.effects)
+     this.hooves.step(g,material)
+     if(g.vault||g.riding||g.leaving)return
+   }
    if(!this.active||!ctx||!this.buffers.courier)return
    this.courier??=new Footfalls((level,side,rate,offset,length)=>{
      const voice=this.play('courier',level,side,rate,offset,length)

@@ -1,3 +1,4 @@
+import {relay,ridingCue,equestrian} from './ride'
 import {stroll as visit} from './meetings'
 import {promenade} from './artists'
 import {hazardCue,isHazard} from './hazards'
@@ -57,10 +58,10 @@ export async function start(){
  const requested=new URLSearchParams(location.search).get('essai')
  const passage=Number(new URLSearchParams(location.search).get('passage'))
  let stage=Number.isInteger(passage)&&passage>=1&&passage<=forks.length?passage-1:1
- let rehearsal=requested==='habitants'||requested==='fourche'||requested==='artistes'||requested==='jardins'||requested==='metiers'||requested==='quais'||requested==='marche'||requested==='tyrolienne'?requested:''
+ let rehearsal=requested==='cheval'||requested==='habitants'||requested==='fourche'||requested==='artistes'||requested==='jardins'||requested==='metiers'||requested==='quais'||requested==='marche'||requested==='tyrolienne'?requested:''
  const marketWalk=()=>rehearsal==='marche'&&new URLSearchParams(location.search).get('vie')==='1'
- const practiceStart=()=>rehearsal==='habitants'?visit.start:rehearsal==='fourche'?forks[stage].at-forkLead(forks[stage]):rehearsal==='artistes'?promenade.start:rehearsal==='jardins'?2002:rehearsal==='metiers'?580:rehearsal==='quais'?trials[0].start:marketWalk()?977:rehearsal==='marche'?985:134
- const practiceEnd=()=>rehearsal==='habitants'?visit.end:rehearsal==='fourche'?forks[stage].at+forks[stage].length+1:rehearsal==='artistes'?promenade.end:rehearsal==='jardins'?2158:rehearsal==='metiers'?904:rehearsal==='quais'?trials[0].end:rehearsal==='marche'?1485:211
+ const practiceStart=()=>rehearsal==='cheval'?relay.start:rehearsal==='habitants'?visit.start:rehearsal==='fourche'?forks[stage].at-forkLead(forks[stage]):rehearsal==='artistes'?promenade.start:rehearsal==='jardins'?2002:rehearsal==='metiers'?580:rehearsal==='quais'?trials[0].start:marketWalk()?977:rehearsal==='marche'?985:134
+ const practiceEnd=()=>rehearsal==='cheval'?relay.finish:rehearsal==='habitants'?visit.end:rehearsal==='fourche'?forks[stage].at+forks[stage].length+1:rehearsal==='artistes'?promenade.end:rehearsal==='jardins'?2158:rehearsal==='metiers'?904:rehearsal==='quais'?trials[0].end:rehearsal==='marche'?1485:211
  let best=storage.read('best_firenze',0)
  function audio(){
    if(settings.muted)sounds.reset(false)
@@ -95,12 +96,13 @@ export async function start(){
      counters()
    }else{
      const start=mode==='menu',pause=mode==='pause'
-     const heading=start?'Firenze':pause?'Pause':rehearsal==='habitants'?'Fin de la balade':rehearsal==='fourche'?(g.result?.earned?'Prime gagnée':'Nouvel essai'):rehearsal==='artistes'?'Fin de la balade':rehearsal==='jardins'?(g.hearts?'Jardins traversés':'Nouvel essai'):rehearsal==='metiers'?(g.hearts?'Ateliers franchis':'Nouvel essai'):rehearsal==='quais'?(g.flawless?'Sans faute !':g.hearts?'Quais franchis':'Nouvel essai'):rehearsal==='marche'?(g.hearts?'Marché traversé':'Nouvel essai'):rehearsal?(!g.hearts?'Chute':g.trick?'360° réussi':g.tookWire?'Traversée réussie':'Arrivée à pied'):'Fin de course'
+     const heading=start?'Firenze':pause?'Pause':rehearsal==='cheval'?(!g.hearts?'Nouvel essai':g.mountAt?'Chevauchée réussie':'Arrivée à pied'):rehearsal==='habitants'?'Fin de la balade':rehearsal==='fourche'?(g.result?.earned?'Prime gagnée':'Nouvel essai'):rehearsal==='artistes'?'Fin de la balade':rehearsal==='jardins'?(g.hearts?'Jardins traversés':'Nouvel essai'):rehearsal==='metiers'?(g.hearts?'Ateliers franchis':'Nouvel essai'):rehearsal==='quais'?(g.flawless?'Sans faute !':g.hearts?'Quais franchis':'Nouvel essai'):rehearsal==='marche'?(g.hearts?'Marché traversé':'Nouvel essai'):rehearsal?(!g.hearts?'Chute':g.trick?'360° réussi':g.tookWire?'Traversée réussie':'Arrivée à pied'):'Fin de course'
      ui.innerHTML=`<section class="fi-page ${start?'fi-title':''}">
        <nav>${sound()}</nav><article>
-       <div class="fi-place"><span>⚜</span> Florence · 1480${start?' · V31':''}</div>
+       <div class="fi-place"><span>⚜</span> Florence · 1480${start?' · V32':''}</div>
        <h1>${heading}</h1>
-       ${rehearsal==='habitants'&&!pause?`<h2>Sous les arcades</h2><p>${start?'Un plan déplié, un bouquet offert,<br>puis une partie d’échecs.<br>Balade sans obstacle · 25 secondes':'Dans la course, retrouvez les habitants<br>au marché, dans les jardins et au palais.'}</p>`
+       ${rehearsal==='cheval'&&!pause?`<h2>La chevauchée des Médicis</h2><p>${start?'Sautez au signal pour monter en selle.<br>Franchissez les barrières et baissez-vous<br>sous les portes. Sautez au dernier fanion.':!g.mountAt?'Visez la selle entre 2 579 et 2 594 m.':(Math.min(300,Math.max(0,Math.floor(g.s-relay.mount))))+' m à cheval · '+lifeLabel(g.hearts)+'<br>'+(g.rides?'Saut de selle · +250 points':g.hearts?'Retour à pied automatique':'Reprenez la course aux remparts.')}</p>`
+       :rehearsal==='habitants'&&!pause?`<h2>Sous les arcades</h2><p>${start?'Un plan déplié, un bouquet offert,<br>puis une partie d’échecs.<br>Balade sans obstacle · 25 secondes':'Dans la course, retrouvez les habitants<br>au marché, dans les jardins et au palais.'}</p>`
        :rehearsal==='fourche'&&!pause?`<h2>Fourche ${stage+1} sur ${forks.length} · ${forks[stage].left} ou ${forks[stage].right}</h2><p>${start?'Choisissez votre route et prenez le sceau rouge.<br>Évitez tout choc jusqu’à la jonction.<br>Facile · 10 florins　 Défi · 40 florins':g.result?g.result.name+' · '+(g.result.earned?'+'+g.result.earned+' florins de prime':g.result.hit?'Obstacle heurté':'Sceau manqué')+'<br>'+g.coins+' florins au total · '+lifeLabel(g.hearts):'Essayez l’autre itinéraire.'}</p>`
        :rehearsal==='artistes'&&!pause?`<h2>Les artistes de la place</h2><p>${start?'Peinture à gauche, jonglage à droite,<br>puis la bannière du palais.<br>Balade sans obstacle · 13 secondes':'Retrouvez les artistes au fil de vos courses,<br>dans les différents quartiers de Florence.'}</p>`
        :rehearsal==='jardins'&&!pause?`<h2>Les jardins des Médicis</h2><p>${start?'Suivez les florins jusqu’à la charrette.<br>Un peu plus loin, deux enfants jouent<br>au ballon près des haies.':g.coins+' florins · '+lifeLabel(g.hearts)}</p>`
@@ -116,7 +118,7 @@ export async function start(){
        ${best&&!rehearsal?`<small>Record · ${best} points</small>`:''}
        <button class="fi-play" data-act="${pause?'resume':'restart'}">${icon('play')} ${start?(rehearsal?'Essayer':'Partir'):pause?'Reprendre':'Rejouer'}</button>
        ${!pause&&rehearsal==='fourche'?'<button class="fi-switch" data-act="following">Fourche suivante</button>':''}
-       ${pause?'':rehearsal?'<button class="fi-switch" data-act="switch">Course complète</button>':'<div class="fi-practice" aria-label="Entraînements"><button class="fi-switch" data-act="habitants">Habitants</button><button class="fi-switch" data-act="fourche">Fourches</button><button class="fi-switch" data-act="metiers">Métiers</button><button class="fi-switch" data-act="quais">Défi des quais</button><button class="fi-switch" data-act="marche">Marché</button><button class="fi-switch" data-act="tyrolienne">Tyrolienne</button></div>'}
+       ${pause?'':rehearsal?'<button class="fi-switch" data-act="switch">Course complète</button>':'<div class="fi-practice" aria-label="Entraînements"><button class="fi-switch" data-act="cheval">Chevauchée</button><button class="fi-switch" data-act="habitants">Habitants</button><button class="fi-switch" data-act="fourche">Fourches</button><button class="fi-switch" data-act="metiers">Métiers</button><button class="fi-switch" data-act="quais">Défi des quais</button><button class="fi-switch" data-act="marche">Marché</button><button class="fi-switch" data-act="tyrolienne">Tyrolienne</button></div>'}
        ${pause?'<button class="fi-back" data-act="restart">Recommencer</button>':''}
        <button class="fi-back" data-act="home">← Hauméa</button>
        </article>
@@ -151,7 +153,7 @@ export async function start(){
    }
    if(id==='pause'&&mode==='running')screen('pause')
    if(id==='resume'&&mode==='pause')screen('running')
-   if((id==='habitants'||id==='fourche'||id==='following'||id==='metiers'||id==='switch'||id==='quais'||id==='marche'||id==='tyrolienne')&&(mode==='menu'||mode==='dead')){
+   if((id==='cheval'||id==='habitants'||id==='fourche'||id==='following'||id==='metiers'||id==='switch'||id==='quais'||id==='marche'||id==='tyrolienne')&&(mode==='menu'||mode==='dead')){
      if(id==='following')stage=(stage+1)%forks.length
      if(id==='fourche')stage=0
      rehearsal=id==='switch'?'':id==='following'?'fourche':id;g=new Dispatch()
@@ -171,6 +173,9 @@ export async function start(){
      const cast=rehearsal==='jardins'?11:rehearsal==='marche'?1:undefined
      g=rehearsal==='habitants'?new Dispatch(31,'locals'):rehearsal==='artistes'?new Dispatch(promenade.seed,true):new Dispatch(rehearsal==='fourche'?31:stroll?cast:undefined)
      if(rehearsal)g.s=practiceStart()
+     // Start the standalone exercise on an empty approach, even if a
+     // shuffled gate would already have closed on the player.
+     if(rehearsal==='cheval')g.items=g.items.filter(o=>o.s>=relay.mount)
      if(g.promenade){
        // A short, score-free visit. No pickups or cross traffic in the shot.
        g.items=[]
@@ -184,19 +189,22 @@ export async function start(){
    const write=(id:string,str:string)=>{const node=el(id);if(node.textContent!==str)node.textContent=str}
    write('meters',g.promenade==='locals'?'Sous les arcades':g.promenade?'Les artistes':Math.floor(g.distance)+' m')
    write('pace',g.promenade?'':Math.round(g.speed*3.6)+' km/h')
-   write('district',g.promenade==='locals'?(g.s<visit.stops[0]+2?'Le voyageur':g.s<visit.stops[1]+2?'Le bouquet':'La partie d’échecs'):g.promenade?'Place de la Seigneurie':g.onWire?'Tyrolienne de l’Arno':rehearsal?'Entraînement':(g.deliveries+1)+' · '+district(g.s,g.branch))
+   write('district',g.riding?'À cheval · '+Math.floor(g.s-relay.mount)+' m':g.promenade==='locals'?(g.s<visit.stops[0]+2?'Le voyageur':g.s<visit.stops[1]+2?'Le bouquet':'La partie d’échecs'):g.promenade?'Place de la Seigneurie':g.onWire?'Tyrolienne de l’Arno':rehearsal?'Entraînement':(g.deliveries+1)+' · '+district(g.s,g.branch))
    write('florins',String(g.coins));if(!rehearsal)write('seals',String(g.seals))
    displayHealth(g.hearts)
    const progress=rehearsal?(g.s-practiceStart())/(practiceEnd()-practiceStart()):g.s/finish
    el('distanceBar').style.transform='scaleX('+Math.min(1,progress)+')'
-   const trial=g.promenade||rehearsal==='fourche'?undefined:g.trial
+   const trial=g.promenade||rehearsal==='fourche'||rehearsal==='cheval'?undefined:g.trial
    const challenge=g.distance-g.lastPrize<24?'Sans faute · +'+trialPrize:
      trial&&g.trialHearts===g.hearts?'Sans faute · '+Math.ceil(trial.end-g.s)+' m':''
    const result=g.result,run=g.passage
    const reward=result&&g.distance-result.distance<22?
      result.name+' · '+(result.earned?'+'+result.earned+' florins':result.hit?'Choc':'Sceau manqué'):
      run&&!run.hit?(run.seal?'⚜ Sceau pris':'Sceau à prendre')+' · +'+run.prize:''
-   write('fiTrick',reward||challenge||(g.deliveries&&g.s<24?'Lettre livrée · +5 000':g.bonus&&g.s<218?'360° · +250':''))
+   const ride=g.offeredHorse?'Sautez en selle !':g.vault?'Les Médicis':g.riding&&g.s>=relay.leave?(g.dismount?'Saut préparé':'Sautez de selle !'):
+     g.mountAt&&g.s>=relay.end&&g.s<2922?(g.dismount?'Saut de selle · +250':'Retour à pied'):
+     !g.mountAt&&g.s>relay.last&&g.s<2606?'À pied · sautez le vide':''
+   write('fiTrick',ride||reward||challenge||(g.deliveries&&g.s<24?'Lettre livrée · +5 000':g.bonus&&g.s<218?'360° · +250':''))
    const fork=el('fork')
    const f=g.choice
    fork.hidden=rehearsal==='tyrolienne'||rehearsal==='jardins'||!f
@@ -218,6 +226,8 @@ export async function start(){
    const o=g.promenade||rehearsal&&next&&next.s>=practiceEnd()?undefined:next
    let cue=''
    if(g.invulnerable>.72)cue=g.lastDamage===.5?'½ cœur perdu':'Cœur perdu'
+   else if(o&&equestrian(o.kind)&&!g.choosing&&(o.s-g.s)/g.speed<1.38)cue=ridingCue(o.kind,o.lane,touch)
+   else if(g.riding&&o?.kind==='gap'&&o.s-g.s<26)cue='Pont brisé'
    else if(touch)cue=''
    else if(g.offered)cue='↑ Sautez · Tyrolienne'
    else if(g.tookWire&&g.s<wire.catch)cue='Accroche automatique'
@@ -227,7 +237,7 @@ export async function start(){
    else if(o&&festival(o.kind)&&!g.choosing&&(o.s-g.s)/g.speed<2.2)cue=festivalCue(o,g.lane,(o.s-g.s)/g.speed)
    else if(o?.kind==='load'&&!g.choosing&&(o.s-g.s)/g.speed<2.1)cue=o.lane<0?'← Charge · À gauche':'Charge · À droite →'
    else if(o?.kind==='cart'&&(o.s-g.s)/g.speed<2.1)cue=o.lane<0?'← Charrette · À gauche':'Charrette · À droite →'
-   else if(!g.choosing&&o&&(o.s-g.s)/g.speed<1.6){
+   else if(!g.choosing&&o&&!equestrian(o.kind)&&(o.s-g.s)/g.speed<1.6){
      const soon=(o.s-g.s)/g.speed<.77
      if(o.kind==='portcullis')cue=soon?'↓ Glissez':fortified(o.s)?'↓ Herse':'↓ Toile'
      else if(o.kind==='barrels')cue=soon?'↑ Sautez':'↑ Tonneaux'

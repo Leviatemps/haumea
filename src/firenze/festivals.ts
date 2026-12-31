@@ -52,6 +52,8 @@ export function arrange(items:Item[],seed:number,speedAt:(s:number)=>number){
    if(start===2298)lo=Math.max(lo,2296)
    // Keep the riverside rinsing station on the Arno bank.
    if(start===1974)hi=Math.min(hi,1999)
+   // Finish the gate before the approach to the mounted relay.
+   if(start===2551)hi=2573
    if(start===598){lo=606;hi=621}
    // Keep the gatehouse between the awnings at 756 and 791 m.
    if(start===768)hi=Math.min(hi,781)

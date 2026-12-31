@@ -101,7 +101,9 @@ export function population(seed:number,staff=merchants(seed),route=danger){
      const p:Resident={s:at,side:bank,i:Math.floor(r()*65535),role:kind,activity,space,
        pace:direction*(kind==='porter'?.71+r()*.25:.83+r()*.55),
        alert:r()<.32?0:10+r()*11,x:center(at)+space*bank}
-     people.push(p)
+     // Leave space for the remount, trestles and the horse's turn.
+     // Filter after drawing each costume to keep the rest of town stable.
+     if(!(k===5&&(bank>0&&at>2572&&at<2608||at>2890&&at<2921)))people.push(p)
      return p
    }
    const job=role()

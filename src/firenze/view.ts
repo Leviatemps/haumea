@@ -1,3 +1,6 @@
+import {steed,rider} from './steed'
+import {relayProps} from './relayProps'
+import {relay} from './ride'
 import {stroll} from './meetings'
 import {promenade} from './artists'
 import {Footing} from './footfalls'
@@ -44,7 +47,7 @@ function treasure(scene:T.Scene,seal:boolean){
      const o=items[i]
      if(o.s+shift>g.s+74)break
      if(o.done||o.s+shift<g.s-.84||o.kind!==(seal?'seal':'florin'))continue
-     const altitude=o.aerial?hangingY(o.s):0
+     const altitude=o.aerial?hangingY(o.s):g.mountAt&&o.s>=relay.mount&&o.s<relay.end?1.03:0
      m.position.set(center(o.s,o.branch)+o.lane*laneWidth,level(o.s,o.branch)+altitude+ridge(o.s)-fall(o.s,o.lane*laneWidth)+(seal?1.32:.91)+.07*Math.sin(time*4+o.s),-o.s-shift)
      m.scale.setScalar(seal?.81:.39)
      m.rotation.y=.72*Math.sin(time*3+o.s*.38)
@@ -89,6 +92,7 @@ export async function view(canvas:HTMLCanvasElement,sounds?:StreetSounds){
  const chase=new Chase(),dust=settings.fx&&settings.motion?touchdown(scene):null
  const trades=worksites(scene,settings.motion),pulley=hoist(scene),carts=traffic(scene,settings.motion,sounds),machines=machinery(scene),events=pageant(scene,settings.motion)
  const shadow=runnerShadow(scene,hero.root)
+ const horse=steed(scene),riding=rider(hero.root),fences=relayProps(scene)
  const resize=(scale=1)=>{
    camera.aspect=innerWidth/innerHeight
    camera.fov=T.MathUtils.clamp(55+(1.28-camera.aspect)*19,56,75)
@@ -100,14 +104,23 @@ export async function view(canvas:HTMLCanvasElement,sounds?:StreetSounds){
  resize()
  function draw(g:Dispatch,dt:number,t:number,menu:boolean){
    const b=g.branch,s=g.s,x=center(s,b),y=level(s,b)+ridge(s),foot=y-fall(s,g.x)
-   const pose=menu?'idle':!g.hearts?'death':g.ended?'victory':g.invulnerable>.91&&g.lastDamage===1?'hit':g.slide?'slide':g.onWire?'zip':g.jumpTime?'jump':'run'
+   riding.restore()
    chase.update(g,dt)
-   hero.update(dt,pose,g.speed,chase.bank,g.slide?.86-g.slide:g.jumpTime,g.yaw,0,g.slide)
+   const seat=g.seat
+   const saddle=horse(g,chase.heading,chase.crouch)
+   fences(g)
+   const arc=g.vault?Math.sin(Math.PI*seat)*.55:g.leaving?Math.sin(Math.PI*seat)*(g.dismount?.79:.3):0
+   const pose=menu?'idle':!g.hearts?'death':g.ended?'victory':g.riding?'idle':g.vault||g.leaving?'jump':g.rolling?'roll':g.invulnerable>.91&&g.lastDamage===1?'hit':g.slide?'slide':g.onWire?'zip':g.jumpTime?'jump':'run'
+   hero.update(dt,pose,g.speed,chase.bank*(1-.81*seat),g.slide?.86-g.slide:g.jumpTime,g.yaw,0,g.slide)
    // The guided walk uses a first-person viewpoint. A chase camera
    // would travel through the runner while approaching each pair.
    hero.root.visible=g.promenade!=='locals'
-   hero.root.position.set(x+g.x,foot+g.y,-s)
+   hero.root.position.set(x+g.x,foot+g.y+saddle*seat+arc,-s)
    hero.root.rotation.y=g.yaw+chase.heading
+   if(seat){
+     hero.tuck(seat*(.245+.83*chase.crouch+.29*g.horseJump))
+     riding.sit(seat,chase.crouch)
+   }
    sounds?.begin(foot+g.y)
    pulley(g);carts(g);machines(g);events(g);trades(g)
    if(g.grip>0)hero.grip(g.grip)
@@ -116,7 +129,7 @@ export async function view(canvas:HTMLCanvasElement,sounds?:StreetSounds){
    const impact=motion?chase.impact:0
    dust?.(chase.age,hero.root)
    const pace=ease(g.speed*3.6,38,72)
-   const wind=menu?.14:motion?.82+.52*pace+.18*chase.lift-.29*impact:1
+   const wind=menu?.14:seat?1.32+.25*chase.crouch:motion?.82+.52*pace+.18*chase.lift-.29*impact:1
    flutter(t,wind,bank,motion?Math.sin(g.yaw*.5):0)
    shadow(g)
    const animals=g.promenade?empty:wildlife(g)
@@ -141,15 +154,15 @@ export async function view(canvas:HTMLCanvasElement,sounds?:StreetSounds){
    // Pass under the hem like the courier. Opaque cloth stays in the scene
    // until the camera is clear, without masking the next obstacle.
    const duck=underLinen(g)
-   const z=duck*.51+(portrait?4.36:5.35)+(motion?.72*pace+.09*lift+.64*glide:0)
+   const z=seat*1.86+duck*.51+(portrait?4.36:5.35)+(motion?.72*pace+.09*lift+.64*glide:0)
    const rise=(level(s+4,b)-level(s-4,b))/8
    // With a centred camera, stay below the cable throughout the descent.
    const followHeight=.32+(motion?.41:.18)*glide
-   camera.position.set(chase.road(s-z)+lane*(portrait?.78:.52)-(motion?glide*(portrait?.72:1.55):0),y+2.56+lift*followHeight-rise*z-.105*impact-.31*slide,-s+z)
+   camera.position.set(chase.road(s-z)+lane*(portrait?.78:.52)-(motion?glide*(portrait?.72:1.55):0),y+2.56+1.17*seat+lift*followHeight-rise*z-.105*impact-.31*slide,-s+z)
    if(g.promenade==='locals')camera.position.set(center(s),y+1.66,-s)
    const under=level(s-z,b)+ridge(s-z)+.69
    camera.position.y=T.MathUtils.lerp(camera.position.y,under,duck)
-   camera.lookAt(chase.road(s+7)+lane*(portrait?.55:.25)+bank*.16,level(s+7,b)+1.04+ridge(s)*.72+lift*(.21+.53*glide)-.15*slide,-s-7)
+   camera.lookAt(chase.road(s+7)+lane*(portrait?.55:.25)+bank*.16,level(s+7,b)+1.04+seat*.81+ridge(s)*.72+lift*(.21+.53*glide)-.15*slide,-s-7)
    // During the neighbourhood visit, track the object from the open
    // side of the pair. Return smoothly to the runner between encounters.
    if(g.promenade==='locals'&&motion){
