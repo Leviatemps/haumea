@@ -4,8 +4,11 @@ import {workshops} from './quarter'
 
 export const places=['tetti','arti','mercato','arno','giardino','mura','cantiere','duomo','discesa','palazzo'] as const
 export type Place=typeof places[number]
+// Shared by the river, birds and crowds, including close-up voices.
+export const cityLifeGain=1.2
 const trim:Record<Place,number>={
- tetti:.85,arti:.9,mercato:.87,arno:1,giardino:.93,mura:.87,cantiere:.92,duomo:.85,discesa:.85,palazzo:.94
+ tetti:.85*cityLifeGain,mercato:.87*cityLifeGain,arno:cityLifeGain,giardino:.93*cityLifeGain,
+ arti:.9,mura:.87,cantiere:.92,duomo:.85,discesa:.85,palazzo:.94
 }
 
 // Smooth out the boundaries between 500 m sectors, including the lap

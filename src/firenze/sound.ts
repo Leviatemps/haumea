@@ -1,6 +1,6 @@
 import {Hooves} from './hooves'
 import type {Craft,performance as actPose} from './artists'
-import {Soundscape} from './soundscape'
+import {Soundscape,cityLifeGain} from './soundscape'
 import {Footfalls,type Surface} from './footfalls'
 import type {Branch,Dispatch} from './course'
 // The city and the player's actions have separate volume controls.
@@ -276,7 +276,7 @@ export class StreetSounds{
      }
      if(side.voice){
        const level=Math.sqrt(side.weight/Math.max(1,this.weight))
-       side.voice.gain.setTargetAtTime(level,now,.095)
+       side.voice.gain.setTargetAtTime(level*cityLifeGain,now,.095)
        if(side.weight)side.voice.pan.setTargetAtTime(side.balance/side.weight,now,.08)
      }
    }
@@ -296,7 +296,7 @@ export class StreetSounds{
      this.bird=this.play('gallo',0,this.birdPan,.94+Math.random()*.1)
    }
    if(this.bird){
-     this.bird.gain.setTargetAtTime(this.birdVolume*.88,now,.09)
+     this.bird.gain.setTargetAtTime(this.birdVolume*.88*cityLifeGain,now,.09)
      this.bird.pan.setTargetAtTime(this.birdPan,now,.12)
    }
    if(this.foot&&now>=this.nextStep&&this.buffers.passi){

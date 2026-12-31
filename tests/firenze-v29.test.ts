@@ -40,6 +40,15 @@ test('Workshops, river, dome, balconies and the downhill respond to position and
  for(const key of places)assert.ok(at(key,540,0,-1.9).pan>at(key,540,0,1.9).pan)
 })
 
+test('River, birds and market ambience are 20% louder without raising bells or wheels',()=>{
+ const level=(key:Place,s:number)=>perspective(key,s,0,0,14).gain
+ for(const [key,s,base] of [
+   ['tetti',18,.85],['mercato',1270,.87],['arno',281,.87],['arno',1785,.87],['giardino',2095,.93*.93]
+ ] as const)assert.ok(Math.abs(level(key,s)-base*1.2)<1e-8)
+ assert.equal(level('duomo',3935),.85)
+ assert.equal(perspective('discesa',4260,0,0,12).gain,.68*.85)
+})
+
 class Param{
  value=0
  setTargetAtTime(v:number){this.value=v}
