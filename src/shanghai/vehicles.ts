@@ -135,7 +135,7 @@ function rearStrip(thickness:number,offset:number){
  return geo
 }
 const surround=rearStrip(.077,.006),led=rearStrip(.024,.012)
-type Signals={braking:boolean,indicator:number}
+type Signals={braking:boolean,indicator?:number,reverse?:boolean}
 export function automobile(p:Parts,color:number,taxi:boolean,travel:number,signals?:Signals){
  const plate=plates[color%plates.length]
  const suv=!taxi&&(color===0x46525b||color===0xedece4)
@@ -178,7 +178,7 @@ export function automobile(p:Parts,color:number,taxi:boolean,travel:number,signa
    p.put(mirror,lacquer,color,k*1.024,1.012,.788,.232,.124,.167)
    p.put(mirror,glazing,0x405465,k*1.024,1.007,.721,.202,.089,.053)
    p.put(cube,glow,signals?.indicator===k?0xffae22:0x9d9c95,k*1.117,1.011,.827,.015,.017,.089)
-   p.put(cube,glow,signals&&!signals.braking?0xfffce4:0x7d8388,k*.539,.612,-2.325,.124,.035,.01)
+   p.put(cube,glow,signals?.reverse&&!signals.braking?0xfffce4:0x7d8388,k*.539,.612,-2.325,.124,.035,.01)
    p.put(cube,glow,signals?.indicator===k?0xffae22:0x7a191e,k*.774,.665,-2.285,.168,.034,.014,0,k*.54)
    p.put(cube,glow,0x96161a,k*.711,.4,-2.31,.119,.022,.021,0,k*.38)
    if(suv)body(k*.614,1.678,-.321,.037,.036,1.31)

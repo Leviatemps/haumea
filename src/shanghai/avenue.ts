@@ -73,7 +73,9 @@ export function crossingPhase(delta:number){
 export function crossingX(kind:string,side:number,delta:number){
  // The taxi brakes part way into the outer lane, then departs behind the runner.
  // The delivery cyclist coasts into one lane. Both leave the centre open.
- const u=Math.min(1,Math.max(0,(-delta-4)/18))
- const v=Math.max(0,delta-3)
- return side*((kind==='taxi'?3.26:1.98)+u*u*10-v*v*.034)
+ const taxi=kind==='taxi',speed=taxi?.72:.56
+ const left=Math.max(0,-delta-4),ramp=taxi?14:7
+ const approach=speed*(left<ramp?.5*left*left/ramp:left-ramp*.5)
+ const restart=Math.max(0,delta-4)
+ return side*((taxi?3.26:1.98)+approach-restart*restart*(taxi?.025:.014))
 }

@@ -1,3 +1,4 @@
+import {couriers} from './couriers'
 import type {WalkCycle} from './walk'
 import {limbs} from './limbs'
 import type {Cast} from './portrait'
@@ -392,6 +393,7 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
        }
      }
    }
+   if(!upstairs)couriers(p,shade,g,{body,rig,cloth,top:tops[6],leather,face,ids,looks})
    rig.update()
    ids.needsUpdate=looks.needsUpdate=midIds.needsUpdate=midLooks.needsUpdate=true
  }

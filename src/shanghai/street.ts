@@ -1,3 +1,4 @@
+import {parked} from './couriers'
 import {roofEquipment} from './roofs'
 import {streetWorks} from './roadworks'
 import type {WalkCycle} from './walk'
@@ -10,10 +11,10 @@ import type {Anatomy} from '../firenze/anatomy'
 import {at} from './avenue'
 import {traffic} from './traffic'
 import {along,entry,floor,obstacleX,type Run} from './course'
-import {cube,drum,flat,glow,Parts,shadowMaterial} from './geometry'
+import {cube,flat,glow,Parts,shadowMaterial} from './geometry'
 import {disc} from './materials'
 
-const dark=0x203042,yellow=0xffac20,red=0xe74828
+const dark=0x203042,yellow=0xffac20
 export function street(scene:T.Scene,body:Anatomy,atlas:Cast,walkCycle:WalkCycle,leaves:T.Material){
  const equipment=roofEquipment(leaves)
  const shops=activity()
@@ -22,41 +23,6 @@ export function street(scene:T.Scene,body:Anatomy,atlas:Cast,walkCycle:WalkCycle
  const p=new Parts(scene,true)
  const shade=shadowMaterial()
  const token=new T.MeshBasicMaterial({map:disc(),transparent:true,depthWrite:false,side:T.DoubleSide})
- const tires=new T.MeshLambertMaterial()
- function scooter(x:number,z:number,rider:boolean){
-   p.put(flat,shade,0xffffff,x,.033,z,1.52,2.52,1,-Math.PI/2)
-   for(const k of [-1,1]){
-     p.put(drum,tires,0x1e222b,x,.255,z+k*.54,.5,.13,.5,0,0,Math.PI/2)
-     p.put(drum,tires,0x8c979d,x,.255,z+k*.54,.28,.16,.28,0,0,Math.PI/2)
-   }
-   p.ellipse(0x246177,x,.49,z+.24,.53,.49,.95)
-   p.box(dark,x,.35,z,.51,.12,1.17)
-   p.ellipse(0x272026,x,.74,z+.33,.49,.16,.86)
-   p.ellipse(red,x,.72,z-.55,.56,.9,.42,-.22)
-   p.rod(dark,x,1.11,z-.53,.075,.49,.075,-.21)
-   p.ellipse(red,x,1.22,z-.57,.48,.31,.32)
-   p.put(cube,glow,0xffefbf,x,1.22,z-.742,.3,.135,.05)
-   p.box(dark,x,1.2,z-.52,.88,.066,.059)
-   if(rider){
-     p.box(yellow,x,1.05,z+.78,.77,.62,.65)
-     p.ellipse(yellow,x,1.13,z+.09,.49,.78,.4,-.17)
-     p.ellipse(0xc38567,x,1.63,z,.267,.33,.32)
-     p.ellipse(yellow,x,1.75,z,.34,.23,.37)
-     p.ellipse(dark,x,1.68,z-.132,.285,.097,.097)
-     p.box(dark,x,1.732,z-.171,.312,.032,.124)
-     p.box(0x413731,x,1.267,z+.779,.772,.071,.66)
-     p.box(0xffedb2,x,1.444,z-.092,.445,.069,.17,-.17)
-     for(const k of [-1,1]){
-       p.ellipse(dark,x+k*.24,.62,z-.07,.19,.56,.32)
-       p.ellipse(0x262b35,x+k*.23,.873,z+.078,.22,.209,.522)
-       p.ellipse(0xece7d7,x+k*.228,.387,z-.123,.164,.101,.265)
-       p.ellipse(dark,x+k*.263,1.219,z-.518,.137,.111,.134)
-       p.rod(dark,x+k*.396,1.307,z-.51,.026,.228,.026,0,0,-k*.36)
-       p.ellipse(dark,x+k*.441,1.416,z-.51,.16,.099,.063)
-       p.ellipse(yellow,x+k*.26,1.29,z-.23,.16,.68,.15,-1.34)
-     }
-   }
- }
  return (g:Run,camera:T.PerspectiveCamera)=>{
    p.reset()
    const s=g.distance,t=g.time
@@ -66,11 +32,11 @@ export function street(scene:T.Scene,body:Anatomy,atlas:Cast,walkCycle:WalkCycle
    traffic(p,shade,g)
    if(s<entry)for(let i=0;i<5;i++){
      const z=[21,102,181,238,350][i]
-     if(z>s-8&&z<s+53){const q=at(z);p.frame(q.x,q.z,q.a);scooter((i%2?-1:1)*7.27,0,false)}
+     if(z>s-8&&z<s+53){const q=at(z,(i%2?-1:1)*7.27);p.frame(q.x,q.z,q.a+Math.PI+.09*(i-2));parked(p,shade,i)}
    }
    for(const o of g.obstacles){
      if((o.s>bund)!==(s>=bund)||o.s<s-7||o.s>s+93||o.kind==='crane'||o.kind==='gap')continue
-     if(o.kind==='taxi'||o.kind==='bike'||o.kind==='group'||o.kind==='car')continue
+     if(o.kind==='scooter'||o.kind==='taxi'||o.kind==='bike'||o.kind==='group'||o.kind==='car')continue
      // The fabric edge and scaffold crossbar sit one metre in front of the centre.
      const q=at(along(o.s)+(o.kind==='beam'&&o.s<entry?1.03:0))
      p.frame(q.x,q.z,q.a)
@@ -78,7 +44,6 @@ export function street(scene:T.Scene,body:Anatomy,atlas:Cast,walkCycle:WalkCycle
      const x=obstacleX(o,s),z=0,y=floor(o.s)
      if(o.kind==='trench'){works.repair(p,shade,o.s,t);continue}
      if(o.kind==='beam'&&o.s<entry){works.passage(p,shade,o.s===223);continue}
-     if(o.kind==='scooter'){scooter(x,z+Math.min(7,(o.s-s)*.4),true);continue}
      if(o.kind==='cart'){
        p.put(flat,shade,0xffffff,x,y+.026,z,2.52,1.88,1,-Math.PI/2)
        p.box(dark,x,y+.26,z,1.67,.1,.91)
