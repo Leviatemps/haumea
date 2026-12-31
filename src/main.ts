@@ -3,14 +3,20 @@ import {fluidPreset,hdPreset} from './config'
 import {codes} from './sim/duels'
 import {transfer} from './sim/transfer'
 import {variedSeed,selectedMode,paths,type ModeName} from './sim/expedition'
-import {Engine} from './render/engine'
+import {atlas,returnToMap} from './ui/atlas'
 import {Sim, type Action} from './sim'
 import {Sound} from './audio'
 import {qa,settings,storage,touch,type Mode} from './config'
 import {controls} from './input'
 import {UI,loading,ready,fault,type Page} from './ui/interface'
 
-async function boot(){
+async function boot(play=false){
+ const sound=new Sound()
+ if(play){
+   sound.set(settings.music/100,settings.sfx/100,settings.muted)
+   sound.unlock()
+ }
+ const {Engine}=await import('./render/engine')
  const params=new URLSearchParams(location.search)
  const manual=qa&&params.get('qa')!=='live'
  const fixedSeed=qa||params.has('seed')
@@ -30,7 +36,6 @@ async function boot(){
  // presentable WebGPU swapchain. The GPU test explicitly exercises that adapter.
  const adapter=await navigator.gpu?.requestAdapter().catch(()=>null)
  const engine=new Engine(sim,canvas,!adapter||(!qa&&!!adapter.info?.isFallbackAdapter))
- const sound=new Sound()
  let mode:Mode='menu',deathTime=0,ended=false
  let slow=0,dirty=true,previous=0,fps=0,frames=0,elapsed=0
  const cadence=new MobileCadence()
@@ -55,14 +60,15 @@ async function boot(){
  }
  function togglePause(){
     if(ui.page){display(mode);return}
-    if(mode==='running')display('pause')
+    if(mode==='menu')returnToMap('haumea')
+    else if(mode==='running')display('pause')
     else if(mode==='pause')display('running')
  }
  // Apply graphics changes as a group when leaving the options screen.
  // The animation loop must not render the temporary compilation state.
  let preparing=false
  function command(id:string){
-   if(id==='firenze'){location.assign('./?univers=firenze');return}
+   if(id==='atlas'||id==='menu'){returnToMap('haumea');return}
     if(preparing)return
     if(ui.page==='settings'&&['back','escape','pause','restart'].includes(id)&&engine.needsPreparation){
       preparing=true
@@ -111,7 +117,6 @@ async function boot(){
         break
       case 'start': reset(false,true);break
       case 'restart': reset(false);break
-      case 'menu': reset(true);break
       case 'resume': if(mode==='pause')display('running');break
       case 'enter': if(!ui.page){if(mode==='menu'||mode==='dead')reset(false,mode==='menu');else if(mode==='pause')togglePause()}break
       case 'escape': case 'pause': togglePause();break
@@ -220,10 +225,12 @@ ${x.heap!==null?'Tas JS ≈ '+x.heap+' Mio  ·  ':''}Graine ${sim.seed}`
     requestAnimationFrame(tick)
  }
  setAudio()
- const primed=touch?sound.prepare():undefined
+ const primed=touch&&!play?sound.prepare():undefined
  await engine.init(loading)
  if(primed)await Promise.race([primed,new Promise(resolve=>setTimeout(resolve,750))])
- display('menu');ready()
+ if(play&&!document.hidden)reset(false,true)
+ else display('menu')
+ ready()
  controls(canvas,command,move)
  document.addEventListener('fullscreenchange',()=>ui.refreshIcons())
  document.addEventListener('visibilitychange',()=>{
@@ -279,12 +286,25 @@ ${x.heap!==null?'Tas JS ≈ '+x.heap+' Mio  ·  ':''}Graine ${sim.seed}`
  }
  if(!manual)requestAnimationFrame(tick)
 }
-if(new URLSearchParams(location.search).get('univers')==='firenze'){
- import('./firenze/game').then(m=>m.start()).catch(fault)
-}else boot().catch(fault)
+const params=new URLSearchParams(location.search)
+const loader=document.getElementById('loader')!
+loader.hidden=false
+async function launch(world:'firenze'|'haumea',play:boolean){
+ if(world==='haumea')return boot(play)
+ // Unlock mobile audio in the actual Play gesture, before loading the city.
+ let context:AudioContext|undefined
+ if(play&&!settings.muted&&window.AudioContext){
+   try{context=new AudioContext();void context.resume().catch(()=>{})}catch{}
+ }
+ const city=await import('./firenze/game')
+ await city.start(play,context)
+}
+if(params.get('univers')==='firenze')launch('firenze',false).catch(fault)
+else if(!params.has('carte')&&['univers','gardien','marees','cascades','spirale','cimes','qa','seed','gl'].some(k=>params.has(k)))boot().catch(fault)
+else atlas((world,play)=>launch(world,play).catch(fault))
 
 // Register only in built releases. Keep playing if private mode denies storage.
-if(!import.meta.url.endsWith(".ts")&&'serviceWorker' in navigator && location.protocol!=='file:'){
+if(import.meta.env.PROD&&'serviceWorker' in navigator && location.protocol!=='file:'){
   window.addEventListener('load',()=>{
     navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{
       document.documentElement.dataset.offline='ready'

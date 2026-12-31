@@ -25,13 +25,17 @@ export function loading(progress:number){
 }
 export function ready(){
   EL('loader').classList.add('vanish')
-  window.setTimeout(()=>EL('loader')?.remove(),600)
+  document.getElementById('atlas')?.classList.add('vanish')
+  window.setTimeout(()=>{
+    document.getElementById('atlas')?.remove()
+    EL('loader')?.remove()
+  },600)
 }
 export function fault(err:unknown){
   console.error(err)
   document.body.innerHTML=`<main class="veil"><section class="panel">${crest}${label('Accès interrompu')}
   <p>La scène 3D n’a pas pu être chargée. Vérifiez la connexion et l’accélération graphique du navigateur.</p>
-  <a class="text" href="./?gl">Réessayer sous WebGL 2</a><small id="issue"></small></section></main>`
+  <a class="text" href="./?gl">Réessayer sous WebGL 2</a><a class="text" href="./">Carte des mondes</a><small id="issue"></small></section></main>`
   EL('issue').textContent=String(err).slice(0,200)
 }
 export type Page='worlds'|'settings'|'controls'|''
@@ -48,7 +52,7 @@ function worlds(active:ModeName){
     ['classic','Classique','Tous les univers depuis la jungle'],
     ['peaks','Défi des cimes','Pont fragile, tyrolienne et liane']
   ]
-  return `${label('Univers')}<div class="choices"><button class="choice firenze" data-act="firenze"><b aria-hidden="true">⚜</b><span>Firenze (WIP)<small>Florence, 1480 · Le messager des toits</small></span>${icon('right')}</button><button class="choice rapids" data-act="marees">${icon('river')}<span>Les Marées<small>Trois vagues · Rejoignez les hauteurs</small></span>${icon('right')}</button>${cards.map(([id,title,sub])=>`
+  return `${label('Parcours')}<div class="choices"><button class="choice rapids" data-act="marees">${icon('river')}<span>Les Marées<small>Trois vagues · Rejoignez les hauteurs</small></span>${icon('right')}</button>${cards.map(([id,title,sub])=>`
     <button class="choice ${id}" data-act="choose-${id}" aria-pressed="${active===id}">
       ${icon(symbols[id])}<span>${title}<small>${sub}</small></span>${active===id?'✓':icon('right')}
     </button>`).join('')}</div>${textButton('back','Retour')}`
@@ -60,7 +64,7 @@ function menuHTML(record:number,world:ModeName,practice:number,spiral:boolean|'m
     <div class="heading">${crest}${brand}${line}</div>
     <div class="launch">${primary('start',spiral==='marees'?'Les Marées':spiral==='cascades'?'Cascades':spiral?'Spirale':practice>=0?'Duel · '+['Serpent','Golem','Dragon','Léviathan'][practice]:world==='classic'?'Jouer':names[world])}${trophy(record)}</div>
   </div>
-  <nav id="links">${textButton('worlds','Univers','path')}<i></i>${textButton('controls','Commandes','controls')}<button class="text" data-act="firenze"><span>Firenze (WIP)</span></button></nav>
+  <nav id="links">${textButton('worlds','Parcours','path')}<i></i>${textButton('controls','Commandes','controls')}${textButton('atlas','Les mondes')}</nav>
   </section>`
 }
 export function pad(){
@@ -91,10 +95,10 @@ function gameOver(s:Sim,best:number,record:boolean){
    <div class="big">${num(s.score)}<small>points</small></div>
    <div class="duo">${icon('path')}${num(s.metres)} m<i></i>${icon('coin')}${num(s.coins)}</div>
    ${record?'<div class="record fresh">'+icon('trophy')+' Nouveau record</div>':trophy(best)}
-   ${primary('restart','Rejouer','again')}${textButton('menu','Menu principal')}`
+   ${primary('restart','Rejouer','again')}${textButton('menu','Carte des mondes')}`
 }
 import {fluidPreset} from '../config'
-function configHTML(){
+export function configHTML(){
  const fluid=(Object.keys(fluidPreset) as (keyof typeof fluidPreset)[]).every(k=>settings[k]===fluidPreset[k])
  const input=(key:keyof typeof ranges)=>{
    const [name,min,max,step]=ranges[key]
@@ -122,10 +126,9 @@ function instructions(peaks:boolean){
     ['Son · Plein écran','M · F',''],
     ['Diagnostic','F3','']
   ]
-  const terrain=`<a class="text" href="${peaks?'./?v=15':'./?v=15&cimes=1'}">${icon('path')}${peaks?'Parcours classique':'Essayer le défi des cimes'}</a>
+  const terrain=`<a class="text" href="${peaks?'./?univers=haumea':'./?v=15&cimes=1'}">${icon('path')}${peaks?'Parcours classique':'Essayer le défi des cimes'}</a>
   <p class="lead">360° · Sautez et appuyez en même temps sur ← ou → pour tourner sur vous-même en changeant de voie.</p>
   <p class="lead">Double saut · En plein vol, sautez à nouveau avec ↑, Espace ou un second balayage vers le haut. Vous pouvez franchir les rochers bas.</p>
-  <p class="lead">Les duels sont facultatifs. Pour affronter un gardien, choisissez-le dans le menu Univers. Évitez les voies rouges, sautez les attaques basses et glissez sous les attaques hautes. Survivez aux dix attaques pour gagner 3 000 points.</p>
   <p class="lead">Chaque course commence avec trois cœurs. Un choc, une chute ou un virage manqué coûte un cœur. Le troisième impact sans protection termine la partie. Le bouclier absorbe un impact sans perte de cœur.</p>
   <p class="lead">Chaque expédition dure 192 m. Le saut à bord et la descente sont automatiques. Mine · Changez de rail devant les barrières, sautez au-dessus du vide et baissez-vous sous les poutres. Volcan · Évitez les rochers et sautez les dalles qui cèdent. Rapides · Sautez sur les tremplins pour franchir les troncs.</p>
   <p class="lead">Dans la galerie bleue, récupérez les trois cristaux pour gagner 500 points. Une clé dorée ouvre une salle au trésor. Échappez au gardien à mi-chemin de chaque kilomètre pour gagner 500 points, ou 1 500 pendant la chasse dorée.</p>
@@ -169,7 +172,7 @@ export class UI{
      return
    }
    const content=page==='worlds'?worlds(this.sim.world):page==='settings'?configHTML():page==='controls'?instructions(this.sim.peaks):
-     mode==='pause'?`${crest}${label('Pause')}${primary('resume','Reprendre')}${textButton('restart','Recommencer','again')}${textButton('settings','Paramètres','settings')}${textButton('menu','Menu principal')}`:
+     mode==='pause'?`${crest}${label('Pause')}${primary('resume','Reprendre')}${textButton('restart','Recommencer','again')}${textButton('settings','Paramètres','settings')}${textButton('menu','Carte des mondes')}`:
      gameOver(this.sim,this.best,this.record)
    ui.innerHTML=`<section class="veil"><div class="panel ${page||mode}">${page?circle('back','Fermer','close'):''}${content}</div></section>`
  }

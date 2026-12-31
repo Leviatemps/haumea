@@ -3,6 +3,7 @@ import {stroll as visit} from './meetings'
 import {promenade} from './artists'
 import {hazardCue,isHazard} from './hazards'
 import {festival,festivalCue} from './festivals'
+import {returnToMap} from '../ui/atlas'
 import {controls} from '../input'
 import {settings,storage,qa,touch,type Mode} from '../config'
 import {loading,ready} from '../ui/interface'
@@ -27,8 +28,8 @@ function displayHealth(hearts:number){
  for(let i=0;i<3;i++)bar.children[i].setAttribute('data-fill',hearts>=i+1?'full':hearts>i?'half':'empty')
 }
 const el=(id:string)=>document.getElementById(id)!
-export async function start(){
- document.title='Firenze (WIP) · Hauméa'
+export async function start(play=false,context?:AudioContext){
+ document.title='Firenze · Hauméa'
  const canvas=el('scene') as HTMLCanvasElement
  canvas.setAttribute('aria-label','Firenze, course sur les toits de Florence')
  loading(.45)
@@ -50,7 +51,7 @@ export async function start(){
  fetch(theme).then(r=>r.ok?r.blob():null).then(blob=>{
    if(blob&&!music.src)music.src=URL.createObjectURL(blob)
  }).catch(()=>{})
- const sounds=new StreetSounds(),mix=mixer()
+ const sounds=new StreetSounds(context),mix=mixer()
  const ui=el('ui'),world=await view(canvas,sounds)
  loading(.97)
  let g=new Dispatch(),mode:Mode='menu',time=0,last=0
@@ -72,7 +73,10 @@ export async function start(){
    if(playing&&song){
      // If the player taps before the preload finishes, retain the gesture.
      if(!music.src)music.src=theme
-     void music.play().catch(()=>{})
+     void music.play().catch(()=>{
+       // Safari may still require the first in-course gesture.
+       document.addEventListener('pointerdown',()=>{if(mode==='running'&&!settings.muted)void music.play().catch(()=>{})},{once:true})
+     })
    }else music.pause()
  }
  const sound=()=>circle('mix','Réglages audio','settings')+circle('sound',settings.muted?'Activer le son':'Couper le son',settings.muted?'muted':'sound')
@@ -120,7 +124,7 @@ export async function start(){
        ${!pause&&rehearsal==='fourche'?'<button class="fi-switch" data-act="following">Fourche suivante</button>':''}
        ${pause?'':rehearsal?'<button class="fi-switch" data-act="switch">Course complète</button>':'<div class="fi-practice" aria-label="Entraînements"><button class="fi-switch" data-act="cheval">Chevauchée</button><button class="fi-switch" data-act="habitants">Habitants</button><button class="fi-switch" data-act="fourche">Fourches</button><button class="fi-switch" data-act="metiers">Métiers</button><button class="fi-switch" data-act="quais">Défi des quais</button><button class="fi-switch" data-act="marche">Marché</button><button class="fi-switch" data-act="tyrolienne">Tyrolienne</button></div>'}
        ${pause?'<button class="fi-back" data-act="restart">Recommencer</button>':''}
-       <button class="fi-back" data-act="home">← Hauméa</button>
+       <button class="fi-back" data-act="home">← Carte des mondes</button>
        </article>
        ${!touch&&(start||pause)?`<footer>Flèches　 ↑ Sauter　 ↓ Glisser　 ↔ Se décaler</footer>`:''}
      </section>`
@@ -134,7 +138,7 @@ export async function start(){
      return
    }
    if(id==='mix'&&mode!=='running'){mix.open(ui);return}
-   if(id==='home'){location.assign('./');return}
+   if(id==='home'){returnToMap('firenze');return}
    if(id==='sound'){
      settings.muted=!settings.muted;storage.write('options',settings);audio()
      const nav=ui.querySelector('nav')
@@ -279,7 +283,9 @@ export async function start(){
    }
    advance(Math.min(.08,dt))
  }
- screen('menu');ready()
+ if(play&&!document.hidden)command('restart')
+ else screen('menu')
+ ready()
  if(manual)Object.assign(window,{firenze:{metrics:world.metrics,advance,state:()=>g,seek:(s:number,b:-1|1)=>{g.s=s;g.branch=b;advance(.016)}}})
  else requestAnimationFrame(tick)
 }

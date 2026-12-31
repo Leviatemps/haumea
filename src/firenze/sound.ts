@@ -11,6 +11,7 @@ const pan=(dx:number)=>Math.max(-.55,Math.min(.55,dx*.13))
 type Voice={node:AudioBufferSourceNode,gain:AudioParam,pan:AudioParam}
 
 export class StreetSounds{
+ constructor(private initialContext?:AudioContext){}
  private context?:AudioContext
  private effects?:GainNode
  private city?:GainNode
@@ -64,7 +65,7 @@ export class StreetSounds{
    if(!this.context){
      if(music)music.volume=songLevel/100
      let ctx:AudioContext
-     try{ctx=new AudioContext()}catch{this.courierFailed=true;return}
+     try{ctx=this.initialContext??new AudioContext();this.initialContext=undefined}catch{this.courierFailed=true;return}
      this.context=ctx
      this.effects=ctx.createGain()
      this.city=ctx.createGain()

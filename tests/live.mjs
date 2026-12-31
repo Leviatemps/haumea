@@ -17,12 +17,12 @@ try{
   await p.goto(root)
   await p.waitForSelector('[data-act=start]')
   const menuMs=Date.now()-start
-  await p.waitForFunction(()=>!document.querySelector('#loader'))
+  await p.waitForSelector('#atlas')
   assert.equal(await p.evaluate(()=>typeof window.echo),'undefined')
   console.log('Menu',menuMs)
-  await p.keyboard.press('F3')
   await p.keyboard.press('Enter')
   await p.waitForSelector('[data-act=pause]')
+  await p.keyboard.press('F3')
   await p.waitForFunction(()=>parseInt(document.querySelector('#meters')?.textContent)>0)
   const timing=await p.evaluate(async(count)=>{
     const raf=()=>new Promise(resolve=>requestAnimationFrame(()=>resolve(performance.now())))
@@ -45,7 +45,7 @@ try{
   await p.keyboard.press('Escape')
   await p.waitForSelector('[data-act=resume]')
   await p.locator('[data-act=menu]').first().click()
-  assert.ok(await p.locator('[data-act=start]').isVisible())
+  await p.waitForSelector('#atlas [data-act=start]')
   const report={browser:'Chromium '+b.version(),viewport,menuMs,errors,...timing}
   console.log(JSON.stringify(report,null,2))
   assert.equal(errors.length,0)

@@ -1,6 +1,6 @@
 {
   "id":"./","name":"Hauméa","short_name":"Hauméa","lang":"fr",
-  "description":"Course d’aventure en 3D parmi les temples engloutis.",
+  "description":"Course d’aventure en 3D entre les temples d’Hauméa et les toits de Florence.",
   "start_url":"./","scope":"./","display":"standalone",
   "background_color":"#061811","theme_color":"#061811","categories":["games"],
   "icons":[

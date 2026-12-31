@@ -60,8 +60,11 @@ try{
   assert.ok(end.ended)
   await p.locator('[data-act=menu]').evaluate(e=>e.click())
   await p.setViewportSize({width:390,height:844})
-  await p.waitForTimeout(430)
-  await snap('menu-mobile',.58)
+  await p.waitForSelector('#atlas')
+  await p.evaluate(()=>document.querySelector('#atlas picture img').decode())
+  await p.screenshot({path:folder+'/menu-mobile.jpg',quality:94})
+  await p.goto(root+'?qa&gl')
+  await p.waitForFunction(()=>window.echo&&!document.getElementById('loader'))
   await start()
   await snap('mobile',1.28)
   }
