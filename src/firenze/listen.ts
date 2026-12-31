@@ -1,7 +1,7 @@
 import {StreetSounds} from './sound'
 import {surfaces} from './footfalls'
 import {Dispatch,districts,roadSpeed} from './course'
-import {Soundscape} from './soundscape'
+import {workShift} from './daily'
 import './listen.css'
 
 // Optional listening room. No WebGL world, theme or saved game settings
@@ -23,12 +23,13 @@ export function listen(ui:HTMLElement,messenger=false){
    <div class="fi-records">${names.map((title,i)=>`<button aria-pressed="false">
      <span>${String(i+1).padStart(2,'0')}</span><strong>${title}</strong><small>${descriptions[i]}</small>
      <i aria-hidden="true"></i></button>`).join('')}</div>
-   <a href="./jouer.html?univers=firenze&amp;v=29.2">Jouer à Firenze　→</a>
+   <a href="./jouer.html?univers=firenze&amp;v=29.3">Jouer à Firenze　→</a>
  </article></section>`
  const buttons=Array.from(ui.querySelectorAll('button'))
  const status=ui.querySelector('p')!
  if(messenger)return audition(buttons,status)
- let ctx:AudioContext|undefined,city:Soundscape|undefined,index=-1,timer=0
+ const city=new StreetSounds(),carpenter={}
+ let index=-1,timer=0,started=0
  function stop(){
    clearInterval(timer)
    if(index>=0){
@@ -38,13 +39,20 @@ export function listen(ui:HTMLElement,messenger=false){
  }
  function pause(){
    stop()
-   void ctx?.suspend().catch(()=>{})
+   city.enable(0)
    status.textContent='Écoute en pause'
  }
  function update(){
-   if(index<0||!city)return
+   if(index<0)return
    const s=stations[index]
-   const playing=city.update(s,0,0,roadSpeed(s)/3.6)
+   const speed=roadSpeed(s)/3.6
+   city.begin(0)
+   if(index===1||index===6){
+     const work=workShift(0,(performance.now()-started)/1000)
+     city.hammer(carpenter,index===1?-4.85:4.85,0,work.cycle,work.active)
+   }
+   const playing=city.district(s,0,0,speed,false)
+   city.mix(false,speed)
    if(playing==='unavailable'){
      pause()
      status.textContent='Ce son est indisponible. Essaie un autre quartier.'
@@ -57,18 +65,13 @@ export function listen(ui:HTMLElement,messenger=false){
    if(i===index){pause();return}
    stop()
    try{
-     if(!ctx){
-       ctx=new AudioContext()
-       const out=ctx.createGain()
-       out.gain.value=.78
-       out.connect(ctx.destination)
-       city=new Soundscape(ctx,out)
-     }
-     void ctx.resume().catch(()=>{pause();status.textContent='Lecture audio indisponible.'})
+     city.reset()
+     city.enable(0,90)
+     started=performance.now()
      index=i
      button.setAttribute('aria-pressed','true')
+     timer=window.setInterval(update,50)
      update()
-     timer=window.setInterval(update,100)
    }catch{pause();status.textContent='Lecture audio indisponible.'}
  })
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&index>=0)pause()})

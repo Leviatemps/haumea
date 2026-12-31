@@ -325,7 +325,7 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
    const rest=(1-motion)*(.011*breath+profile.bias*.04+.019*Math.sin(.63*t+i))
    const shift=seated?rest*.28:rest-(stick?.049:older?.04:profile.pelvis)*weight
    const groundY=a.platform??a.balcony??(role?level(at):-11)
-   sounds?.person(a,x-px,d+travel,groundY,talk||!!sale||role==='seller'&&!draper,cycle,motion)
+   if(role==='carpenter'&&shiftWork)sounds?.hammer(a,x-px,d,shiftWork.cycle,shiftWork.active)
    let hip=seated?.526:.949-motion*(.044+profile.rise*Math.cos(2*angle-.39))-(porter?.015:0)
    const step=(k:number)=>{
      const foot=footfall(cycle,stride,motion,k)
@@ -823,7 +823,8 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
        palm(k===1?detail.right:detail.left,guard?leather:skin,female?.84:.935,hx,hy,hz,ex,ey,ez)
      }else part(round,guard?leather:skin,hx,hy,hz,.042,.076,.048,-Math.atan2(hz-ez,ey-hy))
    }
-   const speech=talk||seller&&!tending
+   const speech=talk||!!sale||seller&&!tending
+   sounds?.person(a,x-px,d+travel,groundY,speech,cycle,motion,emphasis)
    const speaking=speech?emphasis*(.52+.31*Math.sin(t*(11+profile.phase*4)+i)+.17*Math.sin(t*19+i*.29)):0
    const aim=turnHead+(idle?.habit==='temple'?.13*idle.weight*hand:0)
    const tilt=.24*dogLook+(reading?.352:playing?.3+.19*(chase?.kick??0):seated&&game?.21:0)+(idle?.habit==='cuff'?.241*idle.weight:0)+(sale?.24*Math.max(sale.coin,sale.goods,sale.inspect):0)-.139*recoil+(shiftWork?.11+.21*shiftWork.active+.08*shiftWork.inspect:porter?.084:child&&!playing?-.19:stick?-.079:0)+breath*.039+.045*speaking+.142*(reply?.nod??0)

@@ -1,3 +1,4 @@
+import type {StreetSounds} from './sound'
 import {portraits,surface} from './surfaces'
 import {jolts} from './responses'
 import {visage,bonnet,footprint} from './atelier'
@@ -5,7 +6,7 @@ import * as T from 'three'
 import {crossings,cartAxle,cartHalfLength,center,level,ease,type Dispatch} from './course'
 
 // A single rig serves all nine crossings. Local +Z points along the shafts.
-export function traffic(scene:T.Scene,motion=true){
+export function traffic(scene:T.Scene,motion=true,sounds?:StreetSounds){
  const rig=new T.Group()
  scene.add(rig)
  const paint=new T.MeshStandardMaterial({roughness:.8,transparent:true})
@@ -226,6 +227,8 @@ export function traffic(scene:T.Scene,motion=true){
      rig.visible=true
      const travel=cartAxle(remaining),direction=-o.lane
      rig.position.set(center(o.s)+direction*travel,level(o.s),-o.s)
+     const velocity=(cartAxle(remaining-.5)-cartAxle(remaining+.5))*g.speed
+     sounds?.cart(rig.position.x-center(g.s,g.branch)-g.x,remaining,velocity)
      rig.rotation.y=direction*Math.PI/2
      paint.opacity=ease(remaining,-2.6,-1)*ease(remaining,59,48)
      face.material instanceof T.Material&&(face.material.opacity=paint.opacity)

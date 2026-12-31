@@ -30,13 +30,15 @@ export function workShift(i:number,t:number){
  const period=4.4+i%13*.23
  const u=(t+i*.731)%period
  const active=1-ease(u,period*.59,period*.74)+ease(u,period*.9,period)
- const beat=u/period*Math.round(period/(.66+i%7*.042))
+ const beats=Math.round(period/(.66+i%7*.042))
+ const beat=u/period*beats
+ const cycle=Math.floor((t+i*.731)/period)*beats+beat
  const turn=beat-Math.floor(beat)
  const strike=ease(turn,.08,.68)*(1-ease(turn,.69,.97))
  const place=ease(u,.12,period*.31)
  const lift=Math.sin(place*Math.PI)
  const inspect=ease(u,period*.33,period*.48)*(1-ease(u,period*.56,period*.72))
- return {hammer:active*strike,active,inspect,place,lift,returning:ease(u,period*.74,period*.98)}
+ return {hammer:active*strike,cycle,active,inspect,place,lift,returning:ease(u,period*.74,period*.98)}
 }
 
 // A look over a shoulder starts at the eyes and finishes at the waist.

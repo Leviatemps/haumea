@@ -134,8 +134,7 @@ export class Soundscape{
      amp.gain.value=0;panner.pan.value=pan
      source.connect(amp).connect(panner).connect(this.dry)
      source.onended=()=>{source.disconnect();amp.disconnect();panner.disconnect()}
-     // Let the first toll carry across the skyline on approach.
-     source.start(0,key==='duomo'?0:Math.random()*buffer.duration)
+     source.start(0,Math.random()*buffer.duration)
      track={source,gain:amp.gain,pan:panner.pan}
      this.tracks.set(key,track)
    }

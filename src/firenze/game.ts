@@ -7,6 +7,7 @@ import {icon,circle} from '../ui/art'
 import {MobileCadence,HdPacing} from '../render/pacing'
 import {Dispatch,fortified,district,finish,wire,trialPrize,trials} from './course'
 import {domesticLine,inventory,type Stock} from './freight'
+import {mixer} from './mixer'
 import {StreetSounds} from './sound'
 import {view} from './view'
 import './firenze.css'
@@ -46,7 +47,7 @@ export async function start(){
  fetch(theme).then(r=>r.ok?r.blob():null).then(blob=>{
    if(blob&&!music.src)music.src=URL.createObjectURL(blob)
  }).catch(()=>{})
- const sounds=new StreetSounds()
+ const sounds=new StreetSounds(),mix=mixer()
  const ui=el('ui'),world=await view(canvas,sounds)
  loading(.97)
  let g=new Dispatch(),mode:Mode='menu',time=0,last=0
@@ -60,15 +61,17 @@ export async function start(){
  let best=storage.read('best_firenze',0)
  function audio(){
    if(settings.muted)sounds.reset(false)
-   sounds.enable(mode==='running'&&!settings.muted&&!manual?settings.sfx:0)
-   music.volume=settings.music/100
-   if(mode==='running'&&!settings.muted&&settings.music&&!manual){
+   const playing=mode==='running'&&!settings.muted&&!manual
+   const {music:song,city,effects}=mix.levels
+   if(playing)sounds.enable(effects,city,music,song)
+   else sounds.enable(0)
+   if(playing&&song){
      // If the player taps before the preload finishes, retain the gesture.
      if(!music.src)music.src=theme
      void music.play().catch(()=>{})
    }else music.pause()
  }
- const sound=()=>circle('sound',settings.muted?'Activer le son':'Couper le son',settings.muted?'muted':'sound')
+ const sound=()=>circle('mix','Réglages audio','settings')+circle('sound',settings.muted?'Activer le son':'Couper le son',settings.muted?'muted':'sound')
  const cadence=new MobileCadence(),adaptive=new HdPacing()
  const resize=()=>{world.resize(adaptive.scale);world.draw(g,0,time,mode==='menu')}
  window.addEventListener('resize',resize)
@@ -92,7 +95,7 @@ export async function start(){
      const heading=start?'Firenze':pause?'Pause':rehearsal==='jardins'?(g.hearts?'Jardins traversés':'Nouvel essai'):rehearsal==='metiers'?(g.hearts?'Ateliers franchis':'Nouvel essai'):rehearsal==='quais'?(g.flawless?'Sans faute !':g.hearts?'Quais franchis':'Nouvel essai'):rehearsal==='marche'?(g.hearts?'Marché traversé':'Nouvel essai'):rehearsal?(!g.hearts?'Chute':g.trick?'360° réussi':g.tookWire?'Traversée réussie':'Arrivée à pied'):'Fin de course'
      ui.innerHTML=`<section class="fi-page ${start?'fi-title':''}">
        <nav>${sound()}</nav><article>
-       <div class="fi-place"><span>⚜</span> Florence · 1480${start?' · V29.2':''}</div>
+       <div class="fi-place"><span>⚜</span> Florence · 1480${start?' · V29.3':''}</div>
        <h1>${heading}</h1>
        ${rehearsal==='jardins'&&!pause?`<h2>Les jardins des Médicis</h2><p>${start?'Suivez les florins jusqu’à la charrette.<br>Un peu plus loin, deux enfants jouent<br>au ballon près des haies.':g.coins+' florins · '+lifeLabel(g.hearts)}</p>`
        :rehearsal==='metiers'&&!pause?`<h2>Les métiers de Florence</h2><p>${start?'Sautez les cuves ou glissez sous les étoffes.<br>Un seul saut suffit pour les deux cordes.<br>Marchez sur le lys et traversez le cortège.':g.coins+' florins · '+lifeLabel(g.hearts)}</p>`
@@ -115,6 +118,12 @@ export async function start(){
    world.draw(g,0,time,state==='menu')
  }
  function command(id:string){
+   const dialog=ui.querySelector('dialog')
+   if(dialog){
+     if(id==='escape')dialog.close()
+     return
+   }
+   if(id==='mix'&&mode!=='running'){mix.open(ui);return}
    if(id==='home'){location.assign('./');return}
    if(id==='sound'){
      settings.muted=!settings.muted;storage.write('options',settings);audio()

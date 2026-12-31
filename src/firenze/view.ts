@@ -80,7 +80,7 @@ export async function view(canvas:HTMLCanvasElement,sounds?:StreetSounds){
  fabricLight(hero.root)
  scene.add(hero.root)
  const chase=new Chase(),dust=settings.fx&&settings.motion?touchdown(scene):null
- const trades=worksites(scene,settings.motion),pulley=hoist(scene),carts=traffic(scene,settings.motion),machines=machinery(scene),events=pageant(scene,settings.motion)
+ const trades=worksites(scene,settings.motion),pulley=hoist(scene),carts=traffic(scene,settings.motion,sounds),machines=machinery(scene),events=pageant(scene,settings.motion)
  const shadow=runnerShadow(scene,hero.root)
  const resize=(scale=1)=>{
    camera.aspect=innerWidth/innerHeight
@@ -98,6 +98,7 @@ export async function view(canvas:HTMLCanvasElement,sounds?:StreetSounds){
    hero.update(dt,pose,g.speed,chase.bank,g.slide?.86-g.slide:g.jumpTime,g.yaw,0,g.slide)
    hero.root.position.set(x+g.x,foot+g.y,-s)
    hero.root.rotation.y=g.yaw+chase.heading
+   sounds?.begin(foot+g.y)
    pulley(g);carts(g);machines(g);events(g);trades(g)
    if(g.grip>0)hero.grip(g.grip)
    const motion=settings.motion&&!menu
@@ -110,7 +111,6 @@ export async function view(canvas:HTMLCanvasElement,sounds?:StreetSounds){
    shadow(g)
    const animals=wildlife(g)
    scenery(s,t,g.deliveries,g.linenContact,g.time,g.items,g.crateContact)
-   sounds?.begin(foot+g.y)
    life(s,t,x+g.x,animals,g.variant+g.deliveries,g.speed,g.items)
    sounds?.district(s,b,g.x,g.speed,g.onWire)
    if(dt>0&&!menu)sounds?.runner(g,hero.sprintPhase,footing.at(s,b,x+g.x))

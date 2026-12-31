@@ -1,9 +1,8 @@
 import {Soundscape} from './soundscape'
 import {Footfalls,type Surface} from './footfalls'
 import type {Branch,Dispatch} from './course'
-// The same poses that drive the crowd also drive the listener. Only one
-// murmur and the nearest heel strike are mixed, even in a packed square.
-const clips=['piazza','passi','gallo','cable','courier'] as const
+// The city and the player's actions have separate volume controls.
+const clips=['piazza','passi','gallo','cable','courier','martello','carro','campana'] as const
 type Clip=typeof clips[number]
 const steps=[.18,.74,1.27,1.82,2.34,2.84,3.4,3.94,4.52,5.04,5.6]
 const pan=(dx:number)=>Math.max(-.55,Math.min(.55,dx*.13))
@@ -11,15 +10,25 @@ type Voice={node:AudioBufferSourceNode,gain:AudioParam,pan:AudioParam}
 
 export class StreetSounds{
  private context?:AudioContext
- private master?:GainNode
+ private effects?:GainNode
+ private city?:GainNode
+ private music?:GainNode
+ private connected=false
+ private talking=[{weight:0,balance:0,last:0,voice:undefined as Voice|undefined},
+                  {weight:0,balance:0,last:0,voice:undefined as Voice|undefined}]
+ private strokes=new WeakMap<object,number>()
+ private hammerSample=0
+ private wheels?:Voice
+ private cartGain=0
+ private cartPan=0
+ private cartRate=1
+ private bellZone=0
  private landscape?:Soundscape
  private active=false
  private courierFailed=false
  get courierState(){return this.buffers.courier?'ready':this.courierFailed?'unavailable':'loading'}
  private buffers:Partial<Record<Clip,AudioBuffer>>={}
  private voices=new Set<Voice>()
- private crowd?:Voice
- private lastTalk=0
  private courier?:Footfalls
  private cable?:Voice
  private bird?:Voice
@@ -30,7 +39,6 @@ export class StreetSounds{
  private foot=0
  private footPan=0
  private weight=0
- private balance=0
  private height=0
  private birdVolume=0
  private birdPan=0
@@ -43,26 +51,44 @@ export class StreetSounds{
      if(response.ok)return await response.arrayBuffer()
    }catch{/* One missing clip must not disable the other sounds. */}
  })
- enable(volume:number){
+ enable(volume:number,ambience=volume,music?:HTMLAudioElement,songLevel=0){
    this.active=false
-   if(!volume){
+   if(!volume&&!ambience&&!songLevel){
      void this.context?.suspend().catch(()=>{})
      return
    }
    if(!this.context){
+     if(music)music.volume=songLevel/100
      let ctx:AudioContext
      try{ctx=new AudioContext()}catch{this.courierFailed=true;return}
      this.context=ctx
-     this.master=ctx.createGain()
-     this.master.connect(ctx.destination)
+     this.effects=ctx.createGain()
+     this.city=ctx.createGain()
+     this.effects.connect(ctx.destination)
+     this.city.connect(ctx.destination)
      this.files.forEach(async(file,i)=>{
        const bytes=await file
        if(bytes)try{this.buffers[clips[i]]=await ctx.decodeAudioData(bytes)}catch{}
        if(clips[i]==='courier'&&!this.buffers.courier)this.courierFailed=true
      })
    }
-   this.master!.gain.value=volume/100
-   this.active=true
+   this.effects!.gain.value=volume/100
+   this.city!.gain.value=ambience/100
+   // Some mobile browsers ignore HTMLMediaElement.volume. Keep one
+   // media source for the lifetime of the song, including pauses.
+   if(music&&!this.connected){
+     this.connected=true
+     try{
+       const gain=this.context.createGain()
+       gain.connect(this.context.destination)
+       this.context.createMediaElementSource(music).connect(gain)
+       this.music=gain
+       music.volume=1
+     }catch{/* Fall back to the element volume where supported. */}
+   }
+   if(this.music)this.music.gain.value=songLevel/100
+   else if(music)music.volume=songLevel/100
+   this.active=!!(volume||ambience)
    void this.context.resume().catch(()=>{})
  }
  reset(newRun=true){
@@ -70,21 +96,25 @@ export class StreetSounds{
    this.landscape?.reset()
    for(const v of this.voices)v.node.stop()
    this.voices.clear()
-   this.crowd=this.cable=this.bird=undefined
+   this.cable=this.bird=this.wheels=undefined
+   for(const side of this.talking){side.voice=undefined;side.last=0}
+   this.strokes=new WeakMap()
+   if(newRun)this.bellZone=0
    if(newRun)this.called=new WeakSet()
    this.stride=new WeakMap()
    this.nextStep=0
  }
  private play(key:Clip,level:number,side:number,rate=1,offset=0,length?:number){
    const ctx=this.context,buffer=this.buffers[key]
-   if(!ctx||!buffer||!this.master)return
+   const bus=key==='courier'||key==='cable'?this.effects:this.city
+   if(!ctx||!buffer||!bus)return
    const node=ctx.createBufferSource(),gain=ctx.createGain(),panner=ctx.createStereoPanner()
    node.buffer=buffer
-   node.loop=key==='piazza'
+   node.loop=key==='piazza'||key==='carro'
    node.playbackRate.value=rate
    gain.gain.value=level
    panner.pan.value=side
-   node.connect(gain).connect(panner).connect(this.master)
+   node.connect(gain).connect(panner).connect(bus)
    const voice={node,gain:gain.gain,pan:panner.pan}
    this.voices.add(voice)
    node.onended=()=>{
@@ -97,16 +127,19 @@ export class StreetSounds{
  }
  begin(height:number){
    this.height=height
-   this.foot=this.weight=this.balance=this.birdVolume=0
+   this.foot=this.weight=this.cartGain=this.birdVolume=0
+   for(const side of this.talking)side.balance=side.weight=0
    this.rooster=undefined
  }
- person(actor:object,dx:number,dz:number,y:number,talking:boolean,cycle:number,motion:number){
+ person(actor:object,dx:number,dz:number,y:number,talking:boolean,cycle:number,motion:number,emphasis=1){
    if(!this.active||dz>19)return
    const distance=Math.sqrt(dx*dx+dz*dz+(this.height-y)**2)
    if(talking&&distance<19){
-     const weight=(1-distance/19)**2
+     const side=this.talking[dx<0?0:1]
+     const weight=(1-distance/19)**2*(.12+.88*emphasis)
      this.weight+=weight
-     this.balance+=weight*pan(dx)
+     side.weight+=weight
+     side.balance+=weight*pan(dx)
    }
    if(distance>10)return
    const heel=Math.floor(cycle*2),previous=this.stride.get(actor)
@@ -114,6 +147,34 @@ export class StreetSounds{
    if(previous===undefined||Math.abs(heel-previous)!==1||motion<.28)return
    const level=Math.min(1,(10-distance)/6)*motion
    if(level>this.foot){this.foot=level;this.footPan=pan(dx)}
+ }
+ // A stroke crosses the nail at 97% of its cycle. Skip rests and
+ // newly visible workers, including the first frame after unmuting.
+ hammer(actor:object,dx:number,dz:number,cycle:number,active:number){
+   if(!this.active||Math.abs(dz)>20)return
+   const strike=Math.floor(cycle+.03)
+   const previous=this.strokes.get(actor)
+   this.strokes.set(actor,strike)
+   if(previous===undefined||strike!==previous+1||active<.6)return
+   const near=Math.max(0,1-Math.hypot(dx,dz)/20)
+   if(!near)return
+   this.hammerSample=(this.hammerSample+1+Math.floor(Math.random()*3))%4
+   this.play('martello',.92*near*near,pan(dx),.96+.08*Math.random(),this.hammerSample*.4,.39)
+ }
+ cart(dx:number,dz:number,velocity:number){
+   if(!this.active)return
+   const near=Math.max(0,1-Math.hypot(dx,dz)/26)
+   this.cartGain=.76*near*near
+   this.cartPan=pan(dx)
+   this.cartRate=Math.max(.78,Math.min(1.18,.61+.15*velocity))
+ }
+ private toll(s:number,x:number){
+   // One distant toll above the roofs, one much closer to the dome.
+   const zone=s>=45&&s<116?1:s>=3880&&s<3980?2:0
+   if(!zone){this.bellZone=0;return}
+   if(zone===this.bellZone||!this.buffers.campana)return
+   this.bellZone=zone
+   this.play('campana',zone===1?.26:.67,pan(-3.7-x),.97+.045*Math.random())
  }
  cock(group:object,dx:number,dz:number,speed:number){
    if(!this.active||dz>Math.min(36,1.55*speed+3)||dz< -10)return
@@ -140,10 +201,11 @@ export class StreetSounds{
    this.courier.update(g,phase,material,ctx.currentTime)
  }
  district(s:number,b:Branch,x:number,speed:number,onWire:boolean){
-   if(!this.active||!this.context||!this.master)return
-   this.landscape??=new Soundscape(this.context,this.master)
-   // Make space for nearby speech and the cable, without altering the music.
-   this.landscape.update(s,b,x,speed,onWire?.53:1-.23*Math.min(1,this.weight))
+   if(!this.active||!this.context||!this.city)return
+   this.landscape??=new Soundscape(this.context,this.city)
+   this.toll(s,x)
+   const focus=onWire?.53:1-.26*Math.min(1,this.weight+this.cartGain)
+   return this.landscape.update(s,b,x,speed,focus)
  }
  mix(onWire:boolean,speed:number){
    if(!this.active||!this.context)return
@@ -155,17 +217,33 @@ export class StreetSounds{
      this.cable.node.stop(now+.22)
      this.cable=undefined
    }
-   if(this.weight)this.lastTalk=now
-   if(this.crowd&&now-this.lastTalk>1.3){
-     this.crowd.node.stop()
-     this.crowd=undefined
+   // Independent takes from the crowd recording keep opposite sides
+   // audible even when two groups are equally close.
+   for(const side of this.talking){
+     if(side.weight)side.last=now
+     if(side.voice&&now-side.last>1.3){
+       side.voice.node.stop()
+       side.voice=undefined
+     }
+     if(side.weight&&!side.voice&&this.buffers.piazza){
+       side.voice=this.play('piazza',0,side.balance/side.weight,.965+.07*Math.random(),Math.random()*this.buffers.piazza.duration)
+     }
+     if(side.voice){
+       const level=Math.sqrt(side.weight/Math.max(1,this.weight))
+       side.voice.gain.setTargetAtTime(level,now,.095)
+       if(side.weight)side.voice.pan.setTargetAtTime(side.balance/side.weight,now,.08)
+     }
    }
-   if(this.weight&&!this.crowd&&this.buffers.piazza){
-     this.crowd=this.play('piazza',0,0,1,Math.random()*this.buffers.piazza.duration)
-   }
-   if(this.crowd){
-     this.crowd.gain.setTargetAtTime(Math.min(1.34,Math.sqrt(this.weight)*1.13),now,.16)
-     this.crowd.pan.setTargetAtTime(this.balance/(this.weight||1),now,.18)
+   if(this.cartGain&&!this.wheels&&this.buffers.carro)
+     this.wheels=this.play('carro',0,this.cartPan,this.cartRate,Math.random()*this.buffers.carro.duration)
+   if(this.wheels){
+     this.wheels.gain.setTargetAtTime(this.cartGain,now,.085)
+     this.wheels.pan.setTargetAtTime(this.cartPan,now,.064)
+     this.wheels.node.playbackRate.setTargetAtTime(this.cartRate,now,.12)
+     if(!this.cartGain){
+       this.wheels.node.stop(now+.39)
+       this.wheels=undefined
+     }
    }
    if(this.rooster&&this.buffers.gallo){
      this.called.add(this.rooster)
