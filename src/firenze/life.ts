@@ -1,3 +1,4 @@
+import {counterReaction,dogRun,flightLine,passer} from './reactions'
 import {household,shutter,snap,workShift,overShoulder,followDog} from './daily'
 import {windowLinen} from './windowLinen'
 import type {StreetSounds} from './sound'
@@ -305,8 +306,16 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
    const lateral=(chase?.across??0)+space*(crossingPath?2*crossingPath.fraction-1:1)-aside
    const restX=walks||cross||playing?center(at)+side*lateral:a.x
    const reaction=working||talk||balcony||tending||apprentice||seated||playing?0:flinch(seconds,restX-px,i)
-   const recoil=reaction*(profile.mood==='quiet'?.04:profile.mood==='curious'?.25:profile.mood==='impatient'?.44:1)
-   const x=restX+(walks||cross?side*recoil*(older?.091:.14):0)
+   const passerby=walks&&!companion&&!a.dog&&!carrying&&!stick&&!porter&&!guard&&!monk
+     ?passer(i,(d+travel)/speed,restX-px):undefined
+   const stall=sale&&a.part?a.part.scene.members[0]:a
+   const response=(sale||seller&&!tending&&!carrying)
+     ?counterReaction(sale?Math.round(a.part!.scene.phase*65536):i,(stall.s-s)/speed,stall.x-px):undefined
+   const protect=(response?.guard??0)*(sale?(sale.sold?1-sale.goods:0):1)
+   const dodge=(passerby?.step??0)*(older?.56:1)
+   const recoil=Math.max(passerby?.startle??0,reaction*(profile.mood==='quiet'?.04:profile.mood==='curious'?.25:profile.mood==='impatient'?.44:1))
+   const retreat=role==='buyer'?protect*.235:0
+   const x=restX+side*((walks||cross?recoil*(older?.091:.14):0)+dodge*.276+retreat)
    const turn=walks||playing?Math.atan((center(at+1)-center(at-1))*.5):0
    const pivoting=path?.rotate??0
    const heading=(pace>0?0:Math.PI)-turn
@@ -342,6 +351,13 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
        foot.lift+=.093*chase.kick+.094*chase.windup
        foot.pitch-=.28*chase.kick
      }
+     // A short recovery step lifts the outside foot before the inside one.
+     const push=dodge+retreat*3.1
+     if(push>0){
+       const wave=Math.sin(Math.PI*ease(seconds,k===side?.64:.43,k===side?.23:.02))
+       foot.lift+=wave*push*.095
+       foot.pitch+=wave*.12*push
+     }
      const along=foot.z*Math.cos(facing)-k*profile.width*build*Math.sin(facing)
      const floor=role&&!working&&!apprentice?(level(at-along*scale)-groundY)/scale:0
      const ankle=.081+foot.lift+floor
@@ -370,8 +386,13 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
    const glanceBack=back*1.08
    const dogLook=a.dog?ease(seconds,1.85,1.06)*(1-ease(seconds,.72,.24)):0
    const pauseLook=shiftWork?(1-shiftWork.active)*side*(i%2?.54:-.46):0
-   const turnHead=T.MathUtils.clamp(pauseLook+study+browse+observe+headStart+glanceBack+pairLook+
+   const attentionWeight=Math.max(response?.attention??0,passerby?.look??0)
+   const usualLook=T.MathUtils.clamp(pauseLook+study+browse+observe+headStart+glanceBack+pairLook+
      T.MathUtils.clamp(glance,-1.02,1.02)*watch+(companion?0:(reply?.look??0)*(1-watch)),-1.27,1.27)
+   // When overtaking, turn over the inside shoulder without crossing
+   // the +/- pi boundary as the player comes alongside.
+   const focus=walks&&pace<0?side*Math.min(1.18,Math.abs(glance)):T.MathUtils.clamp(glance,-1.16,1.16)
+   const turnHead=usualLook+(focus-usualLook)*attentionWeight
    const impatient=profile.mood==='impatient'?reaction:0
    const salute=!stroll&&!stick&&!talk&&!working&&!tending&&!carrying&&!guard&&!monk&&!porter&&profile.mood==='curious'
      ?watch*ease(seconds,.02,.36):0
@@ -471,13 +492,13 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
        }
      }
    }
-   const twist=.39*back-motion*Math.cos(angle-.34)*(porter||carrying?.028:.087)*profile.sway
+   const twist=attentionWeight*focus*.31+.39*back*(1-attentionWeight)-motion*Math.cos(angle-.34)*(porter||carrying?.028:.087)*profile.sway
      +(!working&&!tending?turnHead*(walks?.15:.26):0)
    const lean=seated?(reading?.165:.103)+breath*.017:playing?.16+.14*motion:working?.052+.09*shiftWork!.active:tending?.096+.115*shiftWork!.active:profile.posture+(porter?-.063:stroll?-.013:walks?.038:breath*.012)+(stick?.172:older?.103:child?-.043:0)+.036*(reply?.nod??0)
    const roll=shift*profile.sway*(stroll?.95:.61)+breath*.008+(talk?.026*Math.sin(t*.92+i):0)-side*recoil*.103*Math.cos(facing)
    // Rotate about the waist, leaving both foot anchors in world space.
    body.position.set(shift,.99+bounce,0)
-   body.rotation.set(lean-.109*recoil,twist+side*.122*recoil,roll,'YXZ')
+   body.rotation.set(lean-.109*recoil-protect*(seller?.115:.18),twist+side*.122*recoil,roll-.09*side*dodge,'YXZ')
    body.scale.set(1,1+.006*breath,1);body.updateMatrix()
    body.matrix.multiply(pivot).premultiply(root)
    torso.copy(body.matrix)
@@ -599,7 +620,7 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
    // looking like looped waves. No frame-dependent random state.
    const beat=t*(1.64+i%6*.21)+i
    const gesture=.68*Math.sin(beat)+.32*Math.sin(beat*1.73+i)
-   const emphasis=reply?.emphasis??ease(Math.sin(beat*.41+.77*i),-.65,.32)
+   const emphasis=(reply?.emphasis??ease(Math.sin(beat*.41+.77*i),-.65,.32))*(1-attentionWeight)
    // A vendor reaches into the display, lifts a fruit, then sets it
    // back down on the other side. The return is a second, slower reach.
    const arrange=shiftWork?shiftWork.place-shiftWork.returning:0
@@ -649,6 +670,12 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
          axis.set(sale.x+across*cos+along*sin,level(sale.mid)+(paying?1.073:1.168),
            -sale.mid+along*cos-across*sin).applyMatrix4(mat)
          hx+=(axis.x-hx)*reach;hy+=(axis.y-hy)*reach;hz+=(axis.z-hz)*reach
+       }
+       if(protect){
+         // Keep both fruit and coin in the moving palm once exchanged.
+         hx+=(k*.153-hx)*protect;hy+=protect*(seller?.188:.128)
+         hz+=((seller?.345:.173)-hz)*protect
+         ey+=protect*.104
        }
        if(owner){
          if(paying)part(cylinder,brass,hx,hy+.055,hz+.023,.037,.008,.037,.21)
@@ -783,6 +810,10 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
          if(idle.habit==='collar')pose(k*.271,1.196,.195,k*(.074+.014*idle.rub),1.43,.123)
          if(idle.habit==='chin')pose(k*.179,1.23,.245,k*.028,1.495,.146)
        }
+     }
+     if(protect&&seller&&!sale){
+       hx+=(k*.227-hx)*protect;hy+=(1.158-hy)*protect
+       hz+=(.446-hz)*protect;ey+=(1.15-ey)*protect
      }
      if(impatient&&k===hand&&!porter&&!stick&&!carrying&&!guard&&!monk){
        ex+=k*.064*impatient;ey+=.19*impatient;ez+=.083*impatient
@@ -981,6 +1012,25 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
    for(const p of group.members){
      const {side,phase,stride}=p
      const dist=at+p.z-s
+     if(dog){
+       const lateral=side*(3.12+p.x*.18)
+       const dx=center(at)+lateral-px
+       const dogPose=dogRun(group,dist,speed,dx)
+       const a=at+p.z+dogPose.run
+       const x=lateral-side*.18*dogPose.gait
+       const step=phase+dogPose.run*6.2
+       const yaw=-side*(Math.PI*.52+dogPose.turn*Math.PI*.48)
+       body.position.set(center(a)+x,ground(a,x),-a)
+       body.rotation.set(0,yaw-Math.atan(center(a+.5)-center(a-.5))*dogPose.turn,0)
+       body.scale.setScalar(1.32*p.scale);body.updateMatrix()
+       part(shadow,0x402012,0,.012,0,.235,1,.43)
+       if(dogPose.bark)sounds?.bark(group,body.position.x-px,a-s,p.tone)
+       body.position.y+=.043*dogPose.gait*Math.sin(step)**2
+       body.updateMatrix()
+       petBody(true,coats[p.tone],.47+.042*dogPose.look,dogPose.gait,step,false,t,stride,phase,
+         side*dogPose.look*(.59+.47*dogPose.turn),-.17*dogPose.jaw,dogPose.jaw)
+       continue
+     }
      const u=ease(alert-dist-p.delay,0,duration)
      const flee=watch?0:u
      const motion=4*flee*(1-flee)
@@ -988,7 +1038,7 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
      const bound=!hen&&!dog&&!stroll&&!watch&&direction===1
      const travel=stroll?1.7:2.1+p.reach*.33
      const start=watch||stroll?2.59+p.x*.12:1.04+p.x*.31
-     const edge=dog||hen?3.15+p.x*.28:2.68+p.x*.09
+     const edge=hen?3.15+p.x*.28:2.68+p.x*.09
      const x=side*(start+(edge-start)*flee+.09*p.bend*Math.sin(flee*Math.PI))
      const a=at+p.z+flee*travel
      const coat=coats[p.tone]
@@ -996,7 +1046,7 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
      const facing=watch?-side*(angle+.16*Math.sin(t+phase)):
        side*(Math.PI-Math.atan2(edge-start,travel)+(1-u)*.27*p.bend)
      body.position.set(center(a)+x,ground(a,x),-a)
-     body.scale.setScalar((dog?1.32:1)*p.scale)
+     body.scale.setScalar(p.scale)
      body.rotation.set(0,facing,0)
      body.updateMatrix()
      part(round,0x684930,0,.012,0,.16,.012,.33)
@@ -1029,7 +1079,7 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
    }
  }
  function petBody(dog:boolean,coat:number,h:number,motion:number,step:number,bound:boolean,
-                  t:number,stride:number,phase:number,glance:number,pitch:number){
+                  t:number,stride:number,phase:number,glance:number,pitch:number,jaw=0){
      part(fur,coat,0,.311,0,.145,.145,.334)
      part(round,cream,0,.33,.204,.107,.136,.099)
      if(dog)part(round,0xad2621,0,h-.119,.256,.142,.058,.141)
@@ -1051,6 +1101,10 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
      body.rotation.set(pitch+.1*Math.sin(t*stride+phase),glance+.13*Math.cos(t*2+phase),.08*Math.sin(phase+t))
      body.scale.setScalar(1);body.updateMatrix();body.matrix.premultiply(torso)
      part(fur,coat,0,0,0,.126,.127,.143)
+     if(jaw>0){
+       part(round,0x3c2022,0,-.086-.036*jaw,.142,.065,.034,.081)
+       part(round,cream,0,-.10-.067*jaw,.139,.072,.022,.085,.3*jaw)
+     }
      part(round,cream,0,-.039,.115,.092,.065,dog?.132:.058)
      part(round,0x261b18,0,-.012,dog?.235:.168,.034,.023,.02)
      for(const d of [-1,1]){
@@ -1066,7 +1120,7 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
      }
  }
  function pigeons(group:Wildlife[number],s:number,t:number,px:number){
-   const {at,alert,duration,angle,manner}=group
+   const {at,alert,duration,manner}=group
    for(const p of group.members){
      const {side,scale,phase}=p
      const station=at+p.z,local=side*p.x
@@ -1076,15 +1130,16 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
      const a=flight<.22?flight*flight/.44:flight-.11
      const b=ease(flight,0,.19),arc=Math.sin(Math.min(1,a)*Math.PI)**2
      const climb=1-Math.exp(-1.6*a)
-     const bank=ease(flight,.14,.56)*group.direction
+     const line=flightLine(p,group.direction)
+     const bank=ease(flight,.14,.56)*line.turn
      const beat=t*p.beat+phase+1.26*Math.sin(Math.min(1,flight)*Math.PI)
      const glance=(1-b)*ease(station-s,alert+6,alert)*Math.atan2(px-center(station)-local,Math.max(1,station-s))
      const peck=(1-b)*Math.max(0,Math.sin(phase+t*4*p.stride))**4
-     const across=p.reach+(manner<.4?2:0),forward=1+angle*3
+     const across=line.across+(manner<.4?2:0),forward=line.forward
      const x=local+center(station)+side*(across*a+p.bend*arc)+bank*.74*a
      const y=ground(station,local)+.16+p.rise*climb+.49*arc+.034*b*Math.sin(beat)
      body.position.set(x,y,-station-forward*a)
-     const heading=Math.PI-side*Math.atan2(across+(a<1?Math.PI*p.bend*Math.sin(2*Math.PI*a):0),forward)
+     const heading=Math.PI-Math.atan2(side*(across+(a<1?Math.PI*p.bend*Math.sin(2*Math.PI*a):0))+.74*bank,forward)
      body.rotation.set(-.54*b*(1-climb),heading+(1-b)*p.bend*1.6,side*.18*arc+.32*bank,'YXZ')
      body.scale.setScalar(scale);body.updateMatrix()
      const c=plumage[p.tone]
@@ -1215,7 +1270,7 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
    if(s>=finish-60)people(s-finish,s,t,x,speed)
    for(const group of animals){
      if(group.at>s+44)break
-     if(group.at<s-12||group.kind==='swift')continue
+     if(group.at<s-(group.kind==='dog'?17:12)||group.kind==='swift')continue
      if(group.kind==='pigeon')pigeons(group,s,t,x)
      else pets(group,s,t,x,speed)
    }

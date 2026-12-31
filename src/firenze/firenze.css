@@ -27,6 +27,7 @@
 #fiCue,#fork{position:absolute;left:50%;transform:translateX(-50%);bottom:7%;white-space:nowrap}
 #fiCue{padding:.52em 1.5em;background:linear-gradient(90deg,transparent,#17112af0 15% 85%,transparent);font-size:clamp(14px,1.5vw,23px)}
 #fiCue:empty{display:none}
+#fiCue:not(:empty) + #fork{bottom:calc(7% + clamp(42px,4.5vw,69px))}
 #fork{display:flex;gap:1.75em;pointer-events:none;text-align:center;text-shadow:0 2px 6px #160d04}
 #fork span{padding:.45em;color:#ffefcf;min-width:95px;background:linear-gradient(90deg,transparent,#180e0bd1 20% 80%,transparent)}
 #fork[data-route="-1"] span:first-child,#fork[data-route="1"] span:last-child{color:#ffcb54;text-decoration:underline;text-underline-offset:.25em}

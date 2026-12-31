@@ -52,6 +52,10 @@ test('Street actions follow visible events, speaker position and independent vol
  const audio=new StreetSounds(),music={} as HTMLAudioElement
  audio.enable(75,90,music,32)
  await new Promise(resolve=>setImmediate(resolve))
+ const dog={}
+ for(let i=0;i<12;i++)audio.bark(dog,2,4,4)
+ assert.equal(cues('cane').length,1)
+ assert.ok(cues('cane')[0].next.next.pan.value>0)
  const worker={}
  for(let i=0;i<200;i++){
    const shift=workShift(0,i/30)

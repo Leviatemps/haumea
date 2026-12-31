@@ -135,6 +135,8 @@ Pour la V29.2, le fichier `audio/firenze/courier.mp3` regroupe dix prises origin
 
 Pour la V29.3, les prises originales des ateliers, des roues et de la cloche ont été remontées en trois fichiers mono à 32 kHz. `martello.mp3` contient quatre frappes, `carro.mp3` accompagne les charrettes aux croisements et `campana.mp3` sonne ponctuellement sur les toits et près du Duomo. Les fonds `arti.mp3` et `duomo.mp3` ont été rééquilibrés en conséquence.
 
+Pour la V29.4, `cane.mp3` rassemble trois aboiements courts créés avec Sound, montés et normalisés en mono à 32 kHz. Un chien peut émettre une seule de ces trois prises à son passage.
+
 La musique de Firenze est « New Renaissance » (artarea_studio), fournie par le propriétaire du projet sous le nom `artarea_studio-new-renaissance-226759.mp3` et intégrée sans modification sous le nom `new-renaissance.mp3`. La musique de Hauméa est le morceau fourni par le propriétaire du projet, `monume-gameplay-shorts-636280.mp3`, intégré sous le nom `monume.mp3`. Les fichiers `aurore.mp3` et `fuite.mp3` correspondent à l’ancienne musique. Le fichier `foret.mp3` est une version filtrée de `canopee.mp3`. Les droits de chaque ressource restent ceux de son auteur.
 
 ### Firenze · étude des personnages

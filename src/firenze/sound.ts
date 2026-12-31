@@ -2,7 +2,7 @@ import {Soundscape} from './soundscape'
 import {Footfalls,type Surface} from './footfalls'
 import type {Branch,Dispatch} from './course'
 // The city and the player's actions have separate volume controls.
-const clips=['piazza','passi','gallo','cable','courier','martello','carro','campana'] as const
+const clips=['piazza','passi','gallo','cable','courier','martello','carro','campana','cane'] as const
 type Clip=typeof clips[number]
 const steps=[.18,.74,1.27,1.82,2.34,2.84,3.4,3.94,4.52,5.04,5.6]
 const pan=(dx:number)=>Math.max(-.55,Math.min(.55,dx*.13))
@@ -175,6 +175,13 @@ export class StreetSounds{
    if(zone===this.bellZone||!this.buffers.campana)return
    this.bellZone=zone
    this.play('campana',zone===1?.26:.67,pan(-3.7-x),.97+.045*Math.random())
+ }
+ bark(group:object,dx:number,dz:number,tone:number){
+   if(!this.active||this.called.has(group)||!this.buffers.cane)return
+   this.called.add(group)
+   const distance=Math.hypot(dx,dz)
+   const start=[0,1.89,3.01][tone%3]
+   this.play('cane',.64*Math.min(1,6/distance),pan(dx),.84+.054*tone,start,start?.42:.72)
  }
  cock(group:object,dx:number,dz:number,speed:number){
    if(!this.active||dz>Math.min(36,1.55*speed+3)||dz< -10)return

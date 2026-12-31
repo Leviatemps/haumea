@@ -1,3 +1,4 @@
+import {horseLook} from './reactions'
 import type {StreetSounds} from './sound'
 import {portraits,surface} from './surfaces'
 import {jolts} from './responses'
@@ -169,10 +170,14 @@ export function traffic(scene:T.Scene,motion=true,sounds?:StreetSounds){
      bar(linen,d*.24,1.69,.84,d*.152,wrist,grip,.071)
      shape(sphere,skin,d*.152,wrist,grip,.066,.059,.071)
      bar(leather,d*.15,wrist,grip,d*.31,1.59,2.07,.014)
-     bar(leather,d*.31,1.59,2.07,d*.19,1.84,3.39,.014)
+     // Save each moving hand's rein guide until the bit is positioned.
+     guides[d<0?0:1].set(d*.31,1.59,2.07)
+     if(support)guides[d<0?0:1].applyMatrix4(support)
    }
  }
- function horse(travel:number,coat:number){
+ const guides=[new T.Vector3(),new T.Vector3()]
+ const neck=new T.Matrix4(),origin=new T.Matrix4(),bit=new T.Vector3()
+ function horse(travel:number,coat:number,notice:ReturnType<typeof horseLook>,side:number){
    const phase=travel*3.86,bob=.035*Math.cos(phase*2),head=.046*Math.sin(phase*2)
    const mane=coat===0xbda991?0x564137:black
    shape(hide,coat,0,1.24+bob,2.35,.383,.442,.873)
@@ -182,23 +187,35 @@ export function traffic(scene:T.Scene,motion=true,sounds?:StreetSounds){
    for(let i=0;i<7;i++)shape(sphere,mane,0,1.7+i*.105+bob,2.657+i*.049,.101,.207,.135,.38)
    shape(sphere,leather,0,1.265+bob,2.48,.406,.473,.101)
    shape(sphere,leather,0,1.34+bob,2.92,.403,.5,.068,.28)
+   // The bit, eyes, ears and bridle turn together around the neck.
+   // In the cart's frame the approaching runner is on the -side axis.
    const h=2.24+head
+   neck.makeRotationFromEuler(rot.set(-notice.lift,-side*notice.turn,0,'YXZ'))
+   neck.setPosition(0,1.94+bob,3.18).multiply(origin.makeTranslation(0,-1.94-bob,-3.18))
+   support=neck
    shape(hide,coat,0,h,3.399,.225,.327,.349,-.25)
    shape(hide,coat,0,h-.172,3.68,.176,.204,.387,.65)
    shape(sphere,0x453132,0,h-.366,3.909,.192,.166,.197,.38)
    shape(sphere,linen,0,h+.016,3.704,.057,.091,.26,.81)
    shape(sphere,leather,0,h-.284,3.789,.209,.191,.057,.7)
    for(const d of [-1,1]){
+     support=neck
+     const ear=notice.ear*(d===-side?1:.42)
      shape(hide,coat,d*.144,h-.058,3.407,.111,.156,.171)
-     shape(hide,coat,d*.126,h+.331,3.287,.073,.178,.068,-.16,0,-d*.2)
-     shape(sphere,mane,d*.13,h+.342,3.338,.042,.113,.031,-.16,0,-d*.2)
+     shape(hide,coat,d*.126,h+.331,3.287,.073,.178,.068,-.16+ear*.22,0,-d*(.2+ear))
+     shape(sphere,mane,d*.13,h+.342,3.338,.042,.113,.031,-.16+ear*.22,0,-d*(.2+ear))
      shape(sphere,black,d*.191,h+.04,3.542,.033,.043,.039)
      shape(sphere,linen,d*.217,h+.051,3.552,.01,.011,.011)
      shape(sphere,black,d*.129,h-.36,4.031,.04,.034,.054)
      bar(leather,d*.207,h+.23,3.29,d*.199,h-.297,3.799,.023)
-     bar(leather,d*.182,h-.302,3.78,d*.38,1.18+bob,2.82,.024)
+     support=undefined
+     bit.set(d*.182,h-.302,3.78).applyMatrix4(neck)
+     bar(leather,bit.x,bit.y,bit.z,d*.38,1.18+bob,2.82,.024)
      shape(sphere,brass,d*.399,1.25+bob,2.891,.048,.083,.086)
-     shape(sphere,brass,d*.208,h-.288,3.799,.029,.052,.054)
+     bit.set(d*.208,h-.288,3.799).applyMatrix4(neck)
+     const guide=guides[d<0?0:1]
+     bar(leather,guide.x,guide.y,guide.z,bit.x,bit.y,bit.z,.014)
+     shape(sphere,brass,bit.x,bit.y,bit.z,.029,.052,.054)
      // Diagonal trot. Each hoof sweeps back during contact and lifts on return.
      for(const front of [-1,1]){
        const p=phase+(d===front?0:Math.PI),x=d*.206
@@ -245,7 +262,9 @@ export function traffic(scene:T.Scene,motion=true,sounds?:StreetSounds){
      const person=Math.imul(o.s^(g.variant+g.deliveries),0x6d2b79f5)>>>0
      wagon(travel,crossings.indexOf(o.s),age,direction*ease(remaining,18,3),person,g.time)
      support=undefined
-     horse(travel,[0x8d4227,0xbda991,0x583228][o.s%3])
+     const dx=rig.position.x+direction*3.4-center(g.s,g.branch)-g.x
+     const notice=horseLook(person,motion?remaining/g.speed:2,dx)
+     horse(travel,[0x8d4227,0xbda991,0x583228][o.s%3],notice,direction)
      shade.instanceMatrix.needsUpdate=true
      for(const b of parts){b.instanceMatrix.needsUpdate=true;b.instanceColor!.needsUpdate=true}
      return

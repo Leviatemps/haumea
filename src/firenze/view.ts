@@ -65,7 +65,11 @@ export async function view(canvas:HTMLCanvasElement,sounds?:StreetSounds){
  // a fresh layout, including when leaving practice for the full course.
  const wildlife=wildlifeForRun(()=>{
    const query=new URLSearchParams(location.search)
-   return query.get('essai')==='marche'&&query.get('ecoute')==='1'?12/4294967296:Math.random()
+   if(query.get('essai')==='marche'){
+     if(query.get('vie')==='1')return 8/4294967296
+     if(query.get('ecoute')==='1')return 12/4294967296
+   }
+   return Math.random()
  })
  const birds=settings.fx&&settings.motion?swifts(scene):null
  const flow=currentMap()
