@@ -68,7 +68,12 @@ export function portrait(material:T.MeshStandardMaterial,atlas:Cast,expression?:
      `}
      face*=1.-speak*.71*(1.-smoothstep(.005,.021,abs(v-lips)));
      diffuseColor.rgb=mix(diffuseColor.rgb,face*1.08,blend);
-     ${expression?'if(xFace>.263&&xFace<.748)diffuseColor.rgb=vec3(.008,.028,.046); if(xFace>.128&&q.y<-.126)diffuseColor.rgb=vec3(.009,.065,.09);':''}
+     ${expression?`
+       // Continue the fabric under the shoulder and sleeve seams. The
+       // wrists and hands are outside the sleeve in the bind pose.
+       if(xFace>.263&&xFace<.748)diffuseColor.rgb=vec3(.008,.028,.046);
+       if(xFace>.128&&xFace<=.263&&q.y<-.126&&q.y>-.202)diffuseColor.rgb=vec3(.009,.065,.09);
+     `:''}
    `)
    if(expression)shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
      #include <roughnessmap_fragment>
