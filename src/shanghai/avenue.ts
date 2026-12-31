@@ -1,0 +1,79 @@
+// Plan coordinates use positive z for progress, converted to -Z at render time.
+// Each bend totals exactly a quarter turn, with short easements at either end.
+export const bends=[
+ {s:128,side:1,label:'Rue des lanternes'},
+ {s:322,side:-1,label:'Avenue du Bund'}
+]
+export const crossings=[
+ {s:64,side:1,kind:'taxi'},
+ {s:198,side:-1,kind:'bike'},
+ {s:366,side:-1,kind:'taxi'}
+] as const
+const half=11,ease=4,step=8,end=350
+const xs=new Float64Array(end*step+1),zs=new Float64Array(xs.length)
+export function heading(s:number){
+ let a=0
+ for(const b of bends){
+   const u=s-b.s+half
+   if(u<=0)break
+   const v=Math.min(u,2*half-u)
+   const area=v<ease?v*v/(2*ease):v-ease/2
+   const part=u>=2*half?1:u<=half?area/(2*half-ease):1-area/(2*half-ease)
+   a+=b.side*part*Math.PI/2
+ }
+ return a
+}
+// Anchor the last avenue at the existing lift and integrate backwards once.
+zs[end*step]=end
+for(let i=end*step-1;i>=0;i--){
+ const a=heading((i+.5)/step)
+ xs[i]=xs[i+1]-Math.sin(a)/step
+ zs[i]=zs[i+1]-Math.cos(a)/step
+}
+export function at(s:number,side=0){
+ if(s>=end)return {x:side,z:s,a:0}
+ if(s<=0)return {x:side+xs[0],z:zs[0]+s,a:0}
+ const v=s*step,i=Math.floor(v),t=v-i,a=heading(s)
+ return {x:xs[i]+(xs[i+1]-xs[i])*t+side*Math.cos(a),
+   z:zs[i]+(zs[i+1]-zs[i])*t-side*Math.sin(a),a}
+}
+export const corners=bends.map(b=>{
+ const start=b.s-half,stop=b.s+half,p=at(start),q=at(stop)
+ const radius=(q.z-p.z)*Math.cos(p.a)+(q.x-p.x)*Math.sin(p.a)
+ return {...b,start,stop,radius,x:p.x+Math.sin(p.a)*radius,z:p.z+Math.cos(p.a)*radius,a:p.a}
+})
+// Straight stretches between plazas and crossings.
+export const streets=[[-18,58],[70,117],[139,192],[204,311],[333,360],[372,413]] as const
+// Assign the pavement to its own 52 m render cell, even on long boulevards.
+export const cellSize=52
+export function slabs(from:number,to:number){
+ const result=[]
+ while(from<to){
+   const stop=Math.min(to,(Math.floor(from/cellSize)+1)*cellSize)
+   result.push({mid:(from+stop)/2,depth:stop-from})
+   from=stop
+ }
+ return result
+}
+export function visibleBlock(index:number,s:number){
+ const d=index*cellSize-s
+ return d<202&&d> -91
+}
+export function turnSpeed(s:number){
+ for(const b of bends){
+   const d=Math.abs(b.s-s)
+   if(d<20)return 1-.23*(1+Math.cos(Math.PI*d/20))*.5
+ }
+ return 1
+}
+export const pedestrianGreen=-18
+export function crossingPhase(delta:number){
+ return delta< -25?'stop':delta<pedestrianGreen?'wait':delta<4?'walk':'stop'
+}
+export function crossingX(kind:string,side:number,delta:number){
+ // The taxi brakes part way into the outer lane, then departs behind the runner.
+ // The delivery cyclist coasts into one lane. Both leave the centre open.
+ const u=Math.min(1,Math.max(0,(-delta-4)/18))
+ const v=Math.max(0,delta-3)
+ return side*((kind==='taxi'?3.26:1.98)+u*u*10-v*v*.034)
+}

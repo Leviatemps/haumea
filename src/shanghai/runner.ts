@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {anatomy} from '../firenze/anatomy'
 import {Hero} from '../hero'
 
 // Refit the shared animation rig in bind space. No new skeleton or duplicate
@@ -84,6 +85,7 @@ export async function runner(){
    part('thigh_'+side,block,shell,k*.211,.839,-.017,.049,.043,.15)
    part('foot_'+side,block,flare,k*.127,.073,-.147,.091,.029,.03)
  }
+ const body=anatomy(model)!
  const hero=new Hero(model,false)
- return {hero,wrist:scene.getObjectByName('hand_r')!}
+ return {hero,body,wrist:scene.getObjectByName('hand_r')!}
 }

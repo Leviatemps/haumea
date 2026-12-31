@@ -1,0 +1,101 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {at,cellSize,corners,crossings,crossingPhase,heading,slabs,streets,turnSpeed,visibleBlock} from '../src/shanghai/avenue'
+import {entry,lane,obstacleX,Run,route} from '../src/shanghai/course'
+import {location,residents} from '../src/shanghai/residents'
+
+test('Shanghai · deux quarts de tour continus, sans obstacle pendant le braquage',()=>{
+ assert.deepEqual(corners.map(c=>c.side),[1,-1])
+ for(const c of corners){
+   assert.ok(Math.abs((heading(c.stop)-heading(c.start))*c.side-Math.PI/2)<1e-8)
+   assert.ok(turnSpeed(c.s)<.85&&turnSpeed(c.s-20)===1&&turnSpeed(c.s+20)===1)
+   assert.ok(route(0).every(o=>Math.abs(o.s-c.s)>=24))
+   const g=new Run(0,c.s-22)
+   assert.ok(g.cue.includes(c.side>0?'droite':'gauche'))
+   g.move('left')
+   while(g.distance<c.stop)g.update(1/15)
+   assert.equal(g.lane,-1)
+   assert.equal(g.hearts,3)
+ }
+ for(let s=0;s<entry;s+=.125){
+   const p=at(s),q=at(s+.125),left=at(s,-lane),right=at(s,lane)
+   assert.ok(Math.abs(Math.hypot(p.x-q.x,p.z-q.z)-.125)<1e-7)
+   assert.ok(Math.abs(q.a-p.a)<.011)
+   assert.ok(Math.abs(Math.hypot(left.x-right.x,left.z-right.z)-2*lane)<1e-7)
+ }
+ assert.deepEqual(at(entry),{x:0,z:entry,a:0})
+})
+
+test('Shanghai · un sol visible sous les trois voies jusqu’au parvis, y compris au mètre 303',()=>{
+ const tiles=streets.flatMap(([l,r])=>slabs(l,r)).map(t=>({mid:t.mid,q:at(t.mid),half:t.depth/2,width:9.5}))
+ for(const c of corners)tiles.push({mid:c.s,q:c,half:c.radius,width:c.radius})
+ for(const {s} of crossings)tiles.push({mid:s,q:at(s),half:6,width:74})
+ tiles.push({mid:410,q:at(entry),half:3,width:9.5})
+ for(let s=0;s<=entry;s+=.25)for(const x of [-lane,0,lane]){
+   const p=at(s,x)
+   assert.ok(tiles.some(({mid,q,half,width})=>{
+     if(!visibleBlock(Math.floor(mid/cellSize),s))return false
+     const dx=p.x-q.x,dz=p.z-q.z,a=Math.sin(q.a),b=Math.cos(q.a)
+     return Math.abs(dx*a+dz*b)<=half+1e-6&&Math.abs(dx*b-dz*a)<=width+1e-6
+   }),'mètre '+s+' / voie '+x)
+ }
+})
+
+test('Shanghai · chaque traversée laisse deux issues et signale la voie occupée',()=>{
+ for(const seed of [0,1])for(const c of crossings){
+   const o=route(seed).find(o=>o.s===c.s)!
+   assert.equal(o.kind,c.kind)
+   assert.equal(crossingPhase(-35),'stop')
+   assert.equal(crossingPhase(-22),'wait')
+   assert.equal(crossingPhase(0),'walk')
+   assert.ok(Math.abs(obstacleX(o,c.s-22))>10)
+   for(const direction of [-1,0,1]){
+     const g=new Run(seed,c.s-14)
+     if(direction)g.move(direction<0?'left':'right')
+     g.update(.38)
+     assert.equal(g.cue.includes('Esquive'),direction===o.lane)
+     while(g.distance<c.s+1)g.update(1/15)
+     assert.equal(g.hearts,direction===o.lane?2:3)
+   }
+ }
+})
+
+test('Shanghai · passants reproductibles, dialogues alternés et trottoirs dégagés',()=>{
+ for(const seed of [0,1,7,28]){
+   const people=residents(seed)
+   assert.deepEqual(people,residents(seed))
+   assert.equal(new Set(people.map(a=>a.role)).size,7)
+   for(const [i,p] of people.entries()){
+     for(const delta of [-55,-12,0,4]){
+       const v=location(p,p.s+delta,seed)
+       assert.ok(Number.isFinite(v.cycle+v.x+v.z+v.yaw))
+       assert.ok(Math.abs(v.side)>lane+1)
+       assert.ok(v.walk>=0&&v.walk<=1)
+     }
+     if(p.partner===1&&p.role==='chat'){
+       const partner=people[i+1]
+       assert.equal(partner.phase,p.phase)
+       assert.equal(partner.partner,-1)
+       assert.equal(partner.role,'chat')
+       for(let s=p.s-20;s<=p.s+8;s+=.5){
+         const a=location(p,s,seed),b=location(partner,s,seed)
+         assert.ok(!(a.talking&&b.talking))
+         assert.equal(a.gaze,b.gaze)
+       }
+     }
+   }
+ }
+ assert.notDeepEqual(residents(0),residents(1))
+})
+
+test('Shanghai · les piétons attendent le vert et la libération de leur côté',()=>{
+ for(const seed of [0,1])for(const c of crossings){
+   const people=residents(seed).filter(a=>a.role==='cross'&&a.s===c.s)
+   assert.equal(people.length,2)
+   for(const p of people){
+     assert.equal(location(p,c.s-20,seed).walk,0)
+     const blocked=p.partner===(seed?-c.side:c.side)
+     assert.equal(location(p,c.s,seed).walk,blocked?0:1)
+   }
+ }
+})

@@ -3,11 +3,12 @@ import {settings,touch,quality} from '../config'
 import {district} from './city'
 import {street} from './street'
 import {runner} from './runner'
-import {along,center,entry,exit,floor,height,smooth,liftDuration,type Run} from './course'
+import {at,heading} from './avenue'
+import {along,entry,exit,floor,height,smooth,liftDuration,type Run} from './course'
 
 export async function view(canvas:HTMLCanvasElement){
  const render=new T.WebGLRenderer({canvas,antialias:!touch,powerPreference:'high-performance'})
- const camera=new T.PerspectiveCamera(59,1,.065,550)
+ const camera=new T.PerspectiveCamera(59,1,.21,550)
  const scene=new T.Scene()
  scene.background=new T.Color(0x95c1dd)
  scene.fog=new T.FogExp2(0xffeed9,.0107)
@@ -20,9 +21,9 @@ export async function view(canvas:HTMLCanvasElement){
    Object.assign(sun.shadow.camera,{left:-22,right:22,top:22,bottom:-22,near:.5,far:110})
    sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.036;sun.shadow.bias=-.0002
  }
- const [city,{hero,wrist}]=await Promise.all([district(scene),runner()])
+ const [city,{hero,wrist,body}]=await Promise.all([district(scene),runner()])
  scene.add(hero.root)
- const life=street(scene)
+ const life=street(scene,body)
  const cable=new T.Mesh(new T.CylinderGeometry(.019,.019,1,7),new T.MeshBasicMaterial({color:0xfff0cf}))
  scene.add(cable)
  const hand=new T.Vector3(),target=new T.Vector3(),axis=new T.Vector3(0,1,0)
@@ -38,7 +39,7 @@ export async function view(canvas:HTMLCanvasElement){
  resize()
  let wall=0,frames=0,budget=0
  function draw(g:Run,dt:number){
-   const s=g.distance,z=along(s),x=center(s),u=g.x,y=floor(s)
+   const s=g.distance,z=along(s),u=g.x,y=floor(s),origin=at(z)
    const portrait=camera.aspect<.87
    const lift=smooth(s,entry-9,entry)*(1-smooth(s,exit,exit+9))
    const panorama=smooth(g.lift,0,2.4)*(1-smooth(g.lift,liftDuration-2.4,liftDuration))
@@ -51,17 +52,33 @@ export async function view(canvas:HTMLCanvasElement){
    const camZ=z-dist+lift*(dist-2.27)
    const pan=panorama*(settings.motion?1:.42)
    const a=pan*1.59
-   camera.position.set((1-lift)*(center(camZ)+u*follow)+lift*2.48*Math.sin(a)+offset,y+g.y*(g.flying?.62:.33)+2.45+1.55*swing-1.09*lift,-camZ+lift*2.27*(Math.cos(a)-1))
-   const tx=(1-lift)*(center(s+9)+u*.45)-lift*Math.sin(a)*3-offset*1.36
+   // Anticipate the exit without cutting across the inside pavement.
+   const turn=heading(z+5)-heading(z-5)
+   const theta=origin.a+turn*(portrait?.058:.105)
+   const cam=at(camZ,(1-lift)*u*follow+lift*2.48*Math.sin(a)+offset)
+   // Follow the tangent instead of the chord: no portrait edge clipping in a 90° turn.
+   if(z<400){
+     const x=u*follow
+     cam.x=origin.x+x*Math.cos(origin.a)-Math.sin(theta)*dist
+     cam.z=origin.z-x*Math.sin(origin.a)-Math.cos(theta)*dist
+   }
+   camera.position.set(cam.x,y+g.y*(g.flying?.62:.33)+2.45+1.55*swing-1.09*lift,-cam.z+lift*2.27*(Math.cos(a)-1))
+   const aim=at(aimZ,(1-lift)*u*.45-lift*Math.sin(a)*3-offset*1.36)
+   if(z<400){
+     aim.x=origin.x+Math.sin(theta)*9+u*.45*Math.cos(origin.a)+turn*.63*Math.cos(theta)
+     aim.z=origin.z+Math.cos(theta)*9-u*.45*Math.sin(origin.a)-turn*.63*Math.sin(theta)
+   }
+   const tx=aim.x
    const ty=y+g.y*(g.flying?.85:.18)+.93-2.7*swing+.08*lift
-   camera.lookAt(tx,ty,-aimZ+lift*(9-4.1*Math.cos(a)))
-   if(settings.motion)camera.rotateZ(-.038*u-.094*swing*(span?.side??0))
-   sun.position.set(x+21,y+30,-z-12);sun.target.position.set(x,y,-z-4)
+   camera.lookAt(tx,ty,-aim.z+lift*(9-4.1*Math.cos(a)))
+   if(settings.motion)camera.rotateZ(.072*turn-.038*u-.094*swing*(span?.side??0))
+   sun.position.set(origin.x+21,y+30,-origin.z-12);sun.target.position.set(origin.x,y,-origin.z-4)
    const pose=g.elevator?'idle':g.flying?'zip':g.wall?'run':g.y?'jump':g.slide?'slide':g.invulnerable>1.09?'hit':'run'
    wall=T.MathUtils.damp(wall,g.wall,11,dt)
    hero.update(dt,pose,g.speed,(g.lane*1.94-u)*.58,g.slide?.83-g.slide:g.air,0,0,g.slide,false,g.jumps===2,Math.abs(wall))
-   hero.root.position.set(x+u+wall*.46,y+g.y+.016,-z)
-   hero.root.rotation.set(0,-Math.atan(center(s+1)-x)-.32*pan,.51*wall)
+   const runnerPos=at(z,u+wall*.46)
+   hero.root.position.set(runnerPos.x,y+g.y+.016,-runnerPos.z)
+   hero.root.rotation.set(0,-origin.a-.32*pan,.51*wall-.22*turn,'YXZ')
    cable.visible=!!(span&&g.attached)
    if(span&&g.attached){
      hero.grip(1)
@@ -71,7 +88,7 @@ export async function view(canvas:HTMLCanvasElement){
      cable.scale.y=target.distanceTo(hand)
      cable.quaternion.setFromUnitVectors(axis,target.sub(hand).normalize())
    }
-   city(g,camera);life(g)
+   city(g,camera);life(g,camera)
    render.render(scene,camera)
    return hero.sprintPhase
  }

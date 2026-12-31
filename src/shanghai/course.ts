@@ -1,3 +1,4 @@
+import {bends,crossings,crossingX,turnSpeed} from './avenue'
 // s measures travelled metres, including the vertical part inside the lift.
 // z is horizontal distance down the avenue, independent of lift progress.
 export const entry=416,exit=480,height=exit-entry,finish=1000,lane=1.94
@@ -8,26 +9,23 @@ export const smooth=(t:number,a:number,b:number)=>{
 }
 export const along=(s:number)=>s-clamp(s-entry,0,height)
 export const floor=(s:number)=>clamp(s-entry,0,height)
-export function center(s:number){
- if(s>=entry)return 0
- return Math.sin(s*.024)*4.4*smooth(s,25,100)*(1-smooth(s,320,400))
-}
 export type Move='left'|'right'|'up'|'down'
-export type Kind='cart'|'work'|'scooter'|'beam'|'fan'|'gap'|'duct'|'crane'
+export type Kind='taxi'|'bike'|'cart'|'work'|'scooter'|'beam'|'fan'|'gap'|'duct'|'crane'
 export type Hazard={s:number,kind:Kind,lane:number,width:number}
 export const spans=[{start:656,end:696,side:1},{start:881,end:926,side:-1}]
 export const shortGaps=[{start:566,end:571},{start:785,end:794}]
 export const gaps=[...shortGaps,...spans].sort((a,b)=>a.start-b.start)
 export const ramps=[{start:263,end:287,side:-1},{start:730,end:754,side:1}]
-export const names:Record<Kind,string>={cart:'Livraison',work:'Travaux',scooter:'Scooter',beam:'Passage bas',fan:'Ventilation',gap:'Vide',duct:'Conduite',crane:'Filin'}
+export const names:Record<Kind,string>={taxi:'Taxi',bike:'Vélo',cart:'Livraison',work:'Travaux',scooter:'Scooter',beam:'Passage bas',fan:'Ventilation',gap:'Vide',duct:'Conduite',crane:'Filin'}
 export function route(seed:number){
  const mirror=(seed&1)?-1:1
  const list:Hazard[]=[]
  const add=(s:number,kind:Kind,x=0,width=3.4)=>list.push({s,kind,lane:x*mirror,width})
- add(35,'cart',0,.95);add(66,'work',1,1.05);add(96,'beam')
- add(132,'scooter',-1,.88);add(162,'cart',1,1);add(194,'work',0,1.05)
+ for(const c of crossings)add(c.s,c.kind,c.side,c.kind==='taxi'?2.56:1.18)
+ add(35,'cart',0,.95);add(94,'beam')
+ add(154,'scooter',-1,.88);add(175,'cart',1,1)
  add(223,'beam');add(249,'scooter',1,.84);add(275,'duct')
- add(309,'cart',0,1);add(335,'beam');add(363,'work',-1,1.04);add(385,'cart',1,1)
+ add(297,'work',0,1.05);add(346,'beam');add(388,'cart',1,1)
  add(514,'fan',0,1.05);add(540,'duct');add(597,'beam');add(619,'fan',1,1.05)
  add(744,'duct');add(764,'fan',-1,1.05);add(817,'beam');add(841,'duct')
  add(957,'fan',0,1.1);add(978,'duct')
@@ -36,9 +34,10 @@ export function route(seed:number){
  return list.sort((a,b)=>a.s-b.s)
 }
 export function obstacleX(o:Hazard,s:number){
+ if(o.kind==='taxi'||o.kind==='bike')return crossingX(o.kind,o.lane,s-o.s)
  return o.lane*lane*(o.kind==='scooter'?1-smooth(s,o.s-26,o.s-4):1)
 }
-export const district=(s:number)=>s<entry?'Nanjing Road':s<exit?'Ascenseur panoramique':s<656?'Toits du Bund':s<926?'Au-dessus de la ville':'Héliport'
+export const district=(s:number)=>s<bends[0].s?'Nanjing Road':s<198?bends[0].label:s<bends[1].s?'Marché de quartier':s<entry?bends[1].label:s<exit?'Ascenseur panoramique':s<656?'Toits du Bund':s<926?'Au-dessus de la ville':'Héliport'
 export const liftDuration=7.6
 export class Run{
  distance=0;time=0;lane=0;x=0;y=0;vy=0;slide=0;jumps=0;air=0
@@ -47,13 +46,13 @@ export class Run{
  readonly obstacles:Hazard[]
  readonly tokens:{s:number,x:number,y:number,taken:boolean}[]=[]
  cursor=0
- constructor(seed=0,from=0){
+ constructor(readonly seed=0,from=0){
    this.distance=from
    this.obstacles=route(seed)
    while(this.next&&this.next.s<from)this.cursor++
    for(const [i,o] of this.obstacles.entries()){
      if(o.kind==='crane')continue
-     const x=o.kind==='fan'||o.kind==='work'||o.kind==='scooter'?
+     const x=o.kind==='taxi'||o.kind==='bike'?0:o.kind==='fan'||o.kind==='work'||o.kind==='scooter'?
         (o.lane===0||o.kind==='scooter'?(i%2?lane:-lane):0):o.lane*lane
      for(let j=0;j<5;j++){
        const s=o.s-16+j*3.1
@@ -73,7 +72,7 @@ export class Run{
      const t=clamp((this.lift-.95)/(liftDuration-1.9))
      return height*6*t*(1-t)/(liftDuration-1.9)
    }
-   return (10.4+.0056*this.distance)*(1-.66*smooth(this.distance,407,416)*(this.distance<entry?1:0))*
+   return (10.4+.0056*this.distance)*turnSpeed(this.distance)*(1-.66*smooth(this.distance,407,416)*(this.distance<entry?1:0))*
     (this.distance>=exit?.42+.58*smooth(this.distance,exit,exit+8):1)
  }
  get score(){return Math.floor(this.distance)*5+this.coins*25+this.bonus}
@@ -106,6 +105,8 @@ export class Run{
    if(this.distance>394&&this.distance<entry)return 'Ascenseur'
    const n=this.next
    if(this.wall)return 'Course murale'
+   const bend=bends.find(b=>this.distance>b.s-24&&this.distance<b.s+6)
+   if(bend)return bend.side>0?'→  Virage à droite':'←  Virage à gauche'
    const wall=ramps.find(a=>this.distance>a.start-13&&this.distance<a.start+5)
    if(wall)return wall.side===1?'Mur à droite  ↗':'Mur à gauche  ↖'
    if(!n||n.s-this.distance>this.speed*1.48)return ''
@@ -114,12 +115,12 @@ export class Run{
      return this.jumps?'↑  Encore !':'↑  Saute !'
    }
    if((n.kind==='gap'||n.kind==='cart'||n.kind==='duct')&&this.jumps||n.kind==='beam'&&this.slide)return ''
-   if(['work','fan','scooter'].includes(n.kind)&&Math.abs(this.x-obstacleX(n,n.s))>n.width)return ''
+   if(['work','fan','scooter','taxi','bike'].includes(n.kind)&&Math.abs(this.x-obstacleX(n,n.s))>n.width)return ''
    switch(n.kind){
      case 'gap':return n.s===785?'↑ ↑  Double saut':'↑  Saut'
      case 'cart':case 'duct':return '↑  Saut'
      case 'beam':return '↓  Glissade'
-     case 'work':case 'fan':case 'scooter':return '↔  Esquive'
+     case 'taxi':case 'bike':case 'work':case 'fan':case 'scooter':return '↔  Esquive'
      default:return ''
    }
  }

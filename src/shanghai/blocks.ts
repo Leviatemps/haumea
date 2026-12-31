@@ -1,0 +1,245 @@
+import * as T from 'three'
+import {at,corners,crossings,streets,slabs} from './avenue'
+import {paint,pavement,random,signs} from './materials'
+import {Parts,cube,flat,glow,matte,quad,shadowMaterial} from './geometry'
+
+type Block=(s:number)=>Parts
+const iron=0x304355,warm=0xffdb8b,gold=0xffa52f,stone=0xc6b4a1
+const labels=['南京东路','小笼包','生煎','上海咖啡','茶室','手工面','书店','水果店','外滩','鲜花','地铁','电梯']
+function lettering(){
+ return paint(1536,768,p=>{
+   labels.forEach((s,i)=>{
+     const x=(i%3)*512,y=Math.floor(i/3)*192
+     p.fillStyle=['#084b65','#9b291b','#f4be66','#276563','#233d42','#a4231d','#283747','#397257','#124965','#f7d8b8','#19426b','#163850'][i]
+     p.fillRect(x,y,512,192)
+     p.strokeStyle=p.fillStyle=i===2||i===9?'#622e21':'#fff1c8'
+     p.lineWidth=4;p.strokeRect(x+11,y+11,490,170)
+     p.textAlign='center';p.font='bold 92px "Noto Serif CJK SC",serif'
+     p.fillText(s,x+256,y+112,456)
+     p.font='bold 25px Arial'
+     p.fillText(['NANJING RD (E)','XIAOLONGBAO','SHENGJIAN','SHANGHAI COFFEE','TEA HOUSE','HANDMADE NOODLES','BOOKS','FRESH FRUIT','THE BUND','FLOWERS','METRO','LIFT'][i],x+256,y+155)
+   })
+ })
+}
+export function cityBlocks(block:Block,fronts:T.Texture,tree:T.Texture,tower:T.Material){
+ const buildings=new T.MeshBasicMaterial({map:fronts})
+ const trees=new T.MeshBasicMaterial({map:tree,alphaTest:.47,side:T.DoubleSide})
+ const treeShade=new T.MeshBasicMaterial({map:tree,transparent:true,opacity:.38,depthWrite:false,side:T.DoubleSide})
+ const banners=new T.MeshBasicMaterial({map:signs()})
+ const faces=Array.from({length:4},(_,i)=>quad(i/4+.003,(i+1)/4-.003))
+ const plates=Array.from({length:8},(_,i)=>quad(i/8+.001,(i+1)/8-.001))
+ const boards=new T.MeshBasicMaterial({map:lettering()})
+ const panels=labels.map((_,i)=>{
+   const g=quad((i%3+.005)/3,(i%3+.995)/3),uv=g.attributes.uv
+   for(let j=0;j<uv.count;j++)uv.setY(j,1-(1+Math.floor(i/3)-uv.getY(j)*.99-.005)/4)
+   return g
+ })
+ const shade=shadowMaterial(),walk=pavement()
+ const leafShadow=new T.PlaneGeometry(1,1,6,6)
+ const asphalt=new T.PlaneGeometry(1,1,74,6)
+ const stoneFloor=new T.MeshPhongMaterial({map:walk,specular:0x938271,bumpMap:walk,bumpScale:.042,shininess:35})
+ const r=random(7701)
+ const lastShop=[-1,-1]
+ function floor(p:Parts,w:number,d:number,x:number,z:number){
+   // Keep near-plane clipping local to a tile, even when looking exactly
+   // along the X axis. Large single triangles can stretch across the frame.
+   const geo=new T.PlaneGeometry(1,1,Math.ceil(w/2),Math.ceil(d/2)),uv=geo.attributes.uv
+   for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*w/8,uv.getY(i)*d/8)
+   p.put(geo,stoneFloor,0xfffcf8,x,0,z,w,d,1,-Math.PI/2)
+ }
+ function storefront(p:Parts,k:number,w:number,z:number,front:number,food:boolean,far=false){
+   const a=-k*Math.PI/2,x=front*k
+   const i=Math.floor(r()*4),h=(food?13:18)+r()*6
+   const c=[0xc9ac8c,0x40505f,0x915c49,0xeddac4][i]
+   p.box(c,x+k*5.05,h*.5-1,z,10,h+2,w+.05)
+   if(!far)for(const j of [-1,1]){
+     const t=z+j*(w*.5+.032)
+     p.put(faces[(i+2)%4],buildings,0xcacdd0,x+k*5,h*.5,t,9.98,h,1,0,j>0?Math.PI:0)
+     p.box(stone,x+k*5,h*.28,t,10,.21,.23)
+   }
+   p.put(faces[i],buildings,k<0?0xfffffe:0xdddbd6,x,h/2,z,w+.02,h,1,0,a)
+   for(const j of [-1,1]){
+     p.box(c,x,h*.5,z+j*(w/2-.14),.54,h,.32)
+     p.box(stone,x-.16*k,2.45,z+j*(w/2-.14),.64,4.9,.45)
+   }
+   for(const y of [h*.27,h-.3,h])p.box(c,x,y,z,.77,.24,w,0)
+   if(far)return
+   if(r()<.7){
+     const ah=9+r()*24
+     p.box(iron,x+k*6,h+ah/2,z,9,ah,w-.1)
+     p.put(flat,tower,0xcacbd0,x+k*1.48,h+ah/2,z,w-.08,ah,1,0,a)
+     p.box(0x9ca5a3,x+k*6,h+ah,z,9.3,.51,w+.21)
+     p.box(iron,x+k*5,h+ah+1,z,4,2,w*.46)
+   }
+   if(food||r()>.33){
+     const awning=[0x772828,0x153c3a,0xcdab7e,0x18344b,0xbc301a][Math.floor(r()*5)]
+     p.box(awning,x-k*.75,3.8,z,1.81,.18,w-.72,0,0,k*.24)
+     p.box(awning,x-k*1.56,3.54,z,.15,.37,w-.72)
+     p.box(warm,x-k*1.52,3.38,z,.18,.042,w-.77)
+     if(food&&r()<.72)for(let l=-1;l<=1;l++){
+       const t=z+l*(w*.32)
+       p.rod(iron,x-k*1.33,3.31,t,.033,.64,.033)
+       p.ellipse(0xbe2716,x-k*1.33,2.92,t,.49,.58,.49)
+       p.rod(gold,x-k*1.33,2.64,t,.18,.077,.18)
+       p.rod(0xbe2716,x-k*1.33,2.48,t,.045,.32,.045)
+     }
+   }
+   if(r()>.21){
+     const ox=x-1.11*k,s=z-w*.33,h=3.04+r()*2.9,y=5.1+h*.5,plate=plates[Math.floor(r()*8)]
+     p.box(iron,ox,y,s,1.57,h+.15,.32)
+     for(const dy of [-1,1])p.box(iron,x-k*.49,y+dy*h*.38,s,1.74,.092,.13)
+     p.put(plate,banners,0xffffff,ox,y,s-.164,1.49,h,1)
+   }
+   const options=(food?[1,2,4,5,7,9]:[3,4,6,9,10,7]).filter(n=>!lastShop.includes(n))
+   const shop=options[Math.floor(options.length*r())]
+   lastShop[k<0?0:1]=shop
+   p.put(panels[shop],boards,0xffffff,x-k*.48,4.72,z,w*.52,1.47,1,0,a)
+   for(let j=0;j<2;j++){
+     const y=6.28+j*4.25
+     if(r()<.48){
+       p.box(iron,x-k*.46,y,z,1.22,.19,w*.76)
+       for(let n=-5;n<=5;n++)p.box(iron,x-k*1.02,y+.51,z+n*w*.073,.04,1.02,.04)
+       p.box(iron,x-k*1.02,y+1,z,.082,.08,w*.76)
+       if(r()<.6)p.box(0x405233,x-k*.78,y+.3,z-.26,.43,.45,2)
+     }else{
+       const u=z+w*.31
+       p.box(0xd3cbbc,x-k*.3,y+.94,u,.61,.8,1.28)
+       p.rod(0x4f5657,x-k*.62,y+.94,u,.63,.043,.63,0,0,Math.PI/2)
+       for(let n=-2;n<=2;n++)p.box(stone,x-k*.66,y+.94+n*.113,u,.05,.028,.71)
+     }
+   }
+ }
+ function furniture(p:Parts,k:number,z:number,food:boolean){
+   const x=k*(4.42+r()*.21)
+   const kind=r()
+   if(kind<(food?.21:.50)){
+     const size=7.6+r()*3.8,offset=.083*size*.86
+     p.put(flat,trees,k>0?0xe2e1cd:0xffffff,x+offset*Math.cos(.2),size*.5-.07,z+offset*Math.sin(.2*k),size*.86,size,1,0,.2*k)
+     p.put(flat,trees,0xdeddc6,x,size*.5-.065,z+size*.076*.83,size*.76,size,1,0,1.59)
+     p.put(leafShadow,treeShade,0x090d19,x-2.12,.019,z-2.99,size*.75,8,1,-Math.PI/2,-.79)
+     p.box(0x756759,x,.135,z,1.12,.27,1.4)
+     p.box(0x352f23,x,.274,z,1,.032,1.22)
+   }else if(kind<.76){
+     p.rod(iron,x,2.18,z,.12,4.36,.12)
+     p.rod(iron,x,.49,z,.23,.98,.23)
+     for(const l of [-1,1]){
+       p.box(iron,x,4.09,z+l*.39,.068,.07,.83)
+       p.ellipse(0xffe6bc,x,4.38,z+l*.73,.41,.58,.41)
+       p.rod(iron,x,4.65,z+l*.73,.35,.08,.35)
+     }
+   }else{
+     p.box(iron,x,.27,z,.58,.5,1.76)
+     for(let j=0;j<5;j++)p.box(0x945837,x+j*.136-.265,.54,z,.12,.08,1.87)
+   }
+   p.put(flat,shade,0xffffff,x,.023,z,1.76,2.67,1,-Math.PI/2)
+   if(food&&r()<.56){
+     const tx=k*7.55
+     p.rod(iron,tx,.41,z,.082,.82,.082)
+     p.rod(0xb78d64,tx,.83,z,.98,.082,.98)
+     for(const l of [-1,1]){
+       p.rod(iron,tx,.22,z+l*.77,.084,.44,.084)
+       p.rod(0x733323,tx,.47,z+l*.77,.51,.06,.51)
+       p.rod(0xffebd1,tx,.954,z+l*.21,.086,.16,.086)
+     }
+     p.rod(iron,tx,1.66,z,.045,1.65,.045)
+     p.rod(r()<.5?0x9b3327:0x14625b,tx,2.44,z,2.4,.15,2.4)
+     p.put(flat,shade,0xffffff,tx,.02,z,2.91,2.94,1,-Math.PI/2)
+   }
+   if(r()<.46){
+     const t=z-2.32
+     p.box(0x3a4242,x,.024,t,.81,.039,.41)
+     for(let j=-3;j<=3;j++)p.box(0x88867c,x+j*.113,.046,t,.05,.012,.39)
+   }
+ }
+ for(const [from,to] of streets){
+   const n=Math.round((to-from)/10),w=(to-from)/n
+   for(const {mid,depth} of slabs(from,to)){
+     const q=at(mid),p=block(mid).frame(q.x,q.z,q.a)
+     floor(p,19,depth,0,0)
+     for(const k of [-1,1])p.box(0x887b6f,k*3.48,.002,0,.16,.007,depth)
+   }
+   for(let j=0;j<n;j++){
+     const s=from+(j+.5)*w,q=at(s),b=block(s).frame(q.x,q.z,q.a)
+     const food=s>143&&s<305
+     for(const k of [-1,1]){
+       storefront(b,k,w,0,8.85,food)
+       if(s<403)furniture(b,k,(r()-.5)*3.2,food)
+     }
+   }
+ }
+ // Continue the other arms of each junction into the neighbourhood.
+ for(const c of corners){
+   const p=block(c.s).frame(c.x,c.z,c.a)
+   const d=c.radius
+   floor(p,2*d,2*d,0,0)
+   for(let i=0;i<6;i++){
+     const s=c.start+1.7+i*3.68,q=at(s)
+     const b=p.frame(q.x,q.z,q.a)
+     for(const k of [-1,1]){
+       b.box(0x79594b,k*3.49,.008,0,.14,.012,2.6)
+       b.box(gold,k*3.49,.019,0,.12,.015,1.36)
+     }
+   }
+   p.frame(c.x,c.z,c.a)
+   // Square off the four corners, including the inside of the turn.
+   for(const k of [-1,1])for(const j of [-1,1]){
+     p.box(stone,k*11.47,8,j*11.47,4.12,16,4.12)
+     p.put(faces[k===j?2:1],buildings,0xffffff,k*11.47,8,j*9.39,4.1,16,1,0,j<0?Math.PI:0)
+     p.put(faces[k===j?2:1],buildings,0xffffff,k*9.39,8,j*11.47,4.1,16,1,0,-k*Math.PI/2)
+     for(let f=0;f<3;f++)p.box(iron,k*11.47,4.1+f*5.8,j*11.47,4.4,.28,4.4)
+   }
+   {
+     const x=-c.side*7.64,l=-1
+     p.rod(iron,x,2.05,l*3.24,.15,4.1,.15)
+     p.put(panels[c.side>0?0:8],boards,0xffffff,x,3.74,l*3.24,4.51,1.43,1)
+   }
+   for(let i=-1;i<=1;i++){
+     const x=i*2.35,z=7.9
+     p.box(iron,x,.99,z,1.9,1.98,.31)
+     p.box(0x62615e,x,.14,z,2.1,.26,.9)
+     p.box(gold,x,1.97,z,1.91,.068,.36)
+     for(const k of [-1,1])p.put(cube,glow,0xffab29,x,.99+k*.27,z-.166,.87,.23,.03,0,0,-k*c.side*.68)
+   }
+   for(const dir of [0,-c.side*Math.PI/2]){
+     p.frame(c.x,c.z,c.a+dir)
+     floor(p,19,60,0,d+30)
+     for(const k of [-1,1])for(let i=0;i<6;i++)storefront(p,k,10,d+5+10*i,8.85,false,true)
+     // Stagger the skyline at the end of the side street.
+     for(const j of [-1,0,1]){
+       const h=j===0?16:j>0?32:22
+       p.put(faces[j+2],buildings,0xb5c6cd,j*11,h/2,d+59,11.02,h,1)
+     }
+   }
+ }
+ for(const c of crossings){
+   const q=at(c.s),p=block(c.s).frame(q.x,q.z,q.a)
+   p.put(asphalt,matte,0x454954,0,0,0,148,12,1,-Math.PI/2)
+   for(const k of [-1,1]){
+     p.box(0xe1dfd0,0,.001,k*5.62,146,.006,.12)
+     p.box(0xeeb458,0,.001,k*.12,146,.006,.087)
+     p.box(0xffffff,k*5.4,.002,k*2.9,.35,.01,5.22)
+     for(let j=0;j<12;j++)p.box(0xddd8c7,k*(9+j*5.6),.001,2.9,2.88,.006,.083)
+     for(let j=0;j<11;j++)p.box(0xddd8c7,k*(9+j*5.6),.001,-2.9,2.88,.006,.083)
+     for(const l of [-1,1]){
+       const x=k*4.55,z=l*6.82
+       p.rod(iron,x,2.29,z,.122,4.58,.122)
+       p.box(iron,x,3.44,z,.62,1.54,.48)
+       p.box(iron,x,4.23,z-.12,.78,.1,.76)
+     }
+     p.frame(q.x,q.z,q.a+k*Math.PI/2)
+     for(const l of [-1,1])for(let j=0;j<5;j++)storefront(p,l,11,23+j*11,6.12,false,true)
+     p.put(flat,tower,0xc9d2d3,0,20,73,28,40,1)
+     p.frame(q.x,q.z,q.a)
+   }
+   for(let i=-6;i<=6;i++)p.box(0xfff9ea,0,.003,i*.85,7.36,.009,.46)
+ }
+ // Last few metres give the cabin a grounded threshold.
+ const p=block(410).frame()
+ floor(p,19,6,0,416)
+ p.box(iron,0,4.42,412.92,7.22,.69,.43)
+ p.put(panels[11],boards,0xffffff,0,4.45,412.69,2.18,.74,1)
+ for(const k of [-1,1]){
+   p.box(iron,k*6.22,2.24,413.24,5.26,4.48,.51)
+   p.put(flat,tower,0xc0dfec,k*6.22,2.29,412.96,5.12,4.28,1)
+ }
+}

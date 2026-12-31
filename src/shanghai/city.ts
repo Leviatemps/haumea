@@ -1,9 +1,12 @@
 import * as T from 'three'
-import {along,center,entry,exit,height,finish,gaps,ramps,spans,type Run} from './course'
-import {glass,paint,pavement,random,signs} from './materials'
-import {Parts,cube,flat,glow,quad,shadowMaterial} from './geometry'
+import {along,entry,exit,height,finish,gaps,ramps,spans,type Run} from './course'
+import {glass,paint,random} from './materials'
+import {Parts,cube,flat,glow,shadowMaterial} from './geometry'
 
-const iron=0x304355,warm=0xffdb8b,gold=0xff9c18,stone=0xc6b4a1
+import {at,corners,crossings,cellSize,visibleBlock} from './avenue'
+import {cityBlocks} from './blocks'
+
+const iron=0x304355,warm=0xffdb8b,gold=0xff9c18
 export async function district(scene:T.Scene){
  const loader=new T.TextureLoader()
  const [skyline,fronts,tree]=await Promise.all(['pudong','facades','plane'].map(async name=>{
@@ -18,105 +21,30 @@ export async function district(scene:T.Scene){
  skyline.wrapS=T.MirroredRepeatWrapping
  const sky=new T.Mesh(horizon,new T.MeshBasicMaterial({map:skyline,side:T.BackSide,fog:false}))
  scene.add(sky)
- const buildings=new T.MeshBasicMaterial({map:fronts})
- const windows=glass(skyline.image)
- const tower=new T.MeshBasicMaterial({map:windows})
- const trees=new T.MeshBasicMaterial({map:tree,alphaTest:.47,side:T.DoubleSide})
- const treeShade=new T.MeshBasicMaterial({map:tree,transparent:true,opacity:.42,depthWrite:false,side:T.DoubleSide})
- const banners=new T.MeshBasicMaterial({map:signs()})
- const faces=Array.from({length:4},(_,i)=>quad(i/4+.003,(i+1)/4-.003))
- const plates=Array.from({length:8},(_,i)=>quad(i/8+.001,(i+1)/8-.001))
+ const tower=new T.MeshBasicMaterial({map:glass(skyline.image)})
  const shade=shadowMaterial()
  const blocks=new Map<number,{root:T.Group,parts:Parts}>()
  function block(z:number){
-   const id=Math.floor(z/52)
+   const id=Math.floor(z/cellSize)
    let b=blocks.get(id)
    if(!b){
      const root=new T.Group()
      scene.add(root);b={root,parts:new Parts(root)};blocks.set(id,b)
    }
-   return b.parts
+   return b.parts.frame()
  }
- const walk=pavement()
- const stoneFloor=new T.MeshPhongMaterial({map:walk,specular:0x9f907c,bumpMap:walk,bumpScale:.042,shininess:35})
- const paving=new T.PlaneGeometry()
- const tex=paving.attributes.uv
- for(let i=0;i<4;i++)tex.setXY(i,tex.getX(i)*2,tex.getY(i))
+ cityBlocks(block,fronts,tree,tower)
  const r=random(7701)
- for(let z=-16;z<entry;z+=8){
-   const p=block(z+4),x=center(z+4)
-   p.put(paving,stoneFloor,0xfffcf8,x,0,z+4,18,8.008,1,-Math.PI/2)
-   for(const sign of [-1,1]){
-     const dx=center(z+8)-center(z),side=x+sign*3.86
-     p.box(0x887b6f,side,.001,z+4,.22,.006,8+dx*dx/16,0,-Math.atan(dx/8))
-     for(let j=0;j<3;j++)p.box(0x3f4544,side+dx*(j-1)/40,.007,z+4+.2*(j-1),.18,.006,.059)
-   }
- }
- for(const sign of [-1,1]){
-   const a=-sign*Math.PI/2
-   for(let z=-13;z<407;z+=10){
-     const p=block(z),x=center(z),outer=x+sign*(8.28+.58*r())
-     const i=Math.floor(r()*4),h=17+6*r()
-     const c=[0xc9ac8c,0x40505f,0x915c49,0xeddac4][i]
-     const angle=-Math.atan((center(z+5)-center(z-5))/10)
-     p.box(c,outer+sign*6.4,h*.5-1,z,10.6,h+2,12.9)
-     p.put(faces[i],buildings,sign<0?0xfffffe:0xdddbd6,outer,h/2,z,10.18,h,1,0,a+angle)
-     for(const j of [-1,1]){
-       p.box(c,outer+.03*sign+j*angle*5,h*.5,z+j*5.03,.82,h,.32)
-       p.box(stone,outer-.16*sign+j*angle*5,2.45,z+j*5.03,.85,4.9,.51)
-     }
-     for(const y of [h*.27,h-.3,h])p.box(c,outer,y,z,.77,.24,10.22,0,angle)
-     if(r()>.3){
-       const awning=[0x772828,0x153c3a,0xcdab7e,0x18344b,0xbc301a][Math.floor(r()*5)]
-       p.box(awning,outer-sign*.64,3.8,z,1.59,.18,8.4,0,angle,-sign*.24)
-       p.box(awning,outer-sign*1.35,3.51,z,.13,.36,8.4,0,angle)
-       p.box(warm,outer-sign*.82,3.57,z,.16,.07,7.99,0,angle)
-     }
-     if(r()>.23){
-       const ox=outer-1.11*sign,s=z-3.1,h=3.25+r()*2.9,y=5.1+h*.5,plate=plates[Math.floor(r()*8)]
-       p.box(iron,ox,y,s,1.57,h+.15,.32)
-       for(const dy of [-1,1])p.box(iron,outer-sign*.49,y+dy*h*.38,s,1.74,.092,.13)
-       p.put(plate,banners,0xffffff,ox,y,s-.164,1.49,h,1)
-     }
-     if(z>400)continue
-     const tx=x+sign*(4.45+r()*.48)
-     if(r()>.26){
-       const size=8+r()*4,ty=z+2
-       const offset=.083*size*.86
-       p.put(flat,trees,sign>0?0xe2e1cd:0xffffff,tx+offset*Math.cos(.2),size*.5-.07,ty+offset*Math.sin(.2*sign),size*.86,size,1,0,.2*sign)
-       p.put(flat,trees,0xdeddc6,tx,size*.5-.065,ty+size*.076*.83,size*.76,size,1,0,1.59)
-       p.put(flat,treeShade,0x090d19,tx-2.12,.019,ty-2.99,size*.75,8,1,-Math.PI/2,-.79)
-       p.box(0x756759,tx,.135,ty,1.32,.27,1.4)
-       p.box(0x352f23,tx,.274,ty,1.14,.032,1.22)
-     }else{
-       p.rod(iron,tx,2.18,z,.12,4.36,.12)
-       p.rod(iron,tx,.49,z,.23,.98,.23)
-       for(const k of [-1,1]){
-         p.box(iron,tx,4.09,z+k*.39,.068,.07,.83)
-         p.ellipse(0xffe6bc,tx,4.38,z+k*.73,.41,.58,.41)
-         p.rod(iron,tx,4.65,z+k*.73,.35,.08,.35)
-       }
-     }
-     if(r()<.48){
-       p.box(iron,tx,.29,z-2.7,.58,.53,1.76)
-       for(let j=0;j<5;j++)p.box(0x945837,tx+j*.136-.265,.57,z-2.7,.12,.08,1.87)
-     }
-   }
- }
- // The outer edges are shear-matched in 8 m panels. A broad apron
- // beneath keeps the shop thresholds and recessed doorways supported.
-
- for(let z=-10;z<entry;z+=20)block(z).box(0x8c8177,0,-.17,z,42,.28,20.05)
  for(const {start,end,side} of ramps){
-   const y=start<entry?0:height,z=along((start+end)/2),p=block(z)
+   const y=start<entry?0:height,s=along((start+end)/2),q=at(s),p=block(s).frame(q.x,q.z,q.a),z=0
    p.box(iron,side*2.83,y+1.86,z,.36,3.72,end-start)
    for(const h of [.3,1.66,3.58])p.box(gold,side*2.63,y+h,z,.06,.12,end-start)
    for(let j=-10;j<=10;j+=3)for(const d of [-1,1])
      p.box(gold,side*2.606,y+.99+d*.18,z+j,.06,.13,.61,-d*.61)
    for(let j=-10;j<=10;j+=3)p.box(0xa6cdd6,side*2.63,y+2.55,z+j,.06,1.35,2.8)
  }
- function skyscraper(x:number,z:number,w:number,d:number,h:number){
-   const b=block(z)
+ function skyscraper(x:number,z:number,w:number,d:number,h:number,s=z){
+   const b=block(s)
    b.box(iron,x,h/2-2,z,w,h+4,d)
    const tint=[0xa0b9cc,0xffeddb,0xd6e0e1,0x7797af][Math.floor(r()*4)]
    for(const k of [-1,1]){
@@ -128,11 +56,20 @@ export async function district(scene:T.Scene){
    b.box(0x90999e,x,h+1,z,w*.55,2,d*.6)
    b.box(0x2d3e51,x,h+2,z,w*.41,1,d*.45)
  }
- for(const k of [-1,1])for(let z=20;z<1080;z+=22){
+ for(const k of [-1,1])for(let z=438;z<1080;z+=22){
    if(Math.abs(z-entry)<18)continue
    const open=z>entry&&((z>468&&z<590&&k<0)||(z>636&&z<782&&k>0)||z>850)
    skyscraper(k*(21+r()*16),z,12+r()*13,15+r()*6,z<entry?20+31*r():open?28+31*r():29+90*r())
    if(z>entry)skyscraper(k*(57+r()*18),z+8,19+r()*11,25,open?28+r()*43:32+r()*104)
+ }
+ // Infill behind the shopping streets. Leave all crossing sightlines open.
+ for(let s=0;s<400;s+=21){
+   for(const k of [-1,1]){
+     const b=at(s,k*(31+r()*6))
+     if(corners.some(c=>Math.abs(b.z-c.z)<11||Math.abs(b.x-c.x)<11)||
+        crossings.some(c=>Math.abs(c.s===198?b.x-at(c.s).x:b.z-at(c.s).z)<16))continue
+     skyscraper(b.x,b.z,14+r()*7,16+r()*4,34+r()*37,s)
+   }
  }
  for(let z=entry+24;z<1050;z+=36){
    const p=block(z)
@@ -245,15 +182,16 @@ export async function district(scene:T.Scene){
  return (g:Run,camera:T.Camera)=>{
    const s=g.distance,z=along(s)
    for(const [i,b] of blocks){
-     const d=i*52-z
-     b.root.visible=d<202&&d> -91
+     b.root.visible=visibleBlock(i,z)
    }
    lift.position.set(0,Math.min(height,Math.max(0,s-entry)),-entry)
    lift.visible=s<exit+10
    door.children.forEach((v,i)=>v.position.x=(i?1:-1)*(.81+g.door*1.51))
    sky.position.copy(camera.position)
    sky.position.y+=57-Math.min(s-entry>0?(s-entry)*.24:0,16)
-   shadow.position.set(center(s)+g.x,.03+lift.position.y,-z)
+   const q=at(z,g.x)
+   shadow.position.set(q.x,.03+lift.position.y,-q.z)
+   shadow.rotation.set(-Math.PI/2,-q.a,0,'YXZ')
    shadow.scale.set(1.17,1.65,1)
    shadow.visible=!gaps.some(a=>s>=a.start&&s<a.end)
    shade.opacity=.72-.22*Math.min(1,Math.max(0,g.y))
