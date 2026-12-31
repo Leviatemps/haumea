@@ -235,7 +235,14 @@ export function cityBlocks(block:Block,fronts:T.Texture,tree:T.Texture,tower:T.M
  }
  // Last few metres give the cabin a grounded threshold.
  const p=block(410).frame()
- floor(p,19,6,0,416)
+ for(const k of [-1,1])floor(p,6,6,k*6.45,416)
+ // A solid jamb hides the joint between the lobby and the glass shaft.
+ for(const k of [-1,1]){
+   p.box(iron,k*3.464,2.05,412.98,.22,4.1,.26)
+   p.put(cube,glow,warm,k*3.361,2.04,412.838,.046,4.02,.033)
+   for(let i=0;i<5;i++)p.box(iron,k*(3.74+i*1.2),2.24,412.92,.066,4.5,.093)
+   p.box(iron,k*6.22,.13,412.91,5.27,.26,.18)
+ }
  p.box(iron,0,4.42,412.92,7.22,.69,.43)
  p.put(panels[11],boards,0xffffff,0,4.45,412.69,2.18,.74,1)
  for(const k of [-1,1]){

@@ -8,8 +8,8 @@ import {cube,drum,flat,glow,Parts,shadowMaterial} from './geometry'
 import {disc} from './materials'
 
 const dark=0x203042,yellow=0xffac20,red=0xe74828
-export function street(scene:T.Scene,body:Anatomy){
- const people=crowd(body)
+export function street(scene:T.Scene,body:Anatomy,atlas:T.Texture){
+ const people=crowd(body,atlas)
  const p=new Parts(scene,true)
  const shade=shadowMaterial()
  const token=new T.MeshBasicMaterial({map:disc(),transparent:true,depthWrite:false,side:T.DoubleSide})

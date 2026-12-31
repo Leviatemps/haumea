@@ -53,6 +53,7 @@ export class Parts{
    o.rotation.set(rx,ry-this.yaw,rz,'YXZ');o.updateMatrix()
    const m=batch.mesh
    m.setMatrixAt(m.count,o.matrix);m.setColorAt(m.count++,this.color.setHex(c))
+   return m.count-1
  }
  box(c:number,x:number,y:number,z:number,w:number,h:number,d:number,rx=0,ry=0,rz=0){
    this.put(cube,matte,c,x,y,z,w,h,d,rx,ry,rz)

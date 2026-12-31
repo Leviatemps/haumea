@@ -1,5 +1,7 @@
+import {reflections} from './vehicles'
+import {elevator} from './lift'
 import * as T from 'three'
-import {along,entry,exit,height,finish,gaps,ramps,spans,type Run} from './course'
+import {along,entry,exit,floor,height,finish,gaps,ramps,spans,type Run} from './course'
 import {glass,paint,random} from './materials'
 import {Parts,cube,flat,glow,shadowMaterial} from './geometry'
 
@@ -13,6 +15,7 @@ export async function district(scene:T.Scene){
    const t=await loader.loadAsync('./assets/shanghai/'+name+'.webp')
    t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t
  }))
+ reflections(fronts)
  // Cylindrical horizon follows the camera. Mid-distance towers are real
  // volumes so that near roofs and streets exhibit full parallax.
  const horizon=new T.CylinderGeometry(315,315,352,96,1,true)
@@ -146,37 +149,7 @@ export async function district(scene:T.Scene){
  }
  landing.box(iron,0,height+5.23,along(finish),7.8,.47,.44)
  landing.box(0xf6f7ee,0,height+.02,along(finish),2,.036,.47)
- const lift=new T.Group(),car=new Parts(lift),door=new T.Group()
- scene.add(lift);lift.add(door)
- const cabin=block(entry)
- cabin.box(0x18202d,0,-.12,entry,7,.2,6)
- car.box(0x697984,0,-.13,0,7,.25,6.1)
- for(let i=-5;i<=5;i++)car.box(0x495966,i*.58,-.003,0,.012,.004,6)
- for(const i of [-1,1]){
-   car.box(iron,i*3.1,.14,0,.22,.32,5.91)
-   car.put(cube,glow,warm,i*2.92,0,0,.058,.012,5.91)
-   car.box(iron,0,-.003,i*2.45,6.62,.016,.044)
- }
- for(const k of [-1,1]){
-   for(const i of [-1,1]){
-     car.box(iron,k*3.3,2,i*2.89,.2,4.2,.22)
-     car.box(0xc0caca,k*3.28,1.07,i*1.52,.092,.095,3.1)
-     cabin.box(iron,k*3.56,32,entry+i*2.87,.22,65,.25)
-   }
-   car.box(iron,k*3.29,3.95,0,.26,.23,5.9)
-   car.put(cube,glow,warm,k*3.19,3.72,0,.046,.054,5.8)
-   car.box(iron,k*2.45,2,2.86,1.66,4,.26)
-   car.box(0xb4bfbe,k*1.69,1.94,2.68,.083,3.86,.13)
-   car.put(cube,glow,warm,k*1.79,1.95,2.68,.032,3.54,.06)
-   const half=new T.Group(),panel=new Parts(half)
-   panel.box(0x84949c,0,1.94,2.91,1.61,3.88,.16)
-   panel.box(iron,-k*.68,1.94,2.81,.043,3.85,.055)
-   panel.box(0xb7c0c2,0,1.05,2.79,1.49,.07,.07)
-   door.add(half)
- }
- car.box(iron,0,4,0,6.8,.18,6.04)
- const pane=new T.MeshBasicMaterial({color:0x99deff,transparent:true,opacity:.095,depthWrite:false,side:T.DoubleSide})
- for(const k of [-1,1])car.put(flat,pane,0xffffff,k*3.31,2,0,6,4,1,0,Math.PI/2)
+ const lift=elevator(scene)
  const shadow=new T.Mesh(flat,shade)
  shadow.rotation.x=-Math.PI/2;scene.add(shadow)
  return (g:Run,camera:T.Camera)=>{
@@ -184,13 +157,11 @@ export async function district(scene:T.Scene){
    for(const [i,b] of blocks){
      b.root.visible=visibleBlock(i,z)
    }
-   lift.position.set(0,Math.min(height,Math.max(0,s-entry)),-entry)
-   lift.visible=s<exit+10
-   door.children.forEach((v,i)=>v.position.x=(i?1:-1)*(.81+g.door*1.51))
+   lift(g)
    sky.position.copy(camera.position)
    sky.position.y+=57-Math.min(s-entry>0?(s-entry)*.24:0,16)
    const q=at(z,g.x)
-   shadow.position.set(q.x,.03+lift.position.y,-q.z)
+   shadow.position.set(q.x,.03+floor(s),-q.z)
    shadow.rotation.set(-Math.PI/2,-q.a,0,'YXZ')
    shadow.scale.set(1.17,1.65,1)
    shadow.visible=!gaps.some(a=>s>=a.start&&s<a.end)

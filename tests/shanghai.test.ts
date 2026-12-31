@@ -113,3 +113,33 @@ test('Shanghai · 1 km et trois cœurs en suivant les signaux sur les deux trac�
    assert.ok(g.coins>10)
  }
 })
+
+test('Shanghai · vitesse de course majorée de 20 % en rue et sur les toits',()=>{
+ for(const s of [0,64,200,395,500,611,817,994]){
+   assert.ok(Math.abs(new Run(0,s).speed/(10.4+.0056*s)-1.2)<1e-8)
+ }
+ for(const s of [128,322]){
+   assert.ok(Math.abs(new Run(0,s).speed/(10.4+.0056*s)-1.2*.77)<1e-8)
+ }
+})
+
+test('Shanghai · la cabine ne bouge que portes fermées, les épaules dégagent le seuil avant les écarts',()=>{
+ for(const fps of [15,30,60,120]){
+   const g=new Run(0,397)
+   g.move('right')
+   while(!g.elevator)g.update(1/fps)
+   assert.equal(g.x,0)
+   while(g.elevator){
+     if(g.speed>0)assert.equal(g.door+g.rearDoor,0)
+     g.update(1/fps)
+   }
+   assert.equal(g.door,1)
+   while(g.distance<exit+3.8){
+     g.move('right');g.move('up')
+     assert.equal(g.lane,0);assert.equal(g.jumps,0)
+     g.update(1/fps)
+   }
+   g.move('left');g.move('up')
+   assert.equal(g.lane,-1);assert.equal(g.jumps,1)
+ }
+})

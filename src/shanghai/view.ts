@@ -11,7 +11,8 @@ export async function view(canvas:HTMLCanvasElement){
  const camera=new T.PerspectiveCamera(59,1,.21,550)
  const scene=new T.Scene()
  scene.background=new T.Color(0x95c1dd)
- scene.fog=new T.FogExp2(0xffeed9,.0107)
+ const haze=scene.fog=new T.FogExp2(0xffeed9,.0107)
+ const streetMist=new T.Color(0xffeed9),skyMist=new T.Color(0xb9cdd7)
  const sun=new T.DirectionalLight(0xffead0,2.25)
  const ambient=new T.HemisphereLight(0xeaf7ff,0xffddbe,1.74)
  scene.add(sun,sun.target,ambient)
@@ -21,9 +22,9 @@ export async function view(canvas:HTMLCanvasElement){
    Object.assign(sun.shadow.camera,{left:-22,right:22,top:22,bottom:-22,near:.5,far:110})
    sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.036;sun.shadow.bias=-.0002
  }
- const [city,{hero,wrist,body}]=await Promise.all([district(scene),runner()])
+ const [city,{hero,wrist,body,atlas}]=await Promise.all([district(scene),runner()])
  scene.add(hero.root)
- const life=street(scene,body)
+ const life=street(scene,body,atlas)
  const cable=new T.Mesh(new T.CylinderGeometry(.019,.019,1,7),new T.MeshBasicMaterial({color:0xfff0cf}))
  scene.add(cable)
  const hand=new T.Vector3(),target=new T.Vector3(),axis=new T.Vector3(0,1,0)
@@ -40,37 +41,43 @@ export async function view(canvas:HTMLCanvasElement){
  let wall=0,frames=0,budget=0
  function draw(g:Run,dt:number){
    const s=g.distance,z=along(s),u=g.x,y=floor(s),origin=at(z)
+   const high=smooth(y,3,56)
+   haze.density=.0107-.0027*high
+   haze.color.lerpColors(streetMist,skyMist,high)
    const portrait=camera.aspect<.87
-   const lift=smooth(s,entry-9,entry)*(1-smooth(s,exit,exit+9))
-   const panorama=smooth(g.lift,0,2.4)*(1-smooth(g.lift,liftDuration-2.4,liftDuration))
+   const lift=smooth(s,entry-12,entry)*(1-smooth(s,exit,exit+13))
+   const panorama=smooth(g.lift,.22,3.24)*(1-smooth(g.lift,4.25,liftDuration-.64))
    const span=g.span
    const swing=span?smooth(g.window,-.38,.22)*(1-smooth(g.window,.66,1)):0
    const aimZ=z+9
    const follow=portrait?.76:.39
    const dist=(portrait?4.18:4.73)+swing*2.35
    const offset=swing*(span?.side??0)*(portrait?1.84:3.88)*(settings.motion?1:0)
-   const camZ=z-dist+lift*(dist-2.27)
+   const camZ=z-dist
    const pan=panorama*(settings.motion?1:.42)
-   const a=pan*1.59
+   const a=pan*2.19
    // Anticipate the exit without cutting across the inside pavement.
    const turn=heading(z+5)-heading(z-5)
    const theta=origin.a+turn*(portrait?.058:.105)
-   const cam=at(camZ,(1-lift)*u*follow+lift*2.48*Math.sin(a)+offset)
+   const cam=at(camZ,u*follow+offset)
    // Follow the tangent instead of the chord: no portrait edge clipping in a 90° turn.
    if(z<400){
      const x=u*follow
      cam.x=origin.x+x*Math.cos(origin.a)-Math.sin(theta)*dist
      cam.z=origin.z-x*Math.sin(origin.a)-Math.cos(theta)*dist
    }
-   camera.position.set(cam.x,y+g.y*(g.flying?.62:.33)+2.45+1.55*swing-1.09*lift,-cam.z+lift*2.27*(Math.cos(a)-1))
-   const aim=at(aimZ,(1-lift)*u*.45-lift*Math.sin(a)*3-offset*1.36)
+   // Orbit around the chest, with the entire camera path inside the closed car.
+   const radius=portrait?2.36:2.68
+   camera.position.set(cam.x+lift*radius*Math.sin(a),y+g.y*(g.flying?.62:.33)+2.45+1.55*swing-1.19*lift,
+     -cam.z+lift*(radius*Math.cos(a)-dist))
+   const aim=at(aimZ,u*.45-offset*1.36)
    if(z<400){
      aim.x=origin.x+Math.sin(theta)*9+u*.45*Math.cos(origin.a)+turn*.63*Math.cos(theta)
      aim.z=origin.z+Math.cos(theta)*9-u*.45*Math.sin(origin.a)-turn*.63*Math.sin(theta)
    }
    const tx=aim.x
    const ty=y+g.y*(g.flying?.85:.18)+.93-2.7*swing+.08*lift
-   camera.lookAt(tx,ty,-aim.z+lift*(9-4.1*Math.cos(a)))
+   camera.lookAt(tx,ty+.088*lift,-aim.z+lift*9)
    if(settings.motion)camera.rotateZ(.072*turn-.038*u-.094*swing*(span?.side??0))
    sun.position.set(origin.x+21,y+30,-origin.z-12);sun.target.position.set(origin.x,y,-origin.z-4)
    const pose=g.elevator?'idle':g.flying?'zip':g.wall?'run':g.y?'jump':g.slide?'slide':g.invulnerable>1.09?'hit':'run'

@@ -15,7 +15,8 @@ export function residents(seed:number){
    const scale=(female?.87:.925)+r()*.096-(older?.046:0)
    const cut=Math.floor(r()*5)
    const hair=female?(r()<.4?1:2):r()<.75?0:3
-   return {s,x,role,meeting:s,heading,speed,phase,partner,female,older,scale,cut,hair,
+   const tile=(older?8:age>.51?4:0)+Number(female)+2*(cut%2)
+   return {s,x,role,tile,meeting:s,heading,speed,phase,partner,female,older,scale,cut,hair,
      length:(1.14+r()*.24)*scale,offset:r()*8,style:r(),width:(female?.89:.96)+r()*.15,
      top:pick(coats),base:pick(denim),bag:pick(bags),skin:pick(skin),shoes:pick([0x302724,0xf6f1e4,0x474852]),
      hairColor:older?pick([0x645d56,0x999891,0x383430]):pick([0x1f1b1b,0x17181c,0x352421,0x432d24])}

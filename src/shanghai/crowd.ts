@@ -1,3 +1,5 @@
+import {portrait} from './portrait'
+import {hairFibre} from '../firenze/anatomy'
 import * as T from 'three'
 import {footfall,knee,bendArm} from '../firenze/stride'
 import type {Anatomy} from '../firenze/anatomy'
@@ -45,7 +47,12 @@ const skirt=garment([[.49,.272,.236,.85],[.52,.263,.23,1],[.85,.218,.153,.95],[1
 const shoes=garment([[.013,.079,.139,.61],[.044,.08,.14,1],[.087,.071,.118,.98],[.122,.048,.077,.79]])
 const trousers=garment([[.13,.052,.082,.86],[.27,.064,.083,1],[.55,.085,.097,.94],[.91,.094,.115,.89]])
 const tau=2*Math.PI
-export function crowd(body:Anatomy){
+export function crowd(body:Anatomy,atlas:T.Texture){
+ const face=new T.MeshStandardMaterial({roughness:.72,vertexColors:true})
+ portrait(face,atlas)
+ const hair=hairFibre()
+ const ids=new T.InstancedBufferAttribute(new Float32Array(4*128),4).setUsage(T.DynamicDrawUsage)
+ body.head.setAttribute('portraitId',ids)
  const clip=new T.Frustum(),vp=new T.Matrix4(),bounds=new T.Sphere(new T.Vector3(),1.24)
  let seed=-1,population:Resident[]=[]
  return (p:Parts,shade:T.Material,g:Run,camera:T.PerspectiveCamera)=>{
@@ -60,7 +67,7 @@ export function crowd(body:Anatomy){
      if(distance< -5||distance>(touch?46:57))continue
      bounds.center.set(v.x,.92,-v.z)
      if(!clip.intersectsSphere(bounds))continue
-     const near=distance<(touch?10:12),mid=distance<(touch?19:24)
+     const near=distance<(touch?13:15),mid=distance<(touch?19:24)
      const size=a.scale,phase=v.cycle*tau,walk=v.walk,sw=Math.sin(phase),t=g.time+a.phase
      const bob=walk*.017*Math.cos(2*phase-.45)+.003*Math.sin(t*2.4)
      const hip=.939+bob,shoulder=1.38+bob,head=1.614+bob-(a.older?.026:0)
@@ -116,21 +123,23 @@ export function crowd(body:Anatomy){
      if(near){
        const width=(a.female?.94:1.02)*(.97+a.style*.085)
        const h=a.female?.96:1
-       person(body.head,skin,sway,head,faceZ,width,h,.986,pitch,Math.PI-glance)
-       person(body.locks,a.hairColor,sway,head,faceZ,width*1.09,h*(a.hair===3?.94:1.04),1.06,pitch,Math.PI-glance)
+       const id=p.put(body.head,face,skin,sway*size,head*size,faceZ*size,width*size,h*size,.986*size,pitch,Math.PI-glance)
+       ids.setXYZW(id,a.tile,T.MathUtils.smoothstep(Math.sin(t*1.64),.993,1),
+         v.talking?.36+.32*Math.sin(t*18):0,a.style-.5)
+       p.put(body.locks,hair,a.hairColor,sway*size,head*size,faceZ*size,width*1.09*size,h*(a.hair===3?.94:1.04)*size,1.06*size,pitch,Math.PI-glance)
        const hx=v.x+Math.cos(yaw)*size*sway+Math.sin(yaw)*faceZ*size
        const hz=v.z-Math.sin(yaw)*size*sway+Math.cos(yaw)*faceZ*size
        p.frame(hx,hz,yaw+glance)
        for(const k of [-1,1]){
-         const x=k*.039*width,blink=Math.sin(t*1.64)>.997
-         joint(0x46332a,x,head+.023,.093,.047,.009,.014,0,0,k*.09)
-         joint(0x281e21,x,head+.006-.096*pitch,.098,.029,blink?.003:.013,.014)
+         const x=k*.039*width
          if(a.style>.81){
-           person(cube,black,x,head+.008-.105*pitch,.107,.068,.035,.01)
-           person(cube,black,k*.077,head+.015-.105*pitch,.061,.008,.009,.096)
+           for(const j of [-1,1]){
+             person(cube,black,x,head+.008+j*.018-.105*pitch,.107,.068,.004,.005)
+             person(cube,black,x+j*.032,head+.008-.105*pitch,.107,.004,.036,.005)
+           }
+           person(cube,black,k*.077,head+.015-.105*pitch,.061,.006,.007,.096)
          }
        }
-       joint(0x8e483d,0,head-.06-.091*pitch,.091,.069,v.talking?.017+.006*Math.cos(t*22):.009,.017)
        p.frame(v.x,v.z,yaw)
      }else{
        joint(skin,sway,head,faceZ,.225,.289,.24)
@@ -173,5 +182,6 @@ export function crowd(body:Anatomy){
        }
      }
    }
+   ids.needsUpdate=true
  }
 }

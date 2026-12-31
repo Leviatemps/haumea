@@ -30,7 +30,7 @@ test('Shanghai · un sol visible sous les trois voies jusqu’au parvis, y compr
  const tiles=streets.flatMap(([l,r])=>slabs(l,r)).map(t=>({mid:t.mid,q:at(t.mid),half:t.depth/2,width:9.5}))
  for(const c of corners)tiles.push({mid:c.s,q:c,half:c.radius,width:c.radius})
  for(const {s} of crossings)tiles.push({mid:s,q:at(s),half:6,width:74})
- tiles.push({mid:410,q:at(entry),half:3,width:9.5})
+ tiles.push({mid:entry,q:at(entry),half:3,width:3.39})
  for(let s=0;s<=entry;s+=.25)for(const x of [-lane,0,lane]){
    const p=at(s,x)
    assert.ok(tiles.some(({mid,q,half,width})=>{

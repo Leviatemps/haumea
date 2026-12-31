@@ -1,3 +1,4 @@
+import {automobile,glazing} from './vehicles'
 import * as T from 'three'
 import {at,crossings,crossingPhase} from './avenue'
 import {obstacleX,type Run} from './course'
@@ -5,42 +6,11 @@ import {cube,flat,glow,matte,Parts} from './geometry'
 
 const glass=0x203546,tire=0x1d2128,chrome=0xbbc5c6
 const rim=new T.TorusGeometry(.298,.031,5,20)
-const carShell=new T.CylinderGeometry(.41,.5,1,16)
 const colors=[0xc43530,0x23546e,0xedece4,0x46525b,0x5a92a4]
-function automobile(p:Parts,color:number,taxi:boolean){
- p.put(carShell,matte,color,0,.65,0,2.1,.64,4.92)
- p.box(color,0,.61,0,1.9,.55,3.98)
- p.box(tire,0,.36,0,1.92,.1,4.26)
- p.box(glass,0,1.14,-.16,1.76,.59,2.06)
- p.box(glass,0,1.135,.99,1.69,.75,.12,.79)
- p.box(glass,0,1.143,-1.24,1.69,.67,.12,-.63)
- p.box(color,0,1.466,-.16,1.79,.112,1.84)
- p.box(color,0,.927,1.63,1.84,.13,1.05,-.049)
- for(const k of [-1,1]){
-   for(const j of [-1,1]){
-     p.rod(tire,k*.91,.333,j*1.418,.657,.23,.657,0,0,Math.PI/2)
-     p.rod(chrome,k*1.034,.333,j*1.418,.432,.035,.432,0,0,Math.PI/2)
-     p.rod(glass,k*1.056,.333,j*1.418,.26,.013,.26,0,0,Math.PI/2)
-     p.box(chrome,k*.987,.849,j*.61,.056,.046,.202)
-   }
-   p.box(color,k*.884,1.188,-.142,.057,.534,.097)
-   p.box(color,k*.916,.935,-.13,.084,.144,2.23)
-   p.box(glass,k*1.015,1.097,.821,.231,.117,.17)
-   p.put(cube,glow,0xfff0cc,k*.64,.77,2.117,.545,.128,.19)
-   p.put(cube,glow,0xef3527,k*.61,.736,-2.131,.554,.123,.119)
-   if(taxi)p.box(0xfaf3d9,k*.999,.667,0,.024,.185,2.03)
- }
- p.box(glass,0,.571,2.15,1.37,.219,.12)
- p.box(0x54b97c,0,.56,2.238,.48,.139,.04)
- if(taxi){
-   p.box(0x037a71,0,1.591,-.21,.85,.247,.502)
-   p.put(cube,glow,0xffedb6,0,1.621,.058,.779,.102,.049)
- }
-}
 function bus(p:Parts){
  p.box(0xe4dfcd,0,1.57,0,2.5,2.52,10)
  p.box(0x006e76,0,.887,0,2.53,1.08,10.05)
- p.box(glass,0,2,0,2.57,1.27,10.09)
+ p.put(cube,glazing,glass,0,2,0,2.57,1.27,10.09)
  p.box(0xbdcace,0,2.97,0,2,.36,5)
  for(const k of [-1,1]){
    for(const j of [-1,1]){
@@ -96,7 +66,7 @@ export function traffic(p:Parts,shade:T.Material,g:Run){
    const position=obstacleX(o,g.distance)
    pose(position,0,o.lane,c.kind==='taxi'?5.59:2.55)
    if(c.kind==='bike')bicycle(p,position*o.lane)
-   else automobile(p,c.s===64?0x2a938e:0xe9a528,true)
+   else automobile(p,c.s===64?0x2a938e:0xe9a528,true,-position*o.lane)
    // Crossing traffic clears the zebra before the pedestrian signal. The
    // following row waits outside the crossing, including the front bumper.
    for(const k of [-1,1]){
@@ -106,13 +76,13 @@ export function traffic(p:Parts,shade:T.Material,g:Run){
        const coach=c.s===198?k<0:k>0
        pose(x,k*3.33,k,coach?12:5.7)
        if(coach)bus(p)
-       else automobile(p,colors[c.s%5],false)
+       else automobile(p,colors[c.s%5],false,travel)
      }
      const d=Math.max(0,-delta-22)
      for(let j=0;j<3;j++){
        const start=k*(9.15+j*6.31+Math.min(49,.03*d*d))
        pose(start,k*3.33,k,5.66)
-       automobile(p,colors[(c.s+k+j)%5],false)
+       automobile(p,colors[(c.s+k+j)%5],false,-start*k)
      }
    }
  }

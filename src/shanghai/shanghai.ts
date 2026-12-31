@@ -102,6 +102,7 @@ export async function start(play=false,context?:AudioContext){
  function hud(){
    updateRace({distance:g.distance,speed:g.speed,hearts:g.hearts,score:g.score,coins:g.coins,seals:0},16)
    bindStats('sh-location',district(g.distance))
+   el('sh-location').hidden=g.elevator
    el('sh-bar').style.transform='scaleX('+g.distance/finish+')'
    const hint=g.cue
    bindStats('sh-cue',hint==='Accroche'?hold+' · Filin':hint==='Relâche'?'Relâche !':hint)

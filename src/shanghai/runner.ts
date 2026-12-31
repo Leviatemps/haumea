@@ -1,3 +1,4 @@
+import {portrait} from './portrait'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {anatomy} from '../firenze/anatomy'
@@ -6,13 +7,19 @@ import {Hero} from '../hero'
 // Refit the shared animation rig in bind space. No new skeleton or duplicate
 // animation download when the player changes worlds.
 export async function runner(){
- const model=await new GLTFLoader().loadAsync('./assets/models/hero.glb')
+ const [model,atlas]=await Promise.all([new GLTFLoader().loadAsync('./assets/models/hero.glb'),
+   new T.TextureLoader().loadAsync('./assets/shanghai/portraits.webp')])
+ atlas.colorSpace=T.SRGBColorSpace
+ atlas.anisotropy=4
  const scene=model.scene
  scene.traverse(node=>{
    if(!(node instanceof T.Mesh))return
    const m=node.material as T.MeshStandardMaterial
    const id=model.parser.associations.get(m)?.materials
    if(id==null)return
+   // The new portrait provides the eyes. Retain the eyeball geometry for
+   // its volume but project the same skin coordinates across the eyelids.
+   if(id===4)portrait(m,atlas,true)
    if(id>=8&&id!==9){node.visible=false;return}
    const geo=node.geometry as T.BufferGeometry
    const tri=geo.index!,pos=geo.attributes.position
@@ -20,6 +27,7 @@ export async function runner(){
      const keep:number[]=[]
      for(let j=0;j<tri.count;j+=3){
        const face=[tri.getX(j),tri.getX(j+1),tri.getX(j+2)]
+       if(id===3&&face.every(n=>pos.getY(n)<1.727&&pos.getZ(n)>.041&&Math.abs(pos.getX(n))<.072))continue
        if(id===3&&face.every(n=>pos.getY(n)<1.668&&pos.getZ(n)>-.015))continue
        if(id>4&&face.every(n=>pos.getY(n)>1.105&&Math.abs(pos.getX(n))<.32))continue
        if(id>4&&face.every(n=>pos.getY(n)<1.078&&pos.getY(n)>.92&&Math.abs(pos.getX(n))>.08))continue
@@ -47,13 +55,26 @@ export async function runner(){
        geo.setAttribute('seam',new T.Float32BufferAttribute(Array.from({length:pos.count},(_,i)=>
          pos.getY(i)-1.354+.27*pos.getX(i)),1))
        m.onBeforeCompile=shader=>{
-         shader.vertexShader='attribute float seam; varying float band;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n band=seam;')
-         shader.fragmentShader='varying float band;\n'+shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n if(abs(band)<.018)diffuseColor.rgb=vec3(1.,.165,.008);')
+         shader.vertexShader='attribute float seam; varying float band; varying vec3 weave;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n band=seam; weave=position;')
+         shader.fragmentShader='varying float band; varying vec3 weave;\n'+shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+`
+           float trim=abs(band);
+           float zip=abs(weave.x);
+           float piping=abs(zip-.174+.15*(weave.y-1.3));
+           float cuff=abs(abs(weave.x)-.312);
+           if(trim<.018)diffuseColor.rgb=vec3(1.,.165,.008);
+           if(trim>.019&&trim<.022)diffuseColor.rgb=vec3(.62,.67,.71);
+           if(weave.z>.031&&zip<.01)diffuseColor.rgb=zip<.002?vec3(.32,.33,.31):vec3(.008,.015,.022);
+           if(piping<.003||cuff<.003)diffuseColor.rgb*=.5;
+           float fold=sin(weave.y*155.+sin(weave.x*37.)*1.7+weave.z*34.);
+           diffuseColor.rgb*=1.-.095*fold*(1.-smoothstep(1.13,1.35,weave.y));
+         `)
        }
      }
    }
    if(id===0){
+     portrait(m,atlas,true)
      m.color.set(0xffe6d1)
+     m.roughness=.76
      for(let i=0;i<pos.count;i++){
        const y=pos.getY(i),z=pos.getZ(i)
        if(y<1.57||Math.abs(pos.getX(i))>.101)continue
@@ -87,5 +108,5 @@ export async function runner(){
  }
  const body=anatomy(model)!
  const hero=new Hero(model,false)
- return {hero,body,wrist:scene.getObjectByName('hand_r')!}
+ return {hero,body,atlas,wrist:scene.getObjectByName('hand_r')!}
 }

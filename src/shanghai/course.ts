@@ -39,6 +39,8 @@ export function obstacleX(o:Hazard,s:number){
 }
 export const district=(s:number)=>s<bends[0].s?'Nanjing Road':s<198?bends[0].label:s<bends[1].s?'Marché de quartier':s<entry?bends[1].label:s<exit?'Ascenseur panoramique':s<656?'Toits du Bund':s<926?'Au-dessus de la ville':'Héliport'
 export const liftDuration=7.6
+// Wait for the shoulders and feet to clear the door before re-enabling jumps.
+export const insideGate=(s:number)=>s>=401&&s<exit+3.8
 export class Run{
  distance=0;time=0;lane=0;x=0;y=0;vy=0;slide=0;jumps=0;air=0
  hearts=3;coins=0;bonus=0;invulnerable=0;hit='';wall=0;lift=0
@@ -72,7 +74,7 @@ export class Run{
      const t=clamp((this.lift-.95)/(liftDuration-1.9))
      return height*6*t*(1-t)/(liftDuration-1.9)
    }
-   return (10.4+.0056*this.distance)*turnSpeed(this.distance)*(1-.66*smooth(this.distance,407,416)*(this.distance<entry?1:0))*
+   return 1.2*(10.4+.0056*this.distance)*turnSpeed(this.distance)*(1-.66*smooth(this.distance,407,416)*(this.distance<entry?1:0))*
     (this.distance>=exit?.42+.58*smooth(this.distance,exit,exit+8):1)
  }
  get score(){return Math.floor(this.distance)*5+this.coins*25+this.bonus}
@@ -80,7 +82,8 @@ export class Run{
    const g=this.span
    return g?(this.distance-g.start)/(g.end-g.start):0
  }
- get door(){return this.distance>=exit?1:smooth(this.lift,liftDuration-.96,liftDuration-.3)}
+ get rearDoor(){return this.distance>=exit?0:1-smooth(this.lift,.18,.88)}
+ get door(){return this.distance>=exit?1:smooth(this.lift,liftDuration-.91,liftDuration-.3)}
  get promptNow(){
    const o=this.next
    if(!o||this.elevator||this.span)return false
@@ -125,7 +128,7 @@ export class Run{
    }
  }
  move(key:Move){
-   if(this.done||this.elevator||this.flying||this.distance>=401&&this.distance<entry)return
+   if(this.done||this.elevator||this.flying||insideGate(this.distance))return
    if(key==='down'){
      if(this.y>.01)this.vy=-14
      else this.slide=.83
@@ -181,7 +184,7 @@ export class Run{
    const g=this.span
    this.distance=Math.min(finish,prev+dt*this.speed)
    const s=this.distance
-   if(s>=401&&s<exit)this.lane=0
+   if(insideGate(s))this.lane=0
    if(s>=entry&&s<exit){
      this.distance=entry;this.x=this.y=this.vy=this.slide=this.jumps=this.wall=0;return
    }
