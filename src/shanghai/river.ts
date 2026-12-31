@@ -1,10 +1,12 @@
+import {highrise,terrace} from './architecture'
+import {patioAt} from './terraces'
 import * as T from 'three'
 import {Parts,cube,flat,glow} from './geometry'
 import {paint,random} from './materials'
 import {along,height,finish,type Run} from './course'
 import {bund,river} from './transfer'
 
-export function riverside(scene:T.Scene,tower:T.Material,skyline:T.Texture){
+export function riverside(scene:T.Scene,tower:T.Material,skyline:T.Texture,canopy:T.Material){
  const root=new T.Group(),p=new Parts(root),moving=new Parts(root,true)
  const z0=along(bund),landing=z0+river,r=random(3214)
  scene.add(root)
@@ -114,13 +116,12 @@ export function riverside(scene:T.Scene,tower:T.Material,skyline:T.Texture){
        p.put(cube,glow,0xffd692,k*1.89,height+6.17,z,3.71,.045,.24)
      }
      if(i%3===0&&i>2){
-       const x=k*(21+r()*16),h=71+r()*88
-       p.box(navy,x,h/2,z,17,h,21)
-       for(const side of [-1,1]){
-         p.put(flat,tower,0xc6f5fc,x+side*8.53,h/2,z,21,h,1,0,side*Math.PI/2)
-         p.put(flat,tower,0xd4e5e9,x,h/2,z+side*10.54,17,h,1,0,side>0?Math.PI:0)
-       }
-       for(let j=0;j<h;j+=12)p.box(teal,x,j,z,17.4,.51,21.4)
+       const patio=patioAt(z,k)
+       const offset=21+r()*16,h=71+r()*88
+       const x=k*(patio?patio.edge+6.21+8.5:offset)
+       if(patio)terrace(p,patio,canopy)
+       const style=(i+(k>0?1:0))%4
+       highrise(p,tower,x,z,17,21,h,[0xbceeee,0xffe6c9,0xaccee2,0xdde8ee][style],style,true)
      }
    }
  }

@@ -19,9 +19,10 @@ export function quad(start:number,end:number){
 }
 type Instance={mesh:T.InstancedMesh,capacity:number}
 export class Parts{
- private px=0;private pz=0;private yaw=0;private ca=1;private sa=0
+ private px=0;private py=0;private pz=0;private yaw=0;private ca=1;private sa=0
  // Place a rigid assembly in a street frame. Instances retain world-space matrices.
- frame(x=0,z=0,a=0){
+ frame(x=0,z=0,a=0,y=0){
+   this.py=y
    this.px=x;this.pz=z;this.yaw=a;this.ca=Math.cos(a);this.sa=Math.sin(a)
    return this
  }
@@ -49,7 +50,7 @@ export class Parts{
      this.parent.add(mesh)
    }
    const o=this.pen
-   o.position.set(this.px+x*this.ca+z*this.sa,y,-this.pz+x*this.sa-z*this.ca);o.scale.set(w,h,d)
+   o.position.set(this.px+x*this.ca+z*this.sa,y+this.py,-this.pz+x*this.sa-z*this.ca);o.scale.set(w,h,d)
    o.rotation.set(rx,ry-this.yaw,rz,'YXZ');o.updateMatrix()
    const m=batch.mesh
    m.setMatrixAt(m.count,o.matrix);m.setColorAt(m.count++,this.color.setHex(c))

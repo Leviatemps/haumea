@@ -35,28 +35,6 @@ export function pavement(){
    }
  })
 }
-export function glass(skyline:HTMLImageElement){
- const r=random(611)
- return paint(512,1024,p=>{
-   const g=p.createLinearGradient(0,0,0,1024)
-   g.addColorStop(0,'#89b2cd');g.addColorStop(.46,'#bbcfd4');g.addColorStop(.69,'#547189');g.addColorStop(1,'#233c55')
-   p.fillStyle=g;p.fillRect(0,0,512,1024)
-   p.save()
-   p.globalAlpha=.46
-   p.translate(512,0);p.scale(-1,1)
-   p.drawImage(skyline,-720,-25,1920,970)
-   p.restore()
-   for(let x=0;x<512;x+=32){
-     const floor=240+r()*560
-     p.fillStyle='#2c455d50';p.fillRect(x,floor,32,1024-floor)
-     for(let y=0;y<1024;y+=64){
-       p.fillStyle=r()<.089?'#ffcd8254':r()<.32?'#18335346':'#d0efef13';p.fillRect(x+2,y,30,61)
-       p.fillStyle='#17263388';p.fillRect(x,y,2,64);p.fillRect(x,y+54,32,10)
-       p.fillStyle='#def1ff88';p.fillRect(x+2,y,1,54);p.fillRect(x,y+62,32,2)
-     }
-   }
- })
-}
 export function signs(){
  return paint(1024,512,p=>{
    const signs=['上海','百货','食品','茶馆','书店','和平','珠宝','商场']

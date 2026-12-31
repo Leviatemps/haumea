@@ -8,7 +8,8 @@ import {footfall,knee,bendArm} from '../firenze/stride'
 import type {Anatomy} from '../firenze/anatomy'
 import {Parts,cube,flat,matte} from './geometry'
 import {location,residents,type Resident} from './residents'
-import type {Run} from './course'
+import {exit,type Run} from './course'
+import {bund} from './transfer'
 import {touch} from '../config'
 
 const cloth=new T.MeshLambertMaterial({vertexColors:true})
@@ -121,20 +122,26 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
  const ids=new T.InstancedBufferAttribute(new Float32Array(4*128),4).setUsage(T.DynamicDrawUsage)
  body.head.setAttribute('portraitId',ids)
  const clip=new T.Frustum(),vp=new T.Matrix4(),bounds=new T.Sphere(new T.Vector3(),1.24)
- let seed=-1,population:Resident[]=[]
+ let seed=-1,population:Resident[]=[],guests:Resident[]=[]
  return (p:Parts,shade:T.Material,g:Run,camera:T.PerspectiveCamera)=>{
-   if(g.distance>417)return
+   const upstairs=g.distance>=exit
+   if((g.distance>417&&!upstairs)||g.airborne)return
    camera.updateMatrixWorld()
    clip.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
-   if(seed!==g.seed){seed=g.seed;population=residents(seed,g.obstacles)}
-   for(const a of population){
+   if(seed!==g.seed){
+     seed=g.seed;population=residents(seed,g.obstacles);guests=residents(seed,[],true)
+   }
+   for(const a of upstairs?guests:population){
+     if(upstairs&&(a.s>bund)!==(g.distance>=bund))continue
      const d=a.s-g.distance
      if(d< -15||d>68)continue
      const v=location(a,g.distance,g.seed),distance=v.station-g.distance
      if(distance< -5||distance>(touch?46:57))continue
-     bounds.center.set(v.x,.92,-v.z)
+     const y=a.patio?.y??0
+     bounds.center.set(v.x,y+.92,-v.z)
      if(!clip.intersectsSphere(bounds))continue
-     const near=distance<(touch?13:15),mid=distance<((a.visit||a.staff)?32:touch?19:24)
+     const near=!upstairs&&distance<(touch?13:15)
+     const mid=distance<(upstairs?33:(a.visit||a.staff)?32:touch?19:24)
      const size=a.scale,phase=v.cycle*tau,walk=v.walk,sw=Math.sin(phase),t=g.time+a.phase
      const sample=walkCycle(v.cycle)
      const bob=walk*(sample(1)-.954)*a.weight+.004*Math.sin(t*(1.71+a.focus))
@@ -151,7 +158,7 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
        const len=Math.hypot(dx,dy,dz)
        person(shape,c,(x+X)/2,(y+Y)/2,(z+Z)/2,w,len+.032,w,Math.atan2(dz,dy),0,-Math.atan2(dx,Math.hypot(dy,dz)))
      }
-     p.frame(v.x,v.z,yaw)
+     p.frame(v.x,v.z,yaw,y)
      p.put(flat,shade,0xffffff,0,.022,0,1.08,1.16,1,-Math.PI/2)
      if(!mid){
        joint(coat,0,1.19,0,.47*a.width,.77,.34)
@@ -204,7 +211,7 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
        p.put(body.locks,hair,a.hairColor,sway*size,head*size,faceZ*size,width*1.09*size,h*(.935+.031*(a.hair%5))*size,1.06*size,pitch,Math.PI-glance)
        const hx=v.x+Math.cos(yaw)*size*sway+Math.sin(yaw)*faceZ*size
        const hz=v.z-Math.sin(yaw)*size*sway+Math.cos(yaw)*faceZ*size
-       p.frame(hx,hz,yaw+glance)
+       p.frame(hx,hz,yaw+glance,y)
        if(!a.hat){
          const cut=a.hair%10,part=cut%2?1:-1
          const colour=a.hairColor
@@ -245,7 +252,7 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
            person(cube,black,k*.077,head+.015-.105*pitch,.061,.006,.007,.096)
          }
        }
-       p.frame(v.x,v.z,yaw)
+       p.frame(v.x,v.z,yaw,y)
      }else{
        joint(skin,sway,head,faceZ,.225,.289,.24)
        joint(a.hairColor,sway,head+.073,faceZ-.015,.246,.176,.26)

@@ -93,7 +93,7 @@ export function rooftops(tree:T.Texture,shade:T.Material,leaves:T.Material){
        for(const b of [-3,0,3])p.rod(zinc,x+.253*a,h+.41,z+b,.4,.11,.4,Math.PI/2)
      }
      for(const b of [-3,0,3])p.box(carbon,x,h+.137,z+b,1.1,.274,.25)
-     if(r()<.44){
+     if(r()<.44&&!(k<0&&s>508&&s<525)){
        const wide=r()>.5
        p.box(wide?zinc:0x81919b,x,h+1.2,z,1.11,1.42,wide?3.54:2.05)
        p.box(carbon,x,h+1.94,z,1.17,.085,wide?3.58:2.1)

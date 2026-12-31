@@ -1,3 +1,4 @@
+import {patios,type Patio} from './terraces'
 import {visits,units,passage,front,type Visit} from './shops'
 import {at,streets,crossings,corners,pedestrianGreen} from './avenue'
 import {random} from './materials'
@@ -7,7 +8,7 @@ import {wardrobe} from './wardrobe'
 const skin=[0xc9916c,0xe0b28a,0xd19a73,0x9e664e,0xe7be9e,0xba8363]
 type Role='phone'|'chat'|'stroll'|'pair'|'cross'|'coffee'|'shop'
 type Encounter={hazard:Hazard,index:number}
-export function residents(seed:number,events:readonly Hazard[]=[]){
+export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false){
  const r=random(seed*985+9453)
  const tailor=random(2047+seed*10007)
  // Separate random streams keep new faces and movement from shifting shops or traffic.
@@ -36,11 +37,34 @@ export function residents(seed:number,events:readonly Hazard[]=[]){
    const earphones=!older&&role!=='chat'&&traits()<.22
    const watch=traits()<.27
    const earCall=role==='phone'&&traits()<.36
-   return {s,x,role,visit,staff,tile,meeting:s,heading,speed,phase,partner,encounter:undefined as Encounter|undefined,female,older,scale,hair,...outfit,build,width,bulk,weight,drift,focus,blinkRate,earphones,watch,earCall,
+   return {s,x,role,visit,staff,tile,patio:undefined as Patio|undefined,meeting:s,heading,speed,phase,partner,encounter:undefined as Encounter|undefined,female,older,scale,hair,...outfit,build,width,bulk,weight,drift,focus,blinkRate,earphones,watch,earCall,
      length:(older?1.09:1.26)*scale*outfit.stride,offset:r()*8,style:r(),skin:pick(skin),
      hairColor:older?pick([0x645d56,0x999891,0x383430]):pick([0x1f1b1b,0x17181c,0x352421,0x432d24])}
  }
  const people:ReturnType<typeof person>[]=[]
+ if(upstairs){
+   for(const [i,deck] of patios.entries()){
+     const k=deck.side,phase=r()*6.28,variant=(i+seed)%3
+     function guest(dz:number,dx:number,role:Role,yaw:number,partner=0,speed=0){
+       const guest=person(deck.s+dz,k*(deck.edge+dx),role,yaw,speed,phase,partner)
+       guest.patio=deck;guest.meeting=deck.s
+       people.push(guest)
+       return guest
+     }
+     if(variant!==2){
+       guest(-2.78,1.27,'chat',-k*.36,1)
+       guest(-1.37,1.16,'chat',Math.PI+k*.25,-1)
+     }
+     if(variant!==0){
+       const actor=guest(3.64,.96,r()<.55?'phone':'coffee',-k*1.89)
+       actor.earCall=seed%2===0
+     }
+     if(variant===2||deck.kind==='garden'){
+       guest(1.23,1.76,'stroll',Math.PI,0,1.04+r()*.21)
+     }
+   }
+   return people
+ }
  for(const [from,to] of streets)for(const side of [-1,1]){
    const end=Math.min(to-2,401)
    let s=Math.max(from+3,1)+r()*3
@@ -132,6 +156,18 @@ export function location(p:Resident,s:number,seed=0){
  const dir=Math.cos(p.heading)
  let x=p.x
  let z=p.s,walk=p.speed>0?1:0,metres=0
+ if(p.patio){
+   const deck=p.patio
+   // Walk towards the near end of the balcony, easing to a stop at the rail.
+   const time=(s-p.meeting)/pace
+   const raw=time*p.speed
+   const travel=5*Math.tanh(raw/5)
+   const station=p.s-travel
+   const gaze=Math.sin(p.phase+time*2.7)
+   return {x,z:deck.z+station-deck.s,yaw:p.heading,walk:walk*(1-(travel/5)**2),
+     metres:travel,cycle:travel/p.length+p.offset,talking:p.partner*gaze>.13,
+     gaze,elapsed:time,side:x,station}
+ }
  if(p.visit){
    const f=passage(p.visit,s),q=at(f.z,f.x)
    return {x:q.x,z:q.z,yaw:q.a+p.heading,walk:f.walk,metres:f.travel,cycle:f.travel/p.length+p.offset,

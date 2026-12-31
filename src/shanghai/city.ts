@@ -1,3 +1,5 @@
+import {highrise,terrace} from './architecture'
+import {patioAt} from './terraces'
 import {rooftops} from './roofs'
 import {riverside} from './river'
 import {bund,river,aircraft} from './transfer'
@@ -5,7 +7,8 @@ import {reflections} from './vehicles'
 import {elevator} from './lift'
 import * as T from 'three'
 import {along,entry,exit,floor,height,garden,gaps,ramps,spans,type Run} from './course'
-import {glass,paint,random} from './materials'
+import {curtainWall} from './facades'
+import {paint,random} from './materials'
 import {Parts,cube,flat,glow,shadowMaterial} from './geometry'
 
 import {at,corners,crossings,cellSize,visibleBlock} from './avenue'
@@ -42,7 +45,7 @@ export async function district(scene:T.Scene,leaves:T.Material){
  }
  const sky=new T.Mesh(horizon,panorama)
  scene.add(sky)
- const tower=new T.MeshBasicMaterial({map:glass(skyline.image)})
+ const tower=curtainWall(skyline)
  const shade=shadowMaterial()
  const blocks=new Map<number,{root:T.Group,parts:Parts}>()
  function block(z:number){
@@ -64,18 +67,18 @@ export async function district(scene:T.Scene,leaves:T.Material){
      p.box(gold,side*2.606,y+.99+d*.18,z+j,.06,.13,.61,-d*.61)
    for(let j=-10;j<=10;j+=3)p.box(0xa6cdd6,side*2.63,y+2.55,z+j,.06,1.35,2.8)
  }
+ const canopy=new T.MeshBasicMaterial({map:tree,alphaTest:.47,side:T.DoubleSide})
  function skyscraper(x:number,z:number,w:number,d:number,h:number,s=z){
-   const b=block(s)
-   b.box(iron,x,h/2-2,z,w,h+4,d)
-   const tint=[0xa0b9cc,0xffeddb,0xd6e0e1,0x7797af][Math.floor(r()*4)]
-   for(const k of [-1,1]){
-     b.put(flat,tower,tint,x+k*(w*.5+.05),h/2,z,d,h,1,0,k*Math.PI/2)
-     b.put(flat,tower,tint,x,h/2,z-k*(d*.5+.05),w,h,1,0,k===1?0:Math.PI)
-     for(const j of [-1,1])b.box(0x96a8b2,x+k*(w*.5-.12),h/2,z+j*(d*.5-.1),.33,h+.8,.36)
+   const b=block(s),side=Math.sign(x)
+   const near=z>=438&&Math.abs(x)<40
+   const patio=near?patioAt(z,side):undefined
+   if(patio){
+     x=side*(patio.edge+6.21+w/2)
+     h=Math.max(78,h);d=Math.max(17,d)
+     terrace(b,patio,canopy)
    }
-   b.box(0x40556a,x,h+.19,z,w+.14,.45,d+.13)
-   b.box(0x90999e,x,h+1,z,w*.55,2,d*.6)
-   b.box(0x2d3e51,x,h+2,z,w*.41,1,d*.45)
+   const style=Math.floor(r()*4)
+   highrise(b,tower,x,z,w,d,h,[0xcbe5f6,0xffe6c6,0xbce9e7,0xaecae1][style],style,near)
  }
  for(const k of [-1,1])for(let z=438;z<945;z+=22){
    if(Math.abs(z-entry)<18)continue
@@ -119,7 +122,7 @@ export async function district(scene:T.Scene,leaves:T.Material){
    for(let j=s;j<end;j+=8){
      const l=Math.min(end-j,8),z=along(j)+l/2,p=block(z)
      p.box(0x455b70,0,height*.5-.15,z,10.4,height-.3,l)
-     p.box(0x546674,0,height-.15,z,10.5,.29,l)
+     p.box(0x546674,0,height-.16,z,10.5,.28,l)
      p.put(flat,garden(j)?roofs.wood:tiles,i===3?0xddcdb9:0xffffff,0,height,z,10.5,l,1,-Math.PI/2)
      for(const k of [-1,1]){
        p.box(0x475465,k*4.92,height+.14,z,.51,.55,l)
@@ -155,7 +158,7 @@ export async function district(scene:T.Scene,leaves:T.Material){
    p.put(cube,glow,warm,0,height+31.48,z-.6,.85,.19,.09)
    p.box(iron,k*7.9,height+30.2,z-2.1,3.1,3.4,2.21)
  }
- const waterfront=riverside(scene,tower,skyline)
+ const waterfront=riverside(scene,tower,skyline,canopy)
  const lift=elevator(scene)
  const shadow=new T.Mesh(flat,shade)
  shadow.rotation.x=-Math.PI/2;scene.add(shadow)
