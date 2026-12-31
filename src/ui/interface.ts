@@ -6,9 +6,8 @@ import {hazard} from '../sim'
 import {settings,quality,storage,touch,type Mode} from '../config'
 import {RULES,type Sim,type Bonus,type Action} from '../sim'
 import {brand,crest,line,icon,circle,primary,type Glyph} from './art'
+import {bindStats,num,raceBar,updateRace} from './race'
 
-const fmt=new Intl.NumberFormat('fr-FR')
-const num=(n:number)=>fmt.format(Math.floor(n))
 const bonusName:Record<Bonus,string>={double:'Score doublé',star:'Invincibilité',magnet:'Aimant',boost:'Accélération',shield:'Bouclier'}
 const options={pad:'Boutons tactiles',motion:'Caméra dynamique',haptics:'Vibrations',shadows:'Ombres',fx:'Effets lumineux',blur:'Flou de vitesse',auto:touch?'Fluidité et résolution auto':'Résolution adaptative'}
 const ranges={res:['Résolution',50,100,5],music:['Musique',0,100,1],sfx:['Effets sonores',0,100,1],sensitivity:['Sensibilité tactile',5,100,5]} as const
@@ -39,10 +38,6 @@ export function fault(err:unknown){
   EL('issue').textContent=String(err).slice(0,200)
 }
 export type Page='worlds'|'settings'|'controls'|''
-function bindStats(id:string,value:string){
- const e=EL(id)
- if(e&&e.textContent!==value)e.textContent=value
-}
 function worlds(active:ModeName){
   const symbols:Record<ModeName,Glyph>={mine:'crystal',rapids:'river',volcano:'peak',classic:'trail',peaks:'path'}
   const cards:[ModeName,string,string][]=[
@@ -73,11 +68,7 @@ export function pad(){
   return `<div class="pad"><div>${key('left','Gauche')}${key('right','Droite')}</div><div>${key('down','Glisser')}${key('up','Sauter')}</div></div>`
 }
 const hudHTML=()=>`<section class="hud">
- <div class="tally"><div class="score"><strong id="points">0</strong><b id="factor">×1</b></div>
- <div class="cash">${icon('coin')}<span id="coins">0</span></div></div>
- <div class="distance"><span id="meters">0</span><small>m</small>
-   <div class="pace"><span id="speed">32</span> km/h<i id="pace"></i></div></div>
- <nav id="tools"><span id="hearts" role="img">${'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21 3 12C-3 5 7 -1 12 6 17 -1 27 5 21 12Z"/></svg>'.repeat(3)}</span>${circle('pause','Pause','pause')}</nav>
+ ${raceBar('haumea')}
  ${pad()}
  <div id="active"></div><div id="event" hidden></div>
  <div id="routes" hidden>
@@ -205,18 +196,7 @@ export class UI{
  }
  hud(){
    const s=this.sim
-   const hearts=EL('hearts')
-   if(hearts.dataset.left!==String(s.hearts)){
-     hearts.dataset.left=String(s.hearts)
-     hearts.setAttribute('aria-label',s.hearts+' sur 3 cœurs')
-     Array.from(hearts.children).forEach((heart,i)=>heart.classList.toggle('empty',i>=s.hearts))
-   }
-   bindStats('points',num(s.score))
-   bindStats('factor','×'+s.multiplier)
-   bindStats('meters',num(s.metres))
-   bindStats('speed',String(Math.round(s.speed*3.6)))
-   EL('pace').style.transform='scaleX('+Math.min(1,s.speed/RULES.maxSpeed)+')'
-   bindStats('coins',num(s.coins))
+   updateRace(s,RULES.maxSpeed)
    if(s.coins>this.lastCoins){
      EL('coins')?.parentElement?.animate([{transform:'scale(1.23)'},{transform:'scale(1)'}],{duration:190})
      this.lastCoins=s.coins

@@ -6,6 +6,7 @@ import {festival,festivalCue} from './festivals'
 import {returnToMap} from '../ui/atlas'
 import {controls} from '../input'
 import {settings,storage,qa,touch,type Mode} from '../config'
+import {raceBar,updateRace,bindStats as write} from '../ui/race'
 import {loading,ready} from '../ui/interface'
 import {icon,circle} from '../ui/art'
 import {MobileCadence,HdPacing} from '../render/pacing'
@@ -18,15 +19,6 @@ import './firenze.css'
 
 const warning:Record<Stock,string>={tiles:'↑ Tuiles',timber:'↑ Madriers',fruit:'↑ Cageots',stone:'↑ Pierres',bales:'↑ Ballots'}
 const lifeLabel=(n:number)=>String(n).replace('.',',')+(n<2?' cœur':' cœurs')+' sur 3'
-const heart='M12 21C9 18 2 13.4 2 8.3A5.5 5.5 0 0 1 12 5A5.5 5.5 0 0 1 22 8.3C22 13.4 15 18 12 21Z'
-const heartIcon=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${heart}" fill="#351927" fill-opacity=".72" stroke="currentColor" stroke-width="1.6"/><path d="${heart}" fill="currentColor"/></svg>`
-function displayHealth(hearts:number){
- const bar=el('health')
- const label=lifeLabel(hearts)
- if(bar.ariaLabel===label)return
- bar.ariaLabel=label
- for(let i=0;i<3;i++)bar.children[i].setAttribute('data-fill',hearts>=i+1?'full':hearts>i?'half':'empty')
-}
 const el=(id:string)=>document.getElementById(id)!
 export async function start(play=false,context?:AudioContext){
  document.title='Firenze · Hauméa'
@@ -88,12 +80,10 @@ export async function start(play=false,context?:AudioContext){
    if(mode==='dead'&&!rehearsal&&!qa&&g.score>best){best=g.score;storage.write('best_firenze',best)}
    audio()
    if(mode==='running'){
-     ui.innerHTML=`<section class="fi-run${g.promenade?' fi-stroll':''}">
-       <header><div><strong id="meters"></strong><small id="district"></small><small id="pace"></small></div>
-       <div class="fi-loot"><b id="health" role="img">${heartIcon.repeat(3)}</b><span>${icon('coin')} <span id="florins"></span>${rehearsal?'':'　⚜ <span id="seals"></span>'}</span></div>
-       ${circle('pause','Pause','pause')}</header>
+     ui.innerHTML=`<section class="hud fi-run${g.promenade?' fi-stroll':''}">
+       ${raceBar('firenze',!!rehearsal)}
        <div class="fi-line"><div id="distanceBar"></div></div>
-       <div id="fiTrick"></div>
+       <div id="event"><span id="fiTrick"></span><span id="district"></span></div>
        <aside id="fiCue"></aside>
        <div id="fork" hidden><div></div><div></div><i></i></div>
      </section>`
@@ -190,12 +180,9 @@ export async function start(play=false,context?:AudioContext){
    }
  }
  function counters(){
-   const write=(id:string,str:string)=>{const node=el(id);if(node.textContent!==str)node.textContent=str}
-   write('meters',g.promenade==='locals'?'Sous les arcades':g.promenade?'Les artistes':Math.floor(g.distance)+' m')
-   write('pace',g.promenade?'':Math.round(g.speed*3.6)+' km/h')
+   if(g.promenade)write('meters',g.promenade==='locals'?'Sous les arcades':'Les artistes')
+   else updateRace(g,20)
    write('district',g.riding?'À cheval · '+Math.floor(g.s-relay.mount)+' m':g.promenade==='locals'?(g.s<visit.stops[0]+2?'Le voyageur':g.s<visit.stops[1]+2?'Le bouquet':'La partie d’échecs'):g.promenade?'Place de la Seigneurie':g.onWire?'Tyrolienne de l’Arno':rehearsal?'Entraînement':(g.deliveries+1)+' · '+district(g.s,g.branch))
-   write('florins',String(g.coins));if(!rehearsal)write('seals',String(g.seals))
-   displayHealth(g.hearts)
    const progress=rehearsal?(g.s-practiceStart())/(practiceEnd()-practiceStart()):g.s/finish
    el('distanceBar').style.transform='scaleX('+Math.min(1,progress)+')'
    const trial=g.promenade||rehearsal==='fourche'||rehearsal==='cheval'?undefined:g.trial
