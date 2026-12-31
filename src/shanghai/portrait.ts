@@ -68,7 +68,7 @@ export function portrait(material:T.MeshStandardMaterial,atlas:Cast,expression?:
      `}
      face*=1.-speak*.71*(1.-smoothstep(.005,.021,abs(v-lips)));
      diffuseColor.rgb=mix(diffuseColor.rgb,face*1.08,blend);
-     ${expression?'if(xFace>.263&&xFace<.748)diffuseColor.rgb=vec3(.008,.028,.046);':''}
+     ${expression?'if(xFace>.263&&xFace<.748)diffuseColor.rgb=vec3(.008,.028,.046); if(xFace>.128&&q.y<-.126)diffuseColor.rgb=vec3(.009,.065,.09);':''}
    `)
    if(expression)shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
      #include <roughnessmap_fragment>
