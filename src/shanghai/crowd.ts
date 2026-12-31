@@ -15,7 +15,7 @@ const line=new T.CylinderGeometry(.5,.5,1,6)
 const white=0xe7e6da,black=0x202231
 
 // Cut a fitted pattern, retaining the silhouette at medium distances.
-function garment(rows:number[][]){
+function garment(rows:number[][],cut=-1){
  const xyz:number[]=[],tint:number[]=[],indices:number[]=[],n=12
  for(const [j,[y,w,d,b]] of rows.entries()){
    for(let i=0;i<n;i++){
@@ -33,19 +33,80 @@ function garment(rows:number[][]){
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
  g.setAttribute('color',new T.Float32BufferAttribute(tint,3))
+ g.setAttribute('cut',new T.BufferAttribute(new Float32Array(xyz.length/3).fill(cut),1))
  g.setIndex(indices);g.computeVertexNormals()
  return g
 }
-const tops=[0,1,2,3,4].map(i=>garment([
- [i===2?.73:.9,i===2?.252:.207,i===2?.18:.135,.62],
- [i===2?.78:.93,i===2?.247:.216,.153,1],
- [1.052,i===3?.167:.193,.141,.87],[1.086,i===3?.157:.196,.145,.98],
- [1.31,i===1?.242:.213,.155,1],[1.397,.222,.122,.94],
- [1.448,.167,.089,.96],[1.46,.061,.061,.78]
-]))
-const skirt=garment([[.49,.272,.236,.85],[.52,.263,.23,1],[.85,.218,.153,.95],[1.02,.163,.123,.93]])
+// Fabric stays in garment coordinates as the shoulders roll. A single
+// shader covers all patterns, including the plain shoes.
+cloth.onBeforeCompile=shader=>{
+ const inputs='varying vec3 textile; varying float design;\n'
+ shader.vertexShader=inputs+'attribute float cut;\n'+shader.vertexShader.replace(
+   '#include <begin_vertex>','#include <begin_vertex>\ntextile=position;design=cut;')
+ shader.fragmentShader=inputs+shader.fragmentShader.replace('#include <color_fragment>',`
+ #include <color_fragment>
+ if(design>-.5){
+   vec3 cotton=vec3(.86,.814,.718);
+   vec3 fabric=diffuseColor.rgb;
+   float x=abs(textile.x),y=textile.y,z=textile.z;
+   float aa=clamp(fwidth(y)+fwidth(x),.002,.08);
+   float crisp=1.-smoothstep(.012,.046,aa);
+   float front=1.-step(0.,z);
+   float seam=front*(1.-smoothstep(.004,.004+aa,x));
+   int style=int(design+.5);
+   if(style==0 || style==2){
+     float v=(y-(style==0?1.18:1.26))*.43;
+     if(front>.5 && x<v)fabric=cotton;
+     else if(front>.5 && x<v+.036 && y>1.17)fabric*=1.53;
+     if(style==2 && abs(y-1.09)<.028)fabric*=.49;
+     float button=length(vec2(x-(style==0?0.:.064),mod(y+.022,.097)-.0485));
+     if(y<1.244 && y>.939 && front>.5 && button<.011)fabric=mix(fabric,vec3(.53,.37,.18),crisp);
+   }else if(style==1){
+     if(y<.923 || (front>.5 && y<1.113 && y>.944 && x<.157-(y-.944)*.34))fabric*=.68;
+     if(y>1.24 && abs(x-.051)<.005)fabric=mix(fabric,cotton,front*crisp);
+   }else if(style==3){
+     vec2 cell=vec2(textile.x+z*.52,y)*14.;
+     cell.x+=floor(cell.y)*.5;
+     vec2 u=fract(cell)-.5;
+     float petal=length(u)-.058*cos(5.*atan(u.y,u.x+.00001));
+     if(petal<.189)fabric=mix(fabric,cotton,.72*crisp);
+     if(abs(y-1.074)<.025)fabric*=.52;
+   }else if(style==4){
+     fabric*=1.-.33*seam;
+     if(front>.5 && x<.009 && mod(y,.082)<.016)fabric*=.53;
+   }else if(style==5){
+     float stripe=smoothstep(-.2,.2,cos(y*83.));
+     fabric=mix(fabric,cotton,mix(.42,stripe,crisp));
+   }else if(style==6){
+     if(abs(y-1.256-.31*x)<.034)fabric=cotton;
+     fabric=mix(fabric,cotton,.8*seam);
+   }else if(style==7){
+     vec2 plaid=cos(87.*vec2(textile.x+.68*z,y));
+     fabric*=.96+.38*crisp*(plaid.x+plaid.y);
+     if(max(plaid.x,plaid.y)>.96)fabric=mix(fabric,cotton,.33*crisp);
+   }else if(style==8){
+     fabric*=1.+.21*crisp*sin(83.*y+4.*x)-.64*seam;
+   }else{
+     fabric*=.95+.09*crisp*cos(173.*(textile.x+z*.5));
+     if(y<.97)fabric*=.76;
+   }
+   diffuseColor.rgb=fabric;
+ }`)
+}
+const tops=Array.from({length:10},(_,i)=>{
+ const coat=i===2,loose=i===1||i===8,waist=i===3?.16:loose?.209:.186
+ const hem=[.844,.861,.62,.912,.91,.917,.895,.859,.894,.902][i]
+ return garment([
+   [hem,coat?.276:loose?.204:.214,coat?.202:.145,.66],
+   [hem+.05,coat?.27:loose?.228:.213,coat?.19:.158,1],
+   [1.052,waist,.137,.88],[1.086,waist+.004,.143,.98],
+   [1.31,loose?.239:.211,.158,1],[1.397,.222,.122,.94],
+   [1.448,.167,.089,.96],[1.46,.061,.061,.78]
+ ],i)
+})
+const dress=garment([[.416,.304,.283,.78],[.455,.291,.275,1],[.79,.248,.199,.96],[1.04,.17,.126,.93]],3)
+const skirt=garment([[.526,.267,.247,.85],[.552,.264,.245,1],[.83,.22,.186,.95],[1.02,.163,.123,.93]])
 const shoes=garment([[.013,.079,.139,.61],[.044,.08,.14,1],[.087,.071,.118,.98],[.122,.048,.077,.79]])
-const trousers=garment([[.13,.052,.082,.86],[.27,.064,.083,1],[.55,.085,.097,.94],[.91,.094,.115,.89]])
 const tau=2*Math.PI
 export function crowd(body:Anatomy,atlas:T.Texture){
  const face=new T.MeshStandardMaterial({roughness:.72,vertexColors:true})
@@ -70,8 +131,8 @@ export function crowd(body:Anatomy,atlas:T.Texture){
      const near=distance<(touch?13:15),mid=distance<(touch?19:24)
      const size=a.scale,phase=v.cycle*tau,walk=v.walk,sw=Math.sin(phase),t=g.time+a.phase
      const bob=walk*.017*Math.cos(2*phase-.45)+.003*Math.sin(t*2.4)
-     const hip=.939+bob,shoulder=1.38+bob,head=1.614+bob-(a.older?.026:0)
-     const sway=walk*.025*sw,coat=a.top,skin=a.skin
+     const hip=.966-.027*walk+bob,shoulder=1.38+bob,head=1.614+bob-(a.older?.026:0)
+     const sway=walk*.025*sw+.022*(1-walk)*Math.sin(t*.85),coat=a.top,skin=a.skin
      const yaw=v.yaw
      const person=(geo:T.BufferGeometry,c:number,x:number,y:number,z:number,w:number,h:number,l:number,rx=0,ry=0,rz=0)=>{
        p.put(geo,geo.hasAttribute('color')?cloth:matte,c,x*size,y*size,z*size,w*size,h*size,l*size,rx,ry,rz)
@@ -86,11 +147,13 @@ export function crowd(body:Anatomy,atlas:T.Texture){
      p.frame(v.x,v.z,yaw)
      p.put(flat,shade,0xffffff,0,.022,0,1.08,1.16,1,-Math.PI/2)
      if(!mid){
-       joint(coat,0,1.19,0,.47,.77,.34)
+       joint(coat,0,1.19,0,.47*a.width,.77,.34)
+       if(a.skirt||a.cut===2)joint(a.skirt?a.base:coat,0,.792,0,.504,a.cut===3?.764:.48,.428)
        joint(skin,0,head,0,.233,.297,.25)
        joint(a.hairColor,0,head+.088,0,.248,.18,.264)
        for(const k of [-1,1]){
-         person(trousers,a.base,k*.109,0,0,1,1,1,.21*walk*sw*k)
+         segment(a.shorts||a.skirt?skin:a.base,k*.097,.954,0,k*.105,.078,.243*walk*sw*k,.167)
+         if(a.shorts)joint(a.base,k*.104,.772,0,.194,.483,.202)
          joint(coat,k*.22,1.144,0,.132,.57,.155,-.33*walk*sw*k)
        }
        continue
@@ -100,19 +163,14 @@ export function crowd(body:Anatomy,atlas:T.Texture){
        a.role==='phone'?-.145:Math.sin(t*.73)*.13
      const crouch=a.older?.079:a.role==='phone'?.05:0
      const pitch=a.role==='phone'?.32:crouch+.033*Math.sin(t*(v.talking?6:1.75))
-     const lean=.047*walk+crouch
-     person(tops[a.cut],coat,sway,bob,-lean,a.width,1,1,-lean,.087*sw*walk,.029*sw*walk)
+     const lean=.04*walk+crouch
+     person(tops[a.cut],coat,sway,bob,-lean*.98,a.width,1,1,-lean,.087*sw*walk,.029*sw*walk)
      joint(a.base,0,hip,.004,.377,.214,.276)
-     if(a.female&&(a.cut===3||a.cut===4))person(skirt,a.base,0,bob,0,1,1,1,0,.065*sw*walk)
+     if(a.skirt)person(a.cut===3?dress:skirt,a.base,0,bob,.049*walk,1,1,1,-.037*sw*walk,.065*sw*walk)
      if(near){
        segment(skin,sway,head-.054,lean*.71,sway,shoulder+.025,lean*.36,.124)
-       if(a.cut===1||a.cut===2){
-         joint(a.cut===1?coat:white,sway,shoulder+.052,-.057,.288,.167,.21)
-         person(cube,a.cut===1?black:white,sway,1.208+bob,.147+lean*.2,.018,.423,.013,-lean)
-       }else{
-         joint(white,sway,1.445+bob,lean*.48,.194,.064,.178)
-         if(a.cut===4)person(cube,white,sway+.098,1.297+bob,.139,.082,.069,.015)
-       }
+       if(a.cut===1)joint(coat,sway,shoulder+.047,-.103,.309,.173,.238)
+       else joint(a.cut===0||a.cut===4?white:coat,sway,1.445+bob,lean*.48,.194,.064,.178)
        if(a.style<.26){
          joint(a.bag,0,1.154+bob,-.204,.397,.512,.225)
          for(const k of [-1,1])joint(a.bag,k*.153,1.283+bob,0,.053,.384,.323)
@@ -130,6 +188,10 @@ export function crowd(body:Anatomy,atlas:T.Texture){
        const hx=v.x+Math.cos(yaw)*size*sway+Math.sin(yaw)*faceZ*size
        const hz=v.z-Math.sin(yaw)*size*sway+Math.cos(yaw)*faceZ*size
        p.frame(hx,hz,yaw+glance)
+       if(a.hat){
+         joint(a.bag,0,head+.095,0,.269,.163,.292)
+         if(a.cut===6)joint(a.bag,0,head+.067,.11,.235,.029,.223,.09)
+       }
        for(const k of [-1,1]){
          const x=k*.039*width
          if(a.style>.81){
@@ -146,36 +208,40 @@ export function crowd(body:Anatomy,atlas:T.Texture){
        joint(a.hairColor,sway,head+.073,faceZ-.015,.246,.176,.26)
      }
      if(a.hair===1)joint(a.hairColor,sway,head-.042,faceZ-.088,.248,.354,.165)
-     if(a.hair===2)joint(a.hairColor,sway+.04*Math.sin(t*5)*walk,head-.025,faceZ-.146,.097,.271,.13,.31)
-     if(a.hair===3&&a.style>.53)joint(a.bag,sway,head+.061,faceZ+.054,.27,.052,.321)
+     if(a.hair===2&&a.style>.53)joint(a.hairColor,sway+.04*Math.sin(t*5)*walk,head-.025,faceZ-.146,.097,.271,.13,.31)
+     if(a.hair===2&&a.style<=.53)joint(a.hairColor,sway,head+.063,faceZ-.136,.135,.139,.133)
      for(const k of [-1,1]){
        const f=footfall(v.cycle,a.length/size,walk,k)
        const x=k*.097,y=.098+f.lift,z=f.z
        const leg=knee(hip,y,z)
-       const pants=a.female&&a.cut===4?skin:a.base
-       segment(a.base,x,hip,0,x,leg.y,leg.z,.173)
-       segment(pants,x,leg.y,leg.z,x,y,z,.139)
+       const pants=a.shorts||a.skirt?skin:a.base
+       segment(a.skirt?skin:a.base,x,hip,0,x,leg.y,leg.z,a.shorts?.19:.173)
+       segment(pants,x,leg.y,leg.z,x,y,z,a.shorts||a.skirt?.108:.139)
        joint(pants,x,leg.y,leg.z,.149,.16,.152)
        person(shoes,a.shoes,x,f.lift,z+.044,1,1,1,-f.pitch)
        if(near)person(cube,white,x,f.lift+.022,z+.046,.13,.029,.223,-f.pitch)
-       const point=v.talking&&k===1,phone=a.role==='phone'&&k===1,cup=a.role==='coffee'&&k===-1
-       const hx=phone?.092:k*(point?.321:.255)
-       const hy=phone?1.298:cup?1.137:point?1.22+.104*Math.sin(t*4.4):.876+.052*sw*sw
-       const hz=phone?.349:cup?.327:point?.351+.054*Math.sin(t*3.1):.051-k*.211*walk*sw
-       const sx=k*.199*a.width+sway
+       // Blend the speaking hand in and out instead of snapping at turn-taking.
+       const emphasis=listen&&k===(a.style>.48?1:-1)?T.MathUtils.smoothstep(a.partner*v.gaze,.12,.75):0
+       const phone=a.role==='phone'&&k===1,cup=a.role==='coffee'&&k===-1
+       const reach=.203*a.swing*walk*(a.older?.69:1)
+       const hx=phone?.092:k*(.249*a.width+.073*emphasis)
+       const hy=phone?1.298:cup?1.137:.87+.045*sw*sw*walk+emphasis*(.326+.085*Math.sin(t*4.4))
+       const hz=phone?.349:cup?.327:.064-k*reach*sw+emphasis*(.281+.054*Math.sin(t*3.1))
+       const sx=k*.193*a.width+sway
        const arm=bendArm(sx,shoulder,k*.257,1.101,-.112,hx,hy,hz)
        const {ex,ey,ez}=arm
-       segment(coat,sx,shoulder,0,ex,ey,ez,.137)
-       joint(coat,sx,shoulder-.034,0,.155,.16,.161)
-       segment(a.cut===0||a.cut===4?skin:coat,ex,ey,ez,arm.hx,arm.hy,arm.hz,.104)
-       if(distance<7&&near&&!touch)person(k===1?body.right:body.left,skin,arm.hx,arm.hy,arm.hz,.83,.68,.89,phone||point?.99:.21,Math.PI)
+       const sleeve=a.cut===8?white:coat
+       segment(sleeve,sx,shoulder,0,ex,ey,ez,.137)
+       joint(sleeve,sx,shoulder-.034,0,.155,.16,.161)
+       segment(a.cut===3||a.cut===4?skin:sleeve,ex,ey,ez,arm.hx,arm.hy,arm.hz,.104)
+       if(distance<7&&near&&!touch)person(k===1?body.right:body.left,skin,arm.hx,arm.hy,arm.hz,.83,.68,.89,phone?.99:.21+.78*emphasis,Math.PI)
        else joint(skin,arm.hx,arm.hy,arm.hz,.088,.138,.081)
        if(phone)person(cube,black,arm.hx,arm.hy+.035,arm.hz+.04,.089,.16,.017,-.37)
        if(cup){
          person(line,0xc08652,arm.hx,arm.hy+.026,arm.hz+.045,.089,.14,.089)
          person(line,white,arm.hx,arm.hy+.094,arm.hz+.045,.102,.018,.102)
        }
-       if(k<0&&a.style>.62&&!cup&&a.role!=='chat'){
+       if(k<0&&a.style>.62&&!cup&&!listen){
          const bag=arm.hx-.036
          person(cube,a.bag,bag,arm.hy-.257,arm.hz,.175,.321,.274,.14*sw*walk)
          for(const l of [-1,1])segment(black,bag,arm.hy,arm.hz,bag,arm.hy-.133,arm.hz+l*.089,.014,line)

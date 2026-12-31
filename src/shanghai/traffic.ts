@@ -1,6 +1,7 @@
+import {lights} from './urban'
 import {automobile,glazing} from './vehicles'
 import * as T from 'three'
-import {at,crossings,crossingPhase} from './avenue'
+import {at,crossings} from './avenue'
 import {obstacleX,type Run} from './course'
 import {cube,flat,glow,matte,Parts} from './geometry'
 
@@ -49,14 +50,9 @@ export function traffic(p:Parts,shade:T.Material,g:Run){
    const delta=g.distance-c.s
    if(delta< -81||delta>14)continue
    const o=g.obstacles.find(o=>o.s===c.s)!
-   const q=at(c.s),phase=crossingPhase(delta)
+   const q=at(c.s)
    p.frame(q.x,q.z,q.a)
-   for(const k of [-1,1])for(const l of [-1,1]){
-     for(const [i,light] of (['stop','wait','walk'] as const).entries()){
-       const color=light===phase?[0xff3d27,0xffb716,0x25ff92][i]:0x1b2b30
-       p.put(cube,glow,color,k*4.55,3.86-i*.42,l*6.82-.25,.265,.279,.059)
-     }
-   }
+   lights(p,delta)
    // The collision test, guide and vehicle all sample the same longitudinal clock.
    const pose=(x:number,z:number,side:number,length:number)=>{
      const v=at(c.s+z,x)

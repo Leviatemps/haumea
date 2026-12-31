@@ -1,3 +1,4 @@
+import {sortingBin,streetscape} from './urban'
 import * as T from 'three'
 import {at,corners,crossings,streets,slabs} from './avenue'
 import {paint,pavement,random,signs} from './materials'
@@ -21,7 +22,9 @@ function lettering(){
    })
  })
 }
-export function cityBlocks(block:Block,fronts:T.Texture,tree:T.Texture,tower:T.Material){
+export function cityBlocks(block:Block,fronts:T.Texture,tree:T.Texture,tower:T.Material,heritage:T.Texture){
+ const traditional=new T.MeshBasicMaterial({map:heritage})
+ const junction=streetscape()
  const buildings=new T.MeshBasicMaterial({map:fronts})
  const trees=new T.MeshBasicMaterial({map:tree,alphaTest:.47,side:T.DoubleSide})
  const treeShade=new T.MeshBasicMaterial({map:tree,transparent:true,opacity:.38,depthWrite:false,side:T.DoubleSide})
@@ -36,7 +39,6 @@ export function cityBlocks(block:Block,fronts:T.Texture,tree:T.Texture,tower:T.M
  })
  const shade=shadowMaterial(),walk=pavement()
  const leafShadow=new T.PlaneGeometry(1,1,6,6)
- const asphalt=new T.PlaneGeometry(1,1,74,6)
  const stoneFloor=new T.MeshPhongMaterial({map:walk,specular:0x938271,bumpMap:walk,bumpScale:.042,shininess:35})
  const r=random(7701)
  const lastShop=[-1,-1]
@@ -47,22 +49,46 @@ export function cityBlocks(block:Block,fronts:T.Texture,tree:T.Texture,tower:T.M
    for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*w/8,uv.getY(i)*d/8)
    p.put(geo,stoneFloor,0xfffcf8,x,0,z,w,d,1,-Math.PI/2)
  }
- function storefront(p:Parts,k:number,w:number,z:number,front:number,food:boolean,far=false){
+ function storefront(p:Parts,k:number,w:number,z:number,front:number,food:boolean,far=false,local=-1){
    const a=-k*Math.PI/2,x=front*k
-   const i=Math.floor(r()*4),h=(food?13:18)+r()*6
-   const c=[0xc9ac8c,0x40505f,0x915c49,0xeddac4][i]
+   const historic=local>=0
+   const i=historic?local:Math.floor(r()*4),h=historic?(i<2?12:16)+r()*2:(food?13:18)+r()*6
+   const c=(historic?[0x804632,0x935542,0xcaba9e,0xb69b77]:[0xc9ac8c,0x40505f,0x915c49,0xeddac4])[i]
    p.box(c,x+k*5.05,h*.5-1,z,10,h+2,w+.05)
    if(!far)for(const j of [-1,1]){
      const t=z+j*(w*.5+.032)
      p.put(faces[(i+2)%4],buildings,0xcacdd0,x+k*5,h*.5,t,9.98,h,1,0,j>0?Math.PI:0)
      p.box(stone,x+k*5,h*.28,t,10,.21,.23)
    }
-   p.put(faces[i],buildings,k<0?0xfffffe:0xdddbd6,x,h/2,z,w+.02,h,1,0,a)
+   p.put(faces[i],historic?traditional:buildings,k<0?0xfffffe:0xdddbd6,x,h/2,z,w+.02,h,1,0,a)
    for(const j of [-1,1]){
      p.box(c,x,h*.5,z+j*(w/2-.14),.54,h,.32)
      p.box(stone,x-.16*k,2.45,z+j*(w/2-.14),.64,4.9,.45)
    }
    for(const y of [h*.27,h-.3,h])p.box(c,x,y,z,.77,.24,w,0)
+   if(historic){
+     const trim=i<2?0x8a7563:0xd9c7aa
+     p.box(trim,x,h+.13,z,.91,.26,w+.12)
+     p.box(trim,x,h-.18,z,.62,.18,w+.08)
+     if(i===2)for(const l of [-1,1]){
+       const u=z+l*.179*w
+       p.rod(trim,x,h*.593,u,.37,h*.527,.37)
+       for(const y of [.331,.852])p.box(trim,x,h*y,u,.61,.29,.57)
+     }
+     if(i<2){
+       const u=z+w*.427*k
+       p.rod(iron,x-k*.14,h*.495,u,.095,h*.99,.095)
+       for(let j=1;j<5;j++)p.rod(stone,x-k*.14,h*j/5,u,.15,.057,.15)
+       if(!far&&r()<.64){
+         p.box(iron,x-k*.85,3.98,z,1.65,.064,.073)
+         p.rod(gold,x-k*1.41,3.74,z,.046,.53,.046)
+         p.ellipse(0x9f281c,x-k*1.41,3.18,z,.538,.724,.538)
+         p.rod(gold,x-k*1.41,2.833,z,.212,.064,.212)
+         p.rod(0x9b2622,x-k*1.41,2.6,z,.055,.418,.055)
+       }
+     }
+     return
+   }
    if(far)return
    if(r()<.7){
      const ah=9+r()*24
@@ -109,10 +135,12 @@ export function cityBlocks(block:Block,fronts:T.Texture,tree:T.Texture,tower:T.M
      }
    }
  }
- function furniture(p:Parts,k:number,z:number,food:boolean){
+ function furniture(p:Parts,k:number,z:number,food:boolean,bin:boolean){
    const x=k*(4.42+r()*.21)
    const kind=r()
-   if(kind<(food?.21:.50)){
+   if(bin){
+     sortingBin(p,x,z)
+   }else if(kind<(food?.21:.50)){
      const size=7.6+r()*3.8,offset=.083*size*.86
      p.put(flat,trees,k>0?0xe2e1cd:0xffffff,x+offset*Math.cos(.2),size*.5-.07,z+offset*Math.sin(.2*k),size*.86,size,1,0,.2*k)
      p.put(flat,trees,0xdeddc6,x,size*.5-.065,z+size*.076*.83,size*.76,size,1,0,1.59)
@@ -128,7 +156,12 @@ export function cityBlocks(block:Block,fronts:T.Texture,tree:T.Texture,tower:T.M
        p.rod(iron,x,4.65,z+l*.73,.35,.08,.35)
      }
    }else{
-     p.box(iron,x,.27,z,.58,.5,1.76)
+     for(const j of [-1,1]){
+       p.box(iron,x,.231,z+j*.69,.51,.461,.08)
+       p.box(iron,x+k*.258,.655,z+j*.69,.06,.645,.069,0,0,-k*.14)
+       p.box(iron,x,.626,z+j*.69,.56,.052,.054)
+     }
+     for(let j=0;j<3;j++)p.box(0x925434,x+k*(.252+.019*j),.692+.116*j,z,.073,.102,1.85,0,0,-k*.14)
      for(let j=0;j<5;j++)p.box(0x945837,x+j*.136-.265,.54,z,.12,.08,1.87)
    }
    p.put(flat,shade,0xffffff,x,.023,z,1.76,2.67,1,-Math.PI/2)
@@ -162,8 +195,11 @@ export function cityBlocks(block:Block,fronts:T.Texture,tree:T.Texture,tower:T.M
      const s=from+(j+.5)*w,q=at(s),b=block(s).frame(q.x,q.z,q.a)
      const food=s>143&&s<305
      for(const k of [-1,1]){
-       storefront(b,k,w,0,8.85,food)
-       if(s<403)furniture(b,k,(r()-.5)*3.2,food)
+       const lot=j+(k===1?1:0)
+       const local=s>311?(lot%4===1?-1:2+lot%2):food?(lot%5<3?lot%2:-1):lot%4===1?3:-1
+       storefront(b,k,w,0,8.85,food,false,local)
+       const bin=(j*3+Math.round(from)+(k>0?2:0))%7===0||j===n-1&&k===-1
+       if(s<403)furniture(b,k,(r()-.5)*2.34,food,bin)
      }
    }
  }
@@ -211,27 +247,18 @@ export function cityBlocks(block:Block,fronts:T.Texture,tree:T.Texture,tower:T.M
      }
    }
  }
- for(const c of crossings){
+ for(const [index,c] of crossings.entries()){
    const q=at(c.s),p=block(c.s).frame(q.x,q.z,q.a)
-   p.put(asphalt,matte,0x454954,0,0,0,148,12,1,-Math.PI/2)
+   junction(p,index)
    for(const k of [-1,1]){
-     p.box(0xe1dfd0,0,.001,k*5.62,146,.006,.12)
-     p.box(0xeeb458,0,.001,k*.12,146,.006,.087)
      p.box(0xffffff,k*5.4,.002,k*2.9,.35,.01,5.22)
      for(let j=0;j<12;j++)p.box(0xddd8c7,k*(9+j*5.6),.001,2.9,2.88,.006,.083)
      for(let j=0;j<11;j++)p.box(0xddd8c7,k*(9+j*5.6),.001,-2.9,2.88,.006,.083)
-     for(const l of [-1,1]){
-       const x=k*4.55,z=l*6.82
-       p.rod(iron,x,2.29,z,.122,4.58,.122)
-       p.box(iron,x,3.44,z,.62,1.54,.48)
-       p.box(iron,x,4.23,z-.12,.78,.1,.76)
-     }
      p.frame(q.x,q.z,q.a+k*Math.PI/2)
-     for(const l of [-1,1])for(let j=0;j<5;j++)storefront(p,l,11,23+j*11,6.12,false,true)
+     for(const l of [-1,1])for(let j=0;j<5;j++)storefront(p,l,11,23+j*11,6.12,false,true,j%3===0?(index===1?0:2)+Number(l>0):-1)
      p.put(flat,tower,0xc9d2d3,0,20,73,28,40,1)
      p.frame(q.x,q.z,q.a)
    }
-   for(let i=-6;i<=6;i++)p.box(0xfff9ea,0,.003,i*.85,7.36,.009,.46)
  }
  // Last few metres give the cabin a grounded threshold.
  const p=block(410).frame()

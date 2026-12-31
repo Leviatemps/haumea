@@ -99,3 +99,22 @@ test('Shanghai · les piétons attendent le vert et la libération de leur côt�
    }
  }
 })
+
+test('Shanghai · coupes et accessoires variés, indépendants du choix du visage',()=>{
+ const faces=new Map<number,Set<number>>()
+ for(const seed of [0,1,2,3,4]){
+   const people=residents(seed)
+   assert.equal(new Set(people.map(p=>p.cut)).size,10)
+   for(const [i,p] of people.entries()){
+     assert.notEqual(p.cut,people[i-1]?.cut)
+     assert.ok(!p.skirt||!p.shorts)
+     assert.ok(p.cut!==3||p.skirt)
+     assert.ok(p.tile>=0&&p.tile<12)
+     assert.ok(p.length>0&&p.stride>0&&p.swing>0)
+     if(!faces.has(p.tile))faces.set(p.tile,new Set())
+     faces.get(p.tile)!.add(p.cut)
+   }
+ }
+ assert.equal(faces.size,12)
+ for(const looks of faces.values())assert.ok(looks.size>=3)
+})

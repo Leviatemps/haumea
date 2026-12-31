@@ -11,7 +11,7 @@ import {cityBlocks} from './blocks'
 const iron=0x304355,warm=0xffdb8b,gold=0xff9c18
 export async function district(scene:T.Scene){
  const loader=new T.TextureLoader()
- const [skyline,fronts,tree]=await Promise.all(['pudong','facades','plane'].map(async name=>{
+ const [skyline,fronts,tree,heritage]=await Promise.all(['pudong','facades','plane','heritage'].map(async name=>{
    const t=await loader.loadAsync('./assets/shanghai/'+name+'.webp')
    t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t
  }))
@@ -22,7 +22,19 @@ export async function district(scene:T.Scene){
  const uv=horizon.attributes.uv
  for(let i=0;i<uv.count;i++)uv.setX(i,1.378+(uv.getX(i)-.5)*3)
  skyline.wrapS=T.MirroredRepeatWrapping
- const sky=new T.Mesh(horizon,new T.MeshBasicMaterial({map:skyline,side:T.BackSide,fog:false}))
+ // Fade the distant panorama into the same air as the end of each street.
+ // Above the lift the river and the lower skyline become visible again.
+ const mist={value:1}
+ const panorama=new T.MeshBasicMaterial({map:skyline,side:T.BackSide,fog:false})
+ panorama.onBeforeCompile=shader=>{
+   shader.uniforms.streetMist=mist
+   shader.fragmentShader='uniform float streetMist;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+     #include <map_fragment>
+     float skyHaze=1.-smoothstep(.41,.568,vMapUv.y);
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.855,.694),skyHaze*streetMist);
+   `)
+ }
+ const sky=new T.Mesh(horizon,panorama)
  scene.add(sky)
  const tower=new T.MeshBasicMaterial({map:glass(skyline.image)})
  const shade=shadowMaterial()
@@ -36,7 +48,7 @@ export async function district(scene:T.Scene){
    }
    return b.parts.frame()
  }
- cityBlocks(block,fronts,tree,tower)
+ cityBlocks(block,fronts,tree,tower,heritage)
  const r=random(7701)
  for(const {start,end,side} of ramps){
    const y=start<entry?0:height,s=along((start+end)/2),q=at(s),p=block(s).frame(q.x,q.z,q.a),z=0
@@ -158,6 +170,7 @@ export async function district(scene:T.Scene){
      b.root.visible=visibleBlock(i,z)
    }
    lift(g)
+   mist.value=1-T.MathUtils.smoothstep(floor(s),2,52)
    sky.position.copy(camera.position)
    sky.position.y+=57-Math.min(s-entry>0?(s-entry)*.24:0,16)
    const q=at(z,g.x)

@@ -108,8 +108,13 @@ export function automobile(p:Parts,color:number,taxi:boolean,travel:number){
    p.box(0xa6b1b8,k*.865,.927,-.18,.03,.021,2.62)
    p.box(dark,k*.798,(roof+.91)*.5,-.129,.051,roof-.981,.078,0,0,k*.209)
    // Painted pillars meet the edge of the windshield and the rear quarter light.
-   p.put(cube,lacquer,color,k*.802,1.18,.812,.062,.987,.066,-1.016,0,k*.128)
-   p.put(cube,lacquer,color,k*.795,1.178,-1.215,.077,1.015,.104,1,0,k*.124)
+   for(const front of [true,false]){
+     const lower=front?1.19:-1.64,upper=front?(suv?.367:.249):(suv?-1.018:-.772)
+     const rise=roof-.918,run=lower-upper
+     // Increasing course z is negative world Z. Both pillars slope inward.
+     p.put(cube,lacquer,color,k*.799,.904+rise*.5,(lower+upper)*.5,
+       front?.064:.093,Math.hypot(run,rise)+.022,front?.071:.127,Math.atan2(run,rise),0,k*.114)
+   }
    p.box(dark,k*.942,.56,-.119,.013,.59,.011)
    body(k*.993,.998,.813,.234,.109,.173)
    p.box(dark,k*.996,.971,.826,.24,.05,.17)
