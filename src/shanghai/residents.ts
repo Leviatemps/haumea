@@ -1,12 +1,13 @@
 import {visits,units,passage,front,type Visit} from './shops'
 import {at,streets,crossings,corners,pedestrianGreen} from './avenue'
 import {random} from './materials'
-import {smooth} from './course'
+import {smooth,walker,partySize,type Hazard} from './course'
 import {wardrobe} from './wardrobe'
 
 const skin=[0xc9916c,0xe0b28a,0xd19a73,0x9e664e,0xe7be9e,0xba8363]
 type Role='phone'|'chat'|'stroll'|'pair'|'cross'|'coffee'|'shop'
-export function residents(seed:number){
+type Encounter={hazard:Hazard,index:number}
+export function residents(seed:number,events:readonly Hazard[]=[]){
  const r=random(seed*985+9453)
  const tailor=random(2047+seed*10007)
  // Separate random streams keep new faces and movement from shifting shops or traffic.
@@ -35,7 +36,7 @@ export function residents(seed:number){
    const earphones=!older&&role!=='chat'&&traits()<.22
    const watch=traits()<.27
    const earCall=role==='phone'&&traits()<.36
-   return {s,x,role,visit,staff,tile,meeting:s,heading,speed,phase,partner,female,older,scale,hair,...outfit,build,width,bulk,weight,drift,focus,blinkRate,earphones,watch,earCall,
+   return {s,x,role,visit,staff,tile,meeting:s,heading,speed,phase,partner,encounter:undefined as Encounter|undefined,female,older,scale,hair,...outfit,build,width,bulk,weight,drift,focus,blinkRate,earphones,watch,earCall,
      length:(older?1.09:1.26)*scale*outfit.stride,offset:r()*8,style:r(),skin:pick(skin),
      hairColor:older?pick([0x645d56,0x999891,0x383430]):pick([0x1f1b1b,0x17181c,0x352421,0x432d24])}
  }
@@ -100,6 +101,23 @@ export function residents(seed:number){
        shop.side*Math.PI/2+.34*shop.side*side,0,phase,side))
    }
  }
+ // Cast the playable groups separately from background walkers. The
+ // first pair strolls towards us, the later group has stopped for directions.
+ for(const hazard of events){
+   if(hazard.kind!=='group')continue
+   const phase=r()*6.28,walking=hazard.s<60
+   for(let i=0;i<partySize(hazard,seed);i++){
+     const a=walker(hazard,hazard.s,i)
+     const heading=walking?Math.PI:(i===0?1.83:i===1?-1.31:Math.PI-.21)
+     const actor=person(a.z,a.x,walking?'pair':i===1?'phone':'chat',heading,walking?1.12:0,
+       phase,i===0?1:i===1?-1:0)
+     actor.encounter={hazard,index:i}
+     actor.meeting=hazard.s
+     actor.earCall=false
+     if(i===2){actor.style=.14;actor.phase+=.52}
+     people.push(actor)
+   }
+ }
  return people
 }
 export type Resident=ReturnType<typeof residents>[number]
@@ -119,7 +137,11 @@ export function location(p:Resident,s:number,seed=0){
    return {x:q.x,z:q.z,yaw:q.a+p.heading,walk:f.walk,metres:f.travel,cycle:f.travel/p.length+p.offset,
      talking:false,gaze:Math.sin(p.phase+elapsed),elapsed,side:f.x,station:f.z}
  }
- if(p.role==='cross'){
+ if(p.encounter){
+   const {hazard,index}=p.encounter
+   const a=walker(hazard,s,index)
+   z=a.z;x=a.x;metres=a.step
+ }else if(p.role==='cross'){
    const travel=Math.max(0,delta-pedestrianGreen)/pace
    walk=smooth(travel,0,.4)
    metres=p.speed*(travel>=.4?travel-.2:travel*travel*2.5*(1-travel/.8))

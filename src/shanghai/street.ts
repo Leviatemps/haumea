@@ -1,3 +1,4 @@
+import {streetWorks} from './roadworks'
 import type {WalkCycle} from './walk'
 import type {Cast} from './portrait'
 import {activity} from './storefront'
@@ -14,6 +15,7 @@ import {disc} from './materials'
 const dark=0x203042,yellow=0xffac20,red=0xe74828
 export function street(scene:T.Scene,body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
  const shops=activity()
+ const works=streetWorks()
  const people=crowd(body,atlas,walkCycle)
  const p=new Parts(scene,true)
  const shade=shadowMaterial()
@@ -66,10 +68,13 @@ export function street(scene:T.Scene,body:Anatomy,atlas:Cast,walkCycle:WalkCycle
    }
    for(const o of g.obstacles){
      if((o.s>bund)!==(s>=bund)||o.s<s-7||o.s>s+93||o.kind==='crane'||o.kind==='gap')continue
-     if(o.kind==='taxi'||o.kind==='bike')continue
-     const q=at(along(o.s))
+     if(o.kind==='taxi'||o.kind==='bike'||o.kind==='group'||o.kind==='car')continue
+     // The fabric edge and scaffold crossbar sit one metre in front of the centre.
+     const q=at(along(o.s)+(o.kind==='beam'&&o.s<entry?1.03:0))
      p.frame(q.x,q.z,q.a)
      const x=obstacleX(o,s),z=0,y=floor(o.s)
+     if(o.kind==='trench'){works.repair(p,shade,o.s,t);continue}
+     if(o.kind==='beam'&&o.s<entry){works.passage(p,shade,o.s===223);continue}
      if(o.kind==='scooter'){scooter(x,z+Math.min(7,(o.s-s)*.4),true);continue}
      if(o.kind==='cart'){
        p.put(flat,shade,0xffffff,x,y+.026,z,2.52,1.88,1,-Math.PI/2)

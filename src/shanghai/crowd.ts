@@ -112,6 +112,7 @@ const skirt=garment([[.526,.267,.247,.85],[.552,.264,.245,1],[.83,.22,.186,.95],
 const shoes=garment([[.006,.068,.134,.45],[.038,.073,.138,1],[.078,.065,.114,.95],[.123,.046,.069,.76]])
 const leather=new T.MeshLambertMaterial({vertexColors:true})
 const tau=2*Math.PI
+const smoothApproach=(distance:number)=>T.MathUtils.smoothstep(-distance,-7,-1)
 export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
  const rig=limbs()
  const face=new T.MeshStandardMaterial({roughness:.72,vertexColors:true})
@@ -125,7 +126,7 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
    if(g.distance>417)return
    camera.updateMatrixWorld()
    clip.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
-   if(seed!==g.seed){seed=g.seed;population=residents(seed)}
+   if(seed!==g.seed){seed=g.seed;population=residents(seed,g.obstacles)}
    for(const a of population){
      const d=a.s-g.distance
      if(d< -15||d>68)continue
@@ -169,10 +170,14 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
      // a brief glance, strongest on the same side of the road.
      const notice=(!listen&&!a.visit&&Math.abs(v.side)<4&&a.focus>.17)?
        T.MathUtils.smoothstep(-distance,-9,-3)*(1-T.MathUtils.smoothstep(-distance,0,3))*(.62+g.x*Math.sign(v.side)*.16):0
-     const glance=listen?(a.role==='pair'?.56*a.partner*Math.sign(a.x)*Math.cos(a.heading):.13)*(.71+.34*v.gaze):
+     const attention=a.encounter?smoothApproach(distance):0
+     const glance=a.encounter?
+       (a.encounter.index===2?.18*v.gaze:(a.role==='pair'?-1:1)*.38*a.partner*(.75+.32*v.gaze))*(1-attention)+
+       (a.role==='pair'?v.side*.21:a.partner*.81)*attention:
+       listen?(a.role==='pair'?.56*a.partner*Math.sign(a.x)*Math.cos(a.heading):.13)*(.71+.34*v.gaze):
        (a.role==='phone'&&!a.earCall?-.145:Math.sin(t*.73)*.13)+notice*Math.sign(v.side)*.72
      const crouch=(a.older?.079:a.role==='phone'&&!a.earCall?.05:0)+.036*a.drift
-     const pitch=a.role==='phone'&&!a.earCall?.35*(1-notice):crouch+.033*Math.sin(t*(v.talking?6:1.75))+
+     const pitch=a.role==='phone'&&!a.earCall?.35*(1-notice)*(1-attention):crouch+.033*Math.sin(t*(v.talking?6:1.75))+
        (listen&&!v.talking?.055*Math.sin(5.1*t):0)
      const lean=.037*walk+crouch
      const rotation=walk*(sample(11)+.017)*4.3*a.weight,roll=.013*sw*walk

@@ -2,7 +2,7 @@ import {lights} from './urban'
 import {automobile,glazing} from './vehicles'
 import * as T from 'three'
 import {at,crossings} from './avenue'
-import {obstacleX,type Run} from './course'
+import {obstacleX,reversing,type Run} from './course'
 import {cube,flat,glow,matte,Parts} from './geometry'
 
 const glass=0x203546,tire=0x1d2128,chrome=0xbbc5c6
@@ -46,6 +46,31 @@ function bicycle(p:Parts,position:number){
  p.box(tire,0,1.331,-.571,.65,.054,.525)
 }
 export function traffic(p:Parts,shade:T.Material,g:Run){
+ for(const o of g.obstacles){
+   if(o.kind!=='car'||g.distance<o.s-67||g.distance>o.s+10)continue
+   const car=reversing(o,g.distance,g.seed)
+   const q=at(o.s+car.z,car.x)
+   p.frame(q.x,q.z,q.a+car.yaw)
+   p.put(flat,shade,0xffffff,0,.022,0,3.47,6.12,1,-Math.PI/2)
+   const paint=[0xedece4,0x23546e,0x46525b,0x963639][(g.seed+Number(o.s>300))%4]
+   automobile(p,paint,false,car.z)
+   // The tailgate is tapered. Stand the lenses just proud of the
+   // panels, wrapping them around the rear corners of the body.
+   const brake=car.braking?0xff3222:0x9c131e
+   p.box(0x20232b,0,.705,-2.324,1.298,.122,.034)
+   p.put(cube,glow,brake,0,.72,-2.345,1.27,.027,.014)
+   p.box(0x242832,0,.316,-2.294,1.41,.107,.079)
+   p.box(0x8d969b,0,.318,-2.338,1.14,.017,.007)
+   p.box(0xbfc6c3,0,.683,-2.351,.088,.052,.016)
+   for(const k of [-1,1]){
+     const a=-k*.48
+     p.box(0x23252b,k*.707,.702,-2.282,.428,.14,.074,0,a)
+     p.put(cube,glow,brake,k*.708,.715,-2.331,.397,.056,.021,0,a)
+     p.put(cube,glow,car.braking?0x9ca6a6:0xfff9db,k*.49,.589,-2.33,.113,.034,.022)
+     if(k===car.side&&Math.sin(g.time*9.3)>0)
+       p.put(cube,glow,0xffac20,k*.825,.662,-2.264,.144,.036,.043,0,a)
+   }
+ }
  for(const c of crossings){
    const delta=g.distance-c.s
    if(delta< -81||delta>14)continue

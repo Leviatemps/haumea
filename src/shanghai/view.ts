@@ -73,6 +73,18 @@ export async function view(canvas:HTMLCanvasElement){
    const radius=T.MathUtils.lerp(portrait?2.36:2.68,portrait?.92:.855,close)
    camera.position.set(cam.x+lift*radius*Math.sin(a),y+g.y*(g.flying?.62:.33)+2.45+1.55*swing-1.19*lift+.32*close,
      -cam.z+lift*(radius*Math.cos(a)-dist))
+   // Follow a slide below the awning until the camera itself clears
+   // the rear supports. The canopy stays in place for the whole crossing.
+   let under=0
+   if(z<400){
+     for(const o of g.obstacles){
+       if(o.s>=entry)break
+       if(o.kind!=='beam')continue
+       const delta=s-o.s
+       under=Math.max(under,smooth(delta,settings.motion?-7:-15,1)*(1-smooth(delta,5,settings.motion?12:19)))
+     }
+   }
+   camera.position.y-=(1.324+g.y*.33)*under
    const aim=at(aimZ,u*.45-offset*1.36)
    if(z<400){
      aim.x=origin.x+Math.sin(theta)*9+u*.45*Math.cos(origin.a)+turn*.63*Math.cos(theta)
@@ -80,7 +92,7 @@ export async function view(canvas:HTMLCanvasElement){
    }
    const tx=aim.x
    const ty=y+g.y*(g.flying?.85:.18)+.93-2.7*swing+.08*lift
-   camera.lookAt(tx,ty+.088*lift+.449*close,-aim.z+lift*9)
+   camera.lookAt(tx,ty+.088*lift+.449*close-.066*under,-aim.z+lift*9)
    if(settings.motion)camera.rotateZ(.072*turn-.038*u-.094*swing*(span?.side??0))
    sun.position.set(origin.x+21,y+30,-origin.z-12);sun.target.position.set(origin.x,y,-origin.z-4)
    wind.value.set(settings.motion?smooth(s,978,997)*(1-smooth(s,1000,1013)):0,g.time)

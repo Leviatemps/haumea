@@ -56,7 +56,7 @@ export async function start(play=false,context?:AudioContext){
    ui.innerHTML=`<section class="sh-page ${start?'sh-main':''}">${header()}
     <article><div class="sh-tag">${label}</div><h1>${title}</h1>
     ${start?`<p>${portrait?'Ascenseur panoramique　·　Entraînement':helicopter?'Du Bund à Pudong　·　Entraînement':practice?'Les grues du Bund　·　Filin':'Nanjing Road → Lujiazui　·　1 300 m'}</p>`:
-    help?`<div class="sh-guide"><p><b>${touch?'Balaye à gauche ou à droite':'←　→'}</b>Change de voie</p><p><b>${touch?'Balaye vers le haut':'↑　/　Espace'}</b>Saute une ou deux fois</p><p><b>${touch?'Balaye vers le bas':'↓'}</b>Glisse sous les poutres</p><p><b>Mur orange</b>Saute dans la voie qui longe le mur</p><p><b>${hold} · Filin</b>Relâche au signal vert</p></div>`:
+    help?`<div class="sh-guide"><p><b>${touch?'Balaye à gauche ou à droite':'←　→'}</b>Suis la flèche vers la voie libre</p><p><b>${touch?'Balaye vers le haut':'↑　/　Espace'}</b>Saute une ou deux fois</p><p><b>${touch?'Balaye vers le bas':'↓'}</b>Glisse sous les auvents et les poutres</p><p><b>Mur orange</b>Saute dans la voie qui longe le mur</p><p><b>${hold} · Filin</b>Relâche au signal vert</p></div>`:
     pause?'':`<p>${num(g.distance)} m · ${num(g.score)} pts · ${g.coins} pièces</p><p>${practice?'Entraînement':('Record　'+num(best)+' pts')}</p>`}
     <div class="sh-actions">${actions}</div></article>
     ${help?'':button('map','←　Carte des mondes')}</section>`
@@ -114,7 +114,7 @@ export async function start(play=false,context?:AudioContext){
    el('sh-location').hidden=g.elevator
    ui.querySelector<HTMLElement>('.pace')!.style.visibility=g.airborne?'hidden':''
    el('sh-bar').style.transform='scaleX('+g.distance/finish+')'
-   const hint=g.cue
+   const hint=g.guidance
    bindStats('sh-cue',hint==='Accroche'?hold+' · Filin':hint==='Relâche'?'Relâche !':hint)
    el('sh-cue').dataset.release=String(hint==='Relâche'||g.promptNow)
    el('sh-hit').hidden=g.invulnerable<.88
