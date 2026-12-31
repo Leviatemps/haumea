@@ -6,11 +6,11 @@ export type Cast={classic:T.Texture,extra:T.Texture}
 export function portrait(material:T.MeshStandardMaterial,atlas:Cast,expression?:T.Vector4){
  material.customProgramCacheKey=()=>expression?'sh-runner':'sh-resident'
  material.onBeforeCompile=shader=>{
-   const vars='varying vec3 skinPoint; varying vec4 identity;\n'
+   const vars='varying vec3 skinPoint; varying vec4 identity;\n'+(expression?'':'varying vec2 look;\n')
    shader.uniforms.portraits={value:atlas.classic}
    if(expression)shader.uniforms.expression={value:expression}
    else shader.uniforms.extra={value:atlas.extra}
-   shader.vertexShader=vars+(expression?'uniform vec4 expression;\n':'attribute vec4 portraitId;\n')+shader.vertexShader.replace('#include <begin_vertex>',`
+   shader.vertexShader=vars+(expression?'uniform vec4 expression;\n':'attribute vec4 portraitId; attribute vec2 eyeMotion;\n')+shader.vertexShader.replace('#include <begin_vertex>',`
      #include <begin_vertex>
      ${expression?`
        skinPoint=vec3(position.x*1.13,position.y-1.691,.012+position.z*1.07);
@@ -20,10 +20,17 @@ export function portrait(material:T.MeshStandardMaterial,atlas:Cast,expression?:
      `:`
        skinPoint=position;
        identity=portraitId;
+       look=eyeMotion;
+       float age=step(30.,identity.x)+step(8.,identity.x)*(1.-step(12.,identity.x));
+       float cheek=1.-smoothstep(.0,.049,abs(position.y+.03));
+       float temple=smoothstep(.021,.087,position.y);
+       transformed.x*=1.+.069*cheek*identity.w-.038*age*temple;
+       transformed.y+=.004*age*cheek-.005*identity.w*temple;
+       transformed.z+=.006*cheek*age;
        float jaw=1.-smoothstep(-.109,-.04,position.y);
        float bridge=smoothstep(.087,.132,position.z);
        float feminine=mod(identity.x,2.);
-       transformed.x*=1.+jaw*(identity.w*.21-.102*feminine);
+       transformed.x*=1.+jaw*(identity.w*.178-.083*feminine+.061*age);
        transformed.z+=bridge*(identity.w*.014-.004*feminine);
        transformed.y-=jaw*.006*identity.z;
        transformed.z-=jaw*.004*identity.z;
@@ -59,15 +66,29 @@ export function portrait(material:T.MeshStandardMaterial,atlas:Cast,expression?:
        float v=mix(eyes,lips,(.008-q.y)/.074);
        v+=.075*smoothstep(.03,.065,q.y)-.078*smoothstep(.077,.116,-q.y);
        float speak=identity.z*(1.-smoothstep(.064,.204,abs(u-.5)));
-       v-=blink*.094+speak*.037*smoothstep(lips-.028,lips+.06,v);
+       float aperture=1.-smoothstep(.007,.019,eyelid);
+       u+=.018*look.x*aperture;
+       v-=look.y*.182*(1.-smoothstep(.003,.018,abs(q.y-.027)));
+       v-=speak*.045*smoothstep(lips-.028,lips+.06,v);
        vec2 localUV=clamp(vec2(u,1.-v),.025,.975);
        vec3 face=recent?texture2D(extra,(vec2(mod(tile,6.),3.-floor((tile-12.)/6.))+localUV)/vec2(6.,4.)).rgb:
          texture2D(portraits,(vec2(column,2.-row)+localUV)/vec2(4.,3.)).rgb;
-       float blend=smoothstep(.023,.061,q.z)*(1.-smoothstep(.026,.049,q.y))
+       float edge=abs(q.y-.006+5.*pow(abs(xFace-.0355),2.));
+       float line=1.-smoothstep(.00045,.0018+fwidth(q.y),edge);
+       float glint=1.-smoothstep(.0001,.0015+fwidth(q.y),length(vec2(xFace-.034,q.y-.009)));
+       face+=vec3(.27,.255,.24)*glint*(1.-blink);
+       face=mix(face,diffuseColor.rgb*(.82-.68*line),blink);
+       float blush=1.-smoothstep(.006,.045,length(vec2(xFace-.049,q.y+.03)));
+       face*=vec3(1.+.09*blush,1.-.044*blush,1.-.04*blush);
+       float blend=smoothstep(.02,.057,q.z)*(1.-smoothstep(.028,.052,q.y))
          *(1.-smoothstep(.083,.112,-q.y))*(1.-smoothstep(.067,.093,xFace));
      `}
      face*=1.-speak*.71*(1.-smoothstep(.005,.021,abs(v-lips)));
      diffuseColor.rgb=mix(diffuseColor.rgb,face*1.08,blend);
+     ${expression?'':`
+       diffuseColor.rgb*=1.-.19*smoothstep(.037,.068,q.y);
+       diffuseColor.rgb*=1.-.19*smoothstep(.078,.132,-q.y);
+     `}
      ${expression?`
        // Continue the fabric under the shoulder and sleeve seams. The
        // wrists and hands are outside the sleeve in the bind pose.

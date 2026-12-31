@@ -9,8 +9,8 @@ export function limbs(){
  const xyz:number[]=[],triangles:number[]=[],radii:number[]=[]
  const rings=[
    // longitudinal position, arm radius, leg radius
-   [-.092,.006,.02],[-.046,.058,.089],[0,.077,.101],[.14,.074,.103],
-   [.31,.061,.092],[.435,.056,.076],[.5,.054,.072],[.565,.054,.073],
+   [-.059,.024,.021],[-.035,.051,.056],[0,.071,.079],[.14,.071,.098],
+   [.31,.065,.09],[.417,.058,.076],[.455,.055,.073],[.5,.054,.072],[.565,.051,.071],
    [.65,.056,.08],[.76,.048,.075],[.929,.039,.061],[.958,.042,.063],
    [.99,.036,.055],[1.028,.024,.044]
  ]
@@ -33,7 +33,8 @@ export function limbs(){
  }
  const bend=attribute('bend'),tip=attribute('tip'),finish=attribute('finish')
  material.onBeforeCompile=shader=>{
-   shader.vertexShader='attribute vec4 bend,tip,finish; attribute vec2 radii;\n'+shader.vertexShader
+   const fabric='varying vec4 stitch;\n'
+   shader.vertexShader=fabric+'attribute vec4 bend,tip,finish; attribute vec2 radii;\n'+shader.vertexShader
     .replace('#include <beginnormal_vertex>',`
        float t=position.y;
        vec3 upper=bend.xyz,lower=tip.xyz-upper;
@@ -46,14 +47,28 @@ export function limbs(){
        vec3 objectNormal=normalize(side*position.x+front*position.z);
        float bare=step(finish.w,t);
        float radius=mix(radii.x,radii.y,tip.w)*bend.w*(1.-bare*.19);
-       float crease=1.+.042*sin(61.*t+position.x*2.)*(1.-bare);
+       float crease=1.+.045*sin(61.*t+position.x*2.)*(1.-bare);
+       stitch=vec4(position.x,t,position.z,1.-bare);
+       radius*=1.-.06*step(.91,t)*(1.-bare);
        vec3 centre=upper*(2.*t)+(lower-upper)*max(0.,2.*t-1.);
        if(t==.5)centre+=(lower-upper)*.035;
      `)
     .replace('#include <begin_vertex>',`
        vec3 transformed=centre+radius*crease*(side*position.x+front*position.z*1.1);
-       vColor.rgb=mix(vColor.rgb,finish.rgb,bare)*(1.-.13*(1.-bare)*step(.928,t));
+       float contact=.19*(1.-smoothstep(.0,.28,t))+.18*smoothstep(.81,1.,t);
+       vColor.rgb=mix(vColor.rgb,finish.rgb,bare)*(1.-contact);
      `)
+   shader.fragmentShader=fabric+shader.fragmentShader.replace('#include <color_fragment>',`
+     #include <color_fragment>
+     float u=stitch.y;
+     float dt=max(.001,fwidth(u));
+     float fold=cos(92.*u+5.*stitch.z+sin(27.*u+stitch.x*3.)*2.7);
+     float joint=1.-smoothstep(.035,.18,abs(u-.48));
+     float hem=1.-smoothstep(.004,.006+dt,abs(u-.923));
+     float border=1.-smoothstep(.012,.024+fwidth(stitch.z),abs(stitch.z));
+     float visible=(1.-smoothstep(.012,.049,dt))*stitch.w;
+     diffuseColor.rgb*=1.+visible*(fold*(.022+.132*joint)-.35*hem-.23*border);
+   `)
  }
  const pigment=new T.Color()
  return {

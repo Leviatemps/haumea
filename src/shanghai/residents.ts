@@ -1,3 +1,4 @@
+import {dialogue} from './acting'
 import {patios,type Patio} from './terraces'
 import {visits,units,passage,front,type Visit} from './shops'
 import {at,streets,crossings,corners,pedestrianGreen} from './avenue'
@@ -10,6 +11,7 @@ type Role='phone'|'chat'|'stroll'|'pair'|'cross'|'coffee'|'shop'
 type Encounter={hazard:Hazard,index:number}
 export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false){
  const r=random(seed*985+9453)
+ const motion=random(17421+seed*939)
  const tailor=random(2047+seed*10007)
  // Separate random streams keep new faces and movement from shifting shops or traffic.
  const traits=random(4913+seed*309)
@@ -37,11 +39,22 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
    const earphones=!older&&role!=='chat'&&traits()<.22
    const watch=traits()<.27
    const earCall=role==='phone'&&traits()<.36
-   return {s,x,role,visit,staff,tile,patio:undefined as Patio|undefined,meeting:s,heading,speed,phase,partner,encounter:undefined as Encounter|undefined,female,older,scale,hair,...outfit,build,width,bulk,weight,drift,focus,blinkRate,earphones,watch,earCall,
+   const brisk=speed>1.17,relaxed=role==='coffee'||role==='stroll'
+   const gait={
+     bias:motion()*2-1,delay:.095+motion()*.44,
+     toe:.021+motion()*.14,contact:(older?.643:brisk?.577:.607)+motion()*.024,
+     shift:weight*(relaxed?1.06:.84),rise:weight*(brisk?.81:.595),
+     clearance:(older?.49:brisk?.88:.63)+motion()*.24,
+     lean:(older?.078:role==='phone'&&!earCall?.047:brisk?.038:.009)+.026*drift,
+     stance:(female?.081:.093)+.019*motion()
+   }
+   const layer=motion(),collar=motion(),fabric=motion(),part=motion()
+   return {s,x,role,visit,staff,tile,gait,layer,collar,fabric,part,service:0,patio:undefined as Patio|undefined,meeting:s,heading,speed,phase,partner,encounter:undefined as Encounter|undefined,female,older,scale,hair,...outfit,build,width,bulk,weight,drift,focus,blinkRate,earphones,watch,earCall,
      length:(older?1.09:1.26)*scale*outfit.stride,offset:r()*8,style:r(),skin:pick(skin),
      hairColor:older?pick([0x645d56,0x999891,0x383430]):pick([0x1f1b1b,0x17181c,0x352421,0x432d24])}
  }
  const people:ReturnType<typeof person>[]=[]
+ const baristas:ReturnType<typeof person>[]=[]
  if(upstairs){
    for(const [i,deck] of patios.entries()){
      const k=deck.side,phase=r()*6.28,variant=(i+seed)%3
@@ -119,6 +132,7 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
    worker.top=shop.kind===1?0x20503b:shop.kind===6?0x292d32:0xf8e8d1
    worker.style=.51
    people.push(worker)
+   if(shop.kind===1&&shop.s>0&&(shop.id+seed)%3===0)baristas.push(worker)
    if(shop.kind===2&&(shop.id+seed)%3===1){
      const u=shop.s-shop.offset*.79,phase=r()*6.28
      for(const side of [-1,1])people.push(person(u+.412*side,shop.side*7.68,'shop',
@@ -142,6 +156,21 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
      people.push(actor)
    }
  }
+ // The café customers are cast last so the extra actors never alter
+ // the faces, clothes, or offsets assigned to the obstacle groups.
+ for(const worker of baristas){
+   const side=Math.sign(worker.x)
+   worker.x=side*(front+.429)
+   worker.service=1
+   worker.shorts=false
+   worker.scale=Math.max(.94,worker.scale)
+   const guest=person(worker.s,side*(front-.435),'shop',side*Math.PI/2,
+     0,worker.phase,-1)
+   guest.service=-1
+   guest.style=.4
+   guest.scale=Math.max(.94,guest.scale)
+   people.push(guest)
+ }
  return people
 }
 export type Resident=ReturnType<typeof residents>[number]
@@ -163,7 +192,7 @@ export function location(p:Resident,s:number,seed=0){
    const raw=time*p.speed
    const travel=5*Math.tanh(raw/5)
    const station=p.s-travel
-   const gaze=Math.sin(p.phase+time*2.7)
+   const gaze=dialogue(time,p.phase)
    return {x,z:deck.z+station-deck.s,yaw:p.heading,walk:walk*(1-(travel/5)**2),
      metres:travel,cycle:travel/p.length+p.offset,talking:p.partner*gaze>.13,
      gaze,elapsed:time,side:x,station}
@@ -201,8 +230,8 @@ export function location(p:Resident,s:number,seed=0){
    const yielding=Math.abs(x)<3.6?smooth(delta,-12,-2)*(1-smooth(delta,1,7)):0
    x+=Math.sign(x)*(.31*yielding+.182*p.drift*Math.sin(p.phase+.89*elapsed)*walk)
  }
- const q=at(z,x),gaze=Math.sin((s-p.meeting)*1.53/pace+p.phase+.48*Math.sin((s-p.meeting)*.09+p.phase))
- const talking=p.staff?gaze>.22:(p.role==='chat'||p.role==='pair')&&p.partner*gaze>.13
+ const q=at(z,x),gaze=dialogue((s-p.meeting)/pace,p.phase)
+ const talking=p.staff?gaze>.22:(p.role==='chat'||p.role==='pair'||!!p.encounter||!!p.service)&&p.partner*gaze>.13
  const cycle=metres/p.length+p.offset
  return {x:q.x,z:q.z,yaw:q.a+p.heading,walk,metres,cycle,talking,gaze,elapsed,side:x,station:z}
 }

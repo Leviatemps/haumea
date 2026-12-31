@@ -54,8 +54,20 @@ export function interiors(fronts:T.Texture){
      const edge=j*(w*.5-.31),inner=z+j*.953,len=Math.abs(edge-inner)
      const m=(edge+inner)*.5
      p.box(wood,x,.19,m,.22,.38,len)
-     p.put(cube,glazing,0x8db6bc,x,1.805,m,.026,2.87,len)
-     if(len>3)for(const l of [-1,1])p.box(trim,x,1.77,m+l*len*.169,.129,2.99,.062)
+     if(kind===1&&j*z<0){
+       const center=-z*.79
+       const pane=(lo:number,hi:number)=>p.put(cube,glazing,0x8db6bc,x,1.805,(lo+hi)/2,.026,2.87,hi-lo)
+       pane(Math.min(edge,inner),center-.91)
+       pane(center+.91,Math.max(edge,inner))
+       p.box(wood,x,.633,center,.18,.51,1.82)
+       p.box(cream,x,.897,center,.55,.067,1.91)
+       p.put(cube,glazing,0x8db6bc,x,2.654,center,.026,1.17,1.82)
+       for(const l of [-1,1])p.box(trim,x,1.77,center+l*.91,.135,2.99,.062)
+       p.box(trim,x,2.057,center,.144,.082,1.89)
+     }else{
+       p.put(cube,glazing,0x8db6bc,x,1.805,m,.026,2.87,len)
+       if(len>3)for(const l of [-1,1])p.box(trim,x,1.77,m+l*len*.169,.129,2.99,.062)
+     }
      p.box(wood,x+2.86*k,.677,j*2.15,.66,1.31,3.84)
      for(let q=0;q<3;q++){
        p.box(trim,x+2.984*k,1.295+q*.478,j*2.18,.83,.073,3.96)
@@ -72,13 +84,14 @@ export function interiors(fronts:T.Texture){
    p.put(cube,glow,0xffcf8f,x-.154*k,3.285,0,.047,.049,w-.46)
    const d=-z*.79
    if(kind!==6){
-     p.box(wood,x+.96*k,.408,d,1.01,.807,2.86)
-     p.box(cream,x+.96*k,.841,d,1.12,.071,2.965)
+     p.box(wood,x+(kind===1?1.18:.96)*k,.408,d,kind===1?.59:1.01,.807,2.86)
+     p.box(cream,x+(kind===1?1.18:.96)*k,.841,d,kind===1?.68:1.12,.071,2.965)
    }
    if(kind===1||kind===0){
      for(const j of [-1,0,1]){
-       p.rod(cream,x+.78*k,.956,d+j*.82,.36,.15,.36)
-       p.rod(kind===0?0xc38d3f:0x523322,x+.78*k,1.038,d+j*.82,.321,.017,.321)
+       if(kind===1&&j===0)continue
+       p.rod(cream,x+(kind===1?1.09:.78)*k,.956,d+j*.82,.36,.15,.36)
+       p.rod(kind===0?0xc38d3f:0x523322,x+(kind===1?1.09:.78)*k,1.038,d+j*.82,.321,.017,.321)
      }
      if(kind===1){
        p.box(color,x+1.27*k,1.189,d,.49,.604,.79)
