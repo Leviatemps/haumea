@@ -46,3 +46,5 @@
  #sh-location{top:calc(58px + env(safe-area-inset-top))}
  #sh-cue{bottom:4%}
 }
+#sh-skip{position:absolute;bottom:max(5%,env(safe-area-inset-bottom));right:max(4%,env(safe-area-inset-right));pointer-events:auto;background:#021724e3;border-right:3px solid #fc823f;padding:12px 17px;font-size:15px;color:#fff;min-height:44px}
+#sh-skip[hidden]{display:none}

@@ -1,3 +1,4 @@
+import {front,units,visits,passage} from '../src/shanghai/shops'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {at,cellSize,corners,crossings,crossingPhase,heading,slabs,streets,turnSpeed,visibleBlock} from '../src/shanghai/avenue'
@@ -117,4 +118,29 @@ test('Shanghai · coupes et accessoires variés, indépendants du choix du visag
  }
  assert.equal(faces.size,12)
  for(const looks of faces.values())assert.ok(looks.size>=3)
+})
+
+test('Shanghai · vitrines, entrée, sortie et portes synchronisées sur les deux trottoirs',()=>{
+ assert.equal(new Set(units.map(u=>u.kind)).size,7)
+ for(let seed=0;seed<12;seed++){
+   const guests=residents(seed).filter(p=>p.visit)
+   assert.equal(guests.length,visits(seed).length)
+   const cases=new Set()
+   for(const p of guests){
+     const visit=p.visit!,shop=visit.shop
+     cases.add([visit.exiting,shop.sliding].join())
+     const plane=at(shop.s+shop.offset,front*shop.side)
+     const mid=location(p,visit.at,seed)
+     assert.ok(Math.hypot(plane.x-mid.x,plane.z-mid.z)<.001)
+     assert.equal(passage(visit,visit.at-24).open,0)
+     assert.equal(passage(visit,visit.at+24).open,0)
+     for(let d=-23;d<=23;d+=.25){
+       const f=passage(visit,visit.at+d)
+       if(Math.abs(Math.abs(f.x)-front)<.43)assert.equal(f.open,1)
+       assert.equal(location(p,visit.at+d,seed).side,f.x)
+     }
+     assert.equal(Math.abs(location(p,visit.at+16,seed).side)<front,visit.exiting)
+   }
+   assert.ok(cases.size>=2)
+ }
 })

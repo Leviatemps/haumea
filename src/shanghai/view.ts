@@ -1,3 +1,5 @@
+import {airlift} from './airlift'
+import {river} from './transfer'
 import * as T from 'three'
 import {settings,touch,quality} from '../config'
 import {district} from './city'
@@ -22,8 +24,9 @@ export async function view(canvas:HTMLCanvasElement){
    Object.assign(sun.shadow.camera,{left:-22,right:22,top:22,bottom:-22,near:.5,far:110})
    sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.036;sun.shadow.bias=-.0002
  }
- const [city,{hero,wrist,body,atlas}]=await Promise.all([district(scene),runner()])
+ const [city,{hero,wind,wrist,body,atlas}]=await Promise.all([district(scene),runner()])
  scene.add(hero.root)
+ const flight=airlift(scene)
  const life=street(scene,body,atlas)
  const cable=new T.Mesh(new T.CylinderGeometry(.019,.019,1,7),new T.MeshBasicMaterial({color:0xfff0cf}))
  scene.add(cable)
@@ -40,7 +43,7 @@ export async function view(canvas:HTMLCanvasElement){
  resize()
  let wall=0,frames=0,budget=0
  function draw(g:Run,dt:number){
-   const s=g.distance,z=along(s),u=g.x,y=floor(s),origin=at(z)
+   const s=g.distance,z=g.trackZ+(g.airborne&&g.transfer>9?river:0),u=g.x,y=floor(s),origin=at(z)
    const high=smooth(y,3,56)
    haze.density=.0107-.0027*high
    haze.color.lerpColors(streetMist,skyMist,high)
@@ -80,7 +83,8 @@ export async function view(canvas:HTMLCanvasElement){
    camera.lookAt(tx,ty+.088*lift,-aim.z+lift*9)
    if(settings.motion)camera.rotateZ(.072*turn-.038*u-.094*swing*(span?.side??0))
    sun.position.set(origin.x+21,y+30,-origin.z-12);sun.target.position.set(origin.x,y,-origin.z-4)
-   const pose=g.elevator?'idle':g.flying?'zip':g.wall?'run':g.y?'jump':g.slide?'slide':g.invulnerable>1.09?'hit':'run'
+   wind.value.set(settings.motion?smooth(s,978,997)*(1-smooth(s,1000,1013)):0,g.time)
+   const pose=g.airborne?(g.transfer<1.53||g.transfer>16.45?'run':'walk'):g.elevator?'idle':g.flying?'zip':g.wall?'run':g.y?'jump':g.slide?'slide':g.invulnerable>1.09?'hit':'run'
    wall=T.MathUtils.damp(wall,g.wall,11,dt)
    hero.update(dt,pose,g.speed,(g.lane*1.94-u)*.58,g.slide?.83-g.slide:g.air,0,0,g.slide,false,g.jumps===2,Math.abs(wall))
    const runnerPos=at(z,u+wall*.46)
@@ -94,6 +98,11 @@ export async function view(canvas:HTMLCanvasElement){
      cable.position.copy(hand).lerp(target,.5)
      cable.scale.y=target.distanceTo(hand)
      cable.quaternion.setFromUnitVectors(axis,target.sub(hand).normalize())
+   }
+   flight(g,hero.root,camera,haze)
+   if(g.transfer>16.9){
+     // Stay below the rotor disc until the chase camera clears the nose.
+     camera.position.y-=.53*smooth(g.transfer,16.9,17.89)*(1-smooth(s,1000,1007))
    }
    city(g,camera);life(g,camera)
    render.render(scene,camera)

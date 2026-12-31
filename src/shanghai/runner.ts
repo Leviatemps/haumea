@@ -11,6 +11,7 @@ export async function runner(){
    new T.TextureLoader().loadAsync('./assets/shanghai/portraits.webp')])
  atlas.colorSpace=T.SRGBColorSpace
  atlas.anisotropy=4
+ const wind={value:new T.Vector2()}
  const scene=model.scene
  scene.traverse(node=>{
    if(!(node instanceof T.Mesh))return
@@ -55,6 +56,12 @@ export async function runner(){
        geo.setAttribute('seam',new T.Float32BufferAttribute(Array.from({length:pos.count},(_,i)=>
          pos.getY(i)-1.354+.27*pos.getX(i)),1))
        m.onBeforeCompile=shader=>{
+         shader.uniforms.downdraft=wind
+         shader.vertexShader='uniform vec2 downdraft;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+           #include <begin_vertex>
+           float jacket=smoothstep(.99,1.08,position.y)*(1.-smoothstep(1.38,1.48,position.y));
+           transformed.z+=.017*jacket*downdraft.x*sin(38.*position.y+12.*position.x+downdraft.y*26.);
+         `)
          shader.vertexShader='attribute float seam; varying float band; varying vec3 weave;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n band=seam; weave=position;')
          shader.fragmentShader='varying float band; varying vec3 weave;\n'+shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+`
            float trim=abs(band);
@@ -108,5 +115,5 @@ export async function runner(){
  }
  const body=anatomy(model)!
  const hero=new Hero(model,false)
- return {hero,body,atlas,wrist:scene.getObjectByName('hand_r')!}
+ return {hero,wind,body,atlas,wrist:scene.getObjectByName('hand_r')!}
 }

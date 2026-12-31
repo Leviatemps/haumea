@@ -1,7 +1,9 @@
+import {riverside} from './river'
+import {bund,river,aircraft} from './transfer'
 import {reflections} from './vehicles'
 import {elevator} from './lift'
 import * as T from 'three'
-import {along,entry,exit,floor,height,finish,gaps,ramps,spans,type Run} from './course'
+import {along,entry,exit,floor,height,gaps,ramps,spans,type Run} from './course'
 import {glass,paint,random} from './materials'
 import {Parts,cube,flat,glow,shadowMaterial} from './geometry'
 
@@ -18,20 +20,23 @@ export async function district(scene:T.Scene){
  reflections(fronts)
  // Cylindrical horizon follows the camera. Mid-distance towers are real
  // volumes so that near roofs and streets exhibit full parallax.
- const horizon=new T.CylinderGeometry(315,315,352,96,1,true)
+ const horizon=new T.CylinderGeometry(478,478,534,96,1,true)
  const uv=horizon.attributes.uv
  for(let i=0;i<uv.count;i++)uv.setX(i,1.378+(uv.getX(i)-.5)*3)
  skyline.wrapS=T.MirroredRepeatWrapping
  // Fade the distant panorama into the same air as the end of each street.
  // Above the lift the river and the lower skyline become visible again.
- const mist={value:1}
+ const mist={value:1},riverMist={value:0}
  const panorama=new T.MeshBasicMaterial({map:skyline,side:T.BackSide,fog:false})
  panorama.onBeforeCompile=shader=>{
    shader.uniforms.streetMist=mist
-   shader.fragmentShader='uniform float streetMist;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+   shader.uniforms.riverMist=riverMist
+   shader.fragmentShader='uniform float streetMist,riverMist;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
      #include <map_fragment>
      float skyHaze=1.-smoothstep(.41,.568,vMapUv.y);
      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.855,.694),skyHaze*streetMist);
+     float waterHaze=(1.-smoothstep(.206,.316,vMapUv.y))*riverMist;
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.485,.61,.68),waterHaze);
    `)
  }
  const sky=new T.Mesh(horizon,panorama)
@@ -71,7 +76,7 @@ export async function district(scene:T.Scene){
    b.box(0x90999e,x,h+1,z,w*.55,2,d*.6)
    b.box(0x2d3e51,x,h+2,z,w*.41,1,d*.45)
  }
- for(const k of [-1,1])for(let z=438;z<1080;z+=22){
+ for(const k of [-1,1])for(let z=438;z<945;z+=22){
    if(Math.abs(z-entry)<18)continue
    const open=z>entry&&((z>468&&z<590&&k<0)||(z>636&&z<782&&k>0)||z>850)
    skyscraper(k*(21+r()*16),z,12+r()*13,15+r()*6,z<entry?20+31*r():open?28+31*r():29+90*r())
@@ -86,7 +91,7 @@ export async function district(scene:T.Scene){
      skyscraper(b.x,b.z,14+r()*7,16+r()*4,34+r()*37,s)
    }
  }
- for(let z=entry+24;z<1050;z+=36){
+ for(let z=entry+24;z<968;z+=36){
    const p=block(z)
    p.box(0x454954,0,-.27,z,190,.25,36.2)
    for(let k=-10;k<=10;k++)p.box(0xffeed3,k*8,-.13,z,.16,.05,12)
@@ -108,7 +113,7 @@ export async function district(scene:T.Scene){
  const tiles=new T.MeshPhongMaterial({map:roof,specular:0x808d93,shininess:26})
  const start=[exit+3,...gaps.map(g=>g.end)]
  for(const [i,s] of start.entries()){
-   const end=gaps[i]?.start??finish+32
+   const end=gaps[i]?.start??bund-3.85
    for(let j=s;j<end;j+=8){
      const l=Math.min(end-j,8),z=along(j)+l/2,p=block(z)
      p.box(0x455b70,0,height*.5-.15,z,10.4,height-.3,l)
@@ -150,34 +155,26 @@ export async function district(scene:T.Scene){
    p.put(cube,glow,warm,0,height+31.48,z-.6,.85,.19,.09)
    p.box(iron,k*7.9,height+30.2,z-2.1,3.1,3.4,2.21)
  }
- const landing=block(along(finish))
- for(let i=0;i<48;i++){
-   const a=i*Math.PI/24
-   landing.box(0xffdf8f,3.18*Math.cos(a),height+.02,along(finish)-3.18*Math.sin(a),.21,.03,.43,0,-a)
- }
- for(const k of [-1,1]){
-   landing.box(0xf6f7ee,k*.95,height+.02,along(finish),.48,.036,3.55)
-   landing.box(gold,k*3.8,height+2.64,along(finish),.26,5.28,.38)
- }
- landing.box(iron,0,height+5.23,along(finish),7.8,.47,.44)
- landing.box(0xf6f7ee,0,height+.02,along(finish),2,.036,.47)
+ const waterfront=riverside(scene,tower,skyline)
  const lift=elevator(scene)
  const shadow=new T.Mesh(flat,shade)
  shadow.rotation.x=-Math.PI/2;scene.add(shadow)
  return (g:Run,camera:T.Camera)=>{
-   const s=g.distance,z=along(s)
+   const s=g.distance,z=g.trackZ+(g.airborne?aircraft(g.transfer).progress*river:0)
+   waterfront(g)
+   riverMist.value=T.MathUtils.smoothstep(z,along(bund)-112,along(bund)-28)*(1-T.MathUtils.smoothstep(z,along(bund)+river,along(bund)+river+84))
    for(const [i,b] of blocks){
      b.root.visible=visibleBlock(i,z)
    }
    lift(g)
    mist.value=1-T.MathUtils.smoothstep(floor(s),2,52)
    sky.position.copy(camera.position)
-   sky.position.y+=57-Math.min(s-entry>0?(s-entry)*.24:0,16)
+   sky.position.y+=1.517*(57-Math.min(s-entry>0?(s-entry)*.24:0,16))
    const q=at(z,g.x)
    shadow.position.set(q.x,.03+floor(s),-q.z)
    shadow.rotation.set(-Math.PI/2,-q.a,0,'YXZ')
    shadow.scale.set(1.17,1.65,1)
-   shadow.visible=!gaps.some(a=>s>=a.start&&s<a.end)
+   shadow.visible=!g.airborne&&!gaps.some(a=>s>=a.start&&s<a.end)
    shade.opacity=.72-.22*Math.min(1,Math.max(0,g.y))
  }
 }

@@ -1,3 +1,5 @@
+import {interiors} from './storefront'
+import {units,type Unit} from './shops'
 import {sortingBin,streetscape} from './urban'
 import * as T from 'three'
 import {at,corners,crossings,streets,slabs} from './avenue'
@@ -23,6 +25,7 @@ function lettering(){
  })
 }
 export function cityBlocks(block:Block,fronts:T.Texture,tree:T.Texture,tower:T.Material,heritage:T.Texture){
+ const buildShop=interiors(fronts)
  const traditional=new T.MeshBasicMaterial({map:heritage})
  const junction=streetscape()
  const buildings=new T.MeshBasicMaterial({map:fronts})
@@ -49,18 +52,22 @@ export function cityBlocks(block:Block,fronts:T.Texture,tree:T.Texture,tower:T.M
    for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*w/8,uv.getY(i)*d/8)
    p.put(geo,stoneFloor,0xfffcf8,x,0,z,w,d,1,-Math.PI/2)
  }
- function storefront(p:Parts,k:number,w:number,z:number,front:number,food:boolean,far=false,local=-1){
+ function storefront(p:Parts,k:number,w:number,z:number,front:number,food:boolean,far=false,local=-1,shopUnit?:Unit){
    const a=-k*Math.PI/2,x=front*k
    const historic=local>=0
    const i=historic?local:Math.floor(r()*4),h=historic?(i<2?12:16)+r()*2:(food?13:18)+r()*6
    const c=(historic?[0x804632,0x935542,0xcaba9e,0xb69b77]:[0xc9ac8c,0x40505f,0x915c49,0xeddac4])[i]
-   p.box(c,x+k*5.05,h*.5-1,z,10,h+2,w+.05)
+   const sill=shopUnit?3.55:0
+   if(shopUnit){
+     buildShop(p,shopUnit)
+     p.box(c,x+k*5.05,(h+sill)*.5,z,10,h-sill,w+.05)
+   }else p.box(c,x+k*5.05,h*.5-1,z,10,h+2,w+.05)
    if(!far)for(const j of [-1,1]){
      const t=z+j*(w*.5+.032)
      p.put(faces[(i+2)%4],buildings,0xcacdd0,x+k*5,h*.5,t,9.98,h,1,0,j>0?Math.PI:0)
      p.box(stone,x+k*5,h*.28,t,10,.21,.23)
    }
-   p.put(faces[i],historic?traditional:buildings,k<0?0xfffffe:0xdddbd6,x,h/2,z,w+.02,h,1,0,a)
+   p.put(faces[i],historic?traditional:buildings,k<0?0xfffffe:0xdddbd6,x,(h+sill)/2,z,w+.02,h-sill,1,0,a)
    for(const j of [-1,1]){
      p.box(c,x,h*.5,z+j*(w/2-.14),.54,h,.32)
      p.box(stone,x-.16*k,2.45,z+j*(w/2-.14),.64,4.9,.45)
@@ -116,10 +123,12 @@ export function cityBlocks(block:Block,fronts:T.Texture,tree:T.Texture,tower:T.M
      for(const dy of [-1,1])p.box(iron,x-k*.49,y+dy*h*.38,s,1.74,.092,.13)
      p.put(plate,banners,0xffffff,ox,y,s-.164,1.49,h,1)
    }
-   const options=(food?[1,2,4,5,7,9]:[3,4,6,9,10,7]).filter(n=>!lastShop.includes(n))
-   const shop=options[Math.floor(options.length*r())]
-   lastShop[k<0?0:1]=shop
-   p.put(panels[shop],boards,0xffffff,x-k*.48,4.72,z,w*.52,1.47,1,0,a)
+   if(!shopUnit){
+     const options=(food?[1,2,4,5,7,9]:[3,4,6,9,10,7]).filter(n=>!lastShop.includes(n))
+     const shop=options[Math.floor(options.length*r())]
+     lastShop[k<0?0:1]=shop
+     p.put(panels[shop],boards,0xffffff,x-k*.48,4.72,z,w*.52,1.47,1,0,a)
+   }
    for(let j=0;j<2;j++){
      const y=6.28+j*4.25
      if(r()<.48){
@@ -197,9 +206,10 @@ export function cityBlocks(block:Block,fronts:T.Texture,tree:T.Texture,tower:T.M
      for(const k of [-1,1]){
        const lot=j+(k===1?1:0)
        const local=s>311?(lot%4===1?-1:2+lot%2):food?(lot%5<3?lot%2:-1):lot%4===1?3:-1
-       storefront(b,k,w,0,8.85,food,false,local)
+       const unit=units.find(u=>u.s===s&&u.side===k)!
+       storefront(b,k,w,0,8.85,food,false,local,unit)
        const bin=(j*3+Math.round(from)+(k>0?2:0))%7===0||j===n-1&&k===-1
-       if(s<403)furniture(b,k,(r()-.5)*2.34,food,bin)
+       if(s<403)furniture(b,k,-Math.sign(unit.offset)*(.72+r()*.62),food,bin)
      }
    }
  }

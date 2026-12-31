@@ -128,7 +128,7 @@ export function crowd(body:Anatomy,atlas:T.Texture){
      if(distance< -5||distance>(touch?46:57))continue
      bounds.center.set(v.x,.92,-v.z)
      if(!clip.intersectsSphere(bounds))continue
-     const near=distance<(touch?13:15),mid=distance<(touch?19:24)
+     const near=distance<(touch?13:15),mid=distance<((a.visit||a.staff)?32:touch?19:24)
      const size=a.scale,phase=v.cycle*tau,walk=v.walk,sw=Math.sin(phase),t=g.time+a.phase
      const bob=walk*.017*Math.cos(2*phase-.45)+.003*Math.sin(t*2.4)
      const hip=.966-.027*walk+bob,shoulder=1.38+bob,head=1.614+bob-(a.older?.026:0)
@@ -158,7 +158,7 @@ export function crowd(body:Anatomy,atlas:T.Texture){
        }
        continue
      }
-     const listen=a.role==='chat'||a.role==='pair'
+     const listen=a.role==='chat'||a.role==='pair'||a.staff||a.role==='shop'&&a.partner!==0
      const glance=listen?(a.role==='pair'?.38*a.partner*Math.sign(a.x)*Math.cos(a.heading):.1)*(.78+.36*v.gaze):
        a.role==='phone'?-.145:Math.sin(t*.73)*.13
      const crouch=a.older?.079:a.role==='phone'?.05:0
@@ -221,12 +221,14 @@ export function crowd(body:Anatomy,atlas:T.Texture){
        person(shoes,a.shoes,x,f.lift,z+.044,1,1,1,-f.pitch)
        if(near)person(cube,white,x,f.lift+.022,z+.046,.13,.029,.223,-f.pitch)
        // Blend the speaking hand in and out instead of snapping at turn-taking.
-       const emphasis=listen&&k===(a.style>.48?1:-1)?T.MathUtils.smoothstep(a.partner*v.gaze,.12,.75):0
+       const salon=a.staff&&a.partner===6
+       const working=a.staff?.66+.25*Math.sin(t*(1.9+a.phase*.23)+k*1.1):0
+       const emphasis=a.staff?working:listen&&k===(a.style>.48?1:-1)?T.MathUtils.smoothstep(a.partner*v.gaze,.12,.75):0
        const phone=a.role==='phone'&&k===1,cup=a.role==='coffee'&&k===-1
        const reach=.203*a.swing*walk*(a.older?.69:1)
        const hx=phone?.092:k*(.249*a.width+.073*emphasis)
-       const hy=phone?1.298:cup?1.137:.87+.045*sw*sw*walk+emphasis*(.326+.085*Math.sin(t*4.4))
-       const hz=phone?.349:cup?.327:.064-k*reach*sw+emphasis*(.281+.054*Math.sin(t*3.1))
+       const hy=salon?1.69+.089*Math.sin(t*5+k):phone?1.298:cup?1.137:.87+.045*sw*sw*walk+emphasis*(.326+.085*Math.sin(t*4.4))
+       const hz=salon?.36:phone?.349:cup?.327:.064-k*reach*sw+emphasis*(.281+.054*Math.sin(t*3.1))
        const sx=k*.193*a.width+sway
        const arm=bendArm(sx,shoulder,k*.257,1.101,-.112,hx,hy,hz)
        const {ex,ey,ez}=arm
@@ -236,6 +238,11 @@ export function crowd(body:Anatomy,atlas:T.Texture){
        segment(a.cut===3||a.cut===4?skin:sleeve,ex,ey,ez,arm.hx,arm.hy,arm.hz,.104)
        if(distance<7&&near&&!touch)person(k===1?body.right:body.left,skin,arm.hx,arm.hy,arm.hz,.83,.68,.89,phone?.99:.21+.78*emphasis,Math.PI)
        else joint(skin,arm.hx,arm.hy,arm.hz,.088,.138,.081)
+       if(salon)person(line,0xc0c4c6,arm.hx,arm.hy+.041,arm.hz+.077,.021,.154,.021,.24*Math.sin(t*9))
+       if(a.visit?.delivery&&k===1){
+         person(cube,0x956742,arm.hx+.053,arm.hy-.116,arm.hz,.216,.279,.265)
+         person(cube,0xeed4a1,arm.hx+.053,arm.hy-.116,arm.hz,.054,.285,.271)
+       }
        if(phone)person(cube,black,arm.hx,arm.hy+.035,arm.hz+.04,.089,.16,.017,-.37)
        if(cup){
          person(line,0xc08652,arm.hx,arm.hy+.026,arm.hz+.045,.089,.14,.089)

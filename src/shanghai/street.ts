@@ -1,4 +1,6 @@
+import {activity} from './storefront'
 import * as T from 'three'
+import {bund} from './transfer'
 import {crowd} from './crowd'
 import type {Anatomy} from '../firenze/anatomy'
 import {at} from './avenue'
@@ -9,6 +11,7 @@ import {disc} from './materials'
 
 const dark=0x203042,yellow=0xffac20,red=0xe74828
 export function street(scene:T.Scene,body:Anatomy,atlas:T.Texture){
+ const shops=activity()
  const people=crowd(body,atlas)
  const p=new Parts(scene,true)
  const shade=shadowMaterial()
@@ -51,14 +54,16 @@ export function street(scene:T.Scene,body:Anatomy,atlas:T.Texture){
  return (g:Run,camera:T.PerspectiveCamera)=>{
    p.reset()
    const s=g.distance,t=g.time
+   if(g.airborne&&g.transfer<12){p.flush();return}
+   shops(p,g)
    people(p,shade,g,camera)
    traffic(p,shade,g)
    if(s<entry)for(let i=0;i<5;i++){
      const z=[21,102,181,238,350][i]
-     if(z>s-8&&z<s+53){const q=at(z);p.frame(q.x,q.z,q.a);scooter((i%2?-1:1)*7.91,0,false)}
+     if(z>s-8&&z<s+53){const q=at(z);p.frame(q.x,q.z,q.a);scooter((i%2?-1:1)*7.27,0,false)}
    }
    for(const o of g.obstacles){
-     if(o.s<s-7||o.s>s+93||o.kind==='crane'||o.kind==='gap')continue
+     if((o.s>bund)!==(s>=bund)||o.s<s-7||o.s>s+93||o.kind==='crane'||o.kind==='gap')continue
      if(o.kind==='taxi'||o.kind==='bike')continue
      const q=at(along(o.s))
      p.frame(q.x,q.z,q.a)
@@ -106,7 +111,7 @@ export function street(scene:T.Scene,body:Anatomy,atlas:T.Texture){
    }
    for(const a of g.tokens){
      if(a.s>s+64)break
-     if(a.taken||a.s<s-4)continue
+     if((a.s>bund)!==(s>=bund)||a.taken||a.s<s-4)continue
      const q=at(along(a.s),a.x)
      p.frame(q.x,q.z,q.a).put(flat,token,0xffffff,0,floor(a.s)+a.y+.065*Math.sin(t*3+a.s),0,.41,.41,1,0,.62*Math.sin(t*3+a.s))
    }

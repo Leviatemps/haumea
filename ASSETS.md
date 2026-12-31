@@ -146,3 +146,7 @@ La musique de Firenze est « New Renaissance » (artarea_studio), fournie par le
 ### Firenze · étude des personnages
 
 Les planches `firenze-visages.webp` (douze portraits fictifs), `firenze-draperie.webp` (quatre tissus) et `firenze-seta.webp` (cape brodée, velours, brocart et lin de la V23) ont été générées pour Firenze avec OpenAI Image. Les volumes des têtes, coiffures, mains et chaussures des passants proches sont des adaptations du modèle Quaternius cité plus haut. Ils sont extraits en mémoire de la pose de référence de `hero.glb` et partagés entre les instances. Les autres coupes et textures procédurales sont créées dans le moteur.
+
+### Shanghai · traversée du Huangpu
+
+Le fichier `shanghai/rotor.mp3` est un bruitage original généré avec Sound, converti en mono avec un fondu croisé pour une boucle de 7,5 secondes. L’hélicoptère, les deux héliports, les enseignes et le mobilier des commerces sont modélisés ou dessinés par le jeu.

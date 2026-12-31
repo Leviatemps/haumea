@@ -1,13 +1,14 @@
+import {bund,river,duration} from './transfer'
 import {bends,crossings,crossingX,turnSpeed} from './avenue'
 // s measures travelled metres, including the vertical part inside the lift.
 // z is horizontal distance down the avenue, independent of lift progress.
-export const entry=416,exit=480,height=exit-entry,finish=1000,lane=1.94
+export const entry=416,exit=480,height=exit-entry,finish=1300,lane=1.94
 export const clamp=(n:number,a=0,b=1)=>Math.min(b,Math.max(a,n))
 export const smooth=(t:number,a:number,b:number)=>{
  const f=clamp((t-a)/(b-a))
  return f*f*(3-2*f)
 }
-export const along=(s:number)=>s-clamp(s-entry,0,height)
+export const along=(s:number)=>s-clamp(s-entry,0,height)+(s>bund?river:0)
 export const floor=(s:number)=>clamp(s-entry,0,height)
 export type Move='left'|'right'|'up'|'down'
 export type Kind='taxi'|'bike'|'cart'|'work'|'scooter'|'beam'|'fan'|'gap'|'duct'|'crane'
@@ -29,6 +30,8 @@ export function route(seed:number){
  add(514,'fan',0,1.05);add(540,'duct');add(597,'beam');add(619,'fan',1,1.05)
  add(744,'duct');add(764,'fan',-1,1.05);add(817,'beam');add(841,'duct')
  add(957,'fan',0,1.1);add(978,'duct')
+ add(1042,'fan',1,1.1);add(1069,'duct');add(1098,'beam');add(1128,'work',0,1.03)
+ add(1161,'duct');add(1193,'fan',-1,1.05);add(1223,'beam');add(1254,'duct');add(1280,'fan',0,1.1)
  for(const g of shortGaps)add(g.start,'gap')
  for(const g of spans)add(g.start,'crane')
  return list.sort((a,b)=>a.s-b.s)
@@ -37,7 +40,7 @@ export function obstacleX(o:Hazard,s:number){
  if(o.kind==='taxi'||o.kind==='bike')return crossingX(o.kind,o.lane,s-o.s)
  return o.lane*lane*(o.kind==='scooter'?1-smooth(s,o.s-26,o.s-4):1)
 }
-export const district=(s:number)=>s<bends[0].s?'Nanjing Road':s<198?bends[0].label:s<bends[1].s?'Marché de quartier':s<entry?bends[1].label:s<exit?'Ascenseur panoramique':s<656?'Toits du Bund':s<926?'Au-dessus de la ville':'Héliport'
+export const district=(s:number)=>s<bends[0].s?'Nanjing Road':s<198?bends[0].label:s<bends[1].s?'Marché de quartier':s<entry?bends[1].label:s<exit?'Ascenseur panoramique':s<656?'Toits du Bund':s<926?'Au-dessus de la ville':s<=bund?'Héliport du Bund':s<1150?'Lujiazui':'Passerelle de Pudong'
 export const liftDuration=7.6
 // Wait for the shoulders and feet to clear the door before re-enabling jumps.
 export const insideGate=(s:number)=>s>=401&&s<exit+3.8
@@ -48,6 +51,10 @@ export class Run{
  readonly obstacles:Hazard[]
  readonly tokens:{s:number,x:number,y:number,taken:boolean}[]=[]
  cursor=0
+ transfer=0
+ get airborne(){return this.distance===bund&&this.transfer<duration}
+ get trackZ(){return along(this.distance)+(this.distance===bund&&this.transfer>=duration?river:0)}
+ skipFlight(){if(this.airborne)this.transfer=duration}
  constructor(readonly seed=0,from=0){
    this.distance=from
    this.obstacles=route(seed)
@@ -70,11 +77,13 @@ export class Run{
  get span(){return spans.find(a=>this.distance>=a.start-30&&this.distance<a.end)}
  get flying(){const g=this.span;return !!g&&this.distance>=g.start}
  get speed(){
+   if(this.airborne)return 0
    if(this.elevator){
      const t=clamp((this.lift-.95)/(liftDuration-1.9))
      return height*6*t*(1-t)/(liftDuration-1.9)
    }
-   return 1.2*(10.4+.0056*this.distance)*turnSpeed(this.distance)*(1-.66*smooth(this.distance,407,416)*(this.distance<entry?1:0))*
+   const ramp=this.distance>=bund?.36+.64*smooth(this.distance,bund,bund+11):1-.78*smooth(this.distance,994,bund)
+   return ramp*1.2*(10.4+.0056*this.distance)*turnSpeed(this.distance)*(1-.66*smooth(this.distance,407,416)*(this.distance<entry?1:0))*
     (this.distance>=exit?.42+.58*smooth(this.distance,exit,exit+8):1)
  }
  get score(){return Math.floor(this.distance)*5+this.coins*25+this.bonus}
@@ -96,6 +105,8 @@ export class Run{
    }
  }
  get cue(){
+   if(this.airborne)return ''
+   if(this.distance>985&&this.distance<bund)return 'Embarquement'
    const g=this.span
    if(g){
      if(this.missed)return 'Rattrapage'
@@ -128,7 +139,7 @@ export class Run{
    }
  }
  move(key:Move){
-   if(this.done||this.elevator||this.flying||insideGate(this.distance))return
+   if(this.done||this.airborne||this.distance>=983&&this.distance<bund||this.elevator||this.flying||insideGate(this.distance))return
    if(key==='down'){
      if(this.y>.01)this.vy=-14
      else this.slide=.83
@@ -141,7 +152,7 @@ export class Run{
    }
  }
  grip(down:boolean){
-   if(this.done)return
+   if(this.done||this.airborne)return
    this.holding=down
    const span=this.span
    if(!span||this.released||this.missed)return
@@ -175,6 +186,10 @@ export class Run{
    this.invulnerable=Math.max(0,this.invulnerable-dt)
    this.slide=Math.max(0,this.slide-dt)
    this.notice=Math.max(0,this.notice-dt)
+   if(this.airborne){
+     this.transfer=Math.min(duration,this.transfer+dt)
+     return
+   }
    const prev=this.distance
    if(this.elevator){
      this.lift+=dt
@@ -184,7 +199,13 @@ export class Run{
    const g=this.span
    this.distance=Math.min(finish,prev+dt*this.speed)
    const s=this.distance
-   if(insideGate(s))this.lane=0
+   if(prev<bund&&s>=bund){
+     this.distance=bund
+     this.lane=this.x=this.y=this.vy=this.slide=this.jumps=this.air=this.wall=0
+     this.holding=false
+     return
+   }
+   if(insideGate(s)||s>=983&&s<bund)this.lane=0
    if(s>=entry&&s<exit){
      this.distance=entry;this.x=this.y=this.vy=this.slide=this.jumps=this.wall=0;return
    }

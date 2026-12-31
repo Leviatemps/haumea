@@ -1,3 +1,4 @@
+import {aircraft,bund,duration,river} from '../src/shanghai/transfer'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Run,along,entry,exit,finish,floor,height,liftDuration,obstacleX,ramps,spans} from '../src/shanghai/course'
@@ -18,7 +19,7 @@ test('Shanghai · arrêt dans la cabine, 64 m verticaux et ouverture avant le d�
  g.update(.21)
  assert.ok(g.distance>=exit&&g.distance<exit+.3)
  assert.equal(floor(g.distance),height)
- assert.equal(along(finish)+height,1000)
+ assert.equal(along(bund)+height,1000)
 })
 
 test('Shanghai · deux sauts maximum et glissade au sol',()=>{
@@ -87,11 +88,11 @@ test('Shanghai · la course s’arrête au troisième choc, jamais après',()=>{
  assert.equal(g.holding,false)
 })
 
-test('Shanghai · 1 km et trois cœurs en suivant les signaux sur les deux tracés à 15, 30, 60 et 120 Hz',()=>{
+test('Shanghai · 1,3 km et trois cœurs en suivant les signaux sur les deux tracés à 15, 30, 60 et 120 Hz',()=>{
  for(const seed of [0,1])for(const fps of [15,30,60,120]){
    const g=new Run(seed)
    let cue='',delay=0
-   for(let frame=0;!g.done&&frame<fps*105;frame++){
+   for(let frame=0;!g.done&&frame<fps*135;frame++){
      const n=g.next
      if(cue!==g.cue){cue=g.cue;delay=0}
      if(delay>=.15){
@@ -141,5 +142,30 @@ test('Shanghai · la cabine ne bouge que portes fermées, les épaules dégagent
    }
    g.move('left');g.move('up')
    assert.equal(g.lane,-1);assert.equal(g.jumps,1)
+ }
+})
+
+test('Shanghai · vol au kilomètre, portes fermées en altitude et reprise sur la même piste après saut de la scène',()=>{
+ for(const skip of [false,true]){
+   const g=new Run(0,990)
+   g.hearts=2;g.coins=12;g.bonus=250
+   g.update(1.6)
+   assert.ok(g.airborne&&!g.done)
+   const score=g.score
+   g.move('up');g.move('left');g.grip(true)
+   assert.equal(g.lane+g.jumps+Number(g.holding),0)
+   if(skip)g.skipFlight()
+   else while(g.airborne){
+     const f=aircraft(g.transfer)
+     if(f.altitude>0)assert.equal(f.door,0)
+     assert.equal(g.distance,bund)
+     assert.equal(g.score,score)
+     g.update(.01)
+   }
+   assert.equal(g.transfer,duration)
+   assert.ok(Math.abs(g.trackZ-(along(bund)+river))<.1)
+   g.update(.5)
+   assert.ok(g.distance>bund&&!g.done)
+   assert.deepEqual([g.hearts,g.coins,g.bonus],[2,12,250])
  }
 })

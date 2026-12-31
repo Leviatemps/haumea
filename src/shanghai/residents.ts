@@ -1,3 +1,4 @@
+import {visits,units,passage,front,type Visit} from './shops'
 import {at,streets,crossings,corners,pedestrianGreen} from './avenue'
 import {random} from './materials'
 import {smooth} from './course'
@@ -10,14 +11,14 @@ export function residents(seed:number){
  const tailor=random(2047+seed*10007)
  let previous=-1
  const pick=(a:number[])=>a[Math.floor(r()*a.length)]
- function person(s:number,x:number,role:Role,heading:number,speed:number,phase:number,partner:number){
+ function person(s:number,x:number,role:Role,heading:number,speed:number,phase:number,partner:number,visit?:Visit,staff=false){
    const female=r()<.5,age=r(),older=age>.855
    const scale=(female?.87:.925)+r()*.096-(older?.046:0)
    const outfit=wardrobe(tailor,s,female,older,previous)
    previous=outfit.cut
    const hair=female?(r()<.4?1:2):r()<.75?0:3
    const tile=(older?8:age>.51?4:0)+Number(female)+2*Math.floor(2*r())
-   return {s,x,role,tile,meeting:s,heading,speed,phase,partner,female,older,scale,hair,...outfit,
+   return {s,x,role,visit,staff,tile,meeting:s,heading,speed,phase,partner,female,older,scale,hair,...outfit,
      length:(older?1.09:1.26)*scale*outfit.stride,offset:r()*8,style:r(),skin:pick(skin),
      hairColor:older?pick([0x645d56,0x999891,0x383430]):pick([0x1f1b1b,0x17181c,0x352421,0x432d24])}
  }
@@ -59,6 +60,29 @@ export function residents(seed:number){
      people.push(person(c.s,k*3.12,'cross',k<0?0:Math.PI,1.42,r()*6.28,k))
    }
  }
+ for(const visit of visits(seed)){
+   const {shop,exiting,delivery}=visit
+   const dir=shop.side*(exiting?-1:1)
+   const customer=person(shop.s+shop.offset,shop.side*front,exiting&&shop.kind===1?'coffee':'shop',
+     dir*Math.PI/2,visit.pace,r()*6.28,0,visit)
+   if(exiting||delivery)customer.style=.74
+   if(delivery){customer.hat=true;customer.top=0xd87324}
+   people.push(customer)
+ }
+ for(const shop of units){
+   if(shop.kind!==0&&shop.kind!==1&&shop.kind!==6&&r()<.68)continue
+   const salon=shop.kind===6
+   const worker=person(shop.s-shop.offset*.79+(salon?.547:0),shop.side*(salon?front+1.24:10.78),
+     'shop',salon?Math.PI+shop.side*.22:-shop.side*Math.PI/2,0,r()*6.28,shop.kind,undefined,true)
+   worker.top=shop.kind===1?0x20503b:shop.kind===6?0x292d32:0xf8e8d1
+   worker.style=.51
+   people.push(worker)
+   if(shop.kind===2&&(shop.id+seed)%3===1){
+     const u=shop.s-shop.offset*.79,phase=r()*6.28
+     for(const side of [-1,1])people.push(person(u+.412*side,shop.side*7.68,'shop',
+       shop.side*Math.PI/2+.34*shop.side*side,0,phase,side))
+   }
+ }
  return people
 }
 export type Resident=ReturnType<typeof residents>[number]
@@ -73,6 +97,11 @@ export function location(p:Resident,s:number,seed=0){
  const dir=Math.cos(p.heading)
  const x=p.x
  let z=p.s,walk=p.speed>0?1:0,metres=0
+ if(p.visit){
+   const f=passage(p.visit,s),q=at(f.z,f.x)
+   return {x:q.x,z:q.z,yaw:q.a+p.heading,walk:f.walk,metres:f.travel,cycle:f.travel/p.length+p.offset,
+     talking:false,gaze:Math.sin(p.phase+elapsed),elapsed,side:f.x,station:f.z}
+ }
  if(p.role==='cross'){
    const travel=Math.max(0,delta-pedestrianGreen)/pace
    walk=smooth(travel,0,.4)
@@ -94,7 +123,7 @@ export function location(p:Resident,s:number,seed=0){
    z+=metres*dir
  }
  const q=at(z,x),gaze=Math.sin((s-p.meeting)*1.53/pace+p.phase)
- const talking=(p.role==='chat'||p.role==='pair')&&p.partner*gaze>.13
+ const talking=p.staff?gaze>.22:(p.role==='chat'||p.role==='pair')&&p.partner*gaze>.13
  const cycle=metres/p.length+p.offset
  return {x:q.x,z:q.z,yaw:q.a+p.heading,walk,metres,cycle,talking,gaze,elapsed,side:x,station:z}
 }

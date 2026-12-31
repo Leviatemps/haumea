@@ -1,3 +1,4 @@
+import {bund} from './transfer'
 import {Footfalls} from '../firenze/footfalls'
 import {settings} from '../config'
 import {smooth,type Run} from './course'
@@ -16,6 +17,7 @@ export class ShanghaiSounds{
    player.start(0,at,length)
    return ()=>{gain.gain.setTargetAtTime(0,ctx.currentTime,.015);player.stop(ctx.currentTime+.06)}
  })
+ private rotor?:AudioBufferSourceNode
  private loaded=false
  private lift=false
  private tether=false
@@ -34,13 +36,14 @@ export class ShanghaiSounds{
    this.out.gain.value=settings.sfx/100
    if(this.loaded)return
    this.loaded=true
-   for(const name of ['piazza','courier','mura','cable']){
-     fetch('./assets/audio/firenze/'+name+'.mp3').then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b)).then(buffer=>{
+   for(const name of ['piazza','courier','mura','cable','rotor']){
+     fetch(name==='rotor'?'./assets/shanghai/rotor.mp3':'./assets/audio/firenze/'+name+'.mp3').then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b)).then(buffer=>{
        this.sounds.set(name,buffer)
        if(name==='courier')return
        const src=ctx.createBufferSource(),g=ctx.createGain()
        src.buffer=buffer;g.gain.value=0;src.loop=true
        src.connect(g).connect(this.out!);src.start()
+       if(name==='rotor')this.rotor=src
        this.beds.set(name,g)
      }).catch(()=>{})
    }
@@ -57,6 +60,10 @@ export class ShanghaiSounds{
  update(g:Run,phase:number){
    if(!this.ctx||!this.out||settings.muted)return
    const now=this.ctx.currentTime
+   const power=smooth(g.transfer,2.4,5.3)-smooth(g.transfer,12.7,15.1)
+   const level=smooth(g.distance,bund-55,bund-4)*(1-smooth(g.distance,bund+2,bund+59))
+   this.beds.get('rotor')?.gain.setTargetAtTime(level*(.46+.14*power),now,.132)
+   this.rotor?.playbackRate.setTargetAtTime(.924+.107*power,now,.22)
    this.beds.get('piazza')?.gain.setTargetAtTime(.46*(1-smooth(g.distance,396,432)),now,.21)
    this.beds.get('mura')?.gain.setTargetAtTime(.13+smooth(g.distance,450,480)*.35+(g.flying?.36:0),now,.21)
    this.beds.get('cable')?.gain.setTargetAtTime(g.attached?.49:g.elevator?.15:0,now,.08)
@@ -64,6 +71,6 @@ export class ShanghaiSounds{
    if(!this.tether&&g.attached)this.tone(460,84,.18,.12)
    if(g.hearts<this.hearts)this.tone(145,38,.3,.28)
    this.lift=g.elevator;this.tether=g.attached;this.hearts=g.hearts
-   this.foot.update({jumpTime:g.jumps,doubleJump:g.jumps>1,slide:g.slide,y:g.y,flying:g.flying,speed:g.speed},phase,g.elevator?undefined:'stone',now)
+   this.foot.update({jumpTime:g.jumps,doubleJump:g.jumps>1,slide:g.slide,y:g.y,flying:g.flying,speed:g.speed},phase,g.elevator||g.airborne?undefined:'stone',now)
  }
 }
