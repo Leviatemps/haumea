@@ -81,7 +81,7 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
  const temp=new T.Object3D()
  function add(kind:keyof typeof geometry,x:number,y:number,s:number,w:number,h:number,d:number,tint:number,tex=0,rx=0,ry=0,rz=0,bundle?:Bundle,mark?:Mark){
    const facade=tex>=4&&tex<=7
-   const zone=Math.floor(s/40),key=(gate?'gate'+gate+'_'+alternate:zone)+'_'+kind+'_'+(facade?'wall':tex)
+   const zone=Math.floor(s/40),key=(gate?'gate'+gate+'_'+alternate+'_'+line:zone)+'_'+kind+'_'+(facade?'wall':tex)
    let batch=chunks.get(key)
    if(!batch){batch={geo:geometry[kind],mat:facade?plaster:gate?mats[tex].clone():mats[tex],items:[],s:zone*40+20,gate,line,alternate};chunks.set(key,batch)}
    temp.position.set(x,y+baseHeight,-s);temp.rotation.set(rx,ry,rz,'YXZ');temp.scale.set(w,h,d);temp.updateMatrix()

@@ -259,7 +259,7 @@ export function makeRoute(lap=0,variant=0){
      if(o.kind==='florin'&&o.s>=arch-13&&o.s<=arch+3)o.lane=0
    }
  }
- return streets.filter(o=>!(o.s===325&&o.branch===-1&&o.kind!=='florin'))
+ return streets
 }
 
 // World-space impact, independent of the current lane and of the wind clock.
