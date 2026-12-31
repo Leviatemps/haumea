@@ -44,7 +44,7 @@ export class Chase {
  age=1
  update(g:Dispatch,dt:number){
    const reset=this.previous!==g||g.distance<this.station||g.distance-this.station>3
-   const air=g.jumpTime>0
+   const air=g.jumpTime>0||g.leaving
    // Keep the rear camera on the outgoing branch until it too
    // crosses the merge. Ease look-ahead when a late swipe changes paths.
    const side=g.branch||(!reset&&split(g.s-7)>0?this.route:0)

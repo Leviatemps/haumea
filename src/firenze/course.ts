@@ -319,7 +319,9 @@ export class Dispatch {
  get trial(){return trials.find(v=>this.s>=v.start&&this.s<v.end)}
  mountAt=0
  mountX=0
+ mountLane=1
  exitX=0
+ private approachX=0
  dismount=false
  rides=0
  get offeredHorse(){return !this.mountAt&&this.s>=relay.offer&&this.s<=relay.last}
@@ -327,8 +329,11 @@ export class Dispatch {
  get vault(){return !!this.mountAt&&this.s<relay.mount}
  get leaving(){return !!this.mountAt&&this.s>=relay.end&&this.s<relay.land}
  get rolling(){return !!this.mountAt&&this.s>=relay.land&&this.s<relay.finish&&!this.jumpTime}
+ // Buffer an early tap as a short run-up, never as a prolonged jump.
+ get takeoffAt(){return Math.max(this.mountAt,relay.mount-11)}
+ get mountPhase(){return Math.min(1,Math.max(0,(this.s-this.takeoffAt)/(relay.mount-this.takeoffAt)))}
  get seat(){
-   return this.mountAt?ease(this.s,this.mountAt,relay.mount)*(1-ease(this.s,relay.end,relay.land)):0
+   return this.mountAt?ease(this.mountPhase,0,1)*(1-ease(this.s,relay.end,relay.land)):0
  }
  get horseJump(){return this.riding&&this.jumpTime?Math.sin(Math.PI*Math.min(1,this.jumpTime/.98)):0}
  tookWire=false
@@ -369,9 +374,10 @@ export class Dispatch {
    if(this.ended)return
    if(action==='up'&&this.offeredHorse){
      this.mountAt=this.s;this.mountX=this.x
+     this.mountLane=this.x<-.6?0:1
      this.jumpTime=this.y=this.direction=this.slide=this.spin=0
      this.second=this.diving=false
-     this.lane=1;this.steerSpeed=0
+     this.lane=this.mountLane;this.steerSpeed=0
      this.items=bridleway(this.items,this.variant+this.deliveries)
      return
    }
@@ -422,7 +428,7 @@ export class Dispatch {
      this.s-=finish
      this.deliveries++
      if(this.trick)this.spins++
-     this.mountAt=0;this.dismount=false
+     this.mountAt=0;this.mountLane=1;this.dismount=false
      this.trick=this.tookWire=false
      this.branch=0
      this.cursor=0;this.items=this.upcoming
@@ -475,9 +481,15 @@ export class Dispatch {
    this.slide=Math.max(0,this.slide-dt)
    this.invulnerable=Math.max(0,this.invulnerable-dt)
    if(this.vault){
-     this.x=this.mountX+(laneWidth-this.mountX)*this.seat
+     const target=this.mountLane*laneWidth
+     const approach=ease(this.s,this.mountAt,this.mountAt+9)
+     const near=this.mountX+(target-.95-this.mountX)*approach
+     this.x=near+(target-near)*this.seat
    }else if(this.riding){
-     if(before<relay.mount)this.x=laneWidth
+     if(before<relay.mount)this.x=this.mountLane*laneWidth
+     // Clear the last lintel before moving towards the stable entrance.
+     if(before<relay.leave&&this.s>=relay.leave)this.approachX=this.x
+     if(this.s>=relay.leave)this.x=this.approachX+(.9-this.approachX)*ease(this.s,relay.leave,relay.end)
      if(this.jumpTime){
        this.jumpTime+=dt
        this.y=1.29*this.horseJump
@@ -485,8 +497,10 @@ export class Dispatch {
      }
    }else if(this.leaving){
      if(before<relay.end){this.exitX=this.x;this.lane=0;if(this.dismount)this.rides++}
-     this.x=this.exitX*this.seat
+     this.x=this.exitX*this.seat-.35*4*this.seat*(1-this.seat)
      this.jumpTime=this.y=this.slide=0
+   }else if(this.mountAt&&before<relay.land&&this.s>=relay.land){
+     this.x=0
    }else if(this.flying){
      this.jumpTime=(this.s-this.takeoff)/this.speed
      if(this.s<wire.catch){

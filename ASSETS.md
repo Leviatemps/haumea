@@ -139,6 +139,8 @@ Pour la V29.4, `cane.mp3` rassemble trois aboiements courts créés avec Sound, 
 
 Pour la V30, `arti-strada.mp3` réunit six bruitages originaux créés avec Sound, découpés et mixés en mono à 32 kHz. Les trois claquements de mains, les deux froissements de soie et le coup de pinceau sont déclenchés séparément par les gestes des artistes. Le tableau de l’Arno et le lys de la bannière sont dessinés par le jeu dans `streetArt.ts`.
 
+Pour la chevauchée, `audio/firenze/galop.mp3` regroupe huit impacts de sabots issus d’une prise originale créée avec Sound. Les impacts sont isolés, égalisés et renforcés par une courte résonance, puis encodés en mono à 32 kHz. Le jeu les déclenche au contact de chaque sabot.
+
 La musique de Firenze est « New Renaissance » (artarea_studio), fournie par le propriétaire du projet sous le nom `artarea_studio-new-renaissance-226759.mp3` et intégrée sans modification sous le nom `new-renaissance.mp3`. La musique de Hauméa est le morceau fourni par le propriétaire du projet, `monume-gameplay-shorts-636280.mp3`, intégré sous le nom `monume.mp3`. Les fichiers `aurore.mp3` et `fuite.mp3` correspondent à l’ancienne musique. Le fichier `foret.mp3` est une version filtrée de `canopee.mp3`. Les droits de chaque ressource restent ceux de son auteur.
 
 ### Firenze · étude des personnages

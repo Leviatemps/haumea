@@ -192,7 +192,7 @@ export async function start(play=false,context?:AudioContext){
    const reward=result&&g.distance-result.distance<22?
      result.name+' · '+(result.earned?'+'+result.earned+' florins':result.hit?'Choc':'Sceau manqué'):
      run&&!run.hit?(run.seal?'⚜ Sceau pris':'Sceau à prendre')+' · +'+run.prize:''
-   const ride=g.offeredHorse?'Sautez en selle !':g.vault?'Les Médicis':g.riding&&g.s>=relay.leave?(g.dismount?'Saut préparé':'Sautez de selle !'):
+   const ride=g.offeredHorse?'Sautez en selle !':g.vault?(g.mountPhase?'En selle':'Approche de la selle'):g.riding&&g.s>=relay.leave?(g.dismount?'Saut préparé':'Sautez de selle !'):
      g.mountAt&&g.s>=relay.end&&g.s<2922?(g.dismount?'Saut de selle · +250':'Retour à pied'):
      !g.mountAt&&g.s>relay.last&&g.s<2606?'À pied · sautez le vide':''
    write('fiTrick',ride||reward||challenge||(g.deliveries&&g.s<24?'Lettre livrée · +5 000':g.bonus&&g.s<218?'360° · +250':''))

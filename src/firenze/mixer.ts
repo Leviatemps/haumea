@@ -2,7 +2,7 @@ import {storage,settings} from '../config'
 import {icon} from '../ui/art'
 
 const presets={music:32,city:90,effects:75}
-const labels={music:['Musique','Thème de la course'],city:['Ambiances','Quartiers, voix, ateliers et charrettes'],effects:['Bruitages','Pas du messager, cape et tyrolienne']}
+const labels={music:['Musique','Thème de la course'],city:['Ambiances','Quartiers, voix, ateliers et charrettes'],effects:['Bruitages','Pas, galop, cape et tyrolienne']}
 type Channel=keyof typeof presets
 const keys=Object.keys(presets) as Channel[]
 export function mixer(){

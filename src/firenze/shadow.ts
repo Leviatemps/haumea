@@ -56,7 +56,7 @@ export function runnerShadow(scene:T.Scene,root:T.Group){
    const gap=gaps.find(o=>Math.abs(o.s-s)<6&&(!o.branch||o.branch===b))?.s
    mesh.visible=!gap||Math.abs(gap-s)>1
    if(!mesh.visible)return
-   const y=root.position.y-g.y
+   const y=level(s,b)+ridge(s)-fall(s,g.x)
    mesh.position.set(x,y,-s)
    root.updateMatrixWorld(true)
    nodes.forEach((node,i)=>{
@@ -85,7 +85,7 @@ export function runnerShadow(scene:T.Scene,root:T.Group){
        p.setXYZ(i,local-offset,h-Math.abs(local)*grade+bias,z)
      }
    }
-   material.uniforms.strength.value=(1-ease(g.y,.03,1.4))*(gap?ease(Math.abs(gap-s),1,3.8):1)
+   material.uniforms.strength.value=(1-ease(root.position.y-y,.03,1.4))*(1-g.seat)*(gap?ease(Math.abs(gap-s),1,3.8):1)
    p.needsUpdate=true
  }
 }

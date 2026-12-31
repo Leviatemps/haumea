@@ -4,7 +4,7 @@ import {Soundscape} from './soundscape'
 import {Footfalls,type Surface} from './footfalls'
 import type {Branch,Dispatch} from './course'
 // The city and the player's actions have separate volume controls.
-const clips=['piazza','passi','gallo','cable','courier','martello','carro','campana','cane','arti-strada'] as const
+const clips=['piazza','passi','gallo','cable','courier','martello','carro','campana','cane','arti-strada','galop'] as const
 type Clip=typeof clips[number]
 const steps=[.18,.74,1.27,1.82,2.34,2.84,3.4,3.94,4.52,5.04,5.6]
 const pan=(dx:number)=>Math.max(-.55,Math.min(.55,dx*.13))
@@ -34,6 +34,7 @@ export class StreetSounds{
  private buffers:Partial<Record<Clip,AudioBuffer>>={}
  private voices=new Set<Voice>()
  private courier?:Footfalls
+ private onHorse=false
  private hooves?:Hooves
  private cable?:Voice
  private bird?:Voice
@@ -98,6 +99,8 @@ export class StreetSounds{
  }
  reset(newRun=true){
    this.courier=undefined
+   this.hooves=undefined
+   this.onHorse=false
    this.landscape?.reset()
    for(const v of this.voices)v.node.stop()
    this.voices.clear()
@@ -110,9 +113,9 @@ export class StreetSounds{
    this.stride=new WeakMap()
    this.nextStep=0
  }
- private play(key:Clip,level:number,side:number,rate=1,offset=0,length?:number){
+ private play(key:Clip,level:number,side:number,rate=1,offset=0,length?:number,delay=0){
    const ctx=this.context,buffer=this.buffers[key]
-   const bus=key==='courier'||key==='cable'?this.effects:this.city
+   const bus=key==='courier'||key==='cable'||key==='galop'?this.effects:this.city
    if(!ctx||!buffer||!bus)return
    const node=ctx.createBufferSource(),gain=ctx.createGain(),panner=ctx.createStereoPanner()
    node.buffer=buffer
@@ -128,7 +131,7 @@ export class StreetSounds{
      if(this.bird===voice)this.bird=undefined
      node.disconnect();gain.disconnect();panner.disconnect()
    }
-   node.start(0,offset,length)
+   node.start(delay?ctx.currentTime+delay:0,offset,length)
    return voice
  }
  begin(height:number){
@@ -215,10 +218,18 @@ export class StreetSounds{
  }
  runner(g:Dispatch,phase:number,material:Surface|undefined){
    const ctx=this.context
-   if(this.active&&ctx&&this.effects&&g.s>=2554&&g.s<2914){
-     this.hooves??=new Hooves(ctx,this.effects)
+   if(this.active&&ctx&&this.effects&&g.s>=2550&&g.s<2918){
+     this.hooves??=new Hooves((...strike)=>this.play('galop',...strike))
      this.hooves.step(g,material)
-     if(g.vault||g.riding||g.leaving)return
+     const aboard=(g.vault&&g.mountPhase>0)||g.riding||g.leaving
+     if(aboard!==this.onHorse){
+       this.onHorse=aboard
+       this.courier=undefined
+       // The courier bank includes cloth movement and a boot landing.
+       if(aboard)this.play('courier',.36,.06,1.08,4.8,.495)
+       else this.play('courier',.47,-.07,.97,5.8,.397)
+     }
+     if(aboard)return
    }
    if(!this.active||!ctx||!this.buffers.courier)return
    this.courier??=new Footfalls((level,side,rate,offset,length)=>{

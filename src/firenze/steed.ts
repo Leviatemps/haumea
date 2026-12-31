@@ -1,8 +1,9 @@
 import * as T from 'three'
+import {horseTrack,type transfer} from './relayMotion'
 import {footprint} from './atelier'
 import {surface} from './surfaces'
-import {center,level,ease,laneWidth,type Dispatch} from './course'
-import {gallop,relay,stride} from './ride'
+import {center,level,ease,type Dispatch} from './course'
+import {gallop,stride} from './ride'
 
 const gold=0xf5c15a,leather=0x451e15,black=0x21161b,blue=0x253e74,ivory=0xffe6c6
 const coats=[0x884023,0xb66030,0x513129,0xc1b39e,0x63302a]
@@ -25,8 +26,9 @@ export function rider(root:T.Group){
      if(posed)for(const {chain,rest} of limbs)chain.forEach((b,j)=>b.quaternion.copy(rest[j]))
      posed=false
    },
-   sit(amount:number,lean:number){
-     if(!amount)return
+   sit(pose:ReturnType<typeof transfer>,lean:number){
+     const {hands,legs,swing}=pose
+     if(!hands&&!legs)return
      posed=true
      for(const {side:k,chain,rest} of limbs){
        chain.forEach((b,j)=>rest[j].copy(b.quaternion))
@@ -38,12 +40,13 @@ export function rider(root:T.Group){
          b.parent!.getWorldQuaternion(parent)
          q.setFromUnitVectors(a,v)
          local.copy(parent).invert().multiply(q).multiply(parent).multiply(rest[i])
-         b.quaternion.slerp(local,amount)
+         b.quaternion.slerp(local,i<3?legs:hands)
        }
-       aim(0,1,k*.295,-.22,-.235)
-       aim(1,2,k*.018,-.41,.092)
+       const boot=k===1?swing:0
+       aim(0,1,k*(.295+.26*boot),-.22+.36*boot,-.235+.56*boot)
+       aim(1,2,k*(.018+.12*boot),-.41+.28*boot,.092+.27*boot)
        aim(2,6,k*.018,-.034,-.154)
-       aim(3,4,k*.055,-.23,-.098+.08*lean)
+       aim(3,4,k*.055+.09*swing,-.23,-.098+.08*lean-.19*swing)
        aim(4,5,-k*.063,.011-.08*lean,-.234)
        aim(5,7,-k*.021,-.08,-.075)
      }
@@ -82,25 +85,19 @@ export function steed(scene:T.Scene){
    temp.quaternion.setFromUnitVectors(up,dir.normalize());put(rod,c)
  }
  return (g:Dispatch,heading:number,lean:number)=>{
-   const s=g.s
-   rig.visible=s>2556&&s<(g.mountAt?2920:2606)&&!g.promenade
-   if(!rig.visible)return 0
+   const track=horseTrack(g)
+   rig.visible=!!track
+   if(!track)return 0
    for(const b of batches)b.count=0
-   const catchUp=1-ease(s,2520,2600),miss=g.mountAt?0:ease(s,2594,2606)
-   const arriving=1-ease(s,2556,2576)
-   const left=Math.max(0,s-relay.end)
-   // Arrive from a neighbouring street, then fall behind as the runner
-   // clears the scaffold. Off the foot route before its first open gap.
-   const at=s+24*catchUp-miss*4-Math.max(0,left-6)*ease(left,5,16)*.85
-   const lateral=g.riding?g.x:left?g.exitX+(11-g.exitX)*ease(left,0,16):
-     laneWidth+8*arriving+miss*9
+   const {at,x:lateral,travel,turn}=track
    const ground=level(at,g.branch),jump=g.horseJump
    const coat=coats[(g.variant+g.deliveries)%coats.length],mane=coat===0xc1b39e?0x65524b:0x26171a
-   const phase=at/stride*Math.PI*2
-   const bob=.067*Math.sin(phase-1.6)*(1-jump),lift=(g.riding?g.y:0)+bob
+   const moving=ease(g.s,2550,2566)
+   const phase=travel/stride*Math.PI*2
+   const bob=.067*Math.sin(phase-1.6)*(1-jump)*moving,lift=(g.riding?g.y:0)+bob
    rig.position.set(center(at,g.branch)+lateral,ground,-at)
    const yaw=-Math.atan((center(at+1,g.branch)-center(at-1,g.branch))*.5)
-   rig.rotation.set(Math.atan((level(at+1,g.branch)-level(at-1,g.branch))*.5),g.riding?heading:yaw+.91*arriving-1.42*(miss+ease(left,0,14)),0,'YXZ')
+   rig.rotation.set(Math.atan((level(at+1,g.branch)-level(at-1,g.branch))*.5),g.riding?heading:yaw+turn,0,'YXZ')
    const pitch=(g.riding?.35*jump*Math.cos(g.jumpTime/.98*Math.PI):0)
    const h=1.255+lift
    shape(shade,0x311a0f,0,.026,0,.75,1,1.59)
@@ -141,7 +138,9 @@ export function steed(scene:T.Scene){
      shape(muscle,gold,k*.429,h+.073,.227,.017,.089,.054)
      for(const front of [false,true]){
        const f=front?1:-1,id=(front?2:0)+(k===1?1:0)
-       const foot=gallop(at,id,jump),x=k*.219,base=-f*.609
+       const foot=gallop(travel,id,jump),x=k*.219,base=-f*.609
+       foot.advance*=moving
+       foot.height*=moving
        const hoof=base-foot.advance,ankle=.148+foot.height+(g.riding?g.y:0)
        const joint=base-.41*foot.advance-f*(.124+foot.height*.53)
        const knee=.556+lift+.44*foot.height
@@ -152,7 +151,7 @@ export function steed(scene:T.Scene){
        bar(coat,x,knee,joint,x,ankle,hoof,.067)
        shape(muscle,k===1?ivory:mane,x,ankle+.061,hoof,.08,.096,.082)
        shape(muscle,black,x,ankle-.061,hoof-.031,.104,.087,.131,.2*foot.height)
-       if(foot.stance)shape(shade,0x261807,x,.022,hoof,.208,1,.265)
+       if(foot.stance||!moving)shape(shade,0x261807,x,.022,hoof,.208,1,.265)
      }
    }
    for(let j=0;j<12;j++){
