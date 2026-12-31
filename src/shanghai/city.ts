@@ -1,3 +1,4 @@
+import {bakeDaylight,sunlit} from './daylight'
 import {highrise,terrace} from './architecture'
 import {patioAt} from './terraces'
 import {rooftops} from './roofs'
@@ -8,14 +9,14 @@ import {elevator} from './lift'
 import * as T from 'three'
 import {along,entry,exit,floor,height,garden,gaps,ramps,spans,type Run} from './course'
 import {curtainWall} from './facades'
-import {paint,random} from './materials'
+import {roofSlabs,random} from './materials'
 import {Parts,cube,flat,glow,shadowMaterial} from './geometry'
 
 import {at,corners,crossings,cellSize,visibleBlock} from './avenue'
 import {cityBlocks} from './blocks'
 
 const iron=0x304355,warm=0xffdb8b,gold=0xff9c18
-export async function district(scene:T.Scene,leaves:T.Material){
+export async function district(scene:T.Scene,leaves:T.Material,liveShadows:boolean){
  const loader=new T.TextureLoader()
  const [skyline,fronts,tree,heritage]=await Promise.all(['pudong','facades','plane','heritage'].map(async name=>{
    const t=await loader.loadAsync('./assets/shanghai/'+name+'.webp')
@@ -102,20 +103,21 @@ export async function district(scene:T.Scene,leaves:T.Material){
    for(let i=0;i<22;i++)p.box([0xe5e4d7,iron,0xcc453f][i%3],(r()-.5)*140,.45,z-17+r()*34,3,1.1,1.6)
  }
  // Paved roof segments end exactly at each jump lip.
- const roof=paint(512,512,p=>{
-   p.fillStyle='#949698';p.fillRect(0,0,512,512)
-   for(let x=0;x<512;x+=128)for(let y=0;y<512;y+=128){
-     p.fillStyle='rgba(25,33,51,'+r()*.22+')';p.fillRect(x,y,127,127)
-     p.fillStyle='#39485a';p.fillRect(x,y,1,128);p.fillRect(x,y,128,1)
-     p.fillStyle='#d5dadb';p.fillRect(x+1,y+1,125,1)
-     for(const dx of [6,121])for(const dy of [6,121]){
-       p.fillStyle='#35404d';p.fillRect(x+dx,y+dy,2,2)
-     }
-   }
- })
- roof.repeat.set(2,2)
- const tiles=new T.MeshPhongMaterial({map:roof,specular:0x808d93,shininess:26})
+ const roof=roofSlabs()
+ const tiles=sunlit(new T.MeshPhongMaterial({map:roof,specular:0x677483,shininess:35,bumpMap:roof,bumpScale:.076}),'roof')
  const roofs=rooftops(tree,shadowMaterial(),leaves)
+ sunlit(roofs.wood,'roof')
+ const panels=new Map<number,T.PlaneGeometry>()
+ function roofPanel(length:number){
+   let g=panels.get(length)
+   if(!g){
+     g=new T.PlaneGeometry(1,1,6,Math.ceil(length/1.6))
+     const uv=g.attributes.uv
+     for(let i=0;i<uv.count;i++)uv.setY(i,uv.getY(i)*length/8)
+     panels.set(length,g)
+   }
+   return g
+ }
  const start=[exit+3,...gaps.map(g=>g.end)]
  for(const [i,s] of start.entries()){
    const end=gaps[i]?.start??bund-3.85
@@ -123,7 +125,7 @@ export async function district(scene:T.Scene,leaves:T.Material){
      const l=Math.min(end-j,8),z=along(j)+l/2,p=block(z)
      p.box(0x455b70,0,height*.5-.15,z,10.4,height-.3,l)
      p.box(0x546674,0,height-.16,z,10.5,.28,l)
-     p.put(flat,garden(j)?roofs.wood:tiles,i===3?0xddcdb9:0xffffff,0,height,z,10.5,l,1,-Math.PI/2)
+     p.put(roofPanel(l),garden(j)?roofs.wood:tiles,i===3?0xddcdb9:0xffffff,0,height,z,10.5,l,1,-Math.PI/2)
      for(const k of [-1,1]){
        p.box(0x475465,k*4.92,height+.14,z,.51,.55,l)
        p.box(garden(j)?0x477061:0xffac29,k*4.92,height+.94,z,.092,.086,l)
@@ -159,6 +161,7 @@ export async function district(scene:T.Scene,leaves:T.Material){
    p.box(iron,k*7.9,height+30.2,z-2.1,3.1,3.4,2.21)
  }
  const waterfront=riverside(scene,tower,skyline,canopy)
+ if(!liveShadows)bakeDaylight(scene)
  const lift=elevator(scene)
  const shadow=new T.Mesh(flat,shade)
  shadow.rotation.x=-Math.PI/2;scene.add(shadow)

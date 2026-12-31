@@ -1,3 +1,4 @@
+import {sunlit} from './daylight'
 import {highrise,terrace} from './architecture'
 import {patioAt} from './terraces'
 import * as T from 'three'
@@ -87,18 +88,19 @@ export function riverside(scene:T.Scene,tower:T.Material,skyline:T.Texture,canop
  }
  p.rod(ivory,tx,205,tz,1.42,46,1.42)
  for(let i=0;i<5;i++)p.rod(0xdd4239,tx,204+i*5,tz,1.51,2,1.51)
- const deck=new T.MeshPhongMaterial({color:0x86b9c3,shininess:66,map:paint(256,256,c=>{
+ const deck=sunlit(new T.MeshPhongMaterial({color:0x86b9c3,shininess:66,map:paint(256,256,c=>{
    c.fillStyle='#809594';c.fillRect(0,0,256,256)
    for(let i=0;i<256;i+=32){
      c.fillStyle='#192e3755';c.fillRect(i,0,1,256);c.fillRect(0,i,256,1)
      c.fillStyle='#d2ebf43d';c.fillRect(i+1,0,1,256);c.fillRect(0,i+1,256,1)
    }
- })})
+ })}),'bridge')
+ const platform=new T.BoxGeometry(1,1,1,6,1,5)
  const glass=new T.MeshPhongMaterial({color:0x76bdce,transparent:true,opacity:.43,depthWrite:false})
  // Elevated link with glazed wind screens and steel ribs over the riverfront.
  for(let i=0;i<40;i++){
    const z=landing+4+i*8
-   p.put(cube,deck,0xffffff,0,height-.32,z,10.22,.64,8.01)
+   p.put(platform,deck,0xffffff,0,height-.32,z,10.22,.64,8)
    p.box(navy,0,height-1,z,8.1,1.2,8.05)
    if(i%5===3)for(const k of [-1,1])for(let n=0;n<3;n++)
      p.box(0xbde4de,k*.417,height+.011,z+.816*n,.958,.015,.098,0,k*.46)

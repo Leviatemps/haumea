@@ -1,3 +1,4 @@
+import {sunSlope} from './daylight'
 import {foliage} from './roofs'
 import {airlift} from './airlift'
 import {bund,river} from './transfer'
@@ -16,17 +17,17 @@ export async function view(canvas:HTMLCanvasElement){
  scene.background=new T.Color(0x95c1dd)
  const haze=scene.fog=new T.FogExp2(0xffeed9,.0107)
  const streetMist=new T.Color(0xffeed9),skyMist=new T.Color(0xb9cdd7)
- const sun=new T.DirectionalLight(0xffead0,2.25)
- const ambient=new T.HemisphereLight(0xeaf7ff,0xffddbe,1.74)
+ const sun=new T.DirectionalLight(0xffe6c6,2.45)
+ const ambient=new T.HemisphereLight(0xe0efff,0xffdbbd,1.83)
  scene.add(sun,sun.target,ambient)
  if(settings.shadows){
    render.shadowMap.enabled=true;render.shadowMap.type=T.PCFSoftShadowMap
    sun.castShadow=true;sun.shadow.mapSize.setScalar(touch?512:1024)
    Object.assign(sun.shadow.camera,{left:-22,right:22,top:22,bottom:-22,near:.5,far:110})
-   sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.036;sun.shadow.bias=-.0002
+   sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.027;sun.shadow.bias=-.0002
  }
  const leaves=foliage()
- const [city,{hero,wind,wrist,body,atlas,walkCycle,look,resetHead}]=await Promise.all([district(scene,leaves),runner()])
+ const [city,{hero,wind,wrist,body,atlas,walkCycle,look,resetHead}]=await Promise.all([district(scene,leaves,settings.shadows),runner()])
  scene.add(hero.root)
  const flight=airlift(scene)
  const life=street(scene,body,atlas,walkCycle,leaves)
@@ -47,6 +48,8 @@ export async function view(canvas:HTMLCanvasElement){
  function draw(g:Run,dt:number){
    const s=g.distance,z=g.trackZ+(g.airborne&&g.transfer>9?river:0),u=g.x,y=floor(s),origin=at(z)
    const high=smooth(y,3,56)
+   sun.intensity=2.45+.26*high
+   ambient.intensity=1.83-.13*high
    haze.density=.0107-.0027*high
    haze.color.lerpColors(streetMist,skyMist,high)
    const portrait=camera.aspect<.87
@@ -96,7 +99,7 @@ export async function view(canvas:HTMLCanvasElement){
    const ty=y+g.y*(g.flying?.85:.18)+.93-2.7*swing+.08*lift
    camera.lookAt(tx,ty+.088*lift+.449*close-.066*under,-aim.z+lift*9)
    if(settings.motion)camera.rotateZ(.072*turn-.038*u-.094*swing*(span?.side??0))
-   sun.position.set(origin.x+21,y+30,-origin.z-12);sun.target.position.set(origin.x,y,-origin.z-4)
+   sun.position.set(origin.x+30*sunSlope.x,y+30,-origin.z-4-30*sunSlope.z);sun.target.position.set(origin.x,y,-origin.z-4)
    wind.value.set(settings.motion?smooth(s,978,997)*(1-smooth(s,1000,1013)):0,g.time)
    const pose=g.airborne?(g.transfer<1.53||g.transfer>16.45?'run':'walk'):g.elevator?'idle':g.flying?'zip':g.wall?'run':g.y?'jump':g.slide?'slide':g.invulnerable>1.09?'hit':'run'
    wall=T.MathUtils.damp(wall,g.wall,11,dt)

@@ -1,3 +1,4 @@
+import {sunlit,sunSlope} from './daylight'
 import {interiors} from './storefront'
 import {units,type Unit} from './shops'
 import {sortingBin,streetscape} from './urban'
@@ -42,7 +43,7 @@ export function cityBlocks(block:Block,fronts:T.Texture,tree:T.Texture,tower:T.M
  })
  const shade=shadowMaterial(),walk=pavement()
  const leafShadow=new T.PlaneGeometry(1,1,6,6)
- const stoneFloor=new T.MeshPhongMaterial({map:walk,specular:0x938271,bumpMap:walk,bumpScale:.042,shininess:35})
+ const stoneFloor=sunlit(new T.MeshPhongMaterial({map:walk,specular:0x776b5a,specularMap:walk,bumpMap:walk,bumpScale:.094,shininess:29}),'street')
  const r=random(7701)
  const lastShop=[-1,-1]
  function floor(p:Parts,w:number,d:number,x:number,z:number){
@@ -153,7 +154,11 @@ export function cityBlocks(block:Block,fronts:T.Texture,tree:T.Texture,tower:T.M
      const size=7.6+r()*3.8,offset=.083*size*.86
      p.put(flat,trees,k>0?0xe2e1cd:0xffffff,x+offset*Math.cos(.2),size*.5-.07,z+offset*Math.sin(.2*k),size*.86,size,1,0,.2*k)
      p.put(flat,trees,0xdeddc6,x,size*.5-.065,z+size*.076*.83,size*.76,size,1,0,1.59)
-     p.put(leafShadow,treeShade,0x090d19,x-2.12,.019,z-2.99,size*.75,8,1,-Math.PI/2,-.79)
+     // Keep the crown pointing away from the sun, even on the east-west avenue.
+     const a=Math.atan2(sunSlope.x,sunSlope.z)-p.angle
+     const reach=size*.57*Math.hypot(sunSlope.x,sunSlope.z)
+     p.put(leafShadow,treeShade,0x090d19,x-reach*Math.sin(a),.019,z-reach*Math.cos(a),
+       size*.75,size*.79,1,-Math.PI/2,Math.PI-a)
      p.box(0x756759,x,.135,z,1.12,.27,1.4)
      p.box(0x352f23,x,.274,z,1,.032,1.22)
    }else if(kind<.76){

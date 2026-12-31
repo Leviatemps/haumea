@@ -1,3 +1,4 @@
+import {sunlit} from './daylight'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {flat,matte,glow,Parts,quad} from './geometry'
@@ -69,14 +70,14 @@ export function streetscape(){
      p.fillStyle=g;p.fillRect(x-73,y-73,146,146)
    }
  })
- const surface=new T.MeshPhongMaterial({map:asphalt,shininess:8,specular:0x151619})
- const stripe=new T.MeshLambertMaterial({map:paint(512,64,p=>{
+ const surface=sunlit(new T.MeshPhongMaterial({map:asphalt,bumpMap:asphalt,bumpScale:.085,shininess:12,specular:0x33373d}),'street')
+ const stripe=sunlit(new T.MeshLambertMaterial({map:paint(512,64,p=>{
    p.fillStyle='#e3ded2';p.fillRect(0,0,512,64)
    for(let j=0;j<850;j++){
      p.fillStyle=r()<.91?'#6a60544a':'#55585cbd'
      p.fillRect(r()*512,r()*64,r()*4+.4,r()*6+1)
    }
- })})
+ })}),'street')
  return (p:Parts,index:number)=>{
    p.put(road,surface,0xffffff,0,0,0,148,12,1,-Math.PI/2)
    const width=[7.6,6.94,8.14][index]

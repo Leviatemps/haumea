@@ -26,6 +26,7 @@ export class Parts{
    this.px=x;this.pz=z;this.yaw=a;this.ca=Math.cos(a);this.sa=Math.sin(a)
    return this
  }
+ get angle(){return this.yaw}
  private pen=new T.Object3D()
  private color=new T.Color()
  private parts=new Map<string,Instance>()
@@ -36,7 +37,7 @@ export class Parts{
    if(!batch||batch.mesh.count>=batch.capacity){
      const n=batch?batch.capacity*2:32
      const mesh=new T.InstancedMesh(geo,mat,n)
-     mesh.count=0;mesh.receiveShadow=mat!==glow;mesh.castShadow=mat===matte
+     mesh.count=0;mesh.receiveShadow=mat!==glow;mesh.castShadow=mat===matte||mat.userData.bodywork===true
      if(this.dynamic){mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)}
      if(batch){
        const old=batch.mesh

@@ -1,3 +1,4 @@
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {lights} from './urban'
 import {automobile,glazing} from './vehicles'
 import * as T from 'three'
@@ -8,17 +9,25 @@ import {cube,flat,glow,matte,Parts} from './geometry'
 const glass=0x203546,tire=0x1d2128,chrome=0xbbc5c6
 const rim=new T.TorusGeometry(.298,.031,5,20)
 const colors=[0xc43530,0x23546e,0xedece4,0x46525b,0x5a92a4]
+const coachPanel=new RoundedBoxGeometry(1,1,1,1,.085)
 function bus(p:Parts){
- p.box(0xe4dfcd,0,1.57,0,2.5,2.52,10)
+ p.put(coachPanel,matte,0xe4dfcd,0,1.57,0,2.5,2.52,10)
  p.box(0x006e76,0,.887,0,2.53,1.08,10.05)
- p.put(cube,glazing,glass,0,2,0,2.57,1.27,10.09)
+ p.put(coachPanel,glazing,glass,0,2,0,2.57,1.27,10.09)
  p.box(0xbdcace,0,2.97,0,2,.36,5)
  for(const k of [-1,1]){
    for(const j of [-1,1]){
      p.rod(tire,1.2*k,.5,j*3.1,1,.22,1,0,0,Math.PI/2)
      p.rod(chrome,1.32*k,.5,j*3.1,.54,.08,.54,0,0,Math.PI/2)
    }
-   for(let j=-4;j<=4;j++)p.box(0x99a9b0,k*1.3,1.97,j*1.1,.061,1.29,.061)
+   for(let j=-4;j<=4;j++)p.box(0x202a32,k*1.291,1.97,j*1.071,.029,1.29,.095)
+   p.box(0x95afb2,k*1.288,2.391,0,.021,.036,8.48)
+   if(k===1)for(const d of [-.54,3.98]){
+     p.box(tire,k*1.295,1.453,d,.047,2.23,1.24)
+     for(const j of [-1,1])p.put(cube,glazing,glass,k*1.322,1.511,d+.296*j,.023,1.91,.488)
+   }
+   for(let j=0;j<5;j++)p.box(0x003e4a,k*1.273,.556+j*.068,-4.257,.024,.041,1.003)
+   p.box(tire,k*1.309,2.32,4.676,.212,.43,.173)
    p.box(gold,k*1.27,.99,0,.036,.093,10)
    p.put(cube,glow,warm,k*.86,.864,5.04,.59,.19,.09)
  }
@@ -53,23 +62,7 @@ export function traffic(p:Parts,shade:T.Material,g:Run){
    p.frame(q.x,q.z,q.a+car.yaw)
    p.put(flat,shade,0xffffff,0,.022,0,3.47,6.12,1,-Math.PI/2)
    const paint=[0xedece4,0x23546e,0x46525b,0x963639][(g.seed+Number(o.s>300))%4]
-   automobile(p,paint,false,car.z)
-   // The tailgate is tapered. Stand the lenses just proud of the
-   // panels, wrapping them around the rear corners of the body.
-   const brake=car.braking?0xff3222:0x9c131e
-   p.box(0x20232b,0,.705,-2.324,1.298,.122,.034)
-   p.put(cube,glow,brake,0,.72,-2.345,1.27,.027,.014)
-   p.box(0x242832,0,.316,-2.294,1.41,.107,.079)
-   p.box(0x8d969b,0,.318,-2.338,1.14,.017,.007)
-   p.box(0xbfc6c3,0,.683,-2.351,.088,.052,.016)
-   for(const k of [-1,1]){
-     const a=-k*.48
-     p.box(0x23252b,k*.707,.702,-2.282,.428,.14,.074,0,a)
-     p.put(cube,glow,brake,k*.708,.715,-2.331,.397,.056,.021,0,a)
-     p.put(cube,glow,car.braking?0x9ca6a6:0xfff9db,k*.49,.589,-2.33,.113,.034,.022)
-     if(k===car.side&&Math.sin(g.time*9.3)>0)
-       p.put(cube,glow,0xffac20,k*.825,.662,-2.264,.144,.036,.043,0,a)
-   }
+   automobile(p,paint,false,car.z,{braking:car.braking,indicator:Math.sin(g.time*9.3)>0?car.side:0})
  }
  for(const c of crossings){
    const delta=g.distance-c.s
