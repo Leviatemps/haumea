@@ -32,7 +32,7 @@ function treasure(scene:T.Scene,seal:boolean){
    p.fillStyle=g;p.beginPath();p.arc(64,64,63,0,Math.PI*2);p.fill()
    p.fillStyle=seal?'#ffeb96':'#fff8c4';p.font='88px serif';p.textAlign='center';p.fillText('⚜',64,95)
  })
- const tokens=new T.InstancedMesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map,alphaTest:.5,side:T.DoubleSide}),48)
+ const tokens=new T.InstancedMesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map,alphaTest:.5,side:T.DoubleSide}),64)
  tokens.frustumCulled=false;scene.add(tokens)
  const m=new T.Object3D()
  return (g:Dispatch,time:number)=>{

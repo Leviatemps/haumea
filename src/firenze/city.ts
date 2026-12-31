@@ -1073,6 +1073,33 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
  }
  // Obstacles are drawn at their actual collision station.
  for(const base of makeRoute()){
+   gate=0;line=false;alternate=undefined
+   if(base.kind==='arch'||base.kind==='gap'&&base.branch){
+     // The teal arcade has clear headroom even during a double jump.
+     // On the harder road stop the standards before the broken deck.
+     const arcade=base.kind==='arch',s=base.s-(arcade?0:3.6)
+     const x=center(s,base.branch),y=level(s,base.branch)+ridge(s)
+     const h=arcade?4.8:2.55,cloth=arcade?0x16534b:0x912332
+     for(const side of [-1,1]){
+       const u=x+side*2.99
+       box(u,y+.16,s,.54,.69,.56,ochre)
+       box(u,y+h/2,s,.23,h,.23,wood)
+       for(const v of [.52,h-.15])box(u,y+v,s,.34,.15,.34,gold)
+       add('ball',u,y+h+.13,s,.24,.31,.24,gold)
+       const a=u-side*.31
+       box(a,y+h-.29,s,.86,.08,.08,gold)
+       box(a,y+h-.88,s,.53,1.08,.06,cloth)
+       box(a,y+h-1.36,s,.54,.06,.073,gold)
+       box(a,y+h-.83,s-.043,.22,.22,.035,gold,0,0,0,Math.PI/4)
+     }
+     if(arcade){
+       box(x,y+h-.16,s,6.45,.32,.32,wood)
+       box(x,y+h-.16,s-.17,6.4,.15,.04,cloth)
+       box(x,y+h-.31,s-.18,6.47,.05,.05,gold)
+       box(x,y+h-.17,s-.24,.82,.87,.09,milk,8)
+     }
+     if(arcade)continue
+   }
    if(base.kind==='florin'||base.kind==='seal'||base.kind==='cart'||moving(base.kind)||festival(base.kind)||isHazard(base.kind))continue
    const variable=(base.kind==='crate'||base.kind==='linen')&&base.s!==149&&base.s!==191
    for(alternate of variable?[false,true]:[undefined]){

@@ -22,6 +22,10 @@ export const forks=[
  {at:2690,left:'Tour',right:'Rempart',length:132,first:47,seal:70,last:95,rise:3.65,gapSide:1},
  {at:3650,left:'Corniche',right:'Poutres',length:154,first:39,seal:79,last:117,rise:4.15,gapSide:-1}
 ]
+type Fork=typeof forks[number]
+export const forkLead=(f:Fork)=>f.at===fork?23:32
+export const forkReward=(f:Fork,side:number)=>side===f.gapSide?40:10
+type Passage={name:string,exit:number,prize:number,hit:boolean,seal:boolean}
 export const junction=(s:number)=>forks.find(f=>s>=f.at-32&&s<f.at+f.length)
 export function split(s:number){
  const f=junction(s)
@@ -84,7 +88,7 @@ export const cartAxle=(remaining:number)=>.72-remaining*(.163+.058*ease(remainin
 export const cartHalfLength=1.14
 export const clearCrossing=(s:number,margin=4)=>crossings.every(at=>Math.abs(at-s)>margin)
 export type Mechanism='barrels'|'load'|'portcullis'
-export type Kind=Hazard|Festival|Mechanism|'cart'|'crate'|'linen'|'chimney'|'gap'|'florin'|'seal'
+export type Kind=Hazard|Festival|Mechanism|'cart'|'crate'|'linen'|'chimney'|'gap'|'arch'|'florin'|'seal'
 export type Item={s:number,branch:Branch,kind:Kind,lane:number,done:boolean,aerial?:boolean,second?:boolean,plate?:Item,activated?:boolean,impactLane?:number,impact?:Contact,follower?:Item,releasedAt?:number}
 // Keep the next neighbourhood within the camera's fog range, including
 // the last few metres behind the runner as the local origin rolls over.
@@ -244,7 +248,18 @@ export function makeRoute(lap=0,variant=0){
  }
  const speedAt=(s:number)=>roadSpeed(lap*finish+s)/3.6
  const route=arrange(items,variant^Math.imul(lap,0x45d9f3b),speedAt)
- return streetHazards(route,()=>draw()/65536,speedAt)
+ // Adapt the final layout, preserving the seeded draws for the rest of town.
+ const streets=streetHazards(route,()=>draw()/65536,speedAt)
+ for(const f of forks){
+   const arch=f.at===fork?275:f.at+f.last
+   for(const o of streets){
+     if(o.branch!==-f.gapSide)continue
+     if(o.s===arch&&o.kind!=='florin'){o.kind='arch';o.lane=0}
+     // Retire any guidance for the hoist that used to stand here.
+     if(o.kind==='florin'&&o.s>=arch-13&&o.s<=arch+3)o.lane=0
+   }
+ }
+ return streets.filter(o=>!(o.s===325&&o.branch===-1&&o.kind!=='florin'))
 }
 
 // World-space impact, independent of the current lane and of the wind clock.
@@ -276,11 +291,15 @@ export class Dispatch {
    return o.impact={s:o.s,x:center(o.s,o.branch)+this.x,time:this.time,speed:this.speed,lift:this.y}
  }
  private damage(cost:1|.5){
+   if(this.passage)this.passage.hit=true
    if(this.invulnerable)return
    this.lastDamage=Math.min(this.hearts,cost)
    this.hearts-=this.lastDamage
    this.invulnerable=1.18
  }
+ passage?:Passage
+ result?:Passage & {distance:number,earned:number}
+ routeFlorins=0
  coins=0
  seals=0
  branch:Branch=0
@@ -314,14 +333,14 @@ export class Dispatch {
  private cursor=0
  get firstVisible(){return this.cursor}
  get speed(){return this.promenade?3.5:roadSpeed(this.distance)/3.6}
- get choice(){const f=junction(this.s);return f&&this.s<f.at&&this.s>=f.at-(f.at===fork?23:32)?f:undefined}
+ get choice(){const f=junction(this.s);return f&&this.s<f.at&&this.s>=f.at-forkLead(f)?f:undefined}
  get choosing(){return !!this.choice}
  get ended(){return !this.hearts}
  get score(){return Math.floor(this.distance)*5+this.coins*10+this.seals*500+this.bonus+this.deliveries*5000+this.spins*250+this.flawless*trialPrize}
  get next(){
    for(let i=this.cursor;i<this.items.length;i++){
      const o=this.items[i]
-     if(!o.done&&o.kind!=='florin'&&o.kind!=='seal'&&o.s>=this.s&&(!o.branch||o.branch===this.branch))return o
+     if(!o.done&&o.kind!=='arch'&&o.kind!=='florin'&&o.kind!=='seal'&&o.s>=this.s&&(!o.branch||o.branch===this.branch))return o
    }
    return undefined
  }
@@ -382,9 +401,18 @@ export class Dispatch {
    if(this.linenContact&&this.time-this.linenContact.time>1.5)this.linenContact=undefined
    if(this.crateContact&&this.time-this.crateContact.time>1.5)this.crateContact=undefined
    const f=junction(this.s)
+   if(this.passage&&this.s>=this.passage.exit){
+     const earned=this.passage.seal&&!this.passage.hit?this.passage.prize:0
+     this.coins+=earned
+     this.routeFlorins+=earned
+     this.result={...this.passage,distance:this.distance,earned}
+     this.passage=undefined
+   }
    if(!f)this.branch=0
    if(f&&before<f.at&&this.s>=f.at){
      this.branch||=this.lane>0?1:-1
+     this.passage={name:this.branch===1?f.right:f.left,exit:f.at+f.length,
+       prize:forkReward(f,this.branch),seal:false,hit:false}
      this.entryOffset=this.x
      this.entrySpeed=this.steerSpeed
      this.lane=0
@@ -438,13 +466,16 @@ export class Dispatch {
      const d=o.s-this.s
      if(d>3)break
      if(d>1&&o.kind!=='barrels')continue
-     if(o.done||o.branch&&o.branch!==this.branch)continue
+     if(o.done||o.kind==='arch'||o.branch&&o.branch!==this.branch)continue
      const dx=Math.abs(o.lane*laneWidth-this.x)
      if(o.kind==='florin'||o.kind==='seal'){
        if(d<-.8){o.done=true;continue}
        if(o.aerial ? !this.onWire : this.flying)continue
        if(dx<.96&&(o.aerial||this.y<1.6)){
-         if(o.kind==='seal')this.seals++
+         if(o.kind==='seal'){
+           this.seals++
+           if(o.branch&&this.passage)this.passage.seal=true
+         }
          else this.coins++
          o.done=true
        }
