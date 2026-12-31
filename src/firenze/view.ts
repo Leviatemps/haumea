@@ -177,7 +177,7 @@ export async function view(canvas:HTMLCanvasElement,sounds?:StreetSounds){
        const w=ease(d,14,7.5)*(1-ease(d,1.7,-5))
        if(!w)continue
        // Leave room for the approaching walker, then tighten the shot.
-       const approach=j<0?ease(d,3.8,8):0
+       const approach=j<0?ease(d,2,6):0
        const focus=center(at)+side*3.78
        const range=(j<0?(portrait?4.35+1.12*approach:3.85):portrait?3.04:3.26)+.048*(d-4)
        camera.position.x+=(focus-side*range*.754-camera.position.x)*w

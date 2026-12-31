@@ -115,3 +115,23 @@ test('Horse reactions change real street poses without moving obstacles or drift
  assert.ok(changed>5)
  assert.deepEqual(route,original)
 })
+
+test('Arcade visits cover the real gap by the reunion with a flush, initially hidden panel',async()=>{
+ const {arcadePaving}=await import('../src/firenze/city')
+ const scene=new T.Scene(),route=makeRoute()
+ const panels=arcadePaving(scene,route,new T.BoxGeometry(),new T.MeshBasicMaterial())
+ assert.equal(panels.visible,false)
+ const m=new T.Matrix4()
+ let floor=false
+ for(let i=0;i<panels.count;i++){
+   panels.getMatrixAt(i,m)
+   const s=-m.elements[14]
+   assert.ok(route.some(o=>o.s===s&&o.kind==='gap'&&!o.branch))
+   if(s===4819)floor=true
+   for(const side of [-1,1]){
+     const p=new T.Vector3(0,.5,-side*.5).applyMatrix4(m)
+     assert.ok(Math.abs(p.x-center(s+side))<.00001&&Math.abs(p.y)<.00001)
+   }
+ }
+ assert.ok(floor)
+})

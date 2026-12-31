@@ -25,6 +25,26 @@ const pi=Math.PI
 const milk=0xffefd7,jade=0x465e54,rose=0xb65a43,ochre=0xc28b5b,coal=0x443938,wood=0x895032,gold=0xffbd47
 const wall=[0xe9ac77,0xffdda1,0xe4b98e,0xd18a58,0xffdfbb]
 type Instance={matrix:T.Matrix4,tint:number,finish:number,detail:boolean,bundle?:Bundle,mark?:Mark}
+// The arcade visits remove all obstacles. Cover the missing two-metre
+// panels for these shots only, with the same shear as the adjacent paving.
+export function arcadePaving(scene:T.Scene,gaps:Item[],cube:T.BufferGeometry,paving:T.Material){
+ const tiles=gaps.filter(o=>o.kind==='gap'&&sector(o.s)===9&&!o.branch)
+ const panels=new T.InstancedMesh(cube,paving,tiles.length)
+ panels.visible=false
+ panels.receiveShadow=true
+ tiles.forEach(({s},i)=>{
+   const a=s-1,b=s+1
+   const matrix=new T.Matrix4().makeScale(15,.38,2.008)
+   matrix.elements[8]=center(a)-center(b)
+   matrix.elements[9]=level(a)-level(b)
+   matrix.setPosition((center(a)+center(b))/2,(level(a)+level(b))/2-.19,-s)
+   panels.setMatrixAt(i,matrix)
+   panels.setColorAt(i,new T.Color(districts[quarter(s,0)].stone))
+ })
+ scene.add(panels)
+ return panels
+}
+
 export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,flow:T.Texture,mirror:T.IUniform,seats:WindowSeat[]=[],footing?:Footing){
  const fabrics:Cloth[]=[]
  const shade=bake?pavement():null
@@ -452,6 +472,7 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
  }
  // Leave an opening through every layer at each jump.
  const gaps=makeRoute().filter(o=>o.kind==='gap')
+ const walkPanels=arcadePaving(scene,gaps,cube,mats[10])
  function panel(a:number,b:number,path:Branch,w:number,roof:boolean,planks:boolean){
    const s=(a+b)/2,x=center(s,path),y=(level(a,path)+level(b,path))/2
    const rise=level(b,path)-level(a,path),pitch=Math.atan2(rise,b-a)
@@ -1270,6 +1291,7 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
  const breeze=silk(scene,fabrics,mobile)
  const delta=new T.Matrix4(),moved=new T.Matrix4()
  return (s:number,time:number,lap=0,contact?:LinenContact,now=time,route?:Item[],strike?:Contact)=>{
+   walkPanels.visible=route?.length===0
    canopy.clock.value=motion?time:0
    dome.position.z=-84-offset(84,s)
    dome.visible=-dome.position.z-s<164&&-dome.position.z-s> -30
