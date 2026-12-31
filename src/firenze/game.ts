@@ -1,3 +1,4 @@
+import {promenade} from './artists'
 import {hazardCue,isHazard} from './hazards'
 import {festival,festivalCue} from './festivals'
 import {controls} from '../input'
@@ -53,12 +54,12 @@ export async function start(){
  let g=new Dispatch(),mode:Mode='menu',time=0,last=0
  const manual=qa&&new URLSearchParams(location.search).get('qa')!=='live'
  const requested=new URLSearchParams(location.search).get('essai')
- // The garden chapter has its own shareable rehearsal link, keeping
+ // The gardens and artists have separate shareable rehearsal links, keeping
  // the four existing shortcuts and the normal run unchanged.
- let rehearsal=requested==='jardins'||requested==='metiers'||requested==='quais'||requested==='marche'||requested==='tyrolienne'?requested:''
+ let rehearsal=requested==='artistes'||requested==='jardins'||requested==='metiers'||requested==='quais'||requested==='marche'||requested==='tyrolienne'?requested:''
  const marketWalk=()=>rehearsal==='marche'&&new URLSearchParams(location.search).get('vie')==='1'
- const practiceStart=()=>rehearsal==='jardins'?2002:rehearsal==='metiers'?580:rehearsal==='quais'?trials[0].start:marketWalk()?977:rehearsal==='marche'?985:134
- const practiceEnd=()=>rehearsal==='jardins'?2158:rehearsal==='metiers'?904:rehearsal==='quais'?trials[0].end:rehearsal==='marche'?1485:211
+ const practiceStart=()=>rehearsal==='artistes'?promenade.start:rehearsal==='jardins'?2002:rehearsal==='metiers'?580:rehearsal==='quais'?trials[0].start:marketWalk()?977:rehearsal==='marche'?985:134
+ const practiceEnd=()=>rehearsal==='artistes'?promenade.end:rehearsal==='jardins'?2158:rehearsal==='metiers'?904:rehearsal==='quais'?trials[0].end:rehearsal==='marche'?1485:211
  let best=storage.read('best_firenze',0)
  function audio(){
    if(settings.muted)sounds.reset(false)
@@ -81,7 +82,7 @@ export async function start(){
    if(mode==='dead'&&!rehearsal&&!qa&&g.score>best){best=g.score;storage.write('best_firenze',best)}
    audio()
    if(mode==='running'){
-     ui.innerHTML=`<section class="fi-run">
+     ui.innerHTML=`<section class="fi-run${g.promenade?' fi-stroll':''}">
        <header><div><strong id="meters"></strong><small id="district"></small><small id="pace"></small></div>
        <div class="fi-loot"><b id="health" role="img">${heartIcon.repeat(3)}</b><span>${icon('coin')} <span id="florins"></span>${rehearsal?'':'　⚜ <span id="seals"></span>'}</span></div>
        ${circle('pause','Pause','pause')}</header>
@@ -93,12 +94,13 @@ export async function start(){
      counters()
    }else{
      const start=mode==='menu',pause=mode==='pause'
-     const heading=start?'Firenze':pause?'Pause':rehearsal==='jardins'?(g.hearts?'Jardins traversés':'Nouvel essai'):rehearsal==='metiers'?(g.hearts?'Ateliers franchis':'Nouvel essai'):rehearsal==='quais'?(g.flawless?'Sans faute !':g.hearts?'Quais franchis':'Nouvel essai'):rehearsal==='marche'?(g.hearts?'Marché traversé':'Nouvel essai'):rehearsal?(!g.hearts?'Chute':g.trick?'360° réussi':g.tookWire?'Traversée réussie':'Arrivée à pied'):'Fin de course'
+     const heading=start?'Firenze':pause?'Pause':rehearsal==='artistes'?'Fin de la balade':rehearsal==='jardins'?(g.hearts?'Jardins traversés':'Nouvel essai'):rehearsal==='metiers'?(g.hearts?'Ateliers franchis':'Nouvel essai'):rehearsal==='quais'?(g.flawless?'Sans faute !':g.hearts?'Quais franchis':'Nouvel essai'):rehearsal==='marche'?(g.hearts?'Marché traversé':'Nouvel essai'):rehearsal?(!g.hearts?'Chute':g.trick?'360° réussi':g.tookWire?'Traversée réussie':'Arrivée à pied'):'Fin de course'
      ui.innerHTML=`<section class="fi-page ${start?'fi-title':''}">
        <nav>${sound()}</nav><article>
-       <div class="fi-place"><span>⚜</span> Florence · 1480${start?' · V29.4':''}</div>
+       <div class="fi-place"><span>⚜</span> Florence · 1480${start?' · V30':''}</div>
        <h1>${heading}</h1>
-       ${rehearsal==='jardins'&&!pause?`<h2>Les jardins des Médicis</h2><p>${start?'Suivez les florins jusqu’à la charrette.<br>Un peu plus loin, deux enfants jouent<br>au ballon près des haies.':g.coins+' florins · '+lifeLabel(g.hearts)}</p>`
+       ${rehearsal==='artistes'&&!pause?`<h2>Les artistes de la place</h2><p>${start?'Peinture à gauche, jonglage à droite,<br>puis la bannière du palais.<br>Balade sans obstacle · 13 secondes':'Retrouvez les artistes au fil de vos courses,<br>dans les différents quartiers de Florence.'}</p>`
+       :rehearsal==='jardins'&&!pause?`<h2>Les jardins des Médicis</h2><p>${start?'Suivez les florins jusqu’à la charrette.<br>Un peu plus loin, deux enfants jouent<br>au ballon près des haies.':g.coins+' florins · '+lifeLabel(g.hearts)}</p>`
        :rehearsal==='metiers'&&!pause?`<h2>Les métiers de Florence</h2><p>${start?'Sautez les cuves ou glissez sous les étoffes.<br>Un seul saut suffit pour les deux cordes.<br>Marchez sur le lys et traversez le cortège.':g.coins+' florins · '+lifeLabel(g.hearts)}</p>`
        :rehearsal==='quais'&&!pause?`<h2>Le défi des quais</h2><p>${start?'500 m sans perdre de cœur.<br>Sautez les tonneaux et glissez sous les toiles.<br>Surveillez le seau suspendu au quai.':g.coins+' florins · '+lifeLabel(g.hearts)+'<br>'+(g.flawless?'Défi réussi · +1 000 points':'Visez une traversée sans perdre de cœur.')}</p>`
        :rehearsal==='marche'&&!pause?`<h2>Le Grand Marché</h2><p>${start?marketWalk()?'Évitez l’étal par la gauche, puis filez à droite<br>près du marchand. Après la charrette,<br>passez à gauche des jarres.':'Suivez les florins pour éviter les charrettes.<br>Sautez ou contournez l’étal renversé.':g.coins+' florins · '+lifeLabel(g.hearts)}</p>`
@@ -159,22 +161,27 @@ export async function start(){
      // viewing. Ordinary practice and full deliveries remain random.
      const stroll=new URLSearchParams(location.search).get('vie')==='1'
      const cast=rehearsal==='jardins'?11:rehearsal==='marche'?1:undefined
-     g=new Dispatch(stroll?cast:undefined)
+     g=rehearsal==='artistes'?new Dispatch(promenade.seed,true):new Dispatch(stroll?cast:undefined)
      if(rehearsal)g.s=practiceStart()
+     if(g.promenade){
+       // A short, score-free visit. No pickups or cross traffic in the shot.
+       g.items=[]
+       time=0
+     }
      if(g.trial)g.trialHearts=g.hearts
      screen('running')
    }
  }
  function counters(){
    const write=(id:string,str:string)=>{const node=el(id);if(node.textContent!==str)node.textContent=str}
-   write('meters',Math.floor(g.distance)+' m')
-   write('pace',Math.round(g.speed*3.6)+' km/h')
-   write('district',g.onWire?'Tyrolienne de l’Arno':rehearsal?'Entraînement':(g.deliveries+1)+' · '+district(g.s,g.branch))
+   write('meters',g.promenade?'Les artistes':Math.floor(g.distance)+' m')
+   write('pace',g.promenade?'':Math.round(g.speed*3.6)+' km/h')
+   write('district',g.promenade?'Place de la Seigneurie':g.onWire?'Tyrolienne de l’Arno':rehearsal?'Entraînement':(g.deliveries+1)+' · '+district(g.s,g.branch))
    write('florins',String(g.coins));if(!rehearsal)write('seals',String(g.seals))
    displayHealth(g.hearts)
    const progress=rehearsal?(g.s-practiceStart())/(practiceEnd()-practiceStart()):g.s/finish
    el('distanceBar').style.transform='scaleX('+Math.min(1,progress)+')'
-   const trial=g.trial
+   const trial=g.promenade?undefined:g.trial
    const challenge=g.distance-g.lastPrize<24?'Sans faute · +'+trialPrize:
      trial&&g.trialHearts===g.hearts?'Sans faute · '+Math.ceil(trial.end-g.s)+' m':''
    write('fiTrick',challenge||(g.deliveries&&g.s<24?'Lettre livrée · +5 000':g.bonus&&g.s<218?'360° · +250':''))
@@ -187,7 +194,7 @@ export async function start(){
      if(fork.children[1].textContent!==right)fork.children[1].textContent=right
    }
    const next=g.next
-   const o=rehearsal&&next&&next.s>=practiceEnd()?undefined:next
+   const o=g.promenade||rehearsal&&next&&next.s>=practiceEnd()?undefined:next
    let cue=''
    if(g.invulnerable>.72)cue=g.lastDamage===.5?'½ cœur perdu':'Cœur perdu'
    else if(touch)cue=''

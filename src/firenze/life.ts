@@ -1,3 +1,5 @@
+import {artists,performance as actPose,actorHand} from './artists'
+import {streetArt} from './streetArt'
 import {counterReaction,dogRun,flightLine,passer} from './reactions'
 import {household,shutter,snap,workShift,overShoulder,followDog} from './daily'
 import {windowLinen} from './windowLinen'
@@ -91,6 +93,7 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
  const wingGeo=new T.ShapeGeometry(wingShape)
  const uv=wingGeo.attributes.uv
  for(let i=0;i<uv.count;i++)uv.setXY(i,(uv.getY(i)+.1)*3.9,.88-uv.getX(i)*2.1)
+ const props=streetArt(batch,box,round,cylinder,part,limb)
  const wing=batch(wingGeo,80,plume)
  const torso=new T.Matrix4(),mat=new T.Matrix4(),color=new T.Color()
  function part(b:T.InstancedMesh,c:number,x:number,y:number,z:number,w:number,h:number,d:number,rx=0,ry=0,rz=0){
@@ -116,7 +119,10 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
    if(i%2===0)locals.push({x:w.x+w.side*.48,s:w.s+2.22,i:i+2,side:w.side,role:'apprentice',fabric:w.weaver,platform:w.y})
  }
  let actors:Actor[]=[],currentSeed:number|undefined
- function populate(seed:number,route?:Item[]){
+ let touring=false
+ const animateActs=motion
+ function populate(seed:number,route:Item[]|undefined,animals:Wildlife,tour:boolean){
+   touring=tour
    currentSeed=seed
    for(const a of watchers)a.day=household(a.id,seed)
    const staff=merchants(seed)
@@ -147,10 +153,15 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
      }
    }
    const events=neighbourhood(seed,route)
+   if(tour){
+     events.people=events.people.filter(a=>a.s<4830)
+     events.reserved=events.reserved.filter(a=>a.s<4830)
+   }
+   const performers=artists(seed,route??[],events.reserved,animals,tour)
    const crowd=makeRoom(population(seed,staff,route),events.reserved)
    const recent:number[]=[],faces:number[]=[]
    const companions=new Map<NonNullable<Neighbour['companion']>['scene'],ReturnType<typeof wardrobe>>()
-   actors=residents.concat(firstMarket(seed),staff,crowd,events.people).sort((a,b)=>a.s-b.s)
+   actors=residents.concat(firstMarket(seed),staff,crowd,events.people,performers).sort((a,b)=>a.s-b.s)
      .map(a=>{
        const scene=a.companion?.scene
        const dress=dressFor(a.i,recent,scene&&companions.get(scene))
@@ -240,6 +251,8 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
  function trader(a:Actor,s:number,t:number,px:number,speed:number){
    const d=a.s+offset(a.s,s)-s
    const {i,side,role,activity,pace=0,space=0,alert=0}=a
+   const act=a.act
+   const show=act?actPose(act,animateActs?t:0,animateActs?d/speed:2,i):undefined
    const working=role==='carpenter'||role==='weaver'
    const guard=role==='guard',porter=role==='porter',monk=role==='monk'
    const companion=a.companion,seated=!!a.seat,playing=!!a.player
@@ -255,7 +268,7 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
    const apprentice=role==='apprentice'
    const balcony=a.balcony!==undefined
    const {female,identity,principal}=a
-   const long=female&&!playing||monk,far=d>29&&!seated&&!playing,close=d<16
+   const long=female&&!playing||monk,far=!act&&d>29&&!seated&&!playing,close=d<16
    const person=profile.person
    const {scale,older,young,child,status,cut,shade}=person
    const humble=status==='patched',fine=status==='silk',trade=status==='merchant'
@@ -298,14 +311,14 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
    const meander=a.stroll&&profile.action==='go'?.09*(Math.sin(bounded*1.6+i)-Math.sin(i)):0
    const travel=chase?chase.at-a.s:path?-pace*speedFactor*(path.travelled-meander):0
    const at=a.s+travel
-   const attention=working||talk||stroll||seated||playing||profile.mood==='quiet'?0:activity?alert:11+i%6
+   const attention=act||working||talk||stroll||seated||playing||profile.mood==='quiet'?0:activity?alert:11+i%6
    const near=attention?ease(attention-d,0,attention*.78)*(1-ease(-d,0,5))*
      (balcony?1:1-ease(Math.abs(px-a.x),3.7,7)):0
    const aside=walks&&!companion?yieldStep(d,speed,alert,i):0
    const crossingPath=cross?crossing(profile,seconds):undefined
    const lateral=(chase?.across??0)+space*(crossingPath?2*crossingPath.fraction-1:1)-aside
    const restX=walks||cross||playing?center(at)+side*lateral:a.x
-   const reaction=working||talk||balcony||tending||apprentice||seated||playing?0:flinch(seconds,restX-px,i)
+   const reaction=act||working||talk||balcony||tending||apprentice||seated||playing?0:flinch(seconds,restX-px,i)
    const passerby=walks&&!companion&&!a.dog&&!carrying&&!stick&&!porter&&!guard&&!monk
      ?passer(i,(d+travel)/speed,restX-px):undefined
    const stall=sale&&a.part?a.part.scene.members[0]:a
@@ -319,7 +332,7 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
    const turn=walks||playing?Math.atan((center(at+1)-center(at-1))*.5):0
    const pivoting=path?.rotate??0
    const heading=(pace>0?0:Math.PI)-turn
-   const facing=seated?-side*Math.PI/2:a.player?(a.player>0?0:Math.PI)-turn:
+   const facing=act?act.yaw:seated?-side*Math.PI/2:a.player?(a.player>0?0:Math.PI)-turn:
      apprentice?-side*.42:a.part?a.part.facing:tending?side*Math.PI/2:working?-side*Math.PI/2:crossingPath?side*(Math.PI/2-1.37*crossingPath.turn):
      walks?heading+side*Math.sign(pace)*Math.PI*pivoting:
      activity?-side*(.83+(i%9)*.088): -side*(.91+.058*(i%7))
@@ -392,11 +405,13 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
    // When overtaking, turn over the inside shoulder without crossing
    // the +/- pi boundary as the player comes alongside.
    const focus=walks&&pace<0?side*Math.min(1.18,Math.abs(glance)):T.MathUtils.clamp(glance,-1.16,1.16)
-   const turnHead=usualLook+(focus-usualLook)*attentionWeight
+   const turnHead=show&&act?
+     act.craft==='juggler'?.13*Math.sin(show.beat*Math.PI):act.craft==='painter'?side*(.35+.21*show.u):-.09*side*Math.cos(show.arc):
+     usualLook+(focus-usualLook)*attentionWeight
    const impatient=profile.mood==='impatient'?reaction:0
    const salute=!stroll&&!stick&&!talk&&!working&&!tending&&!carrying&&!guard&&!monk&&!porter&&profile.mood==='curious'
      ?watch*ease(seconds,.02,.36):0
-   const idle=!working&&!playing&&!talk&&!sale&&!tending&&!guard&&!monk&&!stick&&!carrying&&!cross&&!porter&&!reading?
+   const idle=!act&&!working&&!playing&&!talk&&!sale&&!tending&&!guard&&!monk&&!stick&&!carrying&&!cross&&!porter&&!reading?
      personalGesture(profile,t):undefined
    if(game&&a.seat)kickabout(game,t)
    if(a.dog&&clock&&path){
@@ -494,7 +509,7 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
    }
    const twist=attentionWeight*focus*.31+.39*back*(1-attentionWeight)-motion*Math.cos(angle-.34)*(porter||carrying?.028:.087)*profile.sway
      +(!working&&!tending?turnHead*(walks?.15:.26):0)
-   const lean=seated?(reading?.165:.103)+breath*.017:playing?.16+.14*motion:working?.052+.09*shiftWork!.active:tending?.096+.115*shiftWork!.active:profile.posture+(porter?-.063:stroll?-.013:walks?.038:breath*.012)+(stick?.172:older?.103:child?-.043:0)+.036*(reply?.nod??0)
+   const lean=act?0:seated?(reading?.165:.103)+breath*.017:playing?.16+.14*motion:working?.052+.09*shiftWork!.active:tending?.096+.115*shiftWork!.active:profile.posture+(porter?-.063:stroll?-.013:walks?.038:breath*.012)+(stick?.172:older?.103:child?-.043:0)+.036*(reply?.nod??0)
    const roll=shift*profile.sway*(stroll?.95:.61)+breath*.008+(talk?.026*Math.sin(t*.92+i):0)-side*recoil*.103*Math.cos(facing)
    // Rotate about the waist, leaving both foot anchors in world space.
    body.position.set(shift,.99+bounce,0)
@@ -634,13 +649,22 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
      part(cylinder,iron,.171,1.102,.65,.014,.021,.014)
      body.matrix.copy(torso)
    }
+   if(act&&show){
+     if(act.craft==='painter')body.matrix.copy(root)
+     props(act,show,side)
+     if(animateActs)sounds?.art(a,act.craft,x-px,d,show,i)
+   }
    const hand=profile.handed
    for(const k of [-1,1]){
      const shoulder=k*(female?.186:.206),sy=1.354
      const swing=-k*armPhase*(1+profile.asymmetry*k)
      let ex=k*.243,ey=1.075+.03*swing*swing,ez=-.054-swing*.139
      let hx=k*.24,hy=.823+.069*swing*swing,hz=.051-swing*.269
-     if(seated){
+     if(act&&show){
+       const target=actorHand(act.craft,k,side,show)
+       hx=target.x;hy=target.y;hz=target.z
+       ex=k*.324;ey=1.09;ez=.14
+     }else if(seated){
        ex=k*.254;ey=1.109;ez=.073
        hx=k*.149;hy=.995+.019*breath;hz=.346
        if(reading){
@@ -858,7 +882,9 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
    sounds?.person(a,x-px,d+travel,groundY,speech,cycle,motion,emphasis)
    const speaking=speech?emphasis*(.52+.31*Math.sin(t*(11+profile.phase*4)+i)+.17*Math.sin(t*19+i*.29)):0
    const aim=turnHead+(idle?.habit==='temple'?.13*idle.weight*hand:0)
-   const tilt=.24*dogLook+(reading?.352:playing?.3+.19*(chase?.kick??0):seated&&game?.21:0)+(idle?.habit==='cuff'?.241*idle.weight:0)+(sale?.24*Math.max(sale.coin,sale.goods,sale.inspect):0)-.139*recoil+(shiftWork?.11+.21*shiftWork.active+.08*shiftWork.inspect:porter?.084:child&&!playing?-.19:stick?-.079:0)+breath*.039+.045*speaking+.142*(reply?.nod??0)
+   const tilt=act&&show?act.craft==='juggler'?-.34-.13*Math.cos(show.beat*3.14):
+     act.craft==='painter'?.31-.21*show.u:act.craft==='flag'?-.25:-.17:
+     .24*dogLook+(reading?.352:playing?.3+.19*(chase?.kick??0):seated&&game?.21:0)+(idle?.habit==='cuff'?.241*idle.weight:0)+(sale?.24*Math.max(sale.coin,sale.goods,sale.inspect):0)-.139*recoil+(shiftWork?.11+.21*shiftWork.active+.08*shiftWork.inspect:porter?.084:child&&!playing?-.19:stick?-.079:0)+breath*.039+.045*speaking+.142*(reply?.nod??0)
    body.position.set(0,1.603,.018)
    body.rotation.set(tilt,aim+.096*gesture-twist*.65,-roll*.7+gesture*.026)
    const head=principal?(female?.969:1.014):child?1.18:young?1.075:1
@@ -1261,8 +1287,8 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
    }
    for(let i=lo;i<actors.length&&actors[i].s<=local+60;i++)trader(actors[i],s,t,x,speed)
  }
- return (s:number,t:number,x:number,animals:Wildlife,seed=0,speed=kmh(s)/3.6,route?:Item[])=>{
-   if(seed!==currentSeed)populate(seed,route)
+ return (s:number,t:number,x:number,animals:Wildlife,seed=0,speed=kmh(s)/3.6,route?:Item[],tour=false)=>{
+   if(seed!==currentSeed||touring!==tour)populate(seed,route,animals,tour)
    body.rotation.order='XYZ'
    for(const b of batches)b.count=0
    people(s,s,t,x,speed)

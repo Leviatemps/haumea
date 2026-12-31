@@ -1,10 +1,11 @@
+import {promenade} from './artists'
 import {Footing} from './footfalls'
 import {worksites} from './worksites'
 import type {WindowSeat} from './windows'
 import {preloadSurfaces} from './surfaces'
 import {pageant} from './pageant'
 import {machinery} from './machinery'
-import {wildlifeForRun} from './wildlife'
+import {wildlifeForRun,type Wildlife} from './wildlife'
 import {traffic} from './traffic'
 import {hoist} from './hoist'
 import {Chase,touchdown,underLinen} from './chase'
@@ -71,6 +72,7 @@ export async function view(canvas:HTMLCanvasElement,sounds?:StreetSounds){
    }
    return Math.random()
  })
+ const empty:Wildlife=[]
  const birds=settings.fx&&settings.motion?swifts(scene):null
  const flow=currentMap()
  const boats=flotilla(scene,settings.fx,flow,touch)
@@ -113,9 +115,9 @@ export async function view(canvas:HTMLCanvasElement,sounds?:StreetSounds){
    const wind=menu?.14:motion?.82+.52*pace+.18*chase.lift-.29*impact:1
    flutter(t,wind,bank,motion?Math.sin(g.yaw*.5):0)
    shadow(g)
-   const animals=wildlife(g)
+   const animals=g.promenade?empty:wildlife(g)
    scenery(s,t,g.deliveries,g.linenContact,g.time,g.items,g.crateContact)
-   life(s,t,x+g.x,animals,g.variant+g.deliveries,g.speed,g.items)
+   life(s,t,x+g.x,animals,g.variant+g.deliveries,g.speed,g.items,g.promenade)
    sounds?.district(s,b,g.x,g.speed,g.onWire)
    if(dt>0&&!menu)sounds?.runner(g,hero.sprintPhase,footing.at(s,b,x+g.x))
    sounds?.mix(g.onWire,g.speed)
@@ -143,6 +145,22 @@ export async function view(canvas:HTMLCanvasElement,sounds?:StreetSounds){
    const under=level(s-z,b)+ridge(s-z)+.69
    camera.position.y=T.MathUtils.lerp(camera.position.y,under,duck)
    camera.lookAt(chase.road(s+7)+lane*(portrait?.55:.25)+bank*.16,level(s+7,b)+1.04+ridge(s)*.72+lift*(.21+.53*glide)-.15*slide,-s-7)
+   // The optional slow walk frames the artist over the runner's
+   // shoulder. At full speed the gameplay camera stays unchanged.
+   if(g.promenade&&motion){
+     let dx=0,aim=0
+     for(const [j,at] of promenade.stops.entries()){
+       const d=at-s,side=j===1?1:-1
+       const weight=ease(d,12,6)*(1-ease(d,1.8,-3))
+       const lateral=side*(j===0?3.74:j===1?3.48:3.85)
+       dx-=side*weight*(portrait?1.33:.53)
+       aim+=weight*((center(at)+lateral-camera.position.x+side*(portrait?1.33:.53))/(Math.max(1.7,d)+z)-
+         (chase.road(s+7)-camera.position.x)/(7+z))
+     }
+     const target=(chase.road(s+7)-camera.position.x)/(7+z)
+     camera.position.x+=dx
+     camera.lookAt(camera.position.x+(target+aim*(portrait?.78:.54))*10,1.21,-s+z-10)
+   }
    camera.rotateZ(-bank*(portrait?.012:.022))
    if(menu){
      camera.position.set(portrait?-.65:-1.64,1.72,portrait?3.4:4.08)

@@ -91,7 +91,8 @@ export class Hero {
 
   get sprintPhase() {
     const action = this.current
-    return action && action.getClip().name === 'Sprint_Loop' ? action.time / action.getClip().duration : -1
+    // The jog and sprint clips plant their boots at 1/32 and 17/32.
+    return action && (action.getClip().name === 'Sprint_Loop' || action.getClip().name === 'Jog_Fwd_Loop') ? action.time / action.getClip().duration : -1
   }
 
   /** Interruptible cross-fades. Preserve the current mixture when a second

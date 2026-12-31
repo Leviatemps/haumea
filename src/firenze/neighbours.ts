@@ -4,6 +4,7 @@ import {random} from './paint'
 import type {Resident} from './quarter'
 
 export type Neighbour={
+ act?:import('./artists').Act
  s:number,x:number,i:number,side:number,platform?:number,balcony?:number,role?:string
  dog?:boolean,principal?:'merchant'|'florentine',companion?:Part,seat?:'reading'|'resting'|'watching',game?:Play,player?:-1|1
 }&Partial<Pick<Resident,'activity'|'pace'|'alert'|'space'|'part'|'fabric'|'load'|'stroll'>>
@@ -85,7 +86,7 @@ export function neighbourhood(seed:number,route:Item[]=[]){
 export function makeRoom(residents:Resident[],reserved:ReturnType<typeof neighbourhood>['reserved']){
  const blocked=new Set<Part['scene']>()
  return residents.filter(a=>{
-   if(a.s<2000)return true
+   if(a.s<1000)return true
    const conflict=reserved.some(v=>(v.side===a.side||a.activity==='cross')&&Math.abs(v.s-a.s)<v.radius)
    if(conflict&&a.part)blocked.add(a.part.scene)
    return !conflict
@@ -134,6 +135,10 @@ export function character(a:Neighbour){
    const lady=a.principal==='florentine'
    Object.assign(person,{older:false,young:false,child:false,cane:false,
      status:lady?'silk':'merchant',build:lady?.988:1.074,scale:lady?.961:1.047})
+ }
+ if(a.act&&a.act.craft!=='audience'){
+   Object.assign(person,{scale:.98+(a.i%8)*.008,build:.94+(a.i%11)*.013,child:false,young:false,older:false,
+     status:a.act.craft==='painter'?'plain':a.act.craft==='flag'?'silk':'merchant'})
  }
  const r=random(Math.imul(a.i+177,0x56372b1d))
  const {older,young,child,build}=person

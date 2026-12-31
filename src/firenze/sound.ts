@@ -1,8 +1,9 @@
+import type {Craft,performance as actPose} from './artists'
 import {Soundscape} from './soundscape'
 import {Footfalls,type Surface} from './footfalls'
 import type {Branch,Dispatch} from './course'
 // The city and the player's actions have separate volume controls.
-const clips=['piazza','passi','gallo','cable','courier','martello','carro','campana','cane'] as const
+const clips=['piazza','passi','gallo','cable','courier','martello','carro','campana','cane','arti-strada'] as const
 type Clip=typeof clips[number]
 const steps=[.18,.74,1.27,1.82,2.34,2.84,3.4,3.94,4.52,5.04,5.6]
 const pan=(dx:number)=>Math.max(-.55,Math.min(.55,dx*.13))
@@ -17,6 +18,7 @@ export class StreetSounds{
  private talking=[{weight:0,balance:0,last:0,voice:undefined as Voice|undefined},
                   {weight:0,balance:0,last:0,voice:undefined as Voice|undefined}]
  private strokes=new WeakMap<object,number>()
+ private performanceCycles=new WeakMap<object,number>()
  private hammerSample=0
  private wheels?:Voice
  private cartGain=0
@@ -98,6 +100,7 @@ export class StreetSounds{
    this.voices.clear()
    this.cable=this.bird=this.wheels=undefined
    for(const side of this.talking){side.voice=undefined;side.last=0}
+   this.performanceCycles=new WeakMap()
    this.strokes=new WeakMap()
    if(newRun)this.bellZone=0
    if(newRun)this.called=new WeakSet()
@@ -175,6 +178,23 @@ export class StreetSounds{
    if(zone===this.bellZone||!this.buffers.campana)return
    this.bellZone=zone
    this.play('campana',zone===1?.26:.67,pan(-3.7-x),.97+.045*Math.random())
+ }
+ // The file contains three claps, two silk swishes and one brush stroke.
+ // Anticipate the transients in the recordings. A paused or newly visible
+ // performer cannot play missed beats all at once.
+ art(actor:object,craft:Craft,dx:number,dz:number,p:ReturnType<typeof actPose>,id:number){
+   if(!this.active||craft==='juggler'||dz< -3||dz>19)return
+   const hands=craft==='audience',silk=craft==='flag'
+   const cycle=Math.floor(hands?p.clap+.17:silk?p.arc/Math.PI-.255:p.stroke-.035)
+   const last=this.performanceCycles.get(actor)
+   this.performanceCycles.set(actor,cycle)
+   if(last===undefined||cycle!==last+1||hands&&p.clapping<.48)return
+   const strength=Math.min(1,Math.max(0,(16-Math.hypot(dx,dz))/10))
+   if(!strength)return
+   const sample=Math.abs(id+cycle)
+   const offset=hands?[.039,.36,.708][sample%3]:silk?.9+.61*(sample%2):2.12
+   const length=hands?.162:silk?.57:1.074
+   this.play('arti-strada',strength*(hands?.34:silk?.54:.49),pan(dx),.95+.022*(sample%6),offset,length)
  }
  bark(group:object,dx:number,dz:number,tone:number){
    if(!this.active||this.called.has(group)||!this.buffers.cane)return
