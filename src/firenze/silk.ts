@@ -220,6 +220,7 @@ export function silk(scene:T.Scene,pieces:Cloth[],mobile:boolean,atlas:T.Texture
    lower=s<finish/2?-Infinity:finish/2;upper=s<finish/2?finish/2:Infinity
    let i=0
    for(const o of entries){
+     if(o.gate&&route?.length===0)continue
      // Invalidate the cached range when the nearest copy changes.
      const boundary=o.s<finish/2?o.s+finish/2:o.s-finish/2
      if(s<boundary)upper=Math.min(upper,boundary)

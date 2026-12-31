@@ -1,3 +1,4 @@
+import {stroll} from './meetings'
 import {promenade} from './artists'
 import {Footing} from './footfalls'
 import {worksites} from './worksites'
@@ -102,6 +103,9 @@ export async function view(canvas:HTMLCanvasElement,sounds?:StreetSounds){
    const pose=menu?'idle':!g.hearts?'death':g.ended?'victory':g.invulnerable>.91&&g.lastDamage===1?'hit':g.slide?'slide':g.onWire?'zip':g.jumpTime?'jump':'run'
    chase.update(g,dt)
    hero.update(dt,pose,g.speed,chase.bank,g.slide?.86-g.slide:g.jumpTime,g.yaw,0,g.slide)
+   // The guided walk uses a first-person viewpoint. A chase camera
+   // would travel through the runner while approaching each pair.
+   hero.root.visible=g.promenade!=='locals'
    hero.root.position.set(x+g.x,foot+g.y,-s)
    hero.root.rotation.y=g.yaw+chase.heading
    sounds?.begin(foot+g.y)
@@ -119,7 +123,7 @@ export async function view(canvas:HTMLCanvasElement,sounds?:StreetSounds){
    scenery(s,t,g.deliveries,g.linenContact,g.time,g.items,g.crateContact)
    life(s,t,x+g.x,animals,g.variant+g.deliveries,g.speed,g.items,g.promenade)
    sounds?.district(s,b,g.x,g.speed,g.onWire)
-   if(dt>0&&!menu)sounds?.runner(g,hero.sprintPhase,footing.at(s,b,x+g.x))
+   if(dt>0&&!menu&&g.promenade!=='locals')sounds?.runner(g,hero.sprintPhase,footing.at(s,b,x+g.x))
    sounds?.mix(g.onWire,g.speed)
    florins(g,t);seals(g,t)
    birds?.(s,t,animals)
@@ -142,12 +146,27 @@ export async function view(canvas:HTMLCanvasElement,sounds?:StreetSounds){
    // With a centred camera, stay below the cable throughout the descent.
    const followHeight=.32+(motion?.41:.18)*glide
    camera.position.set(chase.road(s-z)+lane*(portrait?.78:.52)-(motion?glide*(portrait?.72:1.55):0),y+2.56+lift*followHeight-rise*z-.105*impact-.31*slide,-s+z)
+   if(g.promenade==='locals')camera.position.set(center(s),y+1.66,-s)
    const under=level(s-z,b)+ridge(s-z)+.69
    camera.position.y=T.MathUtils.lerp(camera.position.y,under,duck)
    camera.lookAt(chase.road(s+7)+lane*(portrait?.55:.25)+bank*.16,level(s+7,b)+1.04+ridge(s)*.72+lift*(.21+.53*glide)-.15*slide,-s-7)
-   // The optional slow walk frames the artist over the runner's
-   // shoulder. At full speed the gameplay camera stays unchanged.
-   if(g.promenade&&motion){
+   // During the neighbourhood visit, track the object from the open
+   // side of the pair. Return smoothly to the runner between encounters.
+   if(g.promenade==='locals'&&motion){
+     for(const [j,at] of stroll.stops.entries()){
+       const d=at-s,side=j===1?1:-1
+       const w=ease(d,14,7.5)*(1-ease(d,1.7,-5))
+       if(!w)continue
+       const focus=center(at)+side*3.78,range=(portrait?3.04:3.26)+.048*(d-4)
+       camera.position.x+=(focus-side*range*.754-camera.position.x)*w
+       camera.position.y+=(level(at)+(j===2?2.16:j===0?1.98:1.75)+.055*(d-4)-camera.position.y)*w
+       camera.position.z+=(-at+range*.657-camera.position.z)*w
+       const yaw=Math.atan((chase.road(s+7)-center(s))/7)
+       const angle=yaw+(side*.854-yaw)*w
+       const pitch=-.088*(1-w)+w*(level(at)+1.09-camera.position.y)/range
+       camera.lookAt(camera.position.x+Math.sin(angle),camera.position.y+pitch,camera.position.z-Math.cos(angle))
+     }
+   }else if(g.promenade&&motion){
      let dx=0,aim=0
      for(const [j,at] of promenade.stops.entries()){
        const d=at-s,side=j===1?1:-1

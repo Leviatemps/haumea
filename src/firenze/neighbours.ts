@@ -4,6 +4,8 @@ import {random} from './paint'
 import type {Resident} from './quarter'
 
 export type Neighbour={
+ meeting?:import('./meetings').Meeting
+ seatIndex?:number
  act?:import('./artists').Act
  s:number,x:number,i:number,side:number,platform?:number,balcony?:number,role?:string
  dog?:boolean,principal?:'merchant'|'florentine',companion?:Part,seat?:'reading'|'resting'|'watching',game?:Play,player?:-1|1
@@ -131,6 +133,11 @@ export function chaseBall(game:Play,player:number,t:number){
 // wardrobe and walk use separate streams, including for uniformed workers.
 export function character(a:Neighbour){
  const person=figure(a.i,a.role,a.part,a.s)
+ if(a.meeting){
+   const elder=a.meeting.kind==='chess'&&a.seatIndex===1
+   Object.assign(person,{scale:.961+(a.i%8)*.009,build:.943+(a.i%11)*.012,child:false,
+     young:!elder&&a.i%4===0,older:elder||a.i%9===1,cane:false})
+ }
  if(a.principal){
    const lady=a.principal==='florentine'
    Object.assign(person,{older:false,young:false,child:false,cane:false,

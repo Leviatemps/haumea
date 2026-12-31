@@ -308,7 +308,7 @@ export class Dispatch {
  get distance(){return this.deliveries*finish+this.s}
  items:Item[]
  upcoming:Item[]
- constructor(readonly variant=Math.floor(Math.random()*4294967296),readonly promenade=false){
+ constructor(readonly variant=Math.floor(Math.random()*4294967296),readonly promenade:boolean|'locals'=false){
    this.items=makeRoute(0,variant)
    this.upcoming=makeRoute(1,variant)
  }
@@ -332,7 +332,7 @@ export class Dispatch {
  private steerSpeed=0
  private cursor=0
  get firstVisible(){return this.cursor}
- get speed(){return this.promenade?3.5:roadSpeed(this.distance)/3.6}
+ get speed(){return this.promenade==='locals'?2.4:this.promenade?3.5:roadSpeed(this.distance)/3.6}
  get choice(){const f=junction(this.s);return f&&this.s<f.at&&this.s>=f.at-forkLead(f)?f:undefined}
  get choosing(){return !!this.choice}
  get ended(){return !this.hearts}

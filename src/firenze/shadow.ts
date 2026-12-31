@@ -51,6 +51,7 @@ export function runnerShadow(scene:T.Scene,root:T.Group){
  const rows=Array.from({length:11},(_,j)=>p.getZ(j*13))
  const gaps=makeRoute().filter(o=>o.kind==='gap')
  return (g:Dispatch)=>{
+   if(!root.visible){mesh.visible=false;return}
    const s=g.s,b=g.branch,x=root.position.x
    const gap=gaps.find(o=>Math.abs(o.s-s)<6&&(!o.branch||o.branch===b))?.s
    mesh.visible=!gap||Math.abs(gap-s)>1

@@ -74,9 +74,10 @@
 .fi-practice{display:flex;flex-wrap:wrap;justify-content:center;gap:.45em;width:100%}
 .fi-practice .fi-switch{margin:.44em 0 0;padding:.6em .8em}
 @media(max-width:360px),(max-height:430px){.fi-practice .fi-switch{padding:.52em;font-size:12px}}
-.fi-practice .fi-switch[data-act=fourche]{grid-column:1/-1;background:#322444e6;color:#ffebbe;border-color:#efc879}
+.fi-practice .fi-switch[data-act=habitants]{background:#874126e8;color:#fff4d4;border-color:#ffe696}
+.fi-practice .fi-switch[data-act=fourche]{background:#322444e6;color:#ffebbe;border-color:#efc879}
 @media(max-height:440px) and (orientation:landscape){
- .fi-page article{width:53vw}
+ .fi-page article{width:57vw}
  .fi-page .fi-practice .fi-switch{padding:.49em .44em}
  .fi-page .fi-switch{margin-top:3px}
  .fi-page .fi-play{margin-top:1vh}

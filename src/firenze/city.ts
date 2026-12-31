@@ -1277,6 +1277,7 @@ export function city(scene:T.Scene,bake:boolean,mobile:boolean,motion:boolean,fl
        // Clear the sight line between the follow camera and the runner only
        // once the obstacle has passed behind the runner.
        if(b.gate){
+         if(route?.length===0){b.mesh.visible=false;continue}
          if(b.alternate!==undefined&&b.alternate!==swapGate(b.gate,lap+Math.sign(shift))){b.mesh.visible=false;continue}
          const behind=s-b.gate-shift
          if(b.line){b.mesh.visible=behind<fabricTrail;continue}

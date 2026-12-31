@@ -1,3 +1,4 @@
+import {meetings,meetingPose,localPoint,type Meeting} from './meetings'
 import {artists,performance as actPose,actorHand} from './artists'
 import {streetArt} from './streetArt'
 import {counterReaction,dogRun,flightLine,passer} from './reactions'
@@ -119,9 +120,9 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
    if(i%2===0)locals.push({x:w.x+w.side*.48,s:w.s+2.22,i:i+2,side:w.side,role:'apprentice',fabric:w.weaver,platform:w.y})
  }
  let actors:Actor[]=[],currentSeed:number|undefined
- let touring=false
+ let touring:boolean|'locals'=false
  const animateActs=motion
- function populate(seed:number,route:Item[]|undefined,animals:Wildlife,tour:boolean){
+ function populate(seed:number,route:Item[]|undefined,animals:Wildlife,tour:boolean|'locals'){
    touring=tour
    currentSeed=seed
    for(const a of watchers)a.day=household(a.id,seed)
@@ -154,14 +155,15 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
    }
    const events=neighbourhood(seed,route)
    if(tour){
-     events.people=events.people.filter(a=>a.s<4830)
-     events.reserved=events.reserved.filter(a=>a.s<4830)
+     events.people=events.people.filter(a=>a.s<4820)
+     events.reserved=events.reserved.filter(a=>a.s<4820)
    }
-   const performers=artists(seed,route??[],events.reserved,animals,tour)
+   const performers=tour==='locals'?[]:artists(seed,route??[],events.reserved,animals,tour)
+   const pairs=tour===true?[]:meetings(seed,route??[],events.reserved,animals,staff,tour==='locals')
    const crowd=makeRoom(population(seed,staff,route),events.reserved)
    const recent:number[]=[],faces:number[]=[]
    const companions=new Map<NonNullable<Neighbour['companion']>['scene'],ReturnType<typeof wardrobe>>()
-   actors=residents.concat(firstMarket(seed),staff,crowd,events.people,performers).sort((a,b)=>a.s-b.s)
+   actors=residents.concat(firstMarket(seed),staff,crowd,events.people,performers,pairs).sort((a,b)=>a.s-b.s)
      .map(a=>{
        const scene=a.companion?.scene
        const dress=dressFor(a.i,recent,scene&&companions.get(scene))
@@ -248,9 +250,77 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
    for(let j=0;j<3;j++)part(round,0x61371d,0,0,0,.129,.129,.009,j*Math.PI/3)
    for(const k of [-1,1])part(round,0x8c4923,k*.119,0,0,.012,.044,.044)
  }
+ function tableau(meeting:Meeting,p:ReturnType<typeof meetingPose>,close:boolean){
+   const oak=0x663825,ivory=0xffebbe
+   if(meeting.kind==='flowers'){
+     const bloom=[0xc32642,0xffae24,0xf6e6c6,0xb64984]
+     for(let j=0;j<9;j++){
+       const a=j*2.4,r=.044*Math.sqrt(j)
+       const x=p.x+r*Math.sin(a),z=p.z+r*Math.cos(a),y=p.y+.279-r*.52
+       limb(cylinder,0x44602a,p.x-.018*Math.sin(a),p.y-.148,p.z,x,y,z,.007)
+       part(round,0x547239,x,y-.048,z,.043,.071,.032,0,a,.82)
+       const petal=bloom[(meeting.hue+j%3)%4]
+       part(round,petal,x,y,z,.032,.031,.033,0,a,.24)
+       if(close){
+         for(let l=0;l<5;l++){
+           const angle=a+l*1.257
+           part(round,petal,x+.033*Math.sin(angle),y+.012+.008*Math.cos(a+l),z+.033*Math.cos(angle),.024,.018,.031,-.58,angle)
+         }
+         part(round,0xffcf5a,x,y+.033,z,.017,.014,.017)
+       }
+     }
+     part(cylinder,0xb5282b,p.x,p.y-.067,p.z,.042,.024,.042)
+     for(const k of [-1,1])part(box,0xb5282b,p.x+k*.043,p.y-.143,p.z,.019,.077,.009,0,0,k*.46)
+   }else if(meeting.kind==='map'){
+     for(const k of [-1,1]){
+       part(box,ivory,k*.113,1.171,.137,.115,.008,.148,-.16,0,k*.11)
+       part(cylinder,0xe6bc79,k*.231,1.186,.137,.014,.159,.014,Math.PI/2-.16)
+     }
+     for(let j=-4;j<=4;j++){
+       const x=j*.045,z=.139+.047*Math.sin(j*.77)
+       part(box,0x456470,x,1.172+Math.abs(x)*.11+.16*(z-.137),z,.029,.005,.009,0,-.68*Math.cos(j*.77))
+       if(close)part(box,oak,x,1.187+Math.abs(x)*.11,.212,.012,.003,.017)
+     }
+     part(cylinder,0xa52b26,.054,1.182,.066,.023,.005,.023)
+   }else{
+     part(cylinder,oak,0,.49,0,.078,.49,.078)
+     for(const y of [.12,.16,.79,.87])part(cylinder,y===.16||y===.79?brass:oak,0,y,0,.111,.023,.111)
+     part(round,oak,0,.71,0,.121,.155,.121)
+     for(const k of [-1,1])part(box,oak,0,.05,0,.299,.051,.041,0,k*.79)
+     part(box,oak,0,.957,0,.33,.041,.33)
+     part(box,brass,0,.996,0,.291,.009,.291)
+     part(box,0x46271c,0,1.009,0,.264,.006,.264)
+     if(close)for(let i=0;i<8;i++)for(let j=i%2;j<8;j+=2)
+       part(box,ivory,(i-3.5)*.065,1.016,(j-3.5)*.065,.0325,.002,.0325)
+     for(const k of [-1,1]){
+       const c=k===1?ivory:0x321f19,move=k===1?p.white:p.black
+       for(let j=0;j<8;j++){
+         const x=(j-3.5)*.065
+         const y=1.02+(j===4?move.lift:0),z=j===4?move.z:k*.1625
+         part(cylinder,c,x,y+.023,z,.019,.026,.019)
+         part(round,c,x,y+.052,z,.018,.018,.018)
+         const h=[.031,.036,.042,.053,.063,.042,.036,.031][j]
+         part(cylinder,c,x,1.02+h,.2275*k,.023,h,.023)
+         if(close){
+           const z=.2275*k
+           part(cylinder,c,x,1.028,z,.028,.009,.028)
+           if(j===0||j===7)part(cylinder,c,x,1.022+h*2,z,.028,.012,.028)
+           else if(j===1||j===6)part(round,c,x,1.031+h*2,z-.009*k,.02,.025,.032,-.51*k)
+           else part(round,c,x,1.023+h*2,z,.02,.018,.02)
+           if(j===4){
+             part(box,c,x,1.17,z,.005,.021,.005)
+             part(box,c,x,1.175,z,.014,.005,.005)
+           }
+         }
+       }
+     }
+   }
+ }
  function trader(a:Actor,s:number,t:number,px:number,speed:number){
    const d=a.s+offset(a.s,s)-s
    const {i,side,role,activity,pace=0,space=0,alert=0}=a
+   const meeting=a.meeting,seat=a.seatIndex??1
+   const pose=meeting?meetingPose(meeting,s,seat,touring==='locals',animateActs):undefined
    const act=a.act
    const show=act?actPose(act,animateActs?t:0,animateActs?d/speed:2,i):undefined
    const working=role==='carpenter'||role==='weaver'
@@ -332,7 +402,7 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
    const turn=walks||playing?Math.atan((center(at+1)-center(at-1))*.5):0
    const pivoting=path?.rotate??0
    const heading=(pace>0?0:Math.PI)-turn
-   const facing=act?act.yaw:seated?-side*Math.PI/2:a.player?(a.player>0?0:Math.PI)-turn:
+   const facing=meeting?side*.717+(seat<0?Math.PI:0):act?act.yaw:seated?-side*Math.PI/2:a.player?(a.player>0?0:Math.PI)-turn:
      apprentice?-side*.42:a.part?a.part.facing:tending?side*Math.PI/2:working?-side*Math.PI/2:crossingPath?side*(Math.PI/2-1.37*crossingPath.turn):
      walks?heading+side*Math.sign(pace)*Math.PI*pivoting:
      activity?-side*(.83+(i%9)*.088): -side*(.91+.058*(i%7))
@@ -405,7 +475,7 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
    // When overtaking, turn over the inside shoulder without crossing
    // the +/- pi boundary as the player comes alongside.
    const focus=walks&&pace<0?side*Math.min(1.18,Math.abs(glance)):T.MathUtils.clamp(glance,-1.16,1.16)
-   const turnHead=show&&act?
+   const turnHead=pose?-side*seat*(pose.look+.085):show&&act?
      act.craft==='juggler'?.13*Math.sin(show.beat*Math.PI):act.craft==='painter'?side*(.35+.21*show.u):-.09*side*Math.cos(show.arc):
      usualLook+(focus-usualLook)*attentionWeight
    const impatient=profile.mood==='impatient'?reaction:0
@@ -509,7 +579,7 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
    }
    const twist=attentionWeight*focus*.31+.39*back*(1-attentionWeight)-motion*Math.cos(angle-.34)*(porter||carrying?.028:.087)*profile.sway
      +(!working&&!tending?turnHead*(walks?.15:.26):0)
-   const lean=act?0:seated?(reading?.165:.103)+breath*.017:playing?.16+.14*motion:working?.052+.09*shiftWork!.active:tending?.096+.115*shiftWork!.active:profile.posture+(porter?-.063:stroll?-.013:walks?.038:breath*.012)+(stick?.172:older?.103:child?-.043:0)+.036*(reply?.nod??0)
+   const lean=pose?pose.lean:act?0:seated?(reading?.165:.103)+breath*.017:playing?.16+.14*motion:working?.052+.09*shiftWork!.active:tending?.096+.115*shiftWork!.active:profile.posture+(porter?-.063:stroll?-.013:walks?.038:breath*.012)+(stick?.172:older?.103:child?-.043:0)+.036*(reply?.nod??0)
    const roll=shift*profile.sway*(stroll?.95:.61)+breath*.008+(talk?.026*Math.sin(t*.92+i):0)-side*recoil*.103*Math.cos(facing)
    // Rotate about the waist, leaving both foot anchors in world space.
    body.position.set(shift,.99+bounce,0)
@@ -635,7 +705,7 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
    // looking like looped waves. No frame-dependent random state.
    const beat=t*(1.64+i%6*.21)+i
    const gesture=.68*Math.sin(beat)+.32*Math.sin(beat*1.73+i)
-   const emphasis=(reply?.emphasis??ease(Math.sin(beat*.41+.77*i),-.65,.32))*(1-attentionWeight)
+   const emphasis=pose?pose.speak:(reply?.emphasis??ease(Math.sin(beat*.41+.77*i),-.65,.32))*(1-attentionWeight)
    // A vendor reaches into the display, lifts a fruit, then sets it
    // back down on the other side. The return is a second, slower reach.
    const arrange=shiftWork?shiftWork.place-shiftWork.returning:0
@@ -649,6 +719,13 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
      part(cylinder,iron,.171,1.102,.65,.014,.021,.014)
      body.matrix.copy(torso)
    }
+   if(meeting&&pose&&seat===1){
+     // A single world-space prop, independent of either person's size.
+     body.matrix.set(-meeting.side*.754,0,-meeting.side*.657,meeting.x,
+       0,1,0,level(meeting.at),.657,0,-.754,-meeting.at,0,0,0,1)
+     tableau(meeting,pose,close)
+     body.matrix.copy(torso)
+   }
    if(act&&show){
      if(act.craft==='painter')body.matrix.copy(root)
      props(act,show,side)
@@ -660,7 +737,27 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
      const swing=-k*armPhase*(1+profile.asymmetry*k)
      let ex=k*.243,ey=1.075+.03*swing*swing,ez=-.054-swing*.139
      let hx=k*.24,hy=.823+.069*swing*swing,hz=.051-swing*.269
-     if(act&&show){
+     if(pose&&meeting){
+       const inside=k===-side*seat
+       const map=meeting.kind==='map',giver=seat===1
+       const reach=map&&giver?1:inside?pose.reach:0
+       if(reach){
+         // Both hands support the same folded map. The guide points at
+         // its inked line, then turns to show the street it leads to.
+         const X=map?(giver?(inside?.211:-.211):.056+.386*pose.point):pose.x
+         const Z=map?(giver?.137:.051-.079*pose.point):pose.z+(meeting.kind==='flowers'?seat*.032:0)
+         const Y=map?(giver?1.171:1.248+.255*pose.point):pose.y
+         const p=localPoint(meeting,X,Z)
+         mat.copy(torso).invert()
+         axis.set(p.x,level(meeting.at)+Y,p.z).applyMatrix4(mat)
+         hx+=(axis.x-hx)*reach;hy+=(axis.y-hy)*reach;hz+=(axis.z-hz)*reach
+         ex=k*.318;ey=1.117;ez=.158
+       }else{
+         const w=pose.speak
+         hx=k*(.206+.08*w);hy=.869+.284*w;hz=.11+.205*w
+         ex=k*.272;ez=.057
+       }
+     }else if(act&&show){
        const target=actorHand(act.craft,k,side,show)
        hx=target.x;hy=target.y;hz=target.z
        ex=k*.324;ey=1.09;ez=.14
@@ -882,7 +979,7 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
    sounds?.person(a,x-px,d+travel,groundY,speech,cycle,motion,emphasis)
    const speaking=speech?emphasis*(.52+.31*Math.sin(t*(11+profile.phase*4)+i)+.17*Math.sin(t*19+i*.29)):0
    const aim=turnHead+(idle?.habit==='temple'?.13*idle.weight*hand:0)
-   const tilt=act&&show?act.craft==='juggler'?-.34-.13*Math.cos(show.beat*3.14):
+   const tilt=pose?pose.tilt:act&&show?act.craft==='juggler'?-.34-.13*Math.cos(show.beat*3.14):
      act.craft==='painter'?.31-.21*show.u:act.craft==='flag'?-.25:-.17:
      .24*dogLook+(reading?.352:playing?.3+.19*(chase?.kick??0):seated&&game?.21:0)+(idle?.habit==='cuff'?.241*idle.weight:0)+(sale?.24*Math.max(sale.coin,sale.goods,sale.inspect):0)-.139*recoil+(shiftWork?.11+.21*shiftWork.active+.08*shiftWork.inspect:porter?.084:child&&!playing?-.19:stick?-.079:0)+breath*.039+.045*speaking+.142*(reply?.nod??0)
    body.position.set(0,1.603,.018)
@@ -1287,7 +1384,7 @@ export function streetLife(scene:T.Scene,study?:Anatomy,seats:WindowSeat[]=[],mo
    }
    for(let i=lo;i<actors.length&&actors[i].s<=local+60;i++)trader(actors[i],s,t,x,speed)
  }
- return (s:number,t:number,x:number,animals:Wildlife,seed=0,speed=kmh(s)/3.6,route?:Item[],tour=false)=>{
+ return (s:number,t:number,x:number,animals:Wildlife,seed=0,speed=kmh(s)/3.6,route?:Item[],tour:boolean|'locals'=false)=>{
    if(seed!==currentSeed||touring!==tour)populate(seed,route,animals,tour)
    body.rotation.order='XYZ'
    for(const b of batches)b.count=0
