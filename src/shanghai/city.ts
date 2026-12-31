@@ -1,9 +1,10 @@
+import {rooftops} from './roofs'
 import {riverside} from './river'
 import {bund,river,aircraft} from './transfer'
 import {reflections} from './vehicles'
 import {elevator} from './lift'
 import * as T from 'three'
-import {along,entry,exit,floor,height,gaps,ramps,spans,type Run} from './course'
+import {along,entry,exit,floor,height,garden,gaps,ramps,spans,type Run} from './course'
 import {glass,paint,random} from './materials'
 import {Parts,cube,flat,glow,shadowMaterial} from './geometry'
 
@@ -11,7 +12,7 @@ import {at,corners,crossings,cellSize,visibleBlock} from './avenue'
 import {cityBlocks} from './blocks'
 
 const iron=0x304355,warm=0xffdb8b,gold=0xff9c18
-export async function district(scene:T.Scene){
+export async function district(scene:T.Scene,leaves:T.Material){
  const loader=new T.TextureLoader()
  const [skyline,fronts,tree,heritage]=await Promise.all(['pudong','facades','plane','heritage'].map(async name=>{
    const t=await loader.loadAsync('./assets/shanghai/'+name+'.webp')
@@ -111,6 +112,7 @@ export async function district(scene:T.Scene){
  })
  roof.repeat.set(2,2)
  const tiles=new T.MeshPhongMaterial({map:roof,specular:0x808d93,shininess:26})
+ const roofs=rooftops(tree,shadowMaterial(),leaves)
  const start=[exit+3,...gaps.map(g=>g.end)]
  for(const [i,s] of start.entries()){
    const end=gaps[i]?.start??bund-3.85
@@ -118,16 +120,13 @@ export async function district(scene:T.Scene){
      const l=Math.min(end-j,8),z=along(j)+l/2,p=block(z)
      p.box(0x455b70,0,height*.5-.15,z,10.4,height-.3,l)
      p.box(0x546674,0,height-.15,z,10.5,.29,l)
-     p.put(flat,tiles,0xffffff,0,height,z,10.5,l,1,-Math.PI/2)
+     p.put(flat,garden(j)?roofs.wood:tiles,i===3?0xddcdb9:0xffffff,0,height,z,10.5,l,1,-Math.PI/2)
      for(const k of [-1,1]){
        p.box(0x475465,k*4.92,height+.14,z,.51,.55,l)
-       p.box(0xffac29,k*4.92,height+.94,z,.092,.086,l)
+       p.box(garden(j)?0x477061:0xffac29,k*4.92,height+.94,z,.092,.086,l)
        for(let a=-l/2;a<l/2;a+=2.9)p.box(0x6a6e71,k*4.92,height+.57,z+a,.08,.95,.08)
-       p.box(0xfaac28,k*3.54,height+.005,z,.076,.01,l)
-       if(l>6&&r()<.36){
-         p.box(0xb1baba,k*4.19,height+.52,z,1.12,1.04,2.71)
-         for(let q=0;q<7;q++)p.box(0x46525c,k*3.615,height+.3+q*.087,z,.05,.044,2.26)
-       }
+       p.box(garden(j)?0xffe6c1:0xfaac28,k*3.54,height+.005,z,.076,.01,l)
+       if(l===8)roofs.side(p,j+4,z,k)
      }
      if(j===s){
        for(const edge of [-1,1]){
@@ -138,6 +137,7 @@ export async function district(scene:T.Scene){
        p.box(0xfeb930,0,height-.15,z-l/2-.03,10.55,.3,.06)
      }
    }
+   if(i===gaps.length)continue
    const z=along(end),p=block(z)
    for(let j=-6;j<=6;j++)p.box(j%2?iron:gold,j*.69,height+.009,z-.51,.72,.016,.84,0,.28)
  }

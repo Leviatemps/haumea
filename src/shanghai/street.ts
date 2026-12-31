@@ -1,3 +1,4 @@
+import {roofEquipment} from './roofs'
 import {streetWorks} from './roadworks'
 import type {WalkCycle} from './walk'
 import type {Cast} from './portrait'
@@ -13,7 +14,8 @@ import {cube,drum,flat,glow,Parts,shadowMaterial} from './geometry'
 import {disc} from './materials'
 
 const dark=0x203042,yellow=0xffac20,red=0xe74828
-export function street(scene:T.Scene,body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
+export function street(scene:T.Scene,body:Anatomy,atlas:Cast,walkCycle:WalkCycle,leaves:T.Material){
+ const equipment=roofEquipment(leaves)
  const shops=activity()
  const works=streetWorks()
  const people=crowd(body,atlas,walkCycle)
@@ -72,6 +74,7 @@ export function street(scene:T.Scene,body:Anatomy,atlas:Cast,walkCycle:WalkCycle
      // The fabric edge and scaffold crossbar sit one metre in front of the centre.
      const q=at(along(o.s)+(o.kind==='beam'&&o.s<entry?1.03:0))
      p.frame(q.x,q.z,q.a)
+     if(o.s>entry&&o.s<bund){equipment(p,shade,o,g);continue}
      const x=obstacleX(o,s),z=0,y=floor(o.s)
      if(o.kind==='trench'){works.repair(p,shade,o.s,t);continue}
      if(o.kind==='beam'&&o.s<entry){works.passage(p,shade,o.s===223);continue}

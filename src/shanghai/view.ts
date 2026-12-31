@@ -1,5 +1,6 @@
+import {foliage} from './roofs'
 import {airlift} from './airlift'
-import {river} from './transfer'
+import {bund,river} from './transfer'
 import * as T from 'three'
 import {settings,touch,quality} from '../config'
 import {district} from './city'
@@ -24,10 +25,11 @@ export async function view(canvas:HTMLCanvasElement){
    Object.assign(sun.shadow.camera,{left:-22,right:22,top:22,bottom:-22,near:.5,far:110})
    sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.036;sun.shadow.bias=-.0002
  }
- const [city,{hero,wind,wrist,body,atlas,walkCycle,look,resetHead}]=await Promise.all([district(scene),runner()])
+ const leaves=foliage()
+ const [city,{hero,wind,wrist,body,atlas,walkCycle,look,resetHead}]=await Promise.all([district(scene,leaves),runner()])
  scene.add(hero.root)
  const flight=airlift(scene)
- const life=street(scene,body,atlas,walkCycle)
+ const life=street(scene,body,atlas,walkCycle,leaves)
  const cable=new T.Mesh(new T.CylinderGeometry(.019,.019,1,7),new T.MeshBasicMaterial({color:0xfff0cf}))
  scene.add(cable)
  const hand=new T.Vector3(),target=new T.Vector3(),axis=new T.Vector3(0,1,0)
@@ -76,9 +78,9 @@ export async function view(canvas:HTMLCanvasElement){
    // Follow a slide below the awning until the camera itself clears
    // the rear supports. The canopy stays in place for the whole crossing.
    let under=0
-   if(z<400){
+   if(s<bund){
      for(const o of g.obstacles){
-       if(o.s>=entry)break
+       if(o.s>=bund)break
        if(o.kind!=='beam')continue
        const delta=s-o.s
        under=Math.max(under,smooth(delta,settings.motion?-7:-15,1)*(1-smooth(delta,5,settings.motion?12:19)))

@@ -11,13 +11,13 @@ export const smooth=(t:number,a:number,b:number)=>{
 export const along=(s:number)=>s-clamp(s-entry,0,height)+(s>bund?river:0)
 export const floor=(s:number)=>clamp(s-entry,0,height)
 export type Move='left'|'right'|'up'|'down'
-export type Kind='group'|'car'|'trench'|'taxi'|'bike'|'cart'|'work'|'scooter'|'beam'|'fan'|'gap'|'duct'|'crane'
+export type Kind='planter'|'hoist'|'cargo'|'group'|'car'|'trench'|'taxi'|'bike'|'cart'|'work'|'scooter'|'beam'|'fan'|'gap'|'duct'|'crane'
 export type Hazard={s:number,kind:Kind,lane:number,width:number}
 export const spans=[{start:656,end:696,side:1},{start:881,end:926,side:-1}]
 export const shortGaps=[{start:566,end:571},{start:785,end:794}]
 export const gaps=[...shortGaps,...spans].sort((a,b)=>a.start-b.start)
 export const ramps=[{start:263,end:287,side:-1},{start:730,end:754,side:1}]
-export const names:Record<Kind,string>={group:'Piétons',car:'Voiture',trench:'Chantier',taxi:'Taxi',bike:'Vélo',cart:'Livraison',work:'Travaux',scooter:'Scooter',beam:'Passage bas',fan:'Ventilation',gap:'Vide',duct:'Conduite',crane:'Filin'}
+export const names:Record<Kind,string>={planter:'Jardinière',hoist:'Treuil',cargo:'Bagages',group:'Piétons',car:'Voiture',trench:'Chantier',taxi:'Taxi',bike:'Vélo',cart:'Livraison',work:'Travaux',scooter:'Scooter',beam:'Passage bas',fan:'Ventilation',gap:'Vide',duct:'Conduite',crane:'Filin'}
 export function route(seed:number){
  const mirror=(seed&1)?-1:1
  const list:Hazard[]=[]
@@ -42,14 +42,23 @@ export function route(seed:number){
  add(346,layout>=2?'trench':'beam')
  if(layout===1||layout===2)add(389,'car',-1,1.43)
  else add(388,'trench')
- add(514,'fan',0,1.05);add(540,'duct');add(597,'beam');add(619,'fan',1,1.05)
- add(744,'duct');add(764,'fan',-1,1.05);add(817,'beam');add(841,'duct')
- add(957,'fan',0,1.1);add(978,'duct')
+ // Keep takeoff and landing zones fixed, but alternate the service lanes.
+ add(514,'fan',layout===2?1:0,1.14);add(539+layout,'duct')
+ add(595+layout,'beam');add(619,'planter',layout&1?0:1,1.15)
+ add(744,'duct');add(764,'hoist',layout<2?-1:1,1.14)
+ add(815+layout,'beam');add(841,'duct')
+ add(956,'cargo',layout===3?-1:0,1.15);add(978,'duct')
  add(1042,'fan',1,1.1);add(1069,'duct');add(1098,'beam');add(1128,'work',0,1.03)
  add(1161,'duct');add(1193,'fan',-1,1.05);add(1223,'beam');add(1254,'duct');add(1280,'fan',0,1.1)
  for(const g of shortGaps)add(g.start,'gap')
  for(const g of spans)add(g.start,'crane')
  return list.sort((a,b)=>a.s-b.s)
+}
+export const garden=(s:number)=>s>=shortGaps[0].end&&s<spans[0].start
+// The winch travels on rails across the deck. Its target lane is fixed
+// before the warning, and it finishes braking 12 m before contact.
+export function winchX(o:Hazard,s:number){
+ return o.lane*(lane-2.42*(1-smooth(s,o.s-45,o.s-12)))
 }
 // Signed distances are sampled by the simulation and the renderer alike.
 // A reversing car finishes braking before the player reaches the bumper.
@@ -63,6 +72,7 @@ export function reversing(o:Hazard,s:number,seed:number){
 }
 export function obstacleX(o:Hazard,s:number,seed=0){
  if(o.kind==='taxi'||o.kind==='bike')return crossingX(o.kind,o.lane,s-o.s)
+ if(o.kind==='hoist')return winchX(o,s)
  if(o.kind==='car')return reversing(o,s,seed).x
  return o.lane*lane*(o.kind==='scooter'?1-smooth(s,o.s-26,o.s-6):1)
 }
@@ -78,6 +88,9 @@ export function walker(o:Hazard,s:number,i:number){
 }
 export function approach(o:Hazard){
  switch(o.kind){
+   case 'hoist':return .86
+   case 'cargo':case 'planter':return .74
+   case 'fan':return o.s<bund?.65:0
    case 'car':return 2.47
    case 'taxi':return 1.08
    case 'bike':return .44
@@ -104,7 +117,7 @@ export function touches(o:Hazard,s:number,x:number,seed:number){
  return Math.abs(x-obstacleX(o,s,seed))<o.width
 }
 const low=(o:Hazard)=>o.kind==='trench'||o.kind==='cart'||o.kind==='duct'
-const dodge=(o:Hazard)=>o.kind==='group'||o.kind==='car'||o.kind==='taxi'||o.kind==='bike'||
+const dodge=(o:Hazard)=>o.kind==='planter'||o.kind==='hoist'||o.kind==='cargo'||o.kind==='group'||o.kind==='car'||o.kind==='taxi'||o.kind==='bike'||
  o.kind==='scooter'||o.kind==='work'||o.kind==='fan'
 export function safeLane(o:Hazard,seed:number){
  const x=obstacleX(o,o.s,seed)
@@ -112,7 +125,21 @@ export function safeLane(o:Hazard,seed:number){
  // Pass behind the side the car is backing out of.
  return o.kind==='car'?-reversing(o,o.s,seed).side:((seed+o.s)%2?1:-1)
 }
-export const district=(s:number)=>s<bends[0].s?'Nanjing Road':s<198?bends[0].label:s<bends[1].s?'Marché de quartier':s<entry?bends[1].label:s<exit?'Ascenseur panoramique':s<656?'Toits du Bund':s<926?'Au-dessus de la ville':s<=bund?'Héliport du Bund':s<1150?'Lujiazui':'Passerelle de Pudong'
+export function district(s:number){
+ if(s<bends[0].s)return 'Nanjing Road'
+ if(s<198)return bends[0].label
+ if(s<bends[1].s)return 'Marché de quartier'
+ if(s<entry)return bends[1].label
+ if(s<exit)return 'Ascenseur panoramique'
+ if(s<shortGaps[0].end)return 'Toits du Bund'
+ if(garden(s))return 'Jardins suspendus'
+ if(s<spans[0].end)return 'Grue du Bund'
+ if(s<shortGaps[1].end)return 'Toit solaire'
+ if(s<spans[1].start)return 'Chantier en hauteur'
+ if(s<spans[1].end)return 'Grue du port'
+ if(s<=bund)return 'Héliport du Bund'
+ return s<1150?'Lujiazui':'Passerelle de Pudong'
+}
 export const liftDuration=7.6
 // Wait for the shoulders and feet to clear the door before re-enabling jumps.
 export const insideGate=(s:number)=>s>=401&&s<exit+3.8
@@ -129,11 +156,12 @@ export class Run{
  skipFlight(){if(this.airborne)this.transfer=duration}
  constructor(readonly seed=0,from=0){
    this.distance=from
+   if(from>=exit)this.lift=liftDuration
    this.obstacles=route(seed)
    while(this.next&&this.next.s<from)this.cursor++
    for(const [i,o] of this.obstacles.entries()){
      if(o.kind==='crane')continue
-     const x=o.s<entry&&dodge(o)?lane*safeLane(o,seed):
+     const x=o.s<bund&&dodge(o)?lane*safeLane(o,seed):
        o.kind==='fan'||o.kind==='work'?(o.lane===0?(i%2?lane:-lane):0):o.lane*lane
      for(let j=0;j<5;j++){
        const s=o.s-16+j*3.1
@@ -214,7 +242,7 @@ export class Run{
  }
  get guidance(){
    const cue=this.cue,o=this.next
-   if(!o||o.s>=entry||cue!=='↔  Esquive')return cue
+   if(!o||o.s>=bund||cue!=='↔  Esquive')return cue
    const arrow=safeLane(o,this.seed)*lane<this.x?'←':'→'
    return arrow+'  '+names[o.kind]
  }

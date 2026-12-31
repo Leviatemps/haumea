@@ -1,7 +1,7 @@
 import {bund} from './transfer'
 import {Footfalls} from '../firenze/footfalls'
 import {settings} from '../config'
-import {smooth,type Run} from './course'
+import {garden,smooth,type Run} from './course'
 
 // Reuse the project's field recordings. All clips follow the effects slider.
 export class ShanghaiSounds{
@@ -71,6 +71,6 @@ export class ShanghaiSounds{
    if(!this.tether&&g.attached)this.tone(460,84,.18,.12)
    if(g.hearts<this.hearts)this.tone(145,38,.3,.28)
    this.lift=g.elevator;this.tether=g.attached;this.hearts=g.hearts
-   this.foot.update({jumpTime:g.jumps,doubleJump:g.jumps>1,slide:g.slide,y:g.y,flying:g.flying,speed:g.speed},phase,g.elevator||g.airborne?undefined:'stone',now)
+   this.foot.update({jumpTime:g.jumps,doubleJump:g.jumps>1,slide:g.slide,y:g.y,flying:g.flying,speed:g.speed},phase,g.elevator||g.airborne?undefined:garden(g.distance)?'wood':'stone',now)
  }
 }
