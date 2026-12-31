@@ -143,7 +143,7 @@ export class StreetSounds{
  person(actor:object,dx:number,dz:number,y:number,talking:boolean,cycle:number,motion:number,emphasis=1){
    if(!this.active||dz>19)return
    const distance=Math.sqrt(dx*dx+dz*dz+(this.height-y)**2)
-   if(talking&&distance<19){
+   if(talking&&distance<19&&emphasis>0){
      const side=this.talking[dx<0?0:1]
      const weight=(1-distance/19)**2*(.12+.88*emphasis)
      this.weight+=weight

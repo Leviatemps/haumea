@@ -1,5 +1,5 @@
 import {relay,ridingCue,equestrian} from './ride'
-import {stroll as visit} from './meetings'
+import {stroll as visit,gathering} from './meetings'
 import {promenade} from './artists'
 import {hazardCue,isHazard} from './hazards'
 import {festival,festivalCue} from './festivals'
@@ -93,10 +93,10 @@ export async function start(play=false,context?:AudioContext){
      const heading=start?'Firenze':pause?'Pause':rehearsal==='cheval'?(!g.hearts?'Nouvel essai':g.mountAt?'Chevauchée réussie':'Arrivée à pied'):rehearsal==='habitants'?'Fin de la balade':rehearsal==='fourche'?(g.result?.earned?'Prime gagnée':'Nouvel essai'):rehearsal==='artistes'?'Fin de la balade':rehearsal==='jardins'?(g.hearts?'Jardins traversés':'Nouvel essai'):rehearsal==='metiers'?(g.hearts?'Ateliers franchis':'Nouvel essai'):rehearsal==='quais'?(g.flawless?'Sans faute !':g.hearts?'Quais franchis':'Nouvel essai'):rehearsal==='marche'?(g.hearts?'Marché traversé':'Nouvel essai'):rehearsal?(!g.hearts?'Chute':g.trick?'360° réussi':g.tookWire?'Traversée réussie':'Arrivée à pied'):'Fin de course'
      ui.innerHTML=`<section class="fi-page ${start?'fi-title':''}">
        <nav>${sound()}</nav><article>
-       <div class="fi-place"><span>⚜</span> Florence · 1480${start?' · V32':''}</div>
+       <div class="fi-place"><span>⚜</span> Florence · 1480${start?' · V33.3':''}</div>
        <h1>${heading}</h1>
        ${rehearsal==='cheval'&&!pause?`<h2>La chevauchée des Médicis</h2><p>${start?'Sautez au signal pour monter en selle.<br>Franchissez les barrières et baissez-vous<br>sous les portes. Sautez au dernier fanion.':!g.mountAt?'Visez la selle entre 2 579 et 2 594 m.':(Math.min(300,Math.max(0,Math.floor(g.s-relay.mount))))+' m à cheval · '+lifeLabel(g.hearts)+'<br>'+(g.rides?'Saut de selle · +250 points':g.hearts?'Retour à pied automatique':'Reprenez la course aux remparts.')}</p>`
-       :rehearsal==='habitants'&&!pause?`<h2>Sous les arcades</h2><p>${start?'Un plan déplié, un bouquet offert,<br>puis une partie d’échecs.<br>Balade sans obstacle · 25 secondes':'Dans la course, retrouvez les habitants<br>au marché, dans les jardins et au palais.'}</p>`
+       :rehearsal==='habitants'&&!pause?`<h2>Sous les arcades</h2><p>${start?'Des retrouvailles, un plan déplié,<br>un bouquet et une partie d’échecs.<br>Balade sans obstacle · 33 secondes':'Dans la course, retrouvez les habitants<br>au marché, dans les jardins et au palais.'}</p>`
        :rehearsal==='fourche'&&!pause?`<h2>Fourche ${stage+1} sur ${forks.length} · ${forks[stage].left} ou ${forks[stage].right}</h2><p>${start?'Choisissez votre route et prenez le sceau rouge.<br>Évitez tout choc jusqu’à la jonction.<br>Facile · 10 florins　 Défi · 40 florins':g.result?g.result.name+' · '+(g.result.earned?'+'+g.result.earned+' florins de prime':g.result.hit?'Obstacle heurté':'Sceau manqué')+'<br>'+g.coins+' florins au total · '+lifeLabel(g.hearts):'Essayez l’autre itinéraire.'}</p>`
        :rehearsal==='artistes'&&!pause?`<h2>Les artistes de la place</h2><p>${start?'Peinture à gauche, jonglage à droite,<br>puis la bannière du palais.<br>Balade sans obstacle · 13 secondes':'Retrouvez les artistes au fil de vos courses,<br>dans les différents quartiers de Florence.'}</p>`
        :rehearsal==='jardins'&&!pause?`<h2>Les jardins des Médicis</h2><p>${start?'Suivez les florins jusqu’à la charrette.<br>Un peu plus loin, deux enfants jouent<br>au ballon près des haies.':g.coins+' florins · '+lifeLabel(g.hearts)}</p>`
@@ -182,7 +182,7 @@ export async function start(play=false,context?:AudioContext){
  function counters(){
    if(g.promenade)write('meters',g.promenade==='locals'?'Sous les arcades':'Les artistes')
    else updateRace(g,20)
-   write('district',g.riding?'À cheval · '+Math.floor(g.s-relay.mount)+' m':g.promenade==='locals'?(g.s<visit.stops[0]+2?'Le voyageur':g.s<visit.stops[1]+2?'Le bouquet':'La partie d’échecs'):g.promenade?'Place de la Seigneurie':g.onWire?'Tyrolienne de l’Arno':rehearsal?'Entraînement':(g.deliveries+1)+' · '+district(g.s,g.branch))
+   write('district',g.riding?'À cheval · '+Math.floor(g.s-relay.mount)+' m':g.promenade==='locals'?(g.s<gathering+2?'Les retrouvailles':g.s<visit.stops[0]+2?'Le voyageur':g.s<visit.stops[1]+2?'Le bouquet':'La partie d’échecs'):g.promenade?'Place de la Seigneurie':g.onWire?'Tyrolienne de l’Arno':rehearsal?'Entraînement':(g.deliveries+1)+' · '+district(g.s,g.branch))
    const progress=rehearsal?(g.s-practiceStart())/(practiceEnd()-practiceStart()):g.s/finish
    el('distanceBar').style.transform='scaleX('+Math.min(1,progress)+')'
    const trial=g.promenade||rehearsal==='fourche'||rehearsal==='cheval'?undefined:g.trial

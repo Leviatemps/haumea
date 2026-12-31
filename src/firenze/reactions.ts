@@ -35,12 +35,13 @@ export function dogRun(group:Wildlife[number],distance:number,speed:number,dx:nu
  const interested=manner<.57
  const chase=interested?ease(lead,.55,-.81):0
  const turn=interested?ease(lead,.74,.18):0
- const gait=4*chase*(1-chase)
- const run=chase*(3.92+angle*1.15)
+ const close=1-ease(Math.abs(dx),2.6,4.35)
+ const gait=4*chase*(1-chase)*close
+ const run=chase*(3.92+angle*1.15)*close
  const look=ease(lead,1.05,.44)*(1-ease(lead,-.08,-.63))
  const bark=interested&&manner>.16&&Math.abs(dx)<4.35&&lead<.49&&lead>.19
  const jaw=bark?Math.sin(Math.PI*(.49-lead)/.3)**2:0
- return {run,turn,gait,look,bark,jaw}
+ return {run,turn:turn*close,gait,look,bark,jaw}
 }
 
 export function flightLine(p:Wildlife[number]['members'][number],direction:number){
@@ -62,4 +63,25 @@ export function horseLook(seed:number,seconds:number,dx:number){
  const lift=attention*(.045+.113*choice(seed,84))
  const ear=attention*(.18+.58*choice(seed,23))
  return {turn,lift,ear}
+}
+
+// Anticipate the arrival at the pedestrian's station. The messenger's
+// offset is measured in the road frame, independent of the street bend.
+export function approach(id:number,seconds:number,clearance:number,speed:number,mounted:boolean,guard=false){
+ const h=choice(id,119)
+ const urgency=ease(speed,7,20)
+ const notice=(mounted?1.26:.62)+.32*h+.19*urgency
+ const reach=mounted?4.65:2.55+.96*urgency
+ const close=1-ease(Math.abs(clearance),mounted?2.45:1.04,reach)
+ const interest=guard?1:h<(mounted?.09:.26)?0:.63+.37*choice(id,27)
+ const strength=interest*close*ease(speed,3,9)
+ const release=1-ease(seconds,-.09,-.78)
+ const look=strength*ease(seconds,notice,notice-.46)*release
+ const step=guard?0:strength*ease(seconds,notice-.19,notice-.72)*release
+ const straighten=guard?look*ease(seconds,notice-.12,notice-.48):0
+ const lift=(outside:boolean)=>{
+   const start=notice-(outside?.15:.37)
+   return strength*Math.sin(Math.PI*ease(seconds,start,start-.36))**2
+ }
+ return {look,step,straighten,outer:lift(true),inner:lift(false)}
 }

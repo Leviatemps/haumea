@@ -1,10 +1,11 @@
+import {circle} from './encounters'
 import {center,clearCrossing,ease,split,type Item} from './course'
 import {pennants} from './quarter'
 import {random} from './paint'
 import type {Neighbour} from './neighbours'
 import type {Wildlife} from './wildlife'
 
-export const stroll={start:4826,end:4886,stops:[4840,4860,4880]}
+export const stroll={start:4806,end:4886,stops:[4840,4860,4880]}
 export const scenes=['map','flowers','chess'] as const
 export type Meeting={kind:typeof scenes[number],at:number,side:number,x:number,hue:number,delay:number,tempo:number}
 type Space={s:number,side:number,radius:number}
@@ -84,4 +85,36 @@ export function meetingPose(m:Meeting,s:number,seat:number,slow:boolean,animate:
 
 export function localPoint(m:Meeting,x:number,z:number){
  return {x:m.x-m.side*(.754*x+.657*z),z:-m.at+.657*x-.754*z}
+}
+
+// One late arrival in a broad arcade. Reserve both the conversation
+// and the approach, including the last two metres walked by the visitor.
+export const gathering=4820
+export function reunion(seed:number,reserved:Space[],route:Item[],animals:Wildlife,tour:boolean){
+ const r=random(Math.imul(seed+31,0x353b17))
+ const spots=tour?[gathering]:Array.from({length:92},(_,i)=>4520+i*5)
+ const start=Math.floor(r()*spots.length)
+ for(let j=0;j<spots.length;j++){
+   const at=spots[(start+j)%spots.length]
+   if(!tour&&(split(at-14)||split(at+14)||!clearCrossing(at,11)||route.some(o=>o.kind!=='florin'&&Math.abs(o.s-at)<8)||
+     animals.some(a=>a.kind!=='swift'&&Math.abs(a.at-at)<10)))continue
+   const preferred=tour?1:r()<.5?1:-1
+   const side=[preferred,-preferred].find(bank=>!reserved.some(v=>v.side===bank&&Math.abs(v.s-at)<v.radius+8))
+   if(!side)continue
+   const points=[{s:at-.36,x:center(at)+3.22*side},{s:at-.70,x:center(at)+4.44*side},{s:at+1.04,x:center(at)+3.68*side}]
+   const parts=circle(points,'chat',r)
+   reserved.push({s:at,side,radius:8})
+   return points.map(({s,x},j):Neighbour=>({s,x,side,i:Math.floor(65536*r()),role:'walker',
+     activity:'talk',part:parts[j],arrival:at,space:Math.abs(x-center(s))}))
+ }
+ return []
+}
+
+// A braking ramp integrates speed to distance, including the final step.
+export function joinWalk(seconds:number){
+ const left=Math.max(0,seconds-.64)
+ const u=Math.min(1,left/.59)
+ const distance=1.19*(Math.max(0,left-.59)+.295*u*u)
+ const travel=2.65*Math.tanh(distance/2.65)
+ return {travel,motion:u*(1-(travel/2.65)**2),arrival:ease(seconds,2.38,.54)}
 }

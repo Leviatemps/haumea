@@ -4,6 +4,7 @@ import {random} from './paint'
 import type {Resident} from './quarter'
 
 export type Neighbour={
+ arrival?:number
  meeting?:import('./meetings').Meeting
  seatIndex?:number
  act?:import('./artists').Act
@@ -133,6 +134,7 @@ export function chaseBall(game:Play,player:number,t:number){
 // wardrobe and walk use separate streams, including for uniformed workers.
 export function character(a:Neighbour){
  const person=figure(a.i,a.role,a.part,a.s)
+ if(a.arrival)Object.assign(person,{child:false,young:false,cane:false,scale:.91+(a.i%12)*.013})
  if(a.meeting){
    const elder=a.meeting.kind==='chess'&&a.seatIndex===1
    Object.assign(person,{scale:.961+(a.i%8)*.009,build:.943+(a.i%11)*.012,child:false,
@@ -167,7 +169,9 @@ export function character(a:Neighbour){
    arm:(.7+.35*r())*(older?.71:child?1.17:heavy?.84:1),lag:.035+.31*r(),
    asymmetry:r()*.24-.12,posture:r()*.053-.018,sway:.6+.58*r(),
    phase:r(),breath:1.15+.81*r(),pause:4.7+4.4*r(),durationGesture:1.06+r()*.8,
-   handed:r()>.16?1:-1,expression:.48+.52*r(),bias:r()-.5}
+   handed:r()>.16?1:-1,expression:.48+.52*r(),bias:r()-.5,
+   fatigue:Math.min(1,(older?.31:0)+(a.role==='porter'?.28:0)+r()**3*.62),
+   imbalance:(r()-.5)*(older?.2:.095),drag:.38+.57*r()}
 }
 export type Character=ReturnType<typeof character>
 

@@ -74,7 +74,7 @@ test('Local walk stays within mobile instance budgets, pauses and replays withou
    if(Math.abs(g.s-4855)<.2)assert.deepEqual(frame(),before)
    g.update(.1)
  }
- assert.ok(g.time>24.9&&g.time<25.15)
+ assert.ok(g.time>33.3&&g.time<33.45)
  assert.equal(g.hearts,3)
  assert.equal(g.coins,0)
  assert.ok(new Dispatch(31).speed>10)

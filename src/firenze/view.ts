@@ -2,7 +2,7 @@ import {transfer} from './relayMotion'
 import {steed,rider} from './steed'
 import {relayProps} from './relayProps'
 import {relay} from './ride'
-import {stroll} from './meetings'
+import {stroll,gathering} from './meetings'
 import {promenade} from './artists'
 import {Footing} from './footfalls'
 import {worksites} from './worksites'
@@ -136,7 +136,7 @@ export async function view(canvas:HTMLCanvasElement,sounds?:StreetSounds){
    shadow(g)
    const animals=g.promenade?empty:wildlife(g)
    scenery(s,t,g.deliveries,g.linenContact,g.time,g.items,g.crateContact)
-   life(s,t,x+g.x,animals,g.variant+g.deliveries,g.speed,g.items,g.promenade)
+   life(s,t,x+g.x,animals,g.variant+g.deliveries,g.speed,g.items,g.promenade,g.riding)
    sounds?.district(s,b,g.x,g.speed,g.onWire)
    if(dt>0&&!menu&&g.promenade!=='locals')sounds?.runner(g,hero.sprintPhase,footing.at(s,b,x+g.x))
    sounds?.mix(g.onWire,g.speed)
@@ -171,16 +171,20 @@ export async function view(canvas:HTMLCanvasElement,sounds?:StreetSounds){
    // During the neighbourhood visit, track the object from the open
    // side of the pair. Return smoothly to the runner between encounters.
    if(g.promenade==='locals'&&motion){
-     for(const [j,at] of stroll.stops.entries()){
-       const d=at-s,side=j===1?1:-1
+     for(let j=-1;j<stroll.stops.length;j++){
+       const at=j<0?gathering:stroll.stops[j]
+       const d=at-s,side=j===1||j<0?1:-1
        const w=ease(d,14,7.5)*(1-ease(d,1.7,-5))
        if(!w)continue
-       const focus=center(at)+side*3.78,range=(portrait?3.04:3.26)+.048*(d-4)
+       // Leave room for the approaching walker, then tighten the shot.
+       const approach=j<0?ease(d,3.8,8):0
+       const focus=center(at)+side*3.78
+       const range=(j<0?(portrait?4.35+1.12*approach:3.85):portrait?3.04:3.26)+.048*(d-4)
        camera.position.x+=(focus-side*range*.754-camera.position.x)*w
        camera.position.y+=(level(at)+(j===2?2.16:j===0?1.98:1.75)+.055*(d-4)-camera.position.y)*w
        camera.position.z+=(-at+range*.657-camera.position.z)*w
        const yaw=Math.atan((chase.road(s+7)-center(s))/7)
-       const angle=yaw+(side*.854-yaw)*w
+       const angle=yaw+(side*.854-yaw-.08*approach)*w
        const pitch=-.088*(1-w)+w*(level(at)+1.09-camera.position.y)/range
        camera.lookAt(camera.position.x+Math.sin(angle),camera.position.y+pitch,camera.position.z-Math.cos(angle))
      }

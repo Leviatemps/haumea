@@ -16,27 +16,48 @@ export function circle(members:Point[],kind:Conversation['kind'],roll:()=>number
  const s=members.reduce((sum,p)=>sum+p.s,0)/members.length
  return members.map((p,seat)=>({scene,seat,facing:Math.atan2(x-p.x,p.s-s)}))
 }
-export function exchange({scene,seat,facing}:Part,t:number){
+// Each round gives everyone a turn but changes the order. The short
+// interjection is a separate gesture, so only one person holds the floor.
+export function exchange({scene,seat,facing}:Part,t:number,arrival=1){
  const {members,kind,phase,tempo}=scene
- // Small tempo variations keep speakers from changing on a metronome.
  const clock=phase+t*tempo+.115*Math.sin(t*1.16+phase)-.115*Math.sin(phase)
- const turn=Math.floor(clock),u=clock-turn
- const count=members.length,leader=turn%count
+ const turn=Math.floor(clock),u=clock-turn,count=members.length
+ const participant=(beat:number)=>{
+   const round=Math.floor(beat/count),slot=beat-round*count
+   const reverse=count>2&&Math.sin(phase+round*2.71)<0
+   return reverse&&slot!==0?count-slot:slot
+ }
+ const leader=participant(turn),previous=participant(turn-1),next=participant(turn+1)
+ const chat=kind==='chat'
+ const mood=Math.sin(phase*4.3+turn*2.19)
+ const interrupted=chat&&mood>.62,quiet=chat&&mood<-.58
  const speaking=leader===seat
- // Blend from the last speaker to the next without snapping at ±π.
+ const pulse=(a:number,b:number,c:number,d:number)=>ease(u,a,b)*(1-ease(u,c,d))
+ const inflection=.5+.5*Math.sin(phase*3.1+turn*4.29)
+ const line=pulse(.02,.18+.12*inflection,quiet?.36:interrupted?.68:.55+.16*inflection,quiet?.58:interrupted?.85:.96)
+ const interject=interrupted&&seat===next?pulse(.56,.71,.86,1):0
+ const laugh=chat&&!speaking&&seat===next&&mood>-.44&&mood<.11?
+   pulse(.31,.53,.76,.98)*(.72+.28*Math.sin(28*u)):0
+ const aside=quiet&&seat===next?pulse(.15,.43,.69,.97):0
  function gaze(index:number){
    const other=members[index===seat?(index+1)%count:index],me=members[seat]
    const yaw=Math.atan2(other.x-me.x,me.s-other.s)-facing
    return Math.atan2(Math.sin(yaw),Math.cos(yaw))
  }
- const from=gaze((leader+count-1)%count)
- const look=from+(gaze(leader)-from)*ease(u,.03,.35)
- // Vary the pause and the strength of the gesture on every turn.
- const inflection=.5+.5*Math.sin(phase*3.1+turn*4.29)
- const emphasis=speaking?ease(u,.02,.22+inflection*.15)*(1-ease(u,.52+inflection*.18,.95))*(.62+.38*inflection):0
- const nod=!speaking&&seat===(leader+1)%count?Math.sin(Math.PI*ease(u,.48,.96)):0
- return {look,nod,emphasis,greeting:kind==='greeting'?emphasis:0,
-   offer:kind==='bargain'?emphasis:0}
+ const from=gaze(previous),target=gaze(leader)
+ let look=from+(target-from)*ease(u,.02,.29)
+ if(interrupted)look+=(gaze(next)-look)*pulse(.59,.78,.85,1)
+ const welcome=4*arrival*(1-arrival)
+ if(arrival<1&&count===3&&seat!==2){
+   const partner=gaze(1-seat)
+   look=partner+(gaze(2)-partner)*ease(arrival,.04,.48)
+   look+=(target-look)*ease(arrival,.76,1)
+ }
+ const ready=arrival<1&&seat===2?ease(arrival,.35,.91):1
+ const emphasis=speaking?line*(.62+.38*inflection)*ready:0
+ const nod=!speaking&&seat===next?Math.sin(Math.PI*ease(u,.45,.96))*(1-laugh)*ready:0
+ return {look:look+aside*(seat%2?.54:-.54),nod,emphasis,interject:interject*ready,laugh:laugh*ready,
+   greeting:kind==='greeting'?emphasis:seat===1?welcome:0,offer:kind==='bargain'?emphasis:0}
 }
 
 // Measure the reaction in seconds, so fast deliveries don't turn a sidestep
@@ -81,12 +102,12 @@ export function figure(i:number,role?:string,part?:Part,at=0){
 
 // Both participants use the same station. Each handover happens once
 // as the player passes, and stays frozen when the game is paused.
-export function transaction(part:Part,station:number){
+export function transaction(part:Part,station:number,speed=13){
  const {members,phase}=part.scene
  const mid=(members[0].s+members[1].s)/2
  // On the wider boulevard the stalls leave the portrait frame early.
  // Finish the handoff while the counter is still in view.
- const clock=station-mid+(mid>600?16:10)+phase*.55
+ const clock=(station-mid)*13/speed+(mid>600?16:10)+phase*.55
  const facing=Math.atan2(members[1].x-members[0].x,members[0].s-members[1].s)
  const reach=(beat:number)=>ease(clock,beat-4,beat-.55)*(1-ease(clock,beat+.55,beat+4))
  return {mid,x:(members[0].x+members[1].x)/2,facing,coin:reach(-3),goods:reach(2),

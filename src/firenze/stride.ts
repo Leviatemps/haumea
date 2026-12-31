@@ -1,4 +1,5 @@
 import {ease} from './course'
+import type {Character} from './neighbours'
 
 // Path in metres, including its sign for pedestrians walking toward the
 // camera. During support the shoe travels back at the exact ground speed.
@@ -40,4 +41,21 @@ export function bendArm(shoulder:number,sy:number,ex:number,ey:number,ez:number,
  const scale=radius/Math.max(.0001,Math.hypot(px,py,pz))
  return {ex:shoulder+x*reach*.5+px*scale,ey:sy+y*reach*.5+py*scale,ez:z*reach*.5+pz*scale,
    hx:shoulder+x*reach,hy:sy+y*reach,hz:z*reach}
+}
+
+// The support foot takes the weight while the other heel clears the
+// ground. Only vary the swing, never change the planted foot's speed.
+export function walkPose(p:Character,cycle:number,motion:number,stop:number){
+ const a=cycle*2*Math.PI
+ const load=Math.sin(a-.28)
+ const tired=p.fatigue
+ const support=motion*(load+.17*Math.sin(2*a-p.lag)+p.imbalance)
+ const pelvis=Math.cos(a-.14)*motion*(.105-.033*tired)
+ const shoulders=-Math.cos(a-p.lag)*motion*(.108-.041*tired)*p.sway
+ const arm=motion*p.arm*(1-.32*tired)*(Math.cos(a-p.lag-.15)+.115*Math.sin(2*a-.41))
+ const cloth=motion*(.021+.018*p.drag)*Math.sin(a-p.drag-.35)
+ return {support,pelvis,shoulders,arm,cloth,
+   bob:motion*(p.rise*Math.cos(2*a-.39)+.007*tired*load),
+   lean:motion*(.076*tired+.019*Math.sin(a*2-.45))+.054*stop,
+   roll:motion*(.041*load+p.imbalance*.32)+stop*p.handed*.049}
 }
