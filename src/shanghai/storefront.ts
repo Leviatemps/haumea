@@ -2,13 +2,13 @@ import * as T from 'three'
 import {Parts,cube,flat,glow,quad} from './geometry'
 import {at} from './avenue'
 import {paint,random} from './materials'
-import {units,front,signs,passage,visits,type Unit} from './shops'
+import {meal,units,front,signs,passage,visits,type Unit} from './shops'
 import type {Run} from './course'
 import {touch} from '../config'
 
 const trim=0x342c28,brass=0xb88e54,cream=0xffedc4
 const brand=[0x903629,0x184339,0x312431,0x14759a,0x5d633e,0x137964,0x293848]
-const glazing=new T.MeshPhongMaterial({transparent:true,opacity:.22,depthWrite:false,shininess:85,specular:0xffffff})
+const glazing=new T.MeshPhongMaterial({transparent:true,opacity:.155,depthWrite:false,shininess:85,specular:0xffffff})
 const tags=signs.map((_,i)=>quad((i+.005)/7,(i+.995)/7))
 const plume=new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.13,depthWrite:false})
 export function interiors(fronts:T.Texture){
@@ -31,7 +31,7 @@ export function interiors(fronts:T.Texture){
      vec3 reflectDir=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
      vec2 st=vec2(atan(reflectDir.z,reflectDir.x)*.52,.24+reflectDir.y*.61);
      outgoingLight=mix(outgoingLight,texture2D(street,vec2(fract(st.x),clamp(st.y,.02,.98))).rgb,.86);
-     diffuseColor.a+=.19*pow(1.-abs(dot(normal,normalize(vViewPosition))),2.);
+     diffuseColor.a+=.116*pow(1.-abs(dot(normal,normalize(vViewPosition))),2.);
      #include <opaque_fragment>
    `)
  }
@@ -83,9 +83,33 @@ export function interiors(fronts:T.Texture){
    p.put(tags[kind],printed,0xffffff,x-.345*k,3.64,0,3.64,.651,1,0,a)
    p.put(cube,glow,0xffcf8f,x-.154*k,3.285,0,.047,.049,w-.46)
    const d=-z*.79
+   // A narrow service bay at the rear of the premises, outside the aisle.
+   const bay=-Math.sign(z)*(w*.5-.85)
+   if(kind===0||kind===3||kind===4){
+     p.box(0x342e2b,x+k*2.445,1.235,bay,.093,2.447,1.081)
+     for(const j of [-1,1])p.box(wood,x+k*2.37,1.21,bay+.475*j,.086,2.453,.079)
+     p.box(0x7d948c,x+k*2.375,1.75,bay,.08,.54,.465)
+     p.box(brass,x+k*2.302,1.078,bay+.298,.051,.035,.186)
+   }
+   if((shop.id*19)%7<2){
+     const u=-Math.sign(z)*(w*.5-.976)
+     p.box(0xbab7a8,x-k*.347,4.717,u,.566,.687,1.157)
+     p.rod(0x35424a,x-k*.636,4.713,u-.12,.571,.034,.571,0,0,Math.PI/2)
+     for(let i=-2;i<=2;i++)p.box(0x939591,x-k*.663,4.713+i*.087,u-.12,.034,.025,.572)
+     p.rod(0x504539,x-k*.252,4.708,u+.661,.058,.866,.058)
+     p.rod(0x504539,x-k*.25,4.267,u+.422,.062,.536,.062,Math.PI/2)
+   }
    if(kind!==6){
      p.box(wood,x+(kind===1?1.18:.96)*k,.408,d,kind===1?.59:1.01,.807,2.86)
      p.box(cream,x+(kind===1?1.18:.96)*k,.841,d,kind===1?.68:1.12,.071,2.965)
+   }
+   if(kind===0){
+     p.box(trim,x+1.204*k,.894,d,.468,.047,.641)
+     p.rod(0x545353,x+1.204*k,.965,d,.358,.124,.358)
+     p.rod(0xb7672c,x+1.204*k,1.032,d,.325,.013,.325)
+     p.box(0x6a6860,x+1.254*k,2.71,d,.776,.31,1.592)
+     p.put(cube,glow,cream,x+1.034*k,2.537,d,.12,.037,1.346)
+     for(const j of [-1,1])p.rod(0x917143,x+1.088*k,2.995,d+j*.587,.116,.72,.116)
    }
    if(kind===1||kind===0){
      for(const j of [-1,0,1]){
@@ -144,40 +168,53 @@ export function activity(){
        }
        p.rod(brass,x+k*.281*Math.sin(angle)-k*.085*Math.cos(angle),1.259,u-j*.281*Math.cos(angle)-j*.085*Math.sin(angle),.044,.667,.044)
      }
-     if(dist>(touch?27:34))continue
-     const rng=random(shop.id+301)
-     for(let row=0;row<3;row++)for(let m=-6;m<=6;m++){
-       const c=[0xc89446,0xb04836,0x287a68,cream,0xe2c69a,0x453747][Math.floor(rng()*6)]
-       const h=.19+.18*rng()
-       p.box(kind===5&&m%2?cream:c,k*(front+2.951),1.333+row*.478+h/2,m*.605+.064,h,h,.442)
+     if(dist>(touch?35:38))continue
+     const d=-z*.79,dir=-Math.sign(z)
+     if(kind===1&&(shop.id+seed)%3!==0){
+       p.rod(brass,k*(front+.359),.351,d+.91,.082,.702,.082)
+       p.rod(trim,k*(front+.359),.712,d+.91,.46,.092,.464)
      }
-     // A seated figure at the counter or in the styling chair. Their head
-     // follows the employee's hand, which has a different rhythm per shop.
-     const d=-z*.79,phase=g.time+shop.id
-     if((kind===1||kind===6)&&(shop.id+seed)%3!==0){
-       const salon=kind===6,u=d+(salon?0:.91),x=k*(front+(salon?1.09:.359))
-       const fabric=[0x724b41,0x354e6a,0x6a7954,0xb47c51][(shop.id+seed)%4]
-       const h=salon?1.37:.97
-       if(!salon){
-         p.rod(brass,x,.351,u,.082,.702,.082)
-         p.rod(trim,x,.712,u,.46,.092,.464)
+     const plan=meal(shop,seed)
+     if(plan)for(let i=0;i<plan.diners;i++){
+       const u=plan.z+(i===0?1:-1)*.299
+       p.rod(cream,plan.x,.827,u,.243,.042,.243)
+       p.rod(kind===1?0x773421:0xd9a859,plan.x,.856,u,.197,.025,.197)
+       p.ellipse(0x45732c,plan.x+.054,.87,u,.053,.019,.062)
+     }
+     const rng=random(shop.id+301)
+     const shelf=k*(front+2.722)
+     for(let row=0;row<2;row++)for(let m=-5;m<=5;m++){
+       const u=m*.659,base=1.332+row*.478
+       if(Math.abs(u)>shop.width*.5-.457||rng()<.1)continue
+       const tint=[0xa98640,0x923a29,0x367568,cream,0xe2c69a,0x453747][Math.floor(rng()*6)]
+       const h=.191+.156*rng()
+       if(kind===0){
+         for(let l=0;l<2;l++)p.rod(cream,shelf,base+.048+l*.078,u,.281+.012*l,.095,.281+.012*l)
+       }else if(kind===1||kind===6){
+         p.rod(kind===1?0x6c3823:tint,shelf,base+h*.44,u,.178,h*.88,.178)
+         p.rod(brass,shelf,base+h*.937,u,.115,h*.145,.115)
+         p.rod(cream,shelf,base+h*.46,u,.182,h*.315,.182)
+       }else if(kind===2){
+         for(let i=0;i<3;i++)p.box(i===2?tint:cream,shelf,base+.04+.08*i,u,.374,.076,.466)
+       }else if(kind===4){
+         p.rod(0x944f2e,shelf,base+.087,u,.227,.174,.227)
+         p.ellipse(0x43623a,shelf,base+.245,u,.337,h,.373)
+       }else{
+         p.box(kind===5?cream:tint,shelf,base+h/2,u,.244,h,.433)
+         p.box(kind===5?0x007767:cream,shelf-k*.125,base+h*.58,u,.01,h*.214,.402)
        }
-       const seat=salon?.946:.769
-       p.ellipse(salon?0x2a3038:fabric,x,seat+.302,u,.419,.733,.558)
-       const nod=.043*Math.sin(phase*1.93)
-       p.ellipse(0xdaaa87,x+k*(.037+nod),seat+.79,u,.256,.325,.264)
-       p.ellipse(trim,x+k*nod,seat+.876,u,.269,.211,.28)
-       for(const side of [-1,1]){
-         p.ellipse(fabric,x+.174*k,seat+.348,u+side*.248,.485,.122,.127)
-         p.ellipse(trim,x+.23*k,seat,u+.135*side,.537,.177,.167)
-         p.rod(trim,x+k*.425,seat-.285,u+.135*side,.146,.535,.146)
+     }
+     if(kind===3||kind===4){
+       for(let i=0;i<1+shop.id%3;i++){
+         const x=k*(front+1.66),u=dir*(shop.width*.5-.722)+i*.037
+         p.box(0xac7845,x,.206+i*.402,u,.631,.398,.579)
+         p.box(0xe4c088,x,.206+i*.402,u,.64,.405,.071)
        }
-       if(!salon)p.rod(cream,x+k*.394,h+.178*Math.max(0,Math.sin(phase*1.4)),u,.096,.173,.096)
      }
      if(kind===0)for(let i=0;i<8;i++){
        const t=(g.time*.637+i/8)%1
        const l=Math.sin(t*Math.PI)*.214
-       p.put(flat,plume,0xffffff,k*(front+.78),1.073+t*.861,-z*.79+.082*Math.cos(i+4*t),l,1.78*l,1,0,-k*1.29)
+       p.put(flat,plume,0xffffff,k*(front+1.204),1.073+t*.861,d+.082*Math.cos(i+4*t),l,1.78*l,1,0,-k*1.29)
      }
    }
  }

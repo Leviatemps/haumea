@@ -1,6 +1,6 @@
 import {sunlit,sunSlope} from './daylight'
 import {interiors} from './storefront'
-import {units,type Unit} from './shops'
+import {units,table,type Unit} from './shops'
 import {sortingBin,streetscape} from './urban'
 import * as T from 'three'
 import {at,corners,crossings,streets,slabs} from './avenue'
@@ -145,7 +145,7 @@ export function cityBlocks(block:Block,fronts:T.Texture,tree:T.Texture,tower:T.M
      }
    }
  }
- function furniture(p:Parts,k:number,z:number,food:boolean,bin:boolean){
+ function furniture(p:Parts,k:number,z:number,food:boolean,bin:boolean,unit:Unit){
    const x=k*(4.42+r()*.21)
    const kind=r()
    if(bin){
@@ -179,18 +179,27 @@ export function cityBlocks(block:Block,fronts:T.Texture,tree:T.Texture,tower:T.M
      for(let j=0;j<5;j++)p.box(0x945837,x+j*.136-.265,.54,z,.12,.08,1.87)
    }
    p.put(flat,shade,0xffffff,x,.023,z,1.76,2.67,1,-Math.PI/2)
-   if(food&&r()<.56){
-     const tx=k*7.55
-     p.rod(iron,tx,.41,z,.082,.82,.082)
-     p.rod(0xb78d64,tx,.83,z,.98,.082,.98)
+   // Preserve the street's original random sequence for the next block.
+   if(food&&r()<.56)r()
+   const plan=table(unit)
+   if(plan){
+     const {x:tx,z:u,seat,radius}=plan
+     const wood=unit.kind===1?0x77402d:0xb67845
+     p.rod(iron,tx,.402,u,.083,.786,.083)
+     p.rod(iron,tx,.034,u,.5,.056,.5)
+     p.rod(wood,tx,.774,u,radius*2,.062,radius*2)
      for(const l of [-1,1]){
-       p.rod(iron,tx,.22,z+l*.77,.084,.44,.084)
-       p.rod(0x733323,tx,.47,z+l*.77,.51,.06,.51)
-       p.rod(0xffebd1,tx,.954,z+l*.21,.086,.16,.086)
+       const sz=u+l*.786
+       p.rod(iron,tx,.219,sz,.093,.438,.093)
+       p.rod(iron,tx,.034,sz,.382,.053,.382)
+       p.rod(wood,tx,seat-.031,sz,.454,.062,.454)
+       p.rod(0xe4c799,tx-.178*k,.85,u+.068*l,.085,.09,.085)
      }
-     p.rod(iron,tx,1.66,z,.045,1.65,.045)
-     p.rod(r()<.5?0x9b3327:0x14625b,tx,2.44,z,2.4,.15,2.4)
-     p.put(flat,shade,0xffffff,tx,.02,z,2.91,2.94,1,-Math.PI/2)
+     if(unit.id%3===0){
+       p.rod(iron,tx-.494*k,1.209,u,.043,2.418,.043)
+       p.rod(unit.kind?0x16483d:0x9b3327,tx-.494*k,2.406,u,2.207,.109,2.207)
+     }
+     p.put(flat,shade,0xffffff,tx,.02,u,2.07,3.04,1,-Math.PI/2)
    }
    if(r()<.46){
      const t=z-2.32
@@ -214,7 +223,7 @@ export function cityBlocks(block:Block,fronts:T.Texture,tree:T.Texture,tower:T.M
        const unit=units.find(u=>u.s===s&&u.side===k)!
        storefront(b,k,w,0,8.85,food,false,local,unit)
        const bin=(j*3+Math.round(from)+(k>0?2:0))%7===0||j===n-1&&k===-1
-       if(s<403)furniture(b,k,-Math.sign(unit.offset)*(.72+r()*.62),food,bin)
+       if(s<403)furniture(b,k,-Math.sign(unit.offset)*(.72+r()*.62),food,bin,unit)
      }
    }
  }

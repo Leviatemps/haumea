@@ -1,6 +1,6 @@
 import {dialogue} from './acting'
 import {patios,type Patio} from './terraces'
-import {visits,units,passage,front,type Visit} from './shops'
+import {meal,serving,visits,units,passage,front,type Visit} from './shops'
 import {at,streets,crossings,corners,pedestrianGreen} from './avenue'
 import {random} from './materials'
 import {smooth,walker,partySize,type Hazard} from './course'
@@ -8,6 +8,7 @@ import {wardrobe} from './wardrobe'
 
 const skin=[0xc9916c,0xe0b28a,0xd19a73,0x9e664e,0xe7be9e,0xba8363]
 type Role='phone'|'chat'|'stroll'|'pair'|'cross'|'coffee'|'shop'
+export type Activity='walk'|'child'|'parent'|'elder'|'escort'|'commuter'|'photo'|'taxi'|'glasses'|'hair'|'diner'|'waiter'|'cook'|'salon'|'counter'
 type Encounter={hazard:Hazard,index:number}
 export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false){
  const r=random(seed*985+9453)
@@ -49,7 +50,7 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
      stance:(female?.081:.093)+.019*motion()
    }
    const layer=motion(),collar=motion(),fabric=motion(),part=motion()
-   return {s,x,role,visit,staff,tile,gait,layer,collar,fabric,part,service:0,patio:undefined as Patio|undefined,meeting:s,heading,speed,phase,partner,encounter:undefined as Encounter|undefined,female,older,scale,hair,...outfit,build,width,bulk,weight,drift,focus,blinkRate,earphones,watch,earCall,
+   return {activity:'walk' as Activity,seat:0,serveSide:0,s,x,role,visit,staff,tile,gait,layer,collar,fabric,part,service:0,patio:undefined as Patio|undefined,meeting:s,heading,speed,phase,partner,encounter:undefined as Encounter|undefined,female,older,scale,hair,...outfit,build,width,bulk,weight,drift,focus,blinkRate,earphones,watch,earCall,
      length:(older?1.09:1.26)*scale*outfit.stride,offset:r()*8,style:r(),skin:pick(skin),
      hairColor:older?pick([0x645d56,0x999891,0x383430]):pick([0x1f1b1b,0x17181c,0x352421,0x432d24])}
  }
@@ -118,10 +119,14 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
  for(const visit of visits(seed)){
    const {shop,exiting,delivery}=visit
    const dir=shop.side*(exiting?-1:1)
-   const customer=person(shop.s+shop.offset,shop.side*front,exiting&&shop.kind===1?'coffee':'shop',
+   const customer=person(shop.s+shop.offset,shop.side*front,exiting&&shop.kind===1&&!delivery?'coffee':'shop',
      dir*Math.PI/2,visit.pace,r()*6.28,0,visit)
    if(exiting||delivery)customer.style=.74
-   if(delivery){customer.hat=true;customer.top=0xd87324}
+   if(exiting&&shop.kind===1)customer.style=.42
+   if(delivery){
+     customer.hat=true;customer.top=0xd87324;customer.bag=0xf79c29
+     customer.scale=.97;customer.width=1;customer.earphones=false
+   }
    people.push(customer)
  }
  for(const shop of units){
@@ -131,6 +136,12 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
      'shop',salon?Math.PI+shop.side*.22:-shop.side*Math.PI/2,0,r()*6.28,shop.kind,undefined,true)
    worker.top=shop.kind===1?0x20503b:shop.kind===6?0x292d32:0xf8e8d1
    worker.style=.51
+   if(shop.kind===0){
+     worker.activity='cook'
+     worker.x=shop.side*(front+1.79)
+     worker.scale=.97
+     worker.shorts=false
+   }
    people.push(worker)
    if(shop.kind===1&&shop.s>0&&(shop.id+seed)%3===0)baristas.push(worker)
    if(shop.kind===2&&(shop.id+seed)%3===1){
@@ -171,6 +182,90 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
    guest.scale=Math.max(.94,guest.scale)
    people.push(guest)
  }
+ // Give the existing pedestrians individual errands, without reseeding the
+ // playable groups. Two members of a family keep the same walking speed.
+ let pairs=seed%5,solos=seed%4
+ for(const [i,p] of people.entries()){
+   if(p.encounter||p.visit||p.staff||p.service||!p.speed)continue
+   if(p.role==='pair'&&p.partner===1){
+     const other=people[i+1],family=pairs++%5
+     if(family===0||family===2){
+       const child=family===0
+       p.activity=child?'parent':'escort'
+       other.activity=child?'child':'elder'
+       p.speed=other.speed=child?1.03:.78
+       p.style=.38
+       other.older=!child
+       other.tile=(child?[12,14,16,2][Math.floor(traits()*4)]:[30,32,34][Math.floor(traits()*3)])+Number(other.female)
+       other.scale=child?.655:.901
+       other.length=child?.805:1.027
+       other.width*=child?.94:1.07
+       other.hairColor=child?0x261d16:0xa59c90
+       other.style=child?.14:.43
+       other.gait.lean=child?.021:.096
+       other.gait.rise=child?1.17:.51
+       other.gait.clearance=child?1.08:.62
+       if(child){
+         other.top=[0xd46441,0x249b9e,0xd4a03e,0x5886b6][i%4]
+         other.bag=[0xe6a13b,0x447593,0xd15d49][i%3]
+       }
+     }
+   }else if(p.role==='stroll'||p.role==='phone'&&!p.earCall){
+     const n=solos++%6
+     if(n===0&&!p.older&&Math.abs(p.x)>4){
+       p.activity='commuter';p.speed=1.69;p.swing=1.16;p.style=.72
+       p.gait.lean=.079;p.top=[0x344356,0xacc2cf,0x444442,0x673f34][i%4];p.base=0x263344;p.role='stroll';p.watch=true
+     }else if(n===1&&p.role==='stroll'){
+       p.activity='glasses';p.style=.91
+     }else if(n===2&&p.role==='stroll'&&!p.hat){
+       p.activity='hair'
+     }
+   }
+ }
+ for(const shop of units){
+   const k=shop.side,plan=meal(shop,seed),phase=r()*6.28
+   if(plan?.diners){
+     const center=shop.s+plan.z
+     for(let i=0;i<plan.diners;i++){
+       const side=i===0?1:-1
+       const guest=person(center+.786*side,plan.x,'shop',side===1?Math.PI:0,0,phase,side)
+       guest.activity='diner';guest.seat=plan.seat
+       guest.meeting=center;guest.style=.34;guest.hat=false
+       guest.scale=.93+.071*r()
+       if(plan.diners===1)guest.partner=0
+       people.push(guest)
+     }
+     if(plan.serve){
+       const server=person(center,k*8.15,'shop',-k*Math.PI/2,1,phase,0,undefined,true)
+       server.activity='waiter';server.serveSide=plan.dir
+       server.scale=.97;server.top=0xf5ebd2;server.base=0x392921
+       server.hat=false;server.shorts=false;server.style=.37
+       people.push(server)
+     }
+   }
+   if((shop.kind===6||shop.kind===1)&&(shop.id+seed)%3!==0){
+     const salon=shop.kind===6
+     const guest=person(shop.s-shop.offset*.79+(salon?0:.91),k*(front+(salon?1.09:.359)),
+       'shop',k*Math.PI/2,0,phase,0)
+     guest.activity=salon?'salon':'counter'
+     guest.seat=salon?.944:.758;guest.style=.43;guest.hat=false
+     if(salon)guest.top=0x354351
+     people.push(guest)
+   }
+ }
+ // The photographer stands at the open edge of the square. The waiting
+ // passenger is on the side from which the taxi actually approaches.
+ for(const c of corners){
+   if((seed+c.s)%3===1&&c.s>200)continue
+   const tourist=person(c.s-6.1,-c.side*3.48,'shop',c.side*1.13,0,r()*6.28,0)
+   tourist.activity='photo';tourist.style=.11;people.push(tourist)
+ }
+ for(const c of crossings){
+   if(c.kind!=='taxi')continue
+   const side=c.side*(seed%2?-1:1)
+   const passenger=person(c.s-8.37,side*3.59,'shop',side*.51,0,r()*6.28,0)
+   passenger.activity='taxi';passenger.style=.75;people.push(passenger)
+ }
  return people
 }
 export type Resident=ReturnType<typeof residents>[number]
@@ -199,8 +294,15 @@ export function location(p:Resident,s:number,seed=0){
  }
  if(p.visit){
    const f=passage(p.visit,s),q=at(f.z,f.x)
-   return {x:q.x,z:q.z,yaw:q.a+p.heading,walk:f.walk,metres:f.travel,cycle:f.travel/p.length+p.offset,
+   return {x:q.x,z:q.z,yaw:q.a+p.heading+f.turn,walk:f.walk,metres:f.travel,cycle:f.travel/p.length+p.offset,
      talking:false,gaze:Math.sin(p.phase+elapsed),elapsed,side:f.x,station:f.z}
+ }
+ if(p.activity==='waiter'){
+   const f=serving(elapsed),dir=p.serveSide
+   const station=p.s+dir*f.along,q=at(station,x)
+   const yaw=q.a+p.heading+(1-f.turn)*dir*Math.sign(x)*Math.PI/2
+   return {x:q.x,z:q.z,yaw,walk:f.walk,metres:f.along,cycle:f.along/p.length+p.offset,
+     talking:false,gaze:0,elapsed,side:x,station}
  }
  if(p.encounter){
    const {hazard,index}=p.encounter

@@ -20,20 +20,81 @@ export const units=streets.flatMap(([from,to],street)=>{
 export type Unit=typeof units[number]
 export function visits(seed:number){
  const r=random(461+seed*97873)
+ const courier=seed%2===0?301:207
  let last=-20
- return units.flatMap(shop=>{
+ const visits=units.flatMap(shop=>{
    const {s,offset}=shop
    if(s<24||s>401||s-last<13||r()<.32)return []
    last=s
-   return [{shop,exiting:r()<.53,at:s+offset-24-r()*7,pace:1.26+r()*.34,delivery:r()<.13}]
+   const exiting=r()<.53,at=s+offset-24-r()*6,pace=1.26+r()*.34
+   const delivery=r()<.15&&[0,1,3].includes(shop.kind)||shop.id===courier
+   return [{shop,exiting:delivery||exiting,at,pace,delivery}]
  })
+ if(!visits.some(v=>v.delivery)){
+   const shop=units.find(u=>u.id===courier)!
+   const old=visits.find(v=>Math.abs(v.shop.s-shop.s)<13)
+   const delivery={shop,exiting:true,at:shop.s+shop.offset-27,pace:1.41,delivery:true}
+   if(old)Object.assign(old,delivery)
+   else visits.push(delivery)
+ }
+ return visits.sort((a,b)=>a.shop.s-b.shop.s)
 }
 export type Visit=ReturnType<typeof visits>[number]
 export function passage(visit:Visit,s:number){
  const {shop,at,pace,exiting}=visit
  const clock=(s-at)/(1.2*(10.4+.0056*shop.s))
- const travel=Math.max(-1.91,Math.min(1.91,clock*pace))
- const walk=1-ease(Math.abs(travel),1.67,1.91)
- const open=ease(clock,-1.05,-.36)-ease(clock,.4,1.17)
- return {open,walk,travel,x:shop.side*(front+travel*(exiting?-1:1)),z:shop.s+shop.offset}
+ const dir=exiting?-1:1
+ // A courier pauses by the collection shelf, then accelerates to the door.
+ const depth=visit.delivery?collection(clock,pace).depth:clock*pace*dir
+ const inside=depth>0
+ const bend=inside?0:ease(-depth,1.11,2.4)
+ const lateral=Math.min(1.91,Math.max(-2.01,depth+.46*bend))
+ const travel=dir*lateral
+ const walk=inside?1-ease(depth,visit.delivery?1.49:1.68,1.91):1-ease(-depth,2.51,2.79)
+ const away=Math.sign(shop.offset)
+ const turn=bend*away*shop.side*Math.PI*.5
+ const shift=away*Math.min(1.19,Math.max(0,-depth-1.6))*bend
+ const open=ease(clock,shop.sliding?-.89:-1.05,-.36)-ease(clock,.4,shop.sliding?1.06:1.17)
+ return {open,walk,turn,travel:travel-dir*Math.abs(shift),x:shop.side*(front+lateral),z:shop.s+shop.offset+shift}
+}
+
+// Both the furniture and the cast use this plan. Keep the entrance, hatch
+// and parked scooters free even when the street is mirrored.
+export function table(shop:Unit){
+ if(shop.s<0||shop.kind>1||shop.kind===1&&shop.id!==10&&shop.id!==104&&shop.id!==311)return
+ const dir=-Math.sign(shop.offset)
+ const z=dir*(1.22+.24*Math.cos(shop.id*1.72))
+ return {x:7.39*shop.side,z,dir,seat:.48,radius:.464}
+}
+
+export function meal(shop:Unit,seed:number){
+ const plan=table(shop)
+ if(!plan)return
+ const n=(shop.id*17+seed*7)%11
+ const diners=n===0||n===8?0:n===1||n===4||n===7?1:2
+ return {...plan,diners,serve:diners>0&&shop.kind===0&&n>4}
+}
+
+// Approach parallel to the façade, turn at the table, lower a bowl, release.
+// The server's hand and the dish share one clock and one landing point.
+export function serving(seconds:number){
+ const end=seconds+2.46
+ const walk=ease(end,-1.62,-1.26)*(1-ease(end,-.53,0))
+ const turn=ease(end,-.64,.07)
+ const reach=ease(end,0,.54)-ease(end,.77,1.29)
+ const drop=ease(end,.28,.66)
+ const u=Math.max(0,Math.min(1,(end+.53)/.53))
+ const along=Math.max(-1.25,Math.min(0,end+.53)-.265+.53*(u-u*u*u+.5*u*u*u*u))
+ const release=end>=.7
+ return {walk,turn,reach,drop,along,release,
+   bowlY:1.143-.284*drop,bowlZ:.317+.146*(release?1:reach)}
+}
+
+// The handle stays still until the hand touches it. The bag lifts vertically
+// before it clears the shelf, then follows the courier out of the doorway.
+export function collection(clock:number,pace:number){
+ const start=-1.91/pace
+ const lift=ease(clock,start-.48,start-.12)
+ const reach=ease(clock,start-.93,start-.48)*(1-ease(clock,start,start+.64))
+ return {depth:Math.min(1.91,-clock*pace),lift,reach,held:clock>=start-.48}
 }
