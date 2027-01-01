@@ -3,7 +3,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {knee,bendArm} from '../firenze/stride'
 import type {Anatomy} from '../firenze/anatomy'
 import {at} from './avenue'
-import {type Run} from './course'
+import {along,type Run} from './course'
 import {Parts,cube,flat,matte,glow} from './geometry'
 import type {limbs} from './limbs'
 import {filterLane,pedalFoot,riding,overtake} from './mobility'
@@ -91,7 +91,7 @@ export function couriers(p:Parts,shade:T.Material,g:Run,kit:RiderKit){
    if(d< -9||d>54)continue
    const v=filtering?filterLane(-d,-o.lane,g.seed):passing?overtake(g.distance,-o.lane,g.seed):riding(o,g.distance)
    if(passing&&(v.z<g.distance-6||Math.abs(v.x)>28))continue
-   const q=at(filtering?o.s+v.z:v.z,v.x)
+   const q=at(o.evening?along(v.z):filtering?o.s+v.z:v.z,v.x)
    const close=d<24
    p.frame(q.x,q.z,q.a+v.yaw)
    p.put(flat,shade,0xffffff,0,.021,0,1.38,2.59,1,-Math.PI/2)

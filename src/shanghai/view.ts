@@ -1,3 +1,4 @@
+import {dark,dusk,nightSlope} from './evening'
 import {underground,onboard} from './metroPath'
 import {skateboard} from './skate'
 import {stride} from './stride'
@@ -27,6 +28,8 @@ export async function view(canvas:HTMLCanvasElement){
  const streetMist=new T.Color(0xffeed9),skyMist=new T.Color(0xb9cdd7)
  const tunnelMist=new T.Color(0x7796ac)
  const coolMist=new T.Color(0xdbe4ec)
+ const amber=new T.Color(0xff9358),violet=new T.Color(0xff80a8),nightSky=new T.Color(0x9cbafa)
+ const warmMist=new T.Color(0xec967c),nightMist=new T.Color(0x291e48)
  const sun=new T.DirectionalLight(0xffe6c6,2.45)
  const ambient=new T.HemisphereLight(0xe0efff,0xffdbbd,1.83)
  scene.add(sun,sun.target,ambient)
@@ -84,6 +87,16 @@ export async function view(canvas:HTMLCanvasElement){
    ambient.intensity=light.fill+tunnel*(1.04+wash-.13*cabin)
    haze.density=light.density+tunnel*.008
    haze.color.lerpColors(streetMist,skyMist,light.roof).lerp(coolMist,.69*light.shade).lerp(tunnelMist,tunnel)
+   if(s>2990){
+     const glow=dusk(s),night=dark(s)
+     sun.color.lerp(amber,glow).lerp(violet,night)
+     ambient.color.lerp(nightSky,night)
+     ambient.groundColor.lerp(violet,night)
+     ambient.intensity*=1-.15*night
+     sun.intensity*=1-.31*glow
+     haze.color.lerp(warmMist,glow).lerp(nightMist,night)
+     haze.density+=.005*glow+.008*night
+   }
    const portrait=camera.aspect<.87
    const lift=smooth(s,entry-12,entry)*(1-smooth(s,exit,exit+13))
    const panorama=smooth(g.lift,.22,3.24)*(1-smooth(g.lift,4.25,liftDuration-.64))
@@ -106,7 +119,7 @@ export async function view(canvas:HTMLCanvasElement){
    const theta=origin.a+turn*.044+preview*(settings.motion?(portrait?.102:.17):.048)
    const slope=bankAt(z),rise=slope*g.pathX(s,u)
    const eye=s<entry?eyeY(s):y+rise
-   const incline=s<entry?(eyeY(s+5)-eyeY(s-5))/10:0
+   const incline=s<entry?(eyeY(s+5)-eyeY(s-5))/10:s>3000?nightSlope(s):0
    const followX=g.pathX(s,u*follow),lookX=g.pathX(s,u*.45)
    const cam=at(camZ,followX+offset)
    // Follow the tangent instead of the chord: no portrait edge clipping in a 90° turn.
@@ -120,7 +133,7 @@ export async function view(canvas:HTMLCanvasElement){
    if(tunnel)cam.x=g.pathX(camZ,u*follow)
    // Orbit around the chest, with the entire camera path inside the closed car.
    const radius=T.MathUtils.lerp(portrait?2.36:2.68,portrait?.64:.655,close)
-   camera.position.set(cam.x+lift*radius*Math.sin(a),eye-2.28*incline+g.y*(g.flying?.62:.33)+2.45+1.55*swing-1.19*lift+.36*close,
+   camera.position.set(cam.x+lift*radius*Math.sin(a),eye-(s>3000?dist:2.28)*incline+g.y*(g.flying?.62:.33)+2.45+1.55*swing-1.19*lift+.36*close,
      -cam.z+lift*(radius*Math.cos(a)-dist))
    // Follow a slide below the awning until the camera itself clears
    // the rear supports. The canopy stays in place for the whole crossing.
@@ -140,7 +153,7 @@ export async function view(canvas:HTMLCanvasElement){
    }
    // Aim through the runner while crossing the threshold, then look down the aisle.
    const tx=tunnel?g.pathX(z,u*.52)+(g.pathX(z)-g.pathX(camZ))*9/dist:aim.x
-   const ty=eye+5.7*incline+g.y*(g.flying?.85:.18)+.93-2.7*swing+.08*lift
+   const ty=eye+(s>3000?8.2:5.7)*incline+g.y*(g.flying?.85:.18)+.93-2.7*swing+.08*lift
    camera.lookAt(tx,ty+.088*lift+.498*close-.066*under,-aim.z+lift*9)
    if(settings.motion){
      const load=g.recovery
@@ -189,7 +202,7 @@ export async function view(canvas:HTMLCanvasElement){
        const pressure=1-smooth(stamp.position.y-y-rise,.098,.39)
        const forward=(stamp.position.x-origin.x)*Math.sin(origin.a)+(-stamp.position.z-origin.z)*Math.cos(origin.a)
        const side=(stamp.position.x-origin.x)*Math.cos(origin.a)+(stamp.position.z+origin.z)*Math.sin(origin.a)
-       const tread=s<entry?floor(s+forward):y+bankAt(z+forward)*side
+       const tread=s>3000||s<entry?floor(s+forward):y+bankAt(z+forward)*side
        stamp.position.y=tread+.038
        stamp.rotation.set(-Math.PI/2+Math.atan(incline),-origin.a,Math.atan(slope),'YZX')
        stamp.scale.set(.32*pressure,.54*pressure,1)

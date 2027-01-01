@@ -17,12 +17,13 @@ const bags=[0xac6142,0x38524a,0x303443,0xdbbc8f]
 const shoes=[0x352923,0xdedbcf,0x353942,0x887968]
 const business=[0,0,4,0,4,8,7,9,2,1,6,5]
 const casual=[1,2,5,6,7,8,9,1,4,5,0,6]
+const evening=[0,4,2,7,9,1,0,8,4,5,0,6]
 const transit=[6,1,7,0,4,8,2,9,5,0,9,1,7,4]
 const classic=[2,2,4,8,9,7,0,5,4,9]
 export function wardrobe(r:()=>number,s:number,female:boolean,older:boolean,previous=-1){
  const pick=(list:number[])=>list[Math.floor(r()*list.length)]
- const pool=older?classic:s>700?transit:s>320?business:casual
- let cut=female&&r()<.21?3:pick(pool)
+ const pool=older?classic:s>=3160?evening:s>700?transit:s>320?business:casual
+ let cut=female&&r()<(s>=3160?.39:.21)?3:pick(pool)
  if(cut===previous)cut=pick(pool.filter(n=>n!==previous))
  const top=pick(palettes[cut])
  const base=cut===3?top:cut===0&&r()<.65?top:pick(trousers)

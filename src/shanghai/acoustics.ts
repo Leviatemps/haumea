@@ -15,17 +15,18 @@ export function acoustics(g:Run){
      pan=near*c.side*(g.seed%2?-1:1)*(.64-1.28*smooth(-d,-15,6))
    }
  }
+ const nightlife=smooth(s,3100,3190)
  const outside=(1-tunnel)*(1-smooth(s,entry-20,entry+8))
  const roof=smooth(s,exit-14,exit+5)
  // Leave space for the station announcements and the helicopter.
- const ambient=(.185+.23*road)*outside+.064*roof*(g.airborne?0:1)
- const square=(.4-.14*tunnel-.16*car)*(1-smooth(s,entry-20,entry+16))
+ const ambient=(.185+.23*road)*outside+.064*roof*(g.airborne?0:1)+.14*nightlife
+ const square=.36*nightlife+(.4-.14*tunnel-.16*car)*(1-smooth(s,entry-20,entry+16))
  const n=g.next,d=n?n.s-s:Infinity
  const machine=n?.kind==='platform'||n?.kind==='hoist'
  const motion=machine?smooth(d,16,24)*(1-smooth(d,45,54)):0
  const wheels=n?.rail==='cart'?smooth(d,11,22)*(1-smooth(d,38,51)):0
  const mechanism=motion*.19+wheels*.095
- const motor=n?.scene==='robot'?smooth(d,11,17)*(1-smooth(d,32,49))*.105:n?.scene==='tailgate'||n?.scene==='garage'?smooth(d,1,10)*(1-smooth(d,25,48))*.16:0
+ const motor=n?.evening==='courier'?smooth(d,-5,2)*(1-smooth(d,27,42))*.15:n?.scene==='robot'?smooth(d,11,17)*(1-smooth(d,32,49))*.105:n?.scene==='tailgate'||n?.scene==='garage'?smooth(d,1,10)*(1-smooth(d,25,48))*.16:0
  const direction=n?.scene==='robot'?(n.lane||1)*.52:n?clamp((n.kind==='platform'?-n.lane:n.lane)*.54-g.x*.24,-.8,.8):0
  return {ambient,pan,square,tunnel,car,mechanism,motor,direction,
    cable:g.attached?.49:g.elevator?.15:.12*tunnel+.13*car}

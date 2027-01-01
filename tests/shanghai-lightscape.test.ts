@@ -32,7 +32,7 @@ test('Shanghai · les silhouettes projetées restent sur le verre et évitent le
 
 test('Shanghai · enchaînements annoncés et un parvis dégagé avant la cabine',()=>{
  assert.equal(entry,1116)
- assert.equal(finish,3000)
+ assert.equal(finish,3450)
  for(let seed=0;seed<8;seed++){
    const street=route(seed).filter(o=>o.s<entry)
    assert.equal(street.length,38)

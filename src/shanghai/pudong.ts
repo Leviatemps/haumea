@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {at,bankAt,bowStart,bowEnd} from './avenue'
-import {along,height as h,finish,gaps,robot,smooth,type Hazard} from './course'
+import {along,height as h,gaps,robot,smooth,type Hazard} from './course'
 import {cube,flat,glow,matte,Parts} from './geometry'
 import {paint,random} from './materials'
 import {sunlit} from './daylight'
@@ -86,7 +86,7 @@ function garden(p:Parts,k:number,canopy:T.Material,leaves:T.Material,r:()=>numbe
 // Static geometry is indexed by the same visibility cells as the old city.
 // Boundaries are the actual edges used by the physics, including both voids.
 export const roofs=[
- [2020,2180],[2232,2352],[2359,2400],[2560,2656],[2672,2728],[2784,3032]
+ [2020,2180],[2232,2352],[2359,2400],[2560,2656],[2672,2728],[2784,3000]
 ] as const
 export function pudong(block:(z:number)=>Parts,tower:T.Material,tree:T.Material,leaves:T.Material,roof:T.Texture){
  const r=random(8643)
@@ -106,7 +106,7 @@ export function pudong(block:(z:number)=>Parts,tower:T.Material,tree:T.Material,
    return block(along(s)).frame(q.x,q.z,q.a,h)
  }
  // Street grid and setback towers are visible looking down during each swing.
- for(let s=1980;s<3240;s+=40){
+ for(let s=1980;s<3020;s+=40){
    const z=at(along(s)).z,p=block(along(s)).frame()
    p.box(0x646e71,0,-.32,z,700,.48,40.1)
    for(const k of [-1,1]){
@@ -117,7 +117,7 @@ export function pudong(block:(z:number)=>Parts,tower:T.Material,tree:T.Material,
      highrise(p,tower,k*((k>0&&Math.abs(s-3035)<48?106:81)+22*r()),z,27,32,36+r()*118,0xadcad7,0,false)
    }
  }
- for(let s=2040;s<3180;s+=24){
+ for(let s=2040;s<3060;s+=24){
    const z=along(s),q=at(z),p=block(z).frame(q.x,q.z,q.a)
    for(const k of [-1,1]){
      if(k>0&&Math.abs(s-3035)<40)continue
@@ -232,8 +232,7 @@ export function pudong(block:(z:number)=>Parts,tower:T.Material,tree:T.Material,
    }
    spire.box(i%6?steel:ivory,0,y+6.48,0,width+.36,i%6?.12:.49,width+.36)
  }
- const p=frame(finish)
- for(let j=-7;j<=7;j++)for(let i=0;i<2;i++)p.box((j+i)%2?ivory:ink,j*.548,.018,i*.55,.549,.03,.551)
+
 }
 
 // Use the same position as the collision code. Everything is expressed in

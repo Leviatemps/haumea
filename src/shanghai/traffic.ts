@@ -45,6 +45,7 @@ export function traffic(p:Parts,shade:T.Material,g:Run){
      {braking:car.braking,indicator:Math.sin(g.time*7.9)>0?1:0})
  }
  for(const o of g.obstacles){
+   if(o.evening)continue
    if(g.distance<o.s-67||g.distance>o.s+(o.kind==='scooter'?26:12))continue
    if(o.scene==='bus'||o.scene==='metro'){
      if(o.scene==='bus'){

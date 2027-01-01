@@ -6,7 +6,7 @@ export const garageStation=204+(311-204)*9.5/11
 export const entry=stationEnd+16,liftHeight=64
 // Cruise speed in km/h. The vertical trip adds no acceleration. Curves,
 // rolling resistance and station approaches still slow the actual runner.
-const speeds=[[0,48],[250,54],[500,61],[station,68],[entry+liftHeight,68],[1500,74],[2000,82],[2500,86],[3000,90]]
+const speeds=[[0,48],[250,54],[500,61],[station,68],[entry+liftHeight,68],[1500,74],[2000,82],[2500,86],[3000,90],[3200,91],[3450,92]]
 export function pace(s:number){
  for(let i=1;i<speeds.length;i++){
    const [end,high]=speeds[i]
@@ -14,7 +14,7 @@ export function pace(s:number){
    const [start,low]=speeds[i-1]
    return (low+(high-low)*Math.max(0,s-start)/(end-start))/3.6
  }
- return 90/3.6
+ return 92/3.6
 }
 export function cruise(s:number){
  const road=pace(s)
@@ -108,9 +108,11 @@ const headings=[
  [2140,0],[2156,9],[2244,9],[2260,0],[2284,-24],[2300,-24],[2324,0],
  [2340,9],[2350,0],[2362,0],[2372,-9],[2388,0],
  [2560,0],[2578,-45],[2608,45],[2638,-45],[2656,0],
- [2800,0],[2840,32],[2890,0],[2940,-32],[2980,0],[3000,0]
+ [2800,0],[2840,32],[2890,0],[2940,-32],[2980,0],[3000,0],
+ [3015,0],[3065,-18],[3115,18],[3155,0],
+ [3210,0],[3250,14],[3290,0],[3330,-14],[3370,0],[3450,0]
 ]
-const count=1300*step
+const count=(headings[headings.length-1][0]-1700)*step
 const eastX=new Float64Array(count+1),eastZ=new Float64Array(count+1),eastAngle=new Float64Array(count+1)
 eastZ[0]=eastStart
 for(let i=1,j=1;i<=count;i++){

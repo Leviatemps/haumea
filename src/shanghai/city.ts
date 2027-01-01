@@ -1,3 +1,5 @@
+import {nightDistrict} from './nightDistrict'
+import {dark,dusk,nightSlope} from './evening'
 import {station} from './metroPath'
 import {metro} from './metro'
 import {settings} from '../config'
@@ -37,17 +39,26 @@ export async function district(scene:T.Scene,leaves:T.Material,liveShadows:boole
  skyline.wrapS=T.MirroredRepeatWrapping
  // Fade the distant panorama into the same air as the end of each street.
  // Above the lift the river and the lower skyline become visible again.
+ const sunset={value:new T.Vector2()}
  const mist={value:1},riverMist={value:0}
  const panorama=new T.MeshBasicMaterial({map:skyline,side:T.BackSide,fog:false})
  panorama.onBeforeCompile=shader=>{
+   shader.uniforms.sunset=sunset
    shader.uniforms.streetMist=mist
    shader.uniforms.riverMist=riverMist
-   shader.fragmentShader='uniform float streetMist,riverMist;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+   shader.fragmentShader='uniform vec2 sunset; uniform float streetMist,riverMist;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
      #include <map_fragment>
      float skyHaze=1.-smoothstep(.41,.568,vMapUv.y);
      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.855,.694),skyHaze*streetMist);
      float waterHaze=(1.-smoothstep(.206,.316,vMapUv.y))*riverMist;
      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.485,.61,.68),waterHaze);
+     float up=smoothstep(.43,.88,vMapUv.y);
+     float lowerSky=1.-smoothstep(.375,.54,vMapUv.y);
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.53,.61,.695),lowerSky*smoothstep(.0,.17,sunset.x));
+     vec3 evening=mix(vec3(1.,.31,.119),vec3(.085,.04,.22),up);
+     vec3 deep=mix(vec3(.107,.036,.152),vec3(.002,.003,.022),up);
+     diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*evening+evening*.19,sunset.x);
+     diffuseColor.rgb=mix(diffuseColor.rgb,deep*(.52+.48*diffuseColor.b),sunset.y);
    `)
  }
  const sky=new T.Mesh(horizon,panorama)
@@ -177,6 +188,7 @@ export async function district(scene:T.Scene,leaves:T.Material,liveShadows:boole
  pudong(block,tower,canopy,leaves,roof)
  const waterfront=riverside(scene,tower,skyline,canopy)
  if(!liveShadows)bakeDaylight(scene)
+ const night=nightDistrict(block,heritage,fronts,canopy,tower)
  const subway=metro(scene)
  const lift=elevator(scene)
  const shadow=new T.Mesh(flat,shade)
@@ -184,11 +196,13 @@ export async function district(scene:T.Scene,leaves:T.Material,liveShadows:boole
  function update(g:Run,camera:T.Camera){
    const s=g.distance,z=g.trackZ+(g.airborne?aircraft(g.transfer).progress*river:0)
    breeze.value=settings.motion&&settings.fx?g.time*.84:0
+   sunset.value.set(dusk(s),dark(s))
+   night(g.time)
    wear.update(s,g.time)
    waterfront(g)
    riverMist.value=T.MathUtils.smoothstep(z,along(bund)-112,along(bund)-28)*(1-T.MathUtils.smoothstep(z,along(bund)+river,along(bund)+river+84))
    for(const [i,b] of blocks){
-     b.root.visible=visibleBlock(i,z)
+     b.root.visible=visibleBlock(i,z)&&(s<3150||i*cellSize-z<125)
    }
    subway(s,g.onQuay)
    lift(g)
@@ -196,7 +210,7 @@ export async function district(scene:T.Scene,leaves:T.Material,liveShadows:boole
    sky.position.copy(camera.position)
    sky.position.y+=1.517*(57-Math.min(s-entry>0?(s-entry)*.24:0,16))
    const q=at(z,g.pathX(s,g.x))
-   const slope=s<entry?floor(s+.5)-floor(s-.5):0
+   const slope=s<entry?floor(s+.5)-floor(s-.5):nightSlope(s)
    shadow.position.set(q.x,.03+floor(s)+bankAt(z)*g.pathX(s,g.x),-q.z)
    shadow.rotation.set(-Math.PI/2+Math.atan(slope),-q.a,Math.atan(bankAt(z)),'YZX')
    const rise=smooth(g.y,0,1.7)

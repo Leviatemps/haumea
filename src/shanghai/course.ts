@@ -1,3 +1,4 @@
+import {eveningEvents,eveningContact,eveningX,eveningLabels,nightFloor,party,struck,type Evening} from './evening'
 import {station,stationEnd,stationName,railLabels,metroX,onboard,doors,type Rail} from './metroPath'
 import {surface} from './skateSurface'
 import {bund,river,duration} from './transfer'
@@ -5,22 +6,22 @@ import {garageStation,entry,liftHeight,bridgeY,cruise,pace,bends,crossings,cross
 // s measures travelled metres, including the vertical part inside the lift.
 // z is horizontal distance down the avenue, independent of lift progress.
 export {entry}
-export const height=liftHeight,exit=entry+height,finish=3000,lane=1.94
+export const height=liftHeight,exit=entry+height,finish=3450,lane=1.94
 export const clamp=(n:number,a=0,b=1)=>Math.min(b,Math.max(a,n))
 export const smooth=(t:number,a:number,b:number)=>{
  const f=clamp((t-a)/(b-a))
  return f*f*(3-2*f)
 }
 export const along=(s:number)=>s-clamp(s-entry,0,height)+(s>bund?river:0)
-export const floor=(s:number)=>s<entry?bridgeY(s):clamp(s-entry,0,height)
+export const floor=(s:number)=>s<entry?bridgeY(s):s>=3000?nightFloor(s):clamp(s-entry,0,height)
 export type Move='left'|'right'|'up'|'down'
 export type Kind='platform'|'solar'|'gantry'|'cycle'|'planter'|'hoist'|'cargo'|'crowd'|'group'|'car'|'trench'|'taxi'|'bike'|'cart'|'work'|'scooter'|'beam'|'fan'|'gap'|'duct'|'crane'
 export type Scene='robot'|'produce'|'awning'|'irrigation'|'louvre'|'garage'|'tailgate'|'terrace'|'sofa'|'freight'|'door'|'lorry'|'ladder'|'shutter'|'falling'|'cycle'|'trolley'|'metro'|'bus'|'split'|'jog'|'crossing'
-export type Hazard={s:number,kind:Kind,lane:number,width:number,scene?:Scene,rail?:Rail,delay?:number,turn?:boolean,express?:boolean,alternate?:boolean}
+export type Hazard={s:number,kind:Kind,lane:number,width:number,evening?:Evening,scene?:Scene,rail?:Rail,delay?:number,turn?:boolean,express?:boolean,alternate?:boolean}
 const warnings:Record<Scene,string>={robot:'Robot de livraison',produce:'Cagettes',awning:'Store',irrigation:'Canal',louvre:'Verrière',garage:'Sortie de garage',tailgate:'Hayon',terrace:'Terrasse',sofa:'Canapé',freight:'Colis',door:'Portière',lorry:'Camion',ladder:'Échelle',shutter:'Rideau',
  falling:'Barrière',cycle:'Cycliste',trolley:'Chariot',metro:'Sortie du métro',bus:'Arrêt de bus',
  split:'Foule',jog:'Joggeur',crossing:'Traversée'}
-export const label=(o:Hazard)=>o.turn?'Taxi en virage':o.express?'Livreur':o.s===410&&!o.alternate?'Touristes':o.rail?railLabels[o.rail]:o.scene?warnings[o.scene]:names[o.kind]
+export const label=(o:Hazard)=>o.evening?eveningLabels[o.evening]:o.turn?'Taxi en virage':o.express?'Livreur':o.s===410&&!o.alternate?'Touristes':o.rail?railLabels[o.rail]:o.scene?warnings[o.scene]:names[o.kind]
 export const spans=[
  {start:exit+176,end:exit+216,side:1,lead:30,grace:.16},
  {start:exit+401,end:exit+446,side:-1,lead:21,grace:.08},
@@ -152,6 +153,7 @@ export function route(seed:number){
  add(2929+flow,'cargo',0,1.15)
  add(2956,'platform',-bank)
  add(2981,'duct')
+ list.push(...eveningEvents(seed))
  // Change anticipation and departure, never the clear lane at contact.
  for(const o of list)if(o.scene==='split'||o.scene==='door'||o.scene==='crossing')
    o.delay=((seed*7+o.s)%5)-2
@@ -258,6 +260,7 @@ export function robot(o:Hazard,s:number){
  return {x:o.lane*lane+side*(4.04-Math.abs(o.lane)*lane)*u,rolling:u>0&&u<1}
 }
 export function obstacleX(o:Hazard,s:number,seed=0){
+ if(o.evening&&o.kind!=='scooter')return eveningX(o,s)
  if(o.scene==='robot')return robot(o,s).x
  if(o.kind==='platform')return cradle(o,s).x
  if(o.turn||o.express)return junctionPose(o,s).x
@@ -347,6 +350,7 @@ export function walker(o:Hazard,s:number,i:number){
  return {x:o.lane*lane+offset+edge,z:o.s+stagger-step,step,side:0,speed:strolling?1.12:0}
 }
 export function approach(o:Hazard){
+ if(o.evening)return o.evening==='taxicab'?2.6:o.kind==='scooter'?.8:party(o)?1.45:.43
  switch(o.kind){
    case 'platform':return .72
    case 'solar':return .64
@@ -399,6 +403,7 @@ export function cycleTravel(delta:number){
 }
 // The rendering and collision tests share the same passenger positions.
 export function touches(o:Hazard,s:number,x:number,seed:number,y=0,slide=0){
+ if(o.evening)return eveningContact(o,s,x,y,slide)
  if(o.kind==='platform'){
    const f=cradle(o,s)
    return Math.abs(s-o.s)<=.72&&Math.abs(x-f.x)<f.half+.21
@@ -453,7 +458,7 @@ export function touches(o:Hazard,s:number,x:number,seed:number,y=0,slide=0){
 const low=(o:Hazard)=>o.kind==='trench'||o.kind==='cart'||o.kind==='duct'
 const dodge=(o:Hazard)=>o.kind==='platform'||o.kind==='solar'||o.kind==='gantry'||o.kind==='cycle'||o.kind==='planter'||o.kind==='hoist'||o.kind==='cargo'||o.kind==='group'||o.kind==='crowd'||o.kind==='car'||o.kind==='taxi'||o.kind==='bike'||
  o.kind==='scooter'||o.kind==='work'||o.kind==='fan'
-export const channel=(o:Hazard)=>!!o.turn||o.kind==='platform'||o.kind==='solar'||o.kind==='gantry'||o.kind==='crowd'||o.scene==='terrace'||o.rail==='traveler'
+export const channel=(o:Hazard)=>o.evening==='exit'||o.evening==='scuffle'||o.evening==='taxicab'||!!o.turn||o.kind==='platform'||o.kind==='solar'||o.kind==='gantry'||o.kind==='crowd'||o.scene==='terrace'||o.rail==='traveler'
 export function safeLane(o:Hazard,seed:number){
  if(o.turn)return -o.lane
  if(channel(o))return o.lane
@@ -483,6 +488,11 @@ export function district(s:number){
  if(s<spans[1].start)return 'Passerelle panoramique'
  if(s<spans[1].end)return 'Grue du port'
  if(s<=bund)return 'Héliport du Bund'
+ if(s>=3408)return 'Club Lune'
+ if(s>=3288)return 'Fumin · Terrasses'
+ if(s>=3198)return 'Julu · Rue des bars'
+ if(s>=3154)return 'Puxi · Les quais'
+ if(s>=3000)return 'Huangpu · Crépuscule'
  if(s>=2920)return 'Tour de Shanghai'
  if(s>=2784)return 'Parvis des tours'
  if(s>=2706)return 'Grue du levant'
@@ -540,6 +550,11 @@ export class Run{
  conversation?:{meeting:number,x:number,s:number}
  private contact(o:Hazard,s:number){
    if(this.invulnerable>0)return
+   if(o.evening){
+     const index=struck(o,s,this.x)
+     if(index>=0&&party(o))this.bump={hazard:o,index,s,side:clamp((eveningX(o,s,index)-this.x)*1.12,-.72,.72)}
+     return
+   }
    const onTrain=o.rail==='traveler'
    const passenger=o.scene==='door'
    if(!onTrain&&!passenger&&o.kind!=='crowd'&&o.kind!=='group')return

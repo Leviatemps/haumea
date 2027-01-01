@@ -13,7 +13,7 @@ import * as T from 'three'
 import {acting,carriage,stepPose,pickup} from './acting'
 import {knee,bendArm} from '../firenze/stride'
 import type {Anatomy} from '../firenze/anatomy'
-import {Parts,cube,flat,matte} from './geometry'
+import {Parts,cube,flat,glow,matte} from './geometry'
 import {location,residents,type Resident} from './residents'
 import {front,collection,inShop} from './shops'
 import {travelPack,threadMap} from './tailor'
@@ -22,6 +22,7 @@ import {smooth,entry,exit,alight,unload,type Run} from './course'
 import {bund} from './transfer'
 import {touch} from '../config'
 
+const smoke=new T.MeshBasicMaterial({transparent:true,opacity:.078,depthWrite:false})
 const cloth=new T.MeshLambertMaterial({vertexColors:true})
 const silhouette=new T.SphereGeometry(.5,5,3)
 const simple=new T.SphereGeometry(.5,6,4)
@@ -216,7 +217,7 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
    camera.updateMatrixWorld()
    clip.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
    if(seed!==g.seed){
-     seed=g.seed;population=buckets(residents(seed,g.obstacles));guests=buckets(residents(seed,[],true))
+     seed=g.seed;population=buckets(residents(seed,g.obstacles));guests=buckets(residents(seed,g.obstacles,true))
    }
    const runnerX=g.pathX(g.distance,g.x),shift=trainShift(g.distance)
    const cast=upstairs?guests:population
@@ -243,7 +244,7 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
        (!g.conversation||a.meeting<g.conversation.meeting)&&(!a.encounter||!g.isAlternate(a.s))){
        g.conversation={meeting:a.meeting,x:v.side-runnerX,s:g.distance}
      }
-     const y=a.patio?.y??metroY(a.s)
+     const y=a.s>=3160?(Math.abs(v.side)>3.8?.102:0):a.patio?.y??metroY(a.s)
      bounds.center.set(v.x,y+.92,-v.z)
      if(!clip.intersectsSphere(bounds))continue
      const near=distance<(a.journey?(touch&&a.seat?5.4:touch?7:10):upstairs?11:touch?12:15)
@@ -273,12 +274,14 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
      const posture=carriage(a,v,g.time,sample)
      const move=gesture(a,v.elapsed,g.time)
      const parcel=a.visit?.delivery?collection((g.distance-a.visit.at)/pace(a.visit.shop.s),a.visit.pace):undefined
-     const {sway,roll}=posture
+     const tipsy=a.encounter?.hazard.evening==='tipsy'
+     const sway=posture.sway+(tipsy?.063*Math.sin(g.time*3+a.phase):0)
+     const roll=posture.roll+(tipsy?.16*Math.sin(g.time*3+a.phase+.4):0)
      const action=acting(a,v,distance,g.time,a.encounter&&a.s>=380&&a.s<450?(g.isAlternate(a.s)?9:g.x):runnerX)
      const pushing=a.job==='handler'?unload(a.encounter!.hazard,g.distance,g.seed).push:0
      const cameraUser=a.activity==='photo'||a.job==='visitor'
      const stoop=taxi?.crouch??0
-     const lean=posture.lean+(a.job==='cleaner'?.064+.07*walk:0)+.143*pushing+.42*stoop-(.062+.089*a.focus)*action.startle+(move.serve?.reach??0)*.188
+     const lean=posture.lean+(a.activity==='embrace'?.115:0)+(a.job==='cleaner'?.064+.07*walk:0)+.143*pushing+.42*stoop-(.062+.089*a.focus)*action.startle+(move.serve?.reach??0)*.188
      const bob=posture.bob-.345*stoop+(seated?(a.seat+.094)/size-.957:0)
      const hip=.957-.029*walk+bob,shoulder=1.376+bob,head=1.608+bob-(a.older?.012:0)
      const coat=a.top,skin=a.skin,yaw=v.yaw
@@ -311,7 +314,7 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
        continue
      }
      const glance=action.yaw*(1-move.photo)*(1-move.watch)-move.watch*.17+move.hail*.31*Math.sign(a.x)
-     const pitch=action.pitch+move.pitch
+     const pitch=action.pitch+move.pitch+(tipsy?.12*Math.cos(g.time*3+a.phase):0)
      const listen=a.role==='chat'||a.role==='pair'||a.staff||!!a.service
      const rotation=posture.turn-action.twist-.18*action.startle*Math.sign(v.side-runnerX)
      const delivery=a.service?pickup(v.elapsed):undefined
@@ -593,6 +596,29 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
          const tug=smooth(u,-.58,-.16)*(1-smooth(u,.21,.56))
          target(tug,torsoX+.159,1.35+bob+.065*Math.sin(u*9),torsoZ+.143)
        }
+       if(a.activity==='tray'){
+         const h=1.13+bob
+         target(1,.17*k,h,.326)
+         if(k===1){
+           person(line,0x211c28,0,h+.048,.345,.57,.033,.57)
+           for(const n of [-1,0,1]){
+             const dz=n?.313:.478
+             person(line,0xe89c3b,n*.148,h+.148,dz,.085,.164,.085)
+             person(line,white,n*.148,h+.23,dz,.086,.022,.086)
+           }
+         }
+       }else if(a.activity==='smoke'&&k>0){
+         const sip=.5+.5*Math.sin(t*1.27)
+         target(1,.276-.23*sip,1.109+.417*sip,.318-.181*sip)
+         person(line,white,hx,hy,hz+.048,.013,.105,.013,Math.PI/2)
+         p.put(cube,glow,0xff6530,hx*size,hy*size,(hz+.105)*size,.016,.016,.016)
+         if(near)for(let f=0;f<4;f++){
+           const age=(t*.79+f/4)%1,w=.028+age*.117
+           p.put(silhouette,smoke,0xc0cce3,hx*size+.122*age*age,(hy+.56*age)*size,(hz+.105+.049*Math.sin(age*7))*size,w,w*1.72,w)
+         }
+       }else if(a.activity==='doorman')target(1,k*-.119,1.188+.089*k,.208)
+       else if(a.activity==='embrace')target(1,k*.212,1.19+.129*k,.477)
+       else if(a.encounter?.hazard.evening==='scuffle')target(1,k*.204,1.29+.17*Math.sin(4*t+k),.37+.117*Math.cos(4*t+k))
        const arm=bendArm(sx,shoulder,k*(call?.315:.257),inTrain?hip+.143:1.101,call?.134:-.091+.44*walk*sample(8,k),hx,hy,hz-sz)
        arm.hz+=sz
        const sleeve=!uniform&&a.cut===8?white:coat
@@ -672,7 +698,7 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
        }
      }
    }
-   if(!upstairs)couriers(p,shade,g,{body,rig,cloth,top:tops[6],leather,face,ids,looks})
+   if(!upstairs||g.distance>3100)couriers(p,shade,g,{body,rig,cloth,top:tops[6],leather,face,ids,looks})
    rig.update()
    ids.needsUpdate=looks.needsUpdate=midIds.needsUpdate=midLooks.needsUpdate=true
  }

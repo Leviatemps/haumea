@@ -7,7 +7,7 @@ import {residents} from '../src/shanghai/residents'
 test('Shanghai · 400 m de métro entre skate et ascenseur, allée de 144 m',()=>{
  assert.equal(stationEnd-station,400)
  assert.equal(entry-stationEnd,16)
- assert.equal(finish,3000)
+ assert.equal(finish,3450)
  assert.equal(leaving-boarding,144)
  assert.equal(floor(station),0)
  assert.equal(floor(stationEnd),0)

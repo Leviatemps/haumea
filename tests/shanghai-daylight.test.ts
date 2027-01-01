@@ -27,8 +27,9 @@ test('Shanghai · le soubassement ne projette aucune ombre sur le toit',()=>{
  assert.deepEqual(shadowOutline(tower,height),shadowOutline(visible,height))
 })
 
-test('Shanghai · le sol de chaque voie reste dans sa zone de projection',()=>{
- for(let s=0;s<=finish;s++){
+test('Shanghai · le sol des voies de jour reste dans sa zone de projection',()=>{
+ // The nocturnal deck has a dedicated material outside the daylight atlas.
+ for(let s=0;s<=Math.min(3000,finish);s++){
    if(s>=entry&&s<exit)continue
    const zone=s<entry?receivers.street:s<=bund?receivers.roof:receivers.bridge
    for(const side of [-5,0,5]){

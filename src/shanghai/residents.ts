@@ -6,12 +6,13 @@ import {office,garage,inShop,servesCoffee,meal,serving,visits,units,passage,fron
 import {doors,metroX} from './metroPath'
 import {cruise as routePace,entry,at,streets,crossings,corners,pedestrianGreen,walkSignal} from './avenue'
 import {random} from './materials'
-import {branchX,cleaning,lane,unload,traveler,alight,ladder,smooth,walker,partySize,type Hazard} from './course'
+import {party,partyPose} from './evening'
+import {along,branchX,cleaning,lane,unload,traveler,alight,ladder,smooth,walker,partySize,type Hazard} from './course'
 import {wardrobe} from './wardrobe'
 
 const skin=[0xc9916c,0xe0b28a,0xd19a73,0x9e664e,0xe7be9e,0xba8363]
 type Role='porter'|'jogger'|'phone'|'chat'|'stroll'|'pair'|'cross'|'coffee'|'shop'
-export type Activity='couple'|'map'|'walk'|'child'|'parent'|'elder'|'escort'|'commuter'|'photo'|'taxi'|'glasses'|'hair'|'diner'|'waiter'|'cook'|'salon'|'counter'
+export type Activity='tray'|'doorman'|'smoke'|'embrace'|'couple'|'map'|'walk'|'child'|'parent'|'elder'|'escort'|'commuter'|'photo'|'taxi'|'glasses'|'hair'|'diner'|'waiter'|'cook'|'salon'|'counter'
 type Encounter={hazard:Hazard,index:number}
 export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false){
  const r=random(seed*985+9453)
@@ -82,6 +83,68 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
      if(variant===2||deck.kind==='garden'){
        guest(1.23,1.76,'stroll',Math.PI,0,1.04+r()*.21)
      }
+   }
+   // Same rigs on both banks. Matching each group to one meeting station
+   // keeps conversations, positions and reactions in phase across replays.
+   for(const hazard of events)if(hazard.evening){
+     const n=party(hazard),phase=r()*6.28
+     for(let i=0;i<n;i++){
+       const q=partyPose(hazard,hazard.s,i)
+       const actor=person(hazard.s,q.x,n>1?'chat':'stroll',q.yaw,1,phase,i===2||n===1?0:i?-1:1)
+       actor.encounter={hazard,index:i};actor.hat=false
+       if(hazard.evening==='tray'){
+         actor.activity='tray';actor.cut=4;actor.top=0xfff3d9;actor.base=0x20232b
+         actor.shorts=actor.skirt=false;actor.style=.42
+       }
+       if(hazard.evening==='scuffle')actor.style=.41
+       people.push(actor)
+     }
+   }
+   for(const k of [-1,1])for(let i=0;i<29;i++){
+     const s=3165+i*10
+     const phase=r()*6.28
+     function guest(dz:number,x:number,role:Role,yaw:number,partner=0,speed=0){
+       const a=person(s+dz,k*x,role,yaw,speed,phase,partner)
+       a.meeting=s
+       people.push(a)
+       return a
+     }
+     if([3215,3285,3355,3425].includes(s)&&k===(s===3285||s===3425?-1:1)){
+       const cook=guest(0,6.42,'shop',-k*Math.PI/2)
+       cook.activity='cook';cook.top=0xe6e1ca; cook.hat=true
+       guest(.4,4.7,'shop',k*Math.PI/2)
+       continue
+     }
+     if(i===8||i===28||i===15){
+       const host=guest(-1.6,5.92,'shop',-k*1.95)
+       host.cut=0;host.top=host.base=0x23202c;host.shorts=host.hat=host.skirt=false;host.activity='doorman';host.scale=1.05
+       for(let j=0;j<2+(seed+i)%3;j++)guest(-2.87-j*.85,5.18+r()*.42,j%2?'phone':'shop',k*.31)
+       continue
+     }
+     const kind=r()
+     if(i===0){guest(1.63,4.54,'stroll',-k*2).activity='taxi';continue}
+     if(i===1&&k>0){
+       const driver=guest(-.38,4.19,'chat',Math.PI+.34,1)
+       driver.top=0xb6dfeb;driver.base=0x203044;driver.hat=driver.shorts=driver.skirt=false;driver.cut=4
+       guest(-1.61,4.1,'chat',.13,-1)
+       continue
+     }
+     if(i===3&&k<0||i===20&&k>0){
+       const a=guest(-.23,5.3,'pair',.07,1),b=guest(.23,5.3,'pair',Math.PI+.07,-1)
+       a.activity=b.activity='embrace';b.scale=a.scale
+       a.style=b.style=.29
+     }else if(kind<.32){
+       guest(-.74,5.37,'chat',.13*k,1)
+       guest(.46,5.54,'chat',Math.PI-.29*k,-1)
+       if(r()<.37)guest(-.38,4.61,'coffee',k*1.16)
+     }else if(kind<.53){
+       guest(-.86,5.71,'stroll',-k*1.87).activity='smoke'
+     }else if(kind<.82){
+       const dir=r()<.5?Math.PI:0,v=.78+r()*.61
+       const pair=r()<.4
+       const a=guest(-.44,4.37,pair?'pair':'stroll',dir,pair?1:0,v)
+       if(pair)a.activity=guest(-.44,5.16,'pair',dir,-1,v).activity='couple'
+     }else if(kind<.96)guest(-.69,5.87,'phone',-k*2.7)
    }
    return markPairs(people)
  }
@@ -443,6 +506,16 @@ export function location(p:Resident,s:number,seed=0){
  const dir=Math.cos(p.heading)
  let x=p.x
  let z=p.s,walk=p.speed>0?1:0,metres=0
+ if(p.s>=3160){
+   const o=p.encounter,pose=o?partyPose(o.hazard,s,o.index):undefined
+   const time=(s-p.meeting)/pace,travel=3*Math.tanh(time*p.speed/3)
+   const station=pose?.z??p.s+dir*travel,side=pose?.x??p.x
+   const q=at(along(station),side),gaze=dialogue(time,p.phase)
+   const metres=pose?.metres??travel
+   return {x:q.x,z:q.z,yaw:q.a+(pose?.yaw??p.heading),walk:pose?.walk??walk*(1-(travel/3)**2),
+     metres,cycle:metres/p.length+p.offset,talking:p.activity!=='embrace'&&p.partner*gaze>.13,
+     gaze,elapsed,side,station}
+ }
  if(p.exchange){
    const f=exchangePosition(p.exchange,s)
    return {...f,station:f.z,side:f.x,elapsed,cycle:f.metres/p.length+p.offset,talking:false,gaze:0}
