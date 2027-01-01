@@ -4,7 +4,7 @@ import {patioAt} from './terraces'
 import * as T from 'three'
 import {Parts,cube,flat,glow} from './geometry'
 import {paint,random} from './materials'
-import {along,height,finish,type Run} from './course'
+import {along,height,type Run} from './course'
 import {bund,river} from './transfer'
 
 export function riverside(scene:T.Scene,tower:T.Material,skyline:T.Texture,canopy:T.Material){
@@ -127,11 +127,8 @@ export function riverside(scene:T.Scene,tower:T.Material,skyline:T.Texture,canop
      }
    }
  }
- for(const k of [-1,1])p.box(orange,k*3.99,height+2.67,along(finish),.412,5.34,.42)
- p.box(navy,0,height+5.33,along(finish),8.43,.57,.45)
- for(let i=-6;i<=6;i++)p.box(i%2?ivory:navy,i*.55,height+.024,along(finish),.55,.032,.57)
  return (g:Run)=>{
-   root.visible=g.distance>bund-193
+   root.visible=g.distance>bund-193&&g.distance<2200
    if(!root.visible)return
    clock.value=g.time
    moving.reset()

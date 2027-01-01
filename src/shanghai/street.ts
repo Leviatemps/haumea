@@ -1,3 +1,4 @@
+import {freight} from './pudong'
 import {arcades} from './arcades'
 import {railObstacle} from './metro'
 import {mechanism} from './streetEvents'
@@ -63,7 +64,8 @@ export function street(scene:T.Scene,body:Anatomy,atlas:Cast,walkCycle:WalkCycle
      const q=at(along(o.s)+(o.kind==='beam'&&o.s<entry&&!divided?1.03:0),divided?branchX(o.s,0,!!o.alternate):0)
      p.frame(q.x,q.z,q.a,o.s<entry?floor(o.s):0)
      if(divided)p.squeeze(.59)
-     if(o.s>entry&&(o.alternate||o.s<bund||o.kind==='cargo'||o.kind==='solar'||o.kind==='platform')){equipment(p,shade,o,g);continue}
+     if(o.s>=2000&&o.scene){freight(p,shade,o,s,t);continue}
+     if(o.s>entry&&(o.s>=2000||o.alternate||o.s<bund||o.kind==='cargo'||o.kind==='solar'||o.kind==='platform')){equipment(p,shade,o,g);continue}
      const x=obstacleX(o,s,g.seed),z=0,y=floor(o.s)
      if(o.scene==='tailgate'){
        const h=2.66-1.29*smooth(s,o.s-40,o.s-12)

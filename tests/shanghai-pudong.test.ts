@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Run,route,routeCount,cradle,cleaning,exit,lane,touches,safeLane} from '../src/shanghai/course'
+import {Run,along,finish,gaps,robot,route,routeCount,cradle,cleaning,exit,lane,touches,safeLane} from '../src/shanghai/course'
 import {bund} from '../src/shanghai/transfer'
+import {at,bowStart,bowEnd} from '../src/shanghai/avenue'
 import {location,residents} from '../src/shanghai/residents'
 import {stride} from '../src/shanghai/stride'
 import {acoustics} from '../src/shanghai/acoustics'
@@ -48,7 +49,7 @@ test('Shanghai · 32 parcours complets avec gestes séparés, sans perdre de cœ
    const g=new Run(seed)
    layouts.add(JSON.stringify(g.obstacles.map(o=>[o.s,o.kind,o.lane])))
    let signal='',delay=0,acted=false
-   for(let i=0;i<6000&&!g.done;i++){
+   for(let i=0;i<7200&&!g.done;i++){
      const dt=[1/30,.05,.024,1/15,1/55][i%5]
      const text=g.guidance
      if(text!==signal){acted=false;signal=text;delay=0}
@@ -63,7 +64,7 @@ test('Shanghai · 32 parcours complets avec gestes séparés, sans perdre de cœ
      delay+=dt;g.update(dt)
      assert.equal(g.hearts,3,seed+' · '+g.hit+' à '+g.distance)
    }
-   assert.equal(g.distance,bund+300)
+   assert.equal(g.distance,bund+1300)
  }
  assert.equal(layouts.size,32)
 })
@@ -93,4 +94,49 @@ test('Shanghai · ville spatialisée, cabine isolée et ralentissement du treuil
  assert.equal(mix(912).ambient,0)
  assert.ok(mix(exit+9).mechanism>0)
  assert.equal(mix(exit+31).mechanism,0)
+})
+
+test('Shanghai · le pont du Dragon rejoint les toits sans décaler les voies',()=>{
+ assert.equal(bowStart,along(2400))
+ assert.equal(bowEnd,along(2560))
+ for(const x of [-lane,0,lane]){
+   for(const z of [bowStart,bowEnd]){
+     assert.deepEqual(at(z,x),{x,z,a:0})
+     assert.ok(Math.abs(at(z-.01,x).a-at(z+.01,x).a)<.00001)
+   }
+   for(let z=bowStart;z<bowEnd;z+=.5){
+     const q=at(z),p=at(z,x)
+     assert.ok(Math.abs(Math.hypot(p.x-q.x,p.z-q.z)-Math.abs(x))<1e-6)
+     assert.ok(at(z+.5,x).z>p.z)
+   }
+ }
+ assert.equal(at(along(2480)).x,26)
+ assert.equal(new Run(0,finish).speed*3.6,90)
+})
+
+test('Shanghai · robots arrêtés à temps et pièces accessibles sur chaque toit de Pudong',()=>{
+ for(let seed=0;seed<routeCount;seed++){
+   const g=new Run(seed,2000)
+   const robots=g.obstacles.filter(o=>o.scene==='robot')
+   assert.equal(robots.length,3)
+   for(const o of robots){
+     assert.ok(robot(o,o.s-28).rolling)
+     assert.deepEqual(robot(o,o.s-16),robot(o,o.s))
+     assert.ok(touches(o,o.s,o.lane*lane,seed))
+     assert.ok(!touches(o,o.s,safeLane(o,seed)*lane,seed))
+   }
+   for(const t of g.tokens)if(t.s>=2000)
+     assert.ok(!gaps.some(gap=>t.s>=gap.start&&t.s<gap.end))
+ }
+})
+
+test('Shanghai · au chantier, le second saut permet de franchir les 16 mètres',()=>{
+ for(const twice of [false,true]){
+   const g=new Run(0,2652)
+   g.move('up')
+   while(g.distance<2662)g.update(1/60)
+   if(twice)g.move('up')
+   while(g.distance<2676)g.update(1/60)
+   assert.equal(g.hearts,twice?3:2)
+ }
 })

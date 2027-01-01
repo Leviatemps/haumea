@@ -127,7 +127,7 @@ export class ShanghaiSounds{
    this.beds.get('avenue')?.gain.setTargetAtTime(mix.ambient,now,.14)
    this.roadPan?.pan.setTargetAtTime(mix.pan,now,.089)
    this.beds.get('gear')?.gain.setTargetAtTime(mix.mechanism+mix.motor,now,.12)
-   this.gearPan?.pan.setTargetAtTime(mix.motor?.52:mix.direction,now,.073)
+   this.gearPan?.pan.setTargetAtTime(mix.motor&&g.next?.scene!=='robot'?.52:mix.direction,now,.073)
    this.beds.get('mura')?.gain.setTargetAtTime(.13*(1-tunnel)+smooth(g.distance,exit-30,exit)*.35+(g.flying?.36:0),now,.21)
    this.beds.get('cable')?.gain.setTargetAtTime(mix.cable,now,.08)
    if(this.lift&&!g.elevator)this.tone(760,745,.63,.1)

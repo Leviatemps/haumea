@@ -11,11 +11,11 @@ import {bund,river} from './transfer'
 import * as T from 'three'
 import {settings,touch,quality} from '../config'
 import {shadowMaterial} from './geometry'
-import {gaps} from './course'
+import {anchorRise,gaps} from './course'
 import {district} from './city'
 import {street} from './street'
 import {runner} from './runner'
-import {at,skyStart,skyEnd,eyeY} from './avenue'
+import {at,bowStart,bowEnd,skyStart,skyEnd,eyeY} from './avenue'
 import {along,entry,exit,floor,height,smooth,liftDuration,type Run} from './course'
 
 export async function view(canvas:HTMLCanvasElement){
@@ -98,7 +98,7 @@ export async function view(canvas:HTMLCanvasElement){
    const pan=panorama*(settings.motion?1:.42)
    const a=pan*2.76,close=pan*pan
    // Anticipate the exit without cutting across the inside pavement.
-   const bend=z>skyStart-10&&z<skyEnd+10
+   const bend=z>skyStart-10&&z<skyEnd+10||z>bowStart-10&&z<bowEnd+10
    const turn=at(z+5).a-at(z-5).a
    const preview=at(z+10).a-origin.a
    const theta=origin.a+turn*.044+preview*(settings.motion?(portrait?.102:.17):.048)
@@ -166,7 +166,7 @@ export async function view(canvas:HTMLCanvasElement){
    if(span&&g.attached){
      hero.grip(1)
      wrist.getWorldPosition(hand)
-     target.set(0,height+31.85,-along(span.start+.51*(span.end-span.start)))
+     target.set(0,height+anchorRise(span)+1.85,-along(span.start+.51*(span.end-span.start)))
      cable.position.copy(hand).lerp(target,.5)
      cable.scale.y=target.distanceTo(hand)
      cable.quaternion.setFromUnitVectors(axis,target.sub(hand).normalize())

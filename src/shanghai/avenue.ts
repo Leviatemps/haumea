@@ -6,7 +6,7 @@ export const garageStation=204+(311-204)*9.5/11
 export const entry=stationEnd+16,liftHeight=64
 // Cruise speed in km/h. The vertical trip adds no acceleration. Curves,
 // rolling resistance and station approaches still slow the actual runner.
-const speeds=[[0,48],[250,54],[500,61],[station,68],[entry+liftHeight,68],[1500,74],[2000,82]]
+const speeds=[[0,48],[250,54],[500,61],[station,68],[entry+liftHeight,68],[1500,74],[2000,82],[2500,86],[3000,90]]
 export function pace(s:number){
  for(let i=1;i<speeds.length;i++){
    const [end,high]=speeds[i]
@@ -14,7 +14,7 @@ export function pace(s:number){
    const [start,low]=speeds[i-1]
    return (low+(high-low)*Math.max(0,s-start)/(end-start))/3.6
  }
- return 82/3.6
+ return 90/3.6
 }
 export function cruise(s:number){
  const road=pace(s)
@@ -96,7 +96,16 @@ function skyFrame(s:number,side=0){
  return {x:(reverse?half-x:x)+side*Math.cos(t),
    z:(back?skyEnd-forward:d>half?s:skyStart+forward)-side*Math.sin(a),a}
 }
+// The offset and its first two derivatives vanish where the bridge
+// rejoins the straight roofs. The same normal offsets all three lanes.
+export const bowStart=2400+420-liftHeight,bowEnd=bowStart+160
 export function at(s:number,side=0){
+ if(s>bowStart&&s<bowEnd){
+   const t=Math.PI*(s-bowStart)/(bowEnd-bowStart)
+   const sn=Math.sin(t),x=26*sn**3
+   const a=Math.atan(78*Math.PI*sn*sn*Math.cos(t)/(bowEnd-bowStart))
+   return {x:x+side*Math.cos(a),z:s-side*Math.sin(a),a}
+ }
  if(s>skyStart&&s<skyEnd)return skyFrame(s,side)
  if(s>=end)return {x:side,z:s,a:0}
  if(s<=0)return {x:side+xs[0],z:zs[0]+s,a:0}

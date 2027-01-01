@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {at,skyStart,radius} from './avenue'
+import {at,skyStart,skyEnd,radius} from './avenue'
 import {height as h} from './course'
 import {Parts,cube,glow} from './geometry'
 
@@ -54,6 +54,7 @@ export function skywalk(p:Parts,start:number,end:number,tiles:T.Material){
  deck.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
  deck.setIndex(indices);deck.computeVertexNormals()
  p.frame().put(deck,tiles,0xe3e1d7,0,0,0,1,1,1)
+ if(start>skyEnd)return
  // Louvred ventilation plant inside the first bend.
  const x=radius-1,z=skyStart+radius*2+4
  p.box(0x395064,x,h*.5+1,z,12,h+2,15)

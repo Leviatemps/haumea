@@ -5,6 +5,7 @@ import {weathering} from './weathering'
 import {bakeDaylight,sunlit} from './daylight'
 import {highrise,terrace} from './architecture'
 import {patioAt} from './terraces'
+import {pudong} from './pudong'
 import {skywalk} from './skywalk'
 import {rooftops} from './roofs'
 import {riverside} from './river'
@@ -12,7 +13,7 @@ import {bund,river,aircraft} from './transfer'
 import {reflections} from './vehicles'
 import {elevator} from './lift'
 import * as T from 'three'
-import {along,entry,exit,smooth,floor,height,garden,gaps,ramps,spans,type Run} from './course'
+import {anchorRise,along,entry,exit,smooth,floor,height,garden,gaps,ramps,spans,type Run} from './course'
 import {curtainWall} from './facades'
 import {roofSlabs,random} from './materials'
 import {Parts,cube,flat,glow,shadowMaterial} from './geometry'
@@ -126,9 +127,10 @@ export async function district(scene:T.Scene,leaves:T.Material,liveShadows:boole
    }
    return g
  }
- const start=[exit+3,...gaps.map(g=>g.end)]
+ const roofGaps=gaps.filter(a=>a.start<bund)
+ const start=[exit+3,...roofGaps.map(g=>g.end)]
  for(const [i,s] of start.entries()){
-   const end=gaps[i]?.start??bund-3.85
+   const end=roofGaps[i]?.start??bund-3.85
    if(i===3)skywalk(block(along((s+end)/2)),along(s),along(end),tiles)
    else for(let j=s;j<end;j+=8){
      const l=Math.min(end-j,8),z=along(j)+l/2,p=block(z)
@@ -151,24 +153,27 @@ export async function district(scene:T.Scene,leaves:T.Material,liveShadows:boole
        p.box(0xfeb930,0,height-.15,z-l/2-.03,10.55,.3,.06)
      }
    }
-   if(i===gaps.length)continue
+   if(i===roofGaps.length)continue
    const z=along(end),p=block(z)
    for(let j=-6;j<=6;j++)p.box(j%2?iron:gold,j*.69,height+.009,z-.51,.72,.016,.84,0,.28)
  }
  for(const span of spans){
    const z=along(span.start+.51*(span.end-span.start)),p=block(z),k=span.side
+   const lift=anchorRise(span)-30
    // Trussed crane, a real anchor at the centre of its crossbeam.
-   for(const a of [-1,1])for(const j of [-1,1])p.box(gold,k*8+a*1.25,48,z+j*1.25,.25,96,.25)
-   for(let i=0;i<96;i+=3){
+   for(const a of [-1,1])for(const j of [-1,1])p.box(gold,k*8+a*1.25,48+lift/2,z+j*1.25,.25,96+lift,.25)
+   for(let i=0;i<96+lift;i+=3){
      p.box(0xe38a18,k*8,i,z,2.84,.24,2.84)
      p.box(gold,k*8,i+1.5,z-1.23,.19,4,.18,0,0,i%2?.69:-.69)
    }
+   p.frame(0,0,0,lift)
    for(const dy of [0,1.6])p.box(gold,k*5,height+32+dy,z,20,.25,1.03)
    for(let i=-5;i<15;i++)p.box(0xe98e20,k*i,height+32.8,z-.45,.22,1.92,.17,0,0,i%2?.59:-.59)
    p.box(iron,0,height+31.85,z,1.42,.84,1.13)
    p.put(cube,glow,warm,0,height+31.48,z-.6,.85,.19,.09)
    p.box(iron,k*7.9,height+30.2,z-2.1,3.1,3.4,2.21)
  }
+ pudong(block,tower,canopy,leaves,roof,roofPanel)
  const waterfront=riverside(scene,tower,skyline,canopy)
  if(!liveShadows)bakeDaylight(scene)
  const subway=metro(scene)

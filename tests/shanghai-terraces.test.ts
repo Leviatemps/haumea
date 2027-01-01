@@ -8,7 +8,7 @@ import {residents,location} from '../src/shanghai/residents'
 import {Parts} from '../src/shanghai/geometry'
 
 test('Shanghai · chaque terrasse rejoint sa tour hors des voies et des grues',()=>{
- assert.equal(patios.length,9)
+ assert.equal(patios.length,17)
  for(const a of patios){
    const start=a.s<bund?entry+22:along(bund)+river+4
    assert.equal((a.z-start)%(a.s<bund?22:24),0)

@@ -9,7 +9,7 @@ export const sunSlope={x:.56,z:.39}
 export const receivers={
  street:{x:-91,z:278,y:0,scale:4,left:0,top:0,width:1024,depth:1800},
  roof:{x:-16,z:entry,y:height,scale:3.75,left:1024,top:0,width:208,depth:2000},
- bridge:{x:-16,z:along(bund)+river,y:height,scale:3.75,left:1232,top:0,width:120,depth:1230}
+ bridge:{x:-16,z:along(bund)+river,y:height,scale:1.55,left:1232,top:0,width:120,depth:2048}
 }
 // The covered station has its own lights. Fold its empty surface interval
 // out of the street atlas to preserve the original shadow texel density.

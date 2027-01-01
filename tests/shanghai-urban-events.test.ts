@@ -40,7 +40,8 @@ test('Shanghai · obstacles annoncés, camion, portière et roue libre sur les d
      }
    }
  }
- assert.equal(seen.size,15)
+ for(const name of ['robot','awning','produce','irrigation','louvre'])assert.ok(seen.has(name))
+ assert.equal(seen.size,20)
 })
 
 test('Shanghai · positions des mains, dépassement du joggeur et réaction aux frôlements',()=>{
@@ -71,11 +72,11 @@ test('Shanghai · positions des mains, dépassement du joggeur et réaction aux 
  }
 })
 
-test('Shanghai · 2 000 m sans choc, une seule action par geste, cadence mobile irrégulière',()=>{
+test('Shanghai · 3 000 m sans choc, une seule action par geste, cadence mobile irrégulière',()=>{
  for(let seed=0;seed<8;seed++){
    const g=new Run(seed)
    let signal='',delay=0,acted=false,mounted=false
-   for(let frame=0;frame<6500&&!g.done;frame++){
+   for(let frame=0;frame<7600&&!g.done;frame++){
      const dt=[1/30,1/60,.048,.033,.055,1/60][frame%6]
      const cue=g.guidance
      if(cue!==signal){acted=false;signal=cue;delay=0}
