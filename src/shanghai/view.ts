@@ -7,7 +7,7 @@ import {exposure} from './lightscape'
 import {sunSlope} from './daylight'
 import {foliage} from './roofs'
 import {airlift} from './airlift'
-import {bund,river} from './transfer'
+import {bund,river,duration,passenger,aircraft} from './transfer'
 import * as T from 'three'
 import {settings,touch,quality} from '../config'
 import {shadowMaterial} from './geometry'
@@ -43,7 +43,7 @@ export async function view(canvas:HTMLCanvasElement){
  // Compile the hidden deck and instanced wheels with street lighting before play.
  if(render.extensions.has('KHR_parallel_shader_compile'))await render.compileAsync(board.axle,camera,scene)
  else render.compile(board.axle,camera,scene)
- const flight=airlift(scene)
+ const flight=airlift(scene,city.skyline)
  const life=street(scene,body,atlas,walkCycle,leaves)
  const cable=new T.Mesh(new T.CylinderGeometry(.019,.019,1,7),new T.MeshBasicMaterial({color:0xfff0cf}))
  scene.add(cable)
@@ -69,7 +69,7 @@ export async function view(canvas:HTMLCanvasElement){
  resize()
  let wall=0,frames=0,budget=0
  function draw(g:Run,dt:number){
-   const s=g.distance,z=g.trackZ+(g.airborne&&g.transfer>9?river:0),u=g.x,y=floor(s),origin=at(z)
+   const s=g.distance,z=g.trackZ+(g.airborne&&g.transfer>duration/2?river:0),u=g.x,y=floor(s),origin=at(z)
    const r=ride(g)
    const light=exposure(s)
    const tunnel=underground(s)
@@ -147,7 +147,8 @@ export async function view(canvas:HTMLCanvasElement){
      glide*(.093*r.curve-.024*r.steer))
    sun.position.set(origin.x+30*sunSlope.x,y+30,-origin.z-4-30*sunSlope.z);sun.target.position.set(origin.x,y,-origin.z-4)
    wind.value.set(settings.motion?Math.max(.43*r.speed*r.weight,smooth(s,bund-22,bund-3)*(1-smooth(s,bund,bund+13))):0,g.time)
-   const pose=g.airborne?(g.transfer<1.53||g.transfer>16.45?'run':'walk'):g.elevator?'idle':g.flying?'zip':g.wall?'run':g.y?'jump':g.slide?'slide':g.invulnerable>1.09?'hit':'run'
+   const boarding=g.airborne?passenger(g.transfer):undefined
+   const pose=boarding?(boarding.u<.97?'run':boarding.u<1.34?'walk':'idle'):g.elevator?'idle':g.flying?'zip':g.wall?'run':g.y?'jump':g.slide?'slide':g.invulnerable>1.09?'hit':'run'
    wall=T.MathUtils.damp(wall,g.wall,11,dt)
    stance.reset()
    resetHead()
@@ -155,6 +156,7 @@ export async function view(canvas:HTMLCanvasElement){
    const motion=stride(g,turn)
    look(g.time,pan*.45-turn*.55-preview*.22-(g.lane*1.94-u)*.24,.32+.65*smooth(s,0,350),dt,motion)
    stance.apply(r,turn,g.time)
+   if(boarding&&!boarding.hidden)stance.board(boarding)
    board.draw(r)
    const runnerPos=at(z,g.pathX(s,u+wall*.46))
    const boardingYaw=Math.atan((g.pathX(s+1,u)-g.pathX(s-1,u))*.5)
@@ -172,9 +174,9 @@ export async function view(canvas:HTMLCanvasElement){
      cable.quaternion.setFromUnitVectors(axis,target.sub(hand).normalize())
    }
    flight(g,hero.root,camera,haze)
-   if(g.transfer>16.9){
+   if(g.transfer>duration-1.1){
      // Stay below the rotor disc until the chase camera clears the nose.
-     camera.position.y-=.53*smooth(g.transfer,16.9,17.89)*(1-smooth(s,bund,bund+7))
+     camera.position.y-=.53*smooth(g.transfer,duration-1.1,duration-.11)*(1-smooth(s,bund,bund+7))
    }
    contact.visible=r.support<.15&&!g.airborne&&g.y<.34&&!gaps.some(a=>s>=a.start&&s<a.end)
    if(contact.visible){
@@ -190,7 +192,13 @@ export async function view(canvas:HTMLCanvasElement){
      })
      contact.instanceMatrix.needsUpdate=true
    }
-   city(g,camera);life(g,camera)
+   if(boarding){
+     const f=aircraft(g.transfer)
+     sun.target.position.set(1.63+f.lateral,height+f.altitude,-along(bund)-f.forward)
+     sun.position.copy(sun.target.position)
+     sun.position.x+=30*sunSlope.x;sun.position.y+=30;sun.position.z-=30*sunSlope.z
+   }
+   city.update(g,camera);life(g,camera)
    render.render(scene,camera)
    return hero.sprintPhase
  }

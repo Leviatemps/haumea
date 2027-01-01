@@ -12,22 +12,41 @@ export function riverside(scene:T.Scene,tower:T.Material,skyline:T.Texture,canop
  const z0=along(bund),landing=z0+river,r=random(3214)
  scene.add(root)
  const navy=0x203d50,teal=0x187883,ivory=0xf5ebd7,orange=0xff872a
- const mat=new T.MeshPhongMaterial({color:0x61999e,shininess:48,specular:0x52636c})
+ const mat=new T.MeshBasicMaterial({color:0x437681})
+ // A single, prefiltered field supplies both short ripples and the
+ // broader currents. Independent scales and drift keep the crests broken.
+ const noise=random(9803)
+ const field=new T.DataTexture(Uint8Array.from({length:256*256},()=>noise()*256),256,256,T.RedFormat)
+ field.wrapS=field.wrapT=T.RepeatWrapping
+ field.generateMipmaps=true
+ field.minFilter=T.LinearMipmapLinearFilter;field.magFilter=T.LinearFilter
+ field.needsUpdate=true
  const clock={value:0}
  mat.onBeforeCompile=shader=>{
+   shader.vertexShader='varying vec3 waterPoint;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+     waterPoint=(instanceMatrix*vec4(transformed,1.)).xyz;
+     #include <project_vertex>
+   `)
    shader.uniforms.seconds=clock
    shader.uniforms.panorama={value:skyline}
-   shader.fragmentShader='uniform float seconds;uniform sampler2D panorama;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+   shader.uniforms.currentMap={value:field}
+   shader.fragmentShader='varying vec3 waterPoint;uniform float seconds;uniform sampler2D panorama,currentMap;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
      #include <color_fragment>
-     vec3 w=(vec4(-vViewPosition,0.)*viewMatrix).xyz+cameraPosition;
-     float rip=sin(w.x*.89+seconds+sin(w.z*1.7))+sin(w.z*3.1+w.x*.41-seconds*1.53);
-     float sun=pow(max(0.,1.-abs(w.z-1140.+rip*13.)*.009),3.);
-     vec3 viewRay=normalize(w-cameraPosition);
-     float scatter=sin(w.z*8.3+seconds*1.45+sin(w.x*.916))*sin(w.x*2.39+w.z+seconds);
-     vec2 st=vec2(atan(viewRay.x,viewRay.z)*.2193+.689,.384-viewRay.y*.66)+vec2(.005,.017)*(rip+scatter);
-     vec3 reflection=texture2D(panorama,st,1.3).rgb;
-     diffuseColor.rgb=mix(diffuseColor.rgb,reflection,.39)*(.87+.09*rip+.14*scatter);
-     diffuseColor.rgb+=vec3(.39,.32,.23)*sun*smoothstep(.72,1.87,rip);
+     vec2 p=waterPoint.xz;
+     vec3 ray=normalize(waterPoint-cameraPosition);
+     float t=seconds;
+     vec2 flow=vec2(.91*p.x+.42*p.y,.91*p.y-.42*p.x);
+     float swell=texture2D(currentMap,(flow+vec2(.97,-.51)*t)*vec2(.00067,.00141)).r-.5;
+     float chop=texture2D(currentMap,(p+vec2(.35,.22)*t)*vec2(.0031,.0062)).r-.5;
+     float fine=texture2D(currentMap,(flow-vec2(.3,.13)*t)*vec2(.0089,.0132)).r-.5;
+     float rough=1.69*chop+2.75*fine;
+     vec3 refl=reflect(ray,normalize(vec3(.076*swell+.069*rough,1.,.12*chop-.065*swell-.11*fine)));
+     vec2 uv=vec2(.689+atan(refl.x,-refl.z)*.2193,.416+refl.y*.277);
+     vec3 sky=texture2D(panorama,uv,1.8).rgb;
+     float fresnel=pow(1.-abs(ray.y),2.);
+     diffuseColor.rgb=mix(diffuseColor.rgb,sky,.18+.59*fresnel)*(.91+.102*swell+.15*rough);
+     float glint=max(dot(refl,normalize(vec3(.78,.28,-.56))),0.);
+     diffuseColor.rgb+=vec3(1.,.79,.49)*(.39*pow(glint,41.)+.79*pow(glint,297.));
    `)
  }
  p.put(new T.PlaneGeometry(1,1,66,34),mat,0xffffff,0,.02,z0+river/2,1200,river-96,1,-Math.PI/2)
@@ -37,6 +56,11 @@ export function riverside(scene:T.Scene,tower:T.Material,skyline:T.Texture,canop
    c.fillStyle='#ffd064';c.fillRect(260,244,51,280);c.fillRect(457,244,51,280);c.fillRect(292,355,190,52)
    c.strokeStyle='#f0bd64';c.lineWidth=6;c.strokeRect(16,16,736,736)
    c.font='bold 34px sans-serif';c.textAlign='center';c.fillText('上 海   /   SH  032',384,616)
+   c.strokeStyle='#13222962';c.lineWidth=1.6
+   for(let j=1;j<12;j++){
+     c.beginPath();c.moveTo(64*j,0);c.lineTo(64*j,768);c.stroke()
+     c.beginPath();c.moveTo(0,64*j);c.lineTo(768,64*j);c.stroke()
+   }
    c.fillStyle='#192e352a'
    for(let j=0;j<6000;j++)c.fillRect(r()*768,r()*768,2,2)
  })})
@@ -53,6 +77,23 @@ export function riverside(scene:T.Scene,tower:T.Material,skyline:T.Texture,canop
    const bank=z0+river/2+k*(river/2-48)
    p.box(0x777e81,0,-.62,bank+161*k,1200,1.25,322)
    p.box(0xcbb398,0,.468,bank,1200,.96,8)
+   p.box(0x515860,0,.042,bank+k*17,1200,.062,16)
+   for(let j=-49;j<=49;j++){
+     const x=j*9
+     p.box(ivory,x,.089,bank+k*17,4.6,.024,.169)
+     if(j%2===0){
+       p.rod(0x374852,x,3.55,bank+k*9,.124,7.1,.124)
+       p.box(ivory,x,7.1,bank+k*10,.3,.178,2.4)
+     }
+   }
+   for(let row=0;row<3;row++)for(let j=-9;j<=9;j++){
+     const x=j*37+7*Math.cos(j+row)
+     if(Math.abs(x)<(k>0?53:91))continue
+     const z=bank+k*(83+39*row+4*Math.sin(j*78))
+     if(k===1&&Math.abs(z-(landing+76))<34&&Math.abs(x-81)<36)continue
+     const h=21+(k===1?92:39)*(.5+.5*Math.cos(j*11+row*18))
+     highrise(p,tower,x,z,23,26,h,j%2?0xaac6d5:0xecd8bc,Math.abs(j)%4,false)
+   }
    for(let j=-33;j<=33;j++){
      const x=j*14+Math.sin(j*23)*2.1
      p.rod(0x726041,x,2.1,bank+k*7,.43,4,.43)
@@ -65,6 +106,7 @@ export function riverside(scene:T.Scene,tower:T.Material,skyline:T.Texture,canop
    for(let j=-15;j<=15;j++){
      if(Math.abs(j)<2)continue
      const x=j*27,h=14+r()*(k===1?108:45),w=17+r()*9,b=bank+k*(34+r()*24)
+     if(k===1&&Math.abs(x-81)<28&&Math.abs(b-landing-76)<32)continue
      p.box(navy,x,h/2,b,w,h,22)
      for(const side of [-1,1]){
        p.put(flat,tower,k===1?0xb1d1df:0xeacdac,x+side*(w/2+.03),h/2,b,22,h,1,0,side*Math.PI/2)
@@ -143,7 +185,14 @@ export function riverside(scene:T.Scene,tower:T.Material,skyline:T.Texture,canop
      moving.box(ivory,0,4.18,-4,6,.35,15)
      moving.box(orange,0,4.74,-8,2,.75,2.9)
      moving.box(0x9aafb4,0,4.89,1,.15,3,.14)
-     for(const side of [-1,1])moving.box(0xbddad8,side*4,.081,-13,.62,.045,17,0,-side*.168)
+     for(const side of [-1,1]){
+       for(let j=0;j<6;j++)moving.box(0xe4f0e9,side*2.84,3.06,-9+j*2,.056,.62,1.63)
+       for(let j=0;j<9;j++){
+         const size=1-j*.081,trail=.26*Math.sin(j*4.8+i*52)
+         moving.box(j<3?0xc2dedc:0x88abae,side*(3.25+j*1.44),.081,-11-j*6.7+trail,
+           size*.91,.042,6.88+trail,0,side*.206)
+       }
+     }
    }
    moving.flush()
  }

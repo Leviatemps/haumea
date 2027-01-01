@@ -2,7 +2,8 @@ import {StreetVoices} from './voices'
 import {platformCueIndex,platformCues} from './lineTwo'
 import {acoustics} from './acoustics'
 import {SkateAudio} from './skateAudio'
-import {bund} from './transfer'
+import {bund,flightMix} from './transfer'
+import {FlightAudio} from './flightAudio'
 import {Footfalls} from '../firenze/footfalls'
 import {settings} from '../config'
 import {exit,garden,smooth,skateJump,type Run} from './course'
@@ -24,6 +25,8 @@ export class ShanghaiSounds{
  private roadPan?:StereoPannerNode
  private gearPan?:StereoPannerNode
  private rotor?:AudioBufferSourceNode
+ private rotorPan?:StereoPannerNode
+ private flight?:FlightAudio
  private skate?:SkateAudio
  private loaded=false
  private lift=false
@@ -65,6 +68,9 @@ export class ShanghaiSounds{
        if(name==='avenue'){
          this.roadPan=ctx.createStereoPanner()
          src.connect(g).connect(this.roadPan).connect(this.out!)
+       }else if(name==='rotor'){
+         this.rotorPan=ctx.createStereoPanner()
+         src.connect(g).connect(this.rotorPan).connect(this.out!)
        }else src.connect(g).connect(this.out!)
        src.start()
        if(name==='cable'){
@@ -119,16 +125,18 @@ export class ShanghaiSounds{
    const now=this.ctx.currentTime
    if(!this.skate&&(g.skating||g.distance>=skateJump-22&&g.distance<skateJump))this.skate=new SkateAudio(this.ctx,this.out)
    this.skate?.update(g)
-   const power=smooth(g.transfer,2.4,5.3)-smooth(g.transfer,12.7,15.1)
-   const level=smooth(g.distance,bund-55,bund-4)*(1-smooth(g.distance,bund+2,bund+59))
-   this.beds.get('rotor')?.gain.setTargetAtTime(level*(.46+.14*power),now,.132)
-   this.rotor?.playbackRate.setTargetAtTime(.924+.107*power,now,.22)
+   const sound=flightMix(g.distance,g.transfer)
+   if(!this.flight&&g.distance>bund-86&&g.distance<=bund)this.flight=new FlightAudio(this.ctx,this.out)
+   this.flight?.update(g,sound)
+   this.beds.get('rotor')?.gain.setTargetAtTime(sound.level,now,.132)
+   this.rotor?.playbackRate.setTargetAtTime(sound.rate,now,.22)
+   this.rotorPan?.pan.setTargetAtTime(sound.pan,now,.14)
    const mix=acoustics(g),{tunnel}=mix
    this.beds.get('avenue')?.gain.setTargetAtTime(mix.ambient,now,.14)
    this.roadPan?.pan.setTargetAtTime(mix.pan,now,.089)
    this.beds.get('gear')?.gain.setTargetAtTime(mix.mechanism+mix.motor,now,.12)
    this.gearPan?.pan.setTargetAtTime(mix.motor&&g.next?.scene!=='robot'?.52:mix.direction,now,.073)
-   this.beds.get('mura')?.gain.setTargetAtTime(.13*(1-tunnel)+smooth(g.distance,exit-30,exit)*.35+(g.flying?.36:0),now,.21)
+   this.beds.get('mura')?.gain.setTargetAtTime(sound.city*(.13*(1-tunnel)+smooth(g.distance,exit-30,exit)*.35+(g.flying?.36:0)),now,.21)
    this.beds.get('cable')?.gain.setTargetAtTime(mix.cable,now,.08)
    if(this.lift&&!g.elevator)this.tone(760,745,.63,.1)
    if(!this.tether&&g.attached)this.tone(460,84,.18,.12)

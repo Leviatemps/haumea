@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {ease,type passenger} from './transfer'
 import type {Ride} from './skateMotion'
 
 // Overlay a sideways stance on the shared runner animation. The mixer must
@@ -133,5 +134,56 @@ export function skatePose(root:T.Group){
      node.position.lerp(p,1-r.weight);node.quaternion.slerp(q,1-r.weight)
    }
  }
- return {reset,apply}
+ // The same two-bone solver also pins the shoes to the skid step and
+ // cabin floor. Solve in the local forward frame before turning to the door.
+ function board(v:ReturnType<typeof passenger>){
+   const {u,x,step,crouch,exit}=v
+   const weight=ease(u,1.01,1.51)
+   if(!weight)return
+   for(const {node,p,q} of saved){p.copy(node.position);q.copy(node.quaternion)}
+   dirty=true
+   root.position.setScalar(0);root.quaternion.identity();model.quaternion.identity()
+   const sign=exit?-1:1,fold=ease(u,1.82,2.52)
+   pelvis.parent!.updateWorldMatrix(true,false)
+   inverse.copy(pelvis.parent!.matrixWorld).invert()
+   pelvis.position.set(0,.841-.176*crouch-.185*fold,-.096*crouch).applyMatrix4(inverse)
+   orient(pelvis,0,.14*crouch)
+   orient(spine,0,.48*crouch)
+   orient(back,0,.72*crouch)
+   orient(chest,0,.76*crouch)
+   orient(neck,0,.53*crouch)
+   orient(head,0,.27*crouch)
+   for(const [i,{thigh,calf,foot,upper,lower}] of legs.entries()){
+     const lead=(i===0)!==exit
+     const a=ease(u,lead?1.17:1.55,lead?1.56:2.03)
+     const b=ease(u,lead?1.86:2.17,lead?2.23:2.57)
+     const lift=.108*(Math.sin(Math.PI*a)+Math.sin(Math.PI*b))
+     hip.copy(thigh.position).applyMatrix4(thigh.parent!.matrixWorld)
+     ankle.set(i===0?.139:-.139,.093+.343*a+.316*b+lift-step,
+       sign*((lead?.077:-.115)+a*(lead?.415:.433)+b*(lead?.637:.616)-x))
+     axis.subVectors(ankle,hip)
+     const d=axis.length(),along=(upper*upper-lower*lower+d*d)/(2*d)
+     axis.normalize()
+     knee.set(i===0?.19:-.19,0,1).projectOnPlane(axis).setLength(Math.sqrt(Math.max(0,upper*upper-along*along)))
+     knee.add(hip).addScaledVector(axis,along)
+     orient(thigh,0,Math.PI);aim(thigh,calf,knee)
+     orient(calf,0,Math.PI);aim(calf,foot,ankle)
+     orient(foot,0,2.03+.13*Math.sin(Math.PI*a))
+   }
+   for(let i=0;i<2;i++){
+     const [arm,elbow,hand]=arms[i],side=i===0?1:-1
+     arm.parent!.updateWorldMatrix(false,false);arm.updateWorldMatrix(false,false)
+     const grab=v.reach*(i===0?1:.64)
+     tip.set(side*(.4+.12*grab),.89-.24*fold,.14-.23*fold)
+     aim(arm,elbow,tip)
+     tip.set(side*.29,.72-.31*fold,.41)
+     tip.lerp(base.set(side*.625,1.39-step,sign*(.536-x)),grab)
+     aim(elbow,hand,tip)
+   }
+   model.rotation.set(0,Math.PI,0)
+   if(weight<1)for(const {node,p,q} of saved){
+     node.position.lerp(p,1-weight);node.quaternion.slerp(q,1-weight)
+   }
+ }
+ return {reset,apply,board}
 }

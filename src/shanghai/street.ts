@@ -11,7 +11,7 @@ import type {WalkCycle} from './walk'
 import type {Cast} from './portrait'
 import {activity} from './storefront'
 import * as T from 'three'
-import {bund} from './transfer'
+import {bund,touchdown} from './transfer'
 import {crowd} from './crowd'
 import type {Anatomy} from '../firenze/anatomy'
 import {at} from './avenue'
@@ -33,7 +33,7 @@ export function street(scene:T.Scene,body:Anatomy,atlas:Cast,walkCycle:WalkCycle
  return (g:Run,camera:T.PerspectiveCamera)=>{
    p.reset()
    const s=g.distance,t=g.time
-   if(g.airborne&&g.transfer<12){p.flush();return}
+   if(g.airborne&&g.transfer<touchdown-2){p.flush();return}
    shops(p,g)
    people(p,shade,g,camera)
    traffic(p,shade,g)

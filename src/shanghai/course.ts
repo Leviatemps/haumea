@@ -705,7 +705,7 @@ export class Run{
      const t=clamp((this.lift-.95)/(liftDuration-1.9))
      return height*6*t*(1-t)/(liftDuration-1.9)
    }
-   const ramp=this.distance>=bund?.36+.64*smooth(this.distance,bund,bund+11):1-.78*smooth(this.distance,bund-6,bund)
+   const ramp=this.distance>=bund?.19+.81*smooth(this.distance,bund,bund+14):1-.81*smooth(this.distance,bund-10,bund)
    const coast=this.skating?1+(this.boardPace-1)*(1-smooth(this.boardMetres,skateLength-6,skateLength)):1
    let choicePace=1
    for(const f of forks)if(this.distance>=f.start-3&&this.distance<f.end+9){

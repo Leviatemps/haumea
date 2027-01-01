@@ -9,7 +9,7 @@ import {pudong} from './pudong'
 import {skywalk} from './skywalk'
 import {rooftops} from './roofs'
 import {riverside} from './river'
-import {bund,river,aircraft} from './transfer'
+import {bund,river,aircraft,passenger} from './transfer'
 import {reflections} from './vehicles'
 import {elevator} from './lift'
 import * as T from 'three'
@@ -180,7 +180,7 @@ export async function district(scene:T.Scene,leaves:T.Material,liveShadows:boole
  const lift=elevator(scene)
  const shadow=new T.Mesh(flat,shade)
  shadow.rotation.x=-Math.PI/2;scene.add(shadow)
- return (g:Run,camera:T.Camera)=>{
+ function update(g:Run,camera:T.Camera){
    const s=g.distance,z=g.trackZ+(g.airborne?aircraft(g.transfer).progress*river:0)
    breeze.value=settings.motion&&settings.fx?g.time*.84:0
    wear.update(s,g.time)
@@ -202,5 +202,12 @@ export async function district(scene:T.Scene,leaves:T.Material,liveShadows:boole
    shade.opacity=.64-.44*rise
    shadow.scale.set(1.07+.45*rise,1.49+.51*rise,1)
    shadow.visible=!g.airborne&&!gaps.some(a=>s>=a.start&&s<a.end)
+   if(g.airborne){
+     const v=passenger(g.transfer)
+     shadow.visible=!v.hidden&&v.step<.39
+     shadow.position.set(v.x,height+.046,-along(bund)-v.z)
+     shade.opacity=.72*(1-smooth(v.step,0,.39))
+   }
  }
+ return {update,skyline}
 }

@@ -1,5 +1,5 @@
 import {station} from './metroPath'
-import {bund,duration} from './transfer'
+import {bund,duration,takeoff,touchdown} from './transfer'
 import {prepareSkate} from './skateAudio'
 import {routeCount,Run,district,entry,exit,finish,spans,skateJump} from './course'
 import {view} from './view'
@@ -139,7 +139,7 @@ export async function start(play=false,context?:AudioContext){
    const skateLabel=g.skating?'Skate · '+g.boardRemaining+' m':
      g.boardPending?'Réception sur le skate':approaching?'Skate après le saut':
      g.boardMissed&&g.distance<skateJump+19?'Skate manqué · À pied':''
-   const location=g.airborne?(g.transfer<3?'Embarquement':g.transfer<14?'Huangpu  ·  黄浦江':'Lujiazui  ·  陆家嘴'):
+   const location=g.airborne?(g.transfer<takeoff?'Embarquement':g.transfer<touchdown-2?'Huangpu  ·  黄浦江':'Lujiazui  ·  陆家嘴'):
      g.distance===bund?'Lujiazui':district(g.distance)
    bindStats('sh-location',skateLabel||g.branchName||location)
    el('sh-skip').hidden=!(seen&&g.airborne)
