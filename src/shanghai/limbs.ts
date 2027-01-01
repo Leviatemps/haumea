@@ -70,16 +70,24 @@ export function limbs(){
      diffuseColor.rgb*=1.+visible*(fold*(.022+.132*joint)-.35*hem-.23*border);
    `)
  }
+ let used=0
  const pigment=new T.Color()
  return {
    draw(p:Parts,size:number,leg:boolean,width:number,color:number,skin:number,cuff:number,
      x:number,y:number,z:number,X:number,Y:number,Z:number,hx:number,hy:number,hz:number){
      const id=p.put(geometry,material,color,x*size,y*size,z*size,size,size,size)
+     used=id+1
      bend.setXYZW(id,X-x,Y-y,z-Z,width)
      tip.setXYZW(id,hx-x,hy-y,z-hz,Number(leg))
      pigment.setHex(skin)
      finish.setXYZW(id,pigment.r,pigment.g,pigment.b,cuff)
    },
-   update(){bend.needsUpdate=tip.needsUpdate=finish.needsUpdate=true}
+   update(){
+     if(!used)return
+     for(const a of [bend,tip,finish]){
+       a.clearUpdateRanges();a.addUpdateRange(0,4*used);a.needsUpdate=true
+     }
+     used=0
+   }
  }
 }

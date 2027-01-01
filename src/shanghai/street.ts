@@ -47,7 +47,7 @@ export function street(scene:T.Scene,body:Anatomy,atlas:Cast,walkCycle:WalkCycle
    for(const o of g.obstacles){
      if((o.s>bund)!==(s>=bund)||o.s<s-7||o.s>s+93||o.kind==='crane'||o.kind==='gap')continue
      if(o.rail){
-       if(o.rail!=='traveler')railObstacle(p,o,o.rail)
+       if(o.rail!=='traveler')railObstacle(p,o,o.rail,s)
        continue
      }
      if(o.kind==='cycle'||o.kind==='scooter'||o.kind==='taxi'||o.kind==='bike'||o.kind==='group'||o.kind==='crowd'||o.kind==='car')continue
@@ -59,7 +59,7 @@ export function street(scene:T.Scene,body:Anatomy,atlas:Cast,walkCycle:WalkCycle
      // The fabric edge and scaffold crossbar sit one metre in front of the centre.
      const q=at(along(o.s)+(o.kind==='beam'&&o.s<entry?1.03:0))
      p.frame(q.x,q.z,q.a,o.s<entry?floor(o.s):0)
-     if(o.s>entry&&o.s<bund){equipment(p,shade,o,g);continue}
+     if(o.s>entry&&(o.s<bund||o.kind==='cargo'||o.kind==='solar'||o.kind==='platform')){equipment(p,shade,o,g);continue}
      const x=obstacleX(o,s,g.seed),z=0,y=floor(o.s)
      if(o.kind==='gantry'){works.gantry(p,shade,o,g.seed,t);continue}
      if(o.kind==='trench'){works.repair(p,shade,o.s,t);continue}
@@ -84,8 +84,6 @@ export function street(scene:T.Scene,body:Anatomy,atlas:Cast,walkCycle:WalkCycle
          p.box(dark,x+3.38*k,y+1.62,z,.19,3.24,.31)
          p.box(yellow,x+3.38*k,y+.37,z,.36,.74,.53)
        }
-       // Keep the posts in view, but never let the lintel mask the landing.
-       if(s>o.s+.45)continue
        p.box(dark,x,y+2.25,z,6.91,1.94,.27)
        for(let j=-9;j<=9;j++)p.box(yellow,x+j*.35,y+1.52,z-.153,.179,.46,.05,0,0,-.52)
        for(const k of [-1,1])p.put(cube,glow,0xffefda,x+k*.28,y+2.31,z-.157,.72,.127,.05,0,0,k*.61)

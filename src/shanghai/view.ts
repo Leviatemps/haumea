@@ -1,5 +1,6 @@
-import {metroX,underground} from './metroPath'
+import {metroX,underground,onboard} from './metroPath'
 import {skateboard} from './skate'
+import {stride} from './stride'
 import {ride} from './skateMotion'
 import {skatePose} from './skatePose'
 import {exposure} from './lightscape'
@@ -51,14 +52,19 @@ export async function view(canvas:HTMLCanvasElement){
  contact.frustumCulled=false
  scene.add(contact)
  const hand=new T.Vector3(),target=new T.Vector3(),axis=new T.Vector3(0,1,0)
+ const sunDay=sun.color.clone(),sunTube=new T.Color(0xe4f6ff)
+ const fillDay=ambient.color.clone(),fillTube=new T.Color(0xe6faff)
+ const groundDay=ambient.groundColor.clone(),groundTube=new T.Color(0xc3cfd5)
  let ratio=1
  const resize=()=>{
    camera.aspect=innerWidth/innerHeight
    camera.fov=camera.aspect<.87?69:56
    camera.updateProjectionMatrix()
    const native=Math.min(devicePixelRatio,quality[settings.profile].dpr,touch?1.55:1.75)
-   render.setPixelRatio(Math.max(.62,native*ratio*settings.res/100))
-   render.setSize(innerWidth,innerHeight,false)
+   // One drawing-buffer allocation per adjustment instead of two.
+   const dpr=Math.max(.62,native*ratio*settings.res/100)
+   if(canvas.width!==Math.floor(innerWidth*dpr)||canvas.height!==Math.floor(innerHeight*dpr))
+     render.setDrawingBufferSize(innerWidth,innerHeight,dpr)
  }
  resize()
  let wall=0,frames=0,budget=0
@@ -67,8 +73,15 @@ export async function view(canvas:HTMLCanvasElement){
    const r=ride(g)
    const light=exposure(s)
    const tunnel=underground(s)
+   // Broad cool light from the station strips and a softer cabin fill.
+   // Fixed to the scene and kept static in reduced-motion mode.
+   const cabin=onboard(s)
+   const wash=settings.motion?.061*Math.cos((s-736)*Math.PI/4)*(1-cabin):0
+   sun.color.lerpColors(sunDay,sunTube,tunnel)
+   ambient.color.lerpColors(fillDay,fillTube,tunnel)
+   ambient.groundColor.lerpColors(groundDay,groundTube,tunnel)
    sun.intensity=light.sun*(1-.79*tunnel)
-   ambient.intensity=light.fill+tunnel*1.04
+   ambient.intensity=light.fill+tunnel*(1.04+wash-.13*cabin)
    haze.density=light.density+tunnel*.008
    haze.color.lerpColors(streetMist,skyMist,light.roof).lerp(coolMist,.69*light.shade).lerp(tunnelMist,tunnel)
    const portrait=camera.aspect<.87
@@ -108,13 +121,11 @@ export async function view(canvas:HTMLCanvasElement){
    // Follow a slide below the awning until the camera itself clears
    // the rear supports. The canopy stays in place for the whole crossing.
    let under=0
-   if(s<bund){
-     for(const o of g.obstacles){
-       if(o.s>=bund)break
-       if(o.kind!=='beam')continue
-       const delta=s-o.s
-       under=Math.max(under,smooth(delta,settings.motion?-7:-15,1)*(1-smooth(delta,5,settings.motion?12:19)))
-     }
+   for(const o of g.obstacles){
+     if(o.s>s+15)break
+     if(o.kind!=='beam'||o.s<s-19)continue
+     const delta=s-o.s
+     under=Math.max(under,smooth(delta,settings.motion?-7:-15,1)*(1-smooth(delta,5,settings.motion?12:19)))
    }
    camera.position.y-=(1.324+g.y*.33)*under+.30*glide*(1-under)
    const aim=at(aimZ,u*.45-offset*1.36)
@@ -126,6 +137,10 @@ export async function view(canvas:HTMLCanvasElement){
    const tx=tunnel?metroX(z,u*.52)+(metroX(z)-metroX(camZ))*9/dist:aim.x
    const ty=eye+5.7*incline+g.y*(g.flying?.85:.18)+.93-2.7*swing+.08*lift
    camera.lookAt(tx,ty+.088*lift+.498*close-.066*under,-aim.z+lift*9)
+   if(settings.motion){
+     const load=g.recovery
+     camera.position.y-=.036*g.impact*smooth(load,0,.19)*(1-smooth(load,.19,.32))
+   }
    if(settings.motion)camera.rotateZ(.072*turn-.038*u-.094*swing*(span?.side??0)+
      glide*(.093*r.curve-.024*r.steer))
    sun.position.set(origin.x+30*sunSlope.x,y+30,-origin.z-4-30*sunSlope.z);sun.target.position.set(origin.x,y,-origin.z-4)
@@ -134,8 +149,9 @@ export async function view(canvas:HTMLCanvasElement){
    wall=T.MathUtils.damp(wall,g.wall,11,dt)
    stance.reset()
    resetHead()
-   hero.update(dt,r.on?'idle':pose,g.speed,(g.lane*1.94-u)*.58,g.slide?.83-g.slide:g.air,0,0,g.slide,false,g.jumps===2,Math.abs(wall))
-   look(g.time,pan*.45-turn*.55-preview*.22-(g.lane*1.94-u)*.24,.32+.65*smooth(s,0,350),dt)
+   hero.update(dt,r.on?'idle':pose,g.speed,(g.lane*1.94-u)*.58,g.slide?.83-g.slide:g.air,0,0,g.slide,false,g.jumps===2||g.recovery>0&&g.impact>.94,Math.abs(wall))
+   const motion=stride(g,turn)
+   look(g.time,pan*.45-turn*.55-preview*.22-(g.lane*1.94-u)*.24,.32+.65*smooth(s,0,350),dt,motion)
    stance.apply(r,turn,g.time)
    board.draw(r)
    const runnerPos=at(z,metroX(s,u+wall*.46))

@@ -70,6 +70,7 @@ export class Parts{
  flush(){
    for(const {mesh:m} of this.parts.values()){
      m.visible=m.count>0
+     if(!m.visible)continue
      for(const a of [m.instanceMatrix,m.instanceColor!]){
        a.clearUpdateRanges();a.addUpdateRange(0,m.count*a.itemSize);a.needsUpdate=true
      }

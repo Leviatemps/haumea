@@ -1,3 +1,4 @@
+import type {stride} from './stride'
 import {walking} from './walk'
 import {portrait} from './portrait'
 import * as T from 'three'
@@ -154,15 +155,26 @@ export async function runner(){
  const body=anatomy(model)!
  const hero=new Hero(model,false)
  const head=scene.getObjectByName('Head')!
- const original=head.quaternion.clone()
+ const chest=scene.getObjectByName('spine_03')!
+ const arms=['l','r'].map(side=>scene.getObjectByName('upperarm_'+side)!)
+ const joints=[head,chest,...arms].map(bone=>({bone,original:bone.quaternion.clone()}))
  let gaze=0
- function look(t:number,turn:number,effort:number,dt:number){
-   original.copy(head.quaternion)
+ function resetHead(){
+   for(const {bone,original} of joints)bone.quaternion.copy(original)
+ }
+ function look(t:number,turn:number,effort:number,dt:number,m:ReturnType<typeof stride>){
+   for(const {bone,original} of joints)original.copy(bone.quaternion)
+   chest.rotateY(-m.shoulders)
+   chest.rotateZ(m.tilt)
+   chest.rotateX(m.tuck)
+   arms[0].rotateZ(-m.spread);arms[1].rotateZ(m.spread)
+   head.rotateY(m.shoulders*.64-.174*m.look)
+   head.rotateX(m.pitch-.65*m.tuck)
    gaze=T.MathUtils.damp(gaze,turn,8,dt)
    head.rotateY(gaze*.24)
    head.rotateX(.013*Math.sin(3.9*t)*effort)
    const blink=T.MathUtils.smoothstep(Math.cos(1.65*t+.46*Math.sin(1.17*t)-2),.988,1)
    expression.set(effort,blink,effort*(.47+.31*Math.sin(t*4.7)),gaze)
  }
- return {hero,wind,body,atlas,walkCycle,look,resetHead:()=>head.quaternion.copy(original),wrist:scene.getObjectByName('hand_r')!}
+ return {hero,wind,body,atlas,walkCycle,look,resetHead,wrist:scene.getObjectByName('hand_r')!}
 }

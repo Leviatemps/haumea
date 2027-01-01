@@ -1,0 +1,31 @@
+import {onboard,underground} from './metroPath'
+import {clamp,entry,exit,smooth,type Run} from './course'
+import {crossings} from './avenue'
+
+// Gain envelopes are evaluated at the runner rather than on a repeating
+// timer. A nearby intersection opens the soundstage. Glass damps it.
+export function acoustics(g:Run){
+ const s=g.distance,tunnel=underground(s),car=onboard(s)
+ let road=0,pan=0
+ for(const c of crossings){
+   const d=c.s-s
+   const near=1-smooth(Math.abs(d),1,31)
+   if(near>road){
+     road=near
+     pan=near*c.side*(g.seed%2?-1:1)*(.64-1.28*smooth(-d,-15,6))
+   }
+ }
+ const outside=(1-tunnel)*(1-smooth(s,entry-20,entry+8))
+ const roof=smooth(s,exit-14,exit+5)
+ // Leave space for the station announcements and the helicopter.
+ const ambient=(.185+.23*road)*outside+.064*roof*(g.airborne?0:1)
+ const square=(.4-.14*tunnel-.16*car)*(1-smooth(s,entry-20,entry+16))
+ const n=g.next,d=n?n.s-s:Infinity
+ const machine=n?.kind==='platform'||n?.kind==='hoist'
+ const motion=machine?smooth(d,16,24)*(1-smooth(d,45,54)):0
+ const wheels=n?.rail==='cart'?smooth(d,11,22)*(1-smooth(d,38,51)):0
+ const mechanism=motion*.19+wheels*.095
+ const direction=n?clamp((n.kind==='platform'?-n.lane:n.lane)*.54-g.x*.24,-.8,.8):0
+ return {ambient,pan,square,tunnel,car,mechanism,direction,
+   cable:g.attached?.49:g.elevator?.15:.12*tunnel+.13*car}
+}

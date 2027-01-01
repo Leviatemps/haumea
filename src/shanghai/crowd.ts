@@ -194,17 +194,33 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
  distantHead.setAttribute('portraitId',midIds)
  distantHead.setAttribute('eyeMotion',midLooks)
  const clip=new T.Frustum(),vp=new T.Matrix4(),bounds=new T.Sphere(new T.Vector3(),1.24)
- let seed=-1,population:Resident[]=[],guests:Resident[]=[]
+ // Index by track position once per course. A run can seek backwards and
+ // revisit the same cell, so no mutable spawn or despawn cursor is needed.
+ const cellSize=32
+ function buckets(people:Resident[]){
+   const groups=new Map<number,Resident[]>()
+   for(const a of people){
+     const key=Math.floor(a.s/cellSize)
+     let group=groups.get(key)
+     if(!group)groups.set(key,group=[])
+     group.push(a)
+   }
+   return groups
+ }
+ const empty:Resident[]=[]
+ let seed=-1,population=buckets(empty),guests=buckets(empty)
  return (p:Parts,shade:T.Material,g:Run,camera:T.PerspectiveCamera)=>{
    const upstairs=g.distance>=exit
    if((g.distance>entry+1&&!upstairs)||g.airborne)return
    camera.updateMatrixWorld()
    clip.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
    if(seed!==g.seed){
-     seed=g.seed;population=residents(seed,g.obstacles);guests=residents(seed,[],true)
+     seed=g.seed;population=buckets(residents(seed,g.obstacles));guests=buckets(residents(seed,[],true))
    }
    const runnerX=metroX(g.distance,g.x),shift=trainShift(g.distance)
-   for(const a of upstairs?guests:population){
+   const cast=upstairs?guests:population
+   const first=Math.floor((g.distance-15)/cellSize),last=Math.floor((g.distance+68)/cellSize)
+   for(let cell=first;cell<=last;cell++)for(const a of cast.get(cell)??empty){
      if(upstairs&&(a.s>bund)!==(g.distance>=bund))continue
      const d=a.s-g.distance
      if(d< -15||d>68)continue
@@ -218,7 +234,7 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
      const y=a.patio?.y??metroY(a.s)
      bounds.center.set(v.x,y+.92,-v.z)
      if(!clip.intersectsSphere(bounds))continue
-     const near=distance<(a.journey?(touch?7:10):upstairs?11:touch?12:15)
+     const near=distance<(a.journey?(touch&&a.seat?5.4:touch?7:10):upstairs?11:touch?12:15)
      const seated=!!a.seat,inTrain=seated&&y<0
      const detailed=a.job||a.visit||a.staff||a.service||a.activity!=='walk'
      const mid=a.journey?distance<(touch?15:21):seated||!!a.visit?.delivery||distance<(upstairs?33:a.job==='visitor'?44:detailed?34:touch?19:24)
@@ -250,12 +266,12 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
      const pushing=a.job==='handler'?unload(a.encounter!.hazard,g.distance,g.seed).push:0
      const cameraUser=a.activity==='photo'||a.job==='visitor'
      const stoop=taxi?.crouch??0
-     const lean=posture.lean+.143*pushing+.42*stoop-(.062+.089*a.focus)*action.startle+(move.serve?.reach??0)*.188
+     const lean=posture.lean+(a.job==='cleaner'?.064+.07*walk:0)+.143*pushing+.42*stoop-(.062+.089*a.focus)*action.startle+(move.serve?.reach??0)*.188
      const bob=posture.bob-.345*stoop+(seated?(a.seat+.094)/size-.957:0)
      const hip=.957-.029*walk+bob,shoulder=1.376+bob,head=1.608+bob-(a.older?.012:0)
      const coat=a.top,skin=a.skin,yaw=v.yaw
      const courier=a.encounter?.hazard.scene==='crossing'&&a.encounter.index===0
-     const uniform=a.job==='handler'||courier||parcel||move.serve||a.activity==='cook'
+     const uniform=a.job==='cleaner'||a.job==='handler'||courier||parcel||move.serve||a.activity==='cook'
      if(!upstairs&&!seated&&!y&&distance<22&&distance>0&&Math.abs(v.side)>3.4)
        mirror(p,camera,v.station,v.side,size,bob,coat)
      const person=(geo:T.BufferGeometry,c:number,x:number,y:number,z:number,w:number,h:number,l:number,rx=0,ry=0,rz=0)=>{
@@ -294,7 +310,7 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
      joint(a.base,sway,hip+.005,0,.343*a.width,.142,.257*a.bulk,0,posture.pelvis)
      if(a.skirt&&!seated&&!uniform)person(a.cut===3?dress:skirt,a.base,sway,bob,.032*walk,a.width,1,a.bulk,-posture.drag,.065*sw*walk+.035*posture.lag)
      segment(skin,torsoX,head-.051,frontShift-.012,torsoX,shoulder+.018,torsoZ,.104)
-     if(a.job==='handler'){
+     if(a.job==='handler'||a.job==='cleaner'){
        for(const k of [-1,1])person(cube,0xeff5ca,torsoX+k*.098,1.261+bob,torsoZ+.143,.044,.329,.024,-lean,rotation)
        person(cube,0xf5c73e,torsoX,1.153+bob,torsoZ+.143,.325,.043,.028,-lean,rotation)
      }
@@ -535,6 +551,8 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
          target(1,k*.181,(a.encounter?.hazard.scene==='sofa'?1.264:1.246)+.032*Math.sin(v.elapsed*8.2),.255)
        }else if(a.role==='jogger'){
          target(1,k*.212,1.17+.142*k*Math.sin(phase),.249+.237*k*Math.sin(phase))
+       }else if(a.job==='cleaner'){
+         target(1,k*.235,1.066,.412)
        }else if(a.job==='handler'){
          target(pushing,k*.238,1.054,.325)
        }else if(a.job==='chase'){
@@ -616,7 +634,7 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
          person(line,white,cx,cy+.068*scale*Math.cos(tilt),cz-.068*scale*Math.sin(tilt),.102*scale,.018*scale,.102*scale,tilt)
          person(line,0xe7d2af,cx,cy,cz,.092*scale,.057*scale,.092*scale,tilt)
        }
-       if(!courier&&!cameraUser&&!inTrain&&k<0&&a.style>.62&&!cup&&(!listen||a.activity==='elder')&&!a.visit?.delivery&&a.activity!=='commuter'){
+       if(!courier&&a.job!=='cleaner'&&!cameraUser&&!inTrain&&k<0&&a.style>.62&&!cup&&(!listen||a.activity==='elder')&&!a.visit?.delivery&&a.activity!=='commuter'){
          const bag=arm.hx-.036+.019*Math.sin(phase-.55)*walk
          person(cube,a.bag,bag,arm.hy-.257,arm.hz,.175,.321,.274,.14*sw*walk)
          for(const l of [-1,1])segment(black,bag,arm.hy,arm.hz,bag,arm.hy-.133,arm.hz+l*.089,.014,line)

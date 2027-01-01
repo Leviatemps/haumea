@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {exit,garden,height as h,obstacleX,type Hazard,type Run} from './course'
+import {cradle,lane,exit,garden,height as h,obstacleX,type Hazard,type Run} from './course'
 import {Parts,cube,flat,glow,matte} from './geometry'
 import {paint,random} from './materials'
 
@@ -131,13 +131,87 @@ export function rooftops(tree:T.Texture,shade:T.Material,leaves:T.Material){
  return {wood,side}
 }
 
+// The cells, collector bars and glass reflection share one instanced
+// material. Only the steel frames need their own geometry.
+function photovoltaic(){
+ return new T.MeshPhongMaterial({shininess:58,specular:0x738999,map:paint(320,288,c=>{
+   c.fillStyle='#8098ad';c.fillRect(0,0,320,288)
+   for(let j=0;j<9;j++)for(let i=0;i<10;i++){
+     const x=32*i,y=32*j
+     c.fillStyle=(j+i*3)%7?'#0c2242':'#102b4b'
+     c.beginPath();c.roundRect(x+1,y+1,30,30,3);c.fill()
+     c.fillStyle='#345574'
+     for(let q=3;q<32;q+=4)c.fillRect(x+q,y+1,.7,30)
+     c.fillStyle='#90b1c8'
+     for(let q=8;q<32;q+=16)c.fillRect(x+1,y+q,30,.8)
+   }
+   const sky=c.createLinearGradient(10,0,195,292)
+   sky.addColorStop(0,'#c9eeff78');sky.addColorStop(.55,'#8ad6ff1a')
+   sky.addColorStop(.56,'#44699642');sky.addColorStop(1,'#0e284211')
+   c.fillStyle=sky;c.fillRect(0,0,320,288)
+ })})
+}
+function workZone(p:Parts,shade:T.Material,panel:T.Material,o:Hazard,g:Run){
+ const pass=o.lane*lane
+ for(const k of [-1,1]){
+   for(let j=0;j<2;j++)p.put(cube,glow,0x68f7bb,pass+k*.224,h+.034,-1.7-j*.78,.106,.022,.705,0,k*.76)
+ }
+ if(o.kind==='solar'){
+   for(const side of [-1,0,1]){
+     if(o.lane===side)continue
+     const x=side*lane
+     p.put(flat,shade,ivory,x-.14,h+.028,-.16,2.6,2.3,1,-Math.PI/2)
+     for(const k of [-1,1]){
+       p.box(zinc,x+k*.66,h+.074,0,.117,.148,1.32)
+       p.box(carbon,x+k*.66,h+.585,.395,.073,1.17,.085)
+       p.box(brass,x+k*.66,h+.166,-.462,.108,.352,.095)
+     }
+     p.box(zinc,x,h+.86,0,1.8,1.68,.105,-.675)
+     p.put(flat,panel,0xffffff,x,h+.903,-.054,1.723,1.602,1,-.675)
+     for(const k of [-1,1])p.put(cube,glow,0xffbc47,x+k*.79,h+.282,-.608,.108,.097,.012)
+   }
+   return
+ }
+ const {x,y,half}=cradle(o,g.distance)
+ const steel=h+y
+ p.put(flat,shade,ivory,x-.25,h+.025,-.11,4.87,2.2,1,-Math.PI/2)
+ // Twin trolleys suspend a maintenance cradle from the overhead rail.
+ for(const k of [-1,1]){
+   p.box(carbon,k*3.67,h+2.13,0,.193,4.26,.243)
+   p.box(ochre,k*3.67,h+.53,0,.29,1.06,.38)
+   p.box(carbon,k*3.67,h+.086,0,.56,.172,1.61)
+   const end=x+k*(half-.115)
+   p.box(ochre,end,h+3.947,0,.49,.32,.49)
+   for(const j of [-1,1]){
+     p.rod(carbon,end+j*.089,(h+3.86+steel+1.23)/2,0,.033,3.86-y-1.23,.033)
+     p.box(zinc,end,steel+.66,j*.472,.071,1.24,.066)
+     p.box(ochre,end,steel+1.223,j*.226,.118,.115,.568)
+   }
+   p.box(carbon,end,steel+1.084,0,.29,.39,.33)
+   p.put(cube,glow,Math.sin(g.time*7)>0?0xffcc48:0xff7e25,end,steel+1.335,0,.135,.134,.135)
+ }
+ p.box(brass,0,h+4.15,0,7.77,.249,.19)
+ p.box(carbon,0,h+4.003,0,7.77,.076,.349)
+ p.box(ochre,x,steel,0,half*2,.213,1.13)
+ for(const j of [-1,1]){
+   for(const dy of [.56,1.17])p.box(zinc,x,steel+dy,j*.47,half*2,.055,.064)
+   for(const k of [-1,0,1])p.box(carbon,x+k*.83,steel+.61,j*.47,.056,1.16,.057)
+ }
+ for(let i=-6;i<=6;i++)p.box(carbon,x+i*.259,steel,-.574,.117,.208,.016,0,0,-.52)
+ p.box(teal,x-.86,steel+.39,0,.98,.569,.65)
+ p.box(zinc,x-.86,steel+.69,0,1.04,.08,.729)
+ p.box(ochre,x,steel+.79,-.528,.773,.636,.055)
+ for(const k of [-1,1])p.put(cube,glow,ivory,x,steel+.79+k*.119,-.563,.406,.078,.018,0,0,-k*o.lane*.708)
+}
 export function roofEquipment(leaves:T.Material){
+ const panel=photovoltaic()
  const signs=['空中花园','施工通道','设备机房'].map((name,i)=>new T.MeshLambertMaterial({map:paint(512,128,c=>{
    c.fillStyle=['#13463d','#ad471d','#364d55'][i];c.fillRect(0,0,512,128)
    c.strokeStyle='#ffe2a8';c.lineWidth=3;c.strokeRect(7,7,498,114)
    c.fillStyle='#ffedcd';c.textAlign='center';c.font='bold 80px sans-serif';c.fillText(name,256,93,460)
  })}))
  return (p:Parts,shade:T.Material,o:Hazard,g:Run)=>{
+   if(o.kind==='platform'||o.kind==='solar')return workZone(p,shade,panel,o,g)
    const x=obstacleX(o,g.distance),s=o.s,t=g.time
    if(o.kind==='beam'){
      const gazebo=garden(s),metal=gazebo?teal:carbon,rim=gazebo?0x9b5432:brass

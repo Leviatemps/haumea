@@ -1,7 +1,7 @@
 import {station} from './metroPath'
 import {bund,duration} from './transfer'
 import {prepareSkate} from './skateAudio'
-import {Run,district,entry,exit,finish,spans,skateJump} from './course'
+import {routeCount,Run,district,entry,exit,finish,spans,skateJump} from './course'
 import {view} from './view'
 import {ShanghaiSounds} from './sounds'
 import {icon,circle} from '../ui/art'
@@ -34,15 +34,16 @@ export async function start(play=false,context?:AudioContext){
  let skate=params.get('essai')==='skate'
  let extension=params.get('essai')==='rues'
  let sky=params.get('essai')==='virage'
+ let sprint=params.get('essai')==='pudong'
  let roofs=params.get('essai')==='toits'
- let practice=sky||metro||bridge||moving||traffic||slalom||skate||extension||roofs||portrait||helicopter||params.get('essai')==='filin'
+ let practice=sprint||sky||metro||bridge||moving||traffic||slalom||skate||extension||roofs||portrait||helicopter||params.get('essai')==='filin'
  let seen=storage.read('shanghai_flight',false)
  const audio=new ShanghaiSounds(context)
  loading(.14)
  const loadingWorld=view(canvas)
  prepareSkate()
  const world=await loadingWorld
- let index=practice||qa?0:Math.floor(Math.random()*8)
+ let index=practice||qa?0:Math.floor(Math.random()*routeCount)
  let g=new Run(index),mode:Screen='menu',last=0,best=storage.read('shanghai_best',0)
  let previous:Screen='menu'
  loading(.83)
@@ -63,13 +64,13 @@ export async function start(play=false,context?:AudioContext){
    const label=start?'上海　/　2026':help?'Shanghai　/　2026':pause?'Shanghai　/　'+num(g.distance)+' m':won?'Lujiazui · Pudong':g.hit
    const title=start?'Shanghai':help?'Commandes':pause?'Pause':won?'Arrivée':'Fin de course'
    let actions=''
-   if(start)actions=button('restart',sky?'Essayer le double saut':metro?'Entrer dans le métro':bridge?'Sur la passerelle':moving?'Traverser le carrefour':traffic?'Déjouer le trafic':slalom?'Traverser la foule':skate?'Essayer le skate':extension?'Explorer les rues':roofs?'Sur les toits':portrait?'Prendre l’ascenseur':helicopter?'Vers l’héliport':practice?'Essayer le filin':'Courir',true)+(!practice?button('skate','Essayer le skate')+button('metro','Métro'):button('all','Parcours complet'))+button('help','Commandes')
+   if(start)actions=button('restart',sprint?'Derniers 300 m':sky?'Essayer le double saut':metro?'Entrer dans le métro':bridge?'Sur la passerelle':moving?'Traverser le carrefour':traffic?'Déjouer le trafic':slalom?'Traverser la foule':skate?'Essayer le skate':extension?'Explorer les rues':roofs?'Sur les toits':portrait?'Prendre l’ascenseur':helicopter?'Vers l’héliport':practice?'Essayer le filin':'Courir',true)+(!practice?button('skate','Essayer le skate')+button('metro','Métro'):button('all','Parcours complet'))+button('help','Commandes')
    if(pause)actions=button('resume','Reprendre',true)+button('restart','Recommencer')+button('help','Commandes')
    if(help)actions=button('back','Retour',true)
    if(mode==='end')actions=button('restart','Rejouer',true)+(practice?button('all','Parcours complet'):button('training','Essayer le filin'))
    ui.innerHTML=`<section class="sh-page ${start?'sh-main':''}">${header()}
     <article><div class="sh-tag">${label}</div><h1>${title}</h1>
-    ${start?`<p>${sky?'Deux sauts successifs, puis suis la courbe et glisse sous la poutre.':metro?'Ligne 2　·　Suis les pièces pour monter à bord, puis slalome entre les voyageurs.':bridge?'Monte les marches et franchis la barrière au sommet.':moving?'Glisse sous le canapé, évite le taxi en virage puis slalome entre les touristes.':traffic?'Évite le scooter et surveille les véhicules. Suis les pièces pour traverser le marché.':slalom?'Suis les pièces. Deux flèches indiquent deux changements de voie.':skate?'Saute le chantier. Sur le skate, maintiens '+(touch?'le doigt après le balayage':'↑')+' pour sauter plus haut, ou saute deux fois pour un kickflip.':extension?'Rue des enseignes　·　Entraînement':roofs?'Toits du Bund　·　Entraînement':portrait?'Ascenseur panoramique　·　Entraînement':helicopter?'Du Bund à Pudong　·　Entraînement':practice?'Les grues du Bund　·　Filin':'Nanjing Road → Lujiazui　·　'+num(finish)+' m'}</p>`:
+    ${start?`<p>${sprint?'Suis les flèches vertes entre les panneaux et les nacelles. Deux flèches indiquent deux changements de voie.':sky?'Deux sauts successifs, puis suis la courbe et glisse sous la poutre.':metro?'Ligne 2　·　Suis les pièces pour monter à bord, puis slalome entre les voyageurs.':bridge?'Monte les marches et franchis la barrière au sommet.':moving?'Glisse sous le canapé, évite le taxi en virage puis slalome entre les touristes.':traffic?'Évite le scooter et surveille les véhicules. Suis les pièces pour traverser le marché.':slalom?'Suis les pièces. Deux flèches indiquent deux changements de voie.':skate?'Saute le chantier. Sur le skate, maintiens '+(touch?'le doigt après le balayage':'↑')+' pour sauter plus haut, ou saute deux fois pour un kickflip.':extension?'Rue des enseignes　·　Entraînement':roofs?'Évite la nacelle puis enchaîne les sauts et les traversées au filin.':portrait?'Ascenseur panoramique　·　Entraînement':helicopter?'Du Bund à Pudong　·　Entraînement':practice?'Les grues du Bund　·　Filin':'Nanjing Road → Lujiazui　·　'+num(finish)+' m'}</p>`:
     help?`<div class="sh-guide"><p><b>${touch?'Balaye à gauche ou à droite':'←　→'}</b>Une voie par geste, deux pour une double flèche</p><p><b>${touch?'Balaye vers le haut':'↑　/　Espace'}</b>Saute une ou deux fois</p><p><b>${touch?'Balaye vers le bas':'↓'}</b>Glisse sous les auvents et les poutres</p><p><b>Skate</b>Maintiens le saut pour monter plus haut, saute deux fois pour un kickflip</p><p><b>Mur orange</b>Saute dans la voie qui longe le mur</p><p><b>${hold} · Filin</b>Relâche au signal vert</p></div>`:
     pause?'':`<p>${num(g.distance)} m · ${num(g.score)} pts · ${g.coins} pièces</p><p>${practice?'Entraînement':('Record　'+num(best)+' pts')}</p>`}
     <div class="sh-actions">${actions}</div></article>
@@ -91,7 +92,7 @@ export async function start(play=false,context?:AudioContext){
        if(mode==='run'&&g.airborne&&seen){g.skipFlight();advance(0)}
        break
      case 'metro':case 'all':case 'training':case 'skate':{
-       sky=bridge=moving=traffic=slalom=skate=extension=roofs=portrait=helicopter=false
+       sprint=sky=bridge=moving=traffic=slalom=skate=extension=roofs=portrait=helicopter=false
        metro=id==='metro'
        skate=id==='skate'
        practice=metro||skate||id==='training'
@@ -122,8 +123,10 @@ export async function start(play=false,context?:AudioContext){
      case 'restart':
        // Keep both mirrored moving-day starts on the sofa layout.
        g=new Run(moving?index%2:index,bridge?66:moving?325:traffic?134:slalom?199:skate?skateJump-20:
-         sky?exit+286:metro?station-6:extension?371:roofs?exit:portrait?entry-17:helicopter?bund-15:practice?spans[0].start-33:0)
-       index++
+         sprint?bund:sky?exit+286:metro?station-6:extension?371:roofs?exit:portrait?entry-17:helicopter?bund-15:practice?spans[0].start-33:0)
+       if(sprint)g.skipFlight()
+       // Vary both the street and rooftop layouts on the next attempt.
+       index=(index+9)%routeCount
        world.draw(g,0);render('run');break
    }
  }

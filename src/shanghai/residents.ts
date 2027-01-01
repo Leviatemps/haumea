@@ -6,7 +6,7 @@ import {office,garage,inShop,servesCoffee,meal,serving,visits,units,passage,fron
 import {doors,metroX} from './metroPath'
 import {cruise as routePace,entry,at,streets,crossings,corners,pedestrianGreen,walkSignal} from './avenue'
 import {random} from './materials'
-import {unload,traveler,alight,ladder,smooth,walker,partySize,type Hazard} from './course'
+import {cleaning,lane,unload,traveler,alight,ladder,smooth,walker,partySize,type Hazard} from './course'
 import {wardrobe} from './wardrobe'
 
 const skin=[0xc9916c,0xe0b28a,0xd19a73,0x9e664e,0xe7be9e,0xba8363]
@@ -56,7 +56,7 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
    const layer=motion(),collar=motion(),fabric=motion(),part=motion()
    const unit=Math.abs(x)>6.7?units.find(u=>u.side===Math.sign(x)&&Math.abs(s-u.s)<=u.plot*.5):undefined
    const silhouette=age*.32+frame*.17+stature*.09
-   return {job:undefined as 'visitor'|'colleague'|'handler'|'chase'|'office'|undefined,exchange:undefined as Exchange|undefined,silhouette,unit,journey:undefined as Journey|undefined,activity:'walk' as Activity,seat:0,serveSide:0,s,x,role,visit,staff,tile,gait,layer,collar,fabric,part,service:0,patio:undefined as Patio|undefined,meeting:s,heading,speed,phase,partner,encounter:undefined as Encounter|undefined,female,older,scale,hair,...outfit,build,width,bulk,weight,drift,focus,blinkRate,earphones,watch,earCall,
+   return {job:undefined as 'cleaner'|'visitor'|'colleague'|'handler'|'chase'|'office'|undefined,exchange:undefined as Exchange|undefined,silhouette,unit,journey:undefined as Journey|undefined,activity:'walk' as Activity,seat:0,serveSide:0,s,x,role,visit,staff,tile,gait,layer,collar,fabric,part,service:0,patio:undefined as Patio|undefined,meeting:s,heading,speed,phase,partner,encounter:undefined as Encounter|undefined,female,older,scale,hair,...outfit,build,width,bulk,weight,drift,focus,blinkRate,earphones,watch,earCall,
      length:(older?1.09:1.26)*scale*outfit.stride*(1-load*.25),offset:r()*8,style:r(),skin:pick(skin),
      hairColor:older?pick([0x645d56,0x999891,0x383430]):pick([0x1f1b1b,0x17181c,0x352421,0x432d24])}
  }
@@ -166,10 +166,23 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
  // Cast the playable groups separately from background walkers. The
  // first pair strolls towards us, the later group has stopped for directions.
  for(const hazard of events){
+   if(hazard.rail==='cart'){
+     const f=cleaning(hazard,hazard.s)
+     const worker=person(f.worker,metroX(f.worker,hazard.lane*lane),'stroll',Math.PI,1.23,r()*6.28,0)
+     worker.encounter={hazard,index:0}
+     worker.job='cleaner';worker.meeting=hazard.s
+     worker.top=0x187687;worker.hat=worker.shorts=worker.skirt=worker.earCall=false
+     worker.scale=1;worker.style=.7;worker.length=1.28
+     people.push(worker)
+     continue
+   }
    if(hazard.rail==='traveler'){
      for(let i=0;i<2;i++){
        const a=traveler(hazard,hazard.s,i)
-       const actor=person(a.z,metroX(a.z,a.x),i===0?'stroll':'phone',Math.PI,.56,r()*6.28,0)
+       const chatting=hazard.lane===0
+       const role=chatting?'chat':i===(seed+hazard.s)%2?'phone':'stroll'
+       const actor=person(a.z,metroX(a.z,a.x),role,Math.PI,.8,r()*6.28,chatting?(i?1:-1):0)
+       actor.earCall=false;actor.length=1.1+.19*actor.focus
        actor.encounter={hazard,index:i}
        actor.meeting=hazard.s
        people.push(actor)
@@ -459,11 +472,19 @@ export function location(p:Resident,s:number,seed=0){
      return {x:q.x,z:q.z,yaw:q.a+f.yaw,walk:f.walk,metres:f.step,cycle:f.step/p.length+p.offset,
        talking:false,gaze:0,elapsed,side:f.worker,station:z}
    }
+   if(p.job==='cleaner'){
+     const f=cleaning(hazard,s)
+     return {x,z:f.worker,yaw:Math.PI,walk:f.walk,metres:f.step,
+       cycle:f.step/p.length+p.offset,talking:false,gaze:0,elapsed,side:x,station:f.worker}
+   }
    if(hazard.rail==='traveler'){
      const a=traveler(hazard,s,index),x=metroX(a.z,a.x)
-     const walk=a.step===.48?0:Math.sin(Math.PI*a.step/.48)
-     return {x,z:a.z,yaw:Math.PI+(index?-.27:.19)*(1-walk),walk,metres:a.step,
-       cycle:a.step/p.length+p.offset,talking:false,gaze:0,elapsed,side:x,station:a.z}
+     const together=p.role==='chat'?1-smooth(s,hazard.s-32,hazard.s-14):0
+     const turn=(index?1:-1)*(.18+.83*together)
+     const yaw=Math.PI+turn*(1-a.walk)+a.turn*a.walk
+     const gaze=together*dialogue((s-hazard.s)/pace,hazard.s)
+     return {x,z:a.z,yaw,walk:a.walk,metres:a.step,
+       cycle:a.step/p.length+p.offset,talking:gaze*p.partner>0,gaze,elapsed,side:x,station:a.z}
    }
    if(hazard.scene==='door'){
      const f=alight(hazard,s),q=at(f.z,f.x)

@@ -5,8 +5,8 @@ import {trainShift} from './lineTwo'
 import {Parts,cube,flat,glow,matte} from './geometry'
 import {closedDoor,cushion,trainStart,trainEnd} from './passengers'
 import {paint,random} from './materials'
-import {lane,type Hazard} from './course'
-import {station,stationEnd,depth,metroY,metroX,doors,carCenter,laneScale,type Rail} from './metroPath'
+import {cleaning,lane,type Hazard} from './course'
+import {boarding,leaving,station,stationEnd,depth,metroY,metroX,doors,carCenter,laneScale,type Rail} from './metroPath'
 
 const ink=0x172b3b,silver=0xabbec8,ivory=0xe6eeee,lime=0x88c73d,gold=0xffbd32,teal=0x168396
 const half=Math.PI/2
@@ -307,7 +307,10 @@ export function metro(scene:T.Scene){
    service(s)
    for(const [i,g] of platformCells){
      const d=station+i*32-s
-     g.visible=d>=-48&&d<154
+     // Both windows and the sliding doors are opaque except at the two
+     // vestibules. Restore the whole platform well before either opening.
+     const hidden=s>boarding+22&&s<leaving-43&&d> -48&&d+32<leaving-10-s
+     g.visible=!hidden&&d>=-48&&d<154
    }
    const shift=trainShift(s)
    for(const [i,g] of carCells){
@@ -318,7 +321,7 @@ export function metro(scene:T.Scene){
  }
 }
 
-export function railObstacle(p:Parts,o:Hazard,item:Rail){
+export function railObstacle(p:Parts,o:Hazard,item:Rail,s:number){
  const scale=laneScale(o.s)
  p.frame(metroX(o.s,o.lane*lane),o.s,0,-depth)
  if(item==='shutter'){
@@ -335,14 +338,23 @@ export function railObstacle(p:Parts,o:Hazard,item:Rail){
    p.box(0x204155,0,.68,0,1.65,1.36,.11)
    for(const k of [-1,1])p.put(cube,glow,0xff5436,0,.99,-.07,.69,.1,.04,0,0,k*.78)
  }else if(item==='cart'){
+   const f=cleaning(o,s)
+   p.frame(metroX(o.s,o.lane*lane),f.z,0,-depth)
    p.box(0x275567,0,.58,0,1.13,.87,.82)
    p.box(gold,0,1.01,0,1.22,.16,.9)
    p.box(0xf4cc78,0,.6,-.42,.77,.1,.04)
    for(const k of [-1,1]){
-     p.rod(ink,k*.42,.12,-.29,.22,.11,.22,half)
-     p.rod(silver,k*.48,1.24,.35,.052,.75,.052)
+     for(const j of [-1,1]){
+       p.rod(ink,k*.42,.114,j*.29,.224,.11,.224,0,0,half)
+       p.rod(silver,k*.48,.114,j*.29,.088,.022,.088,0,0,half)
+     }
+     p.rod(silver,k*.48,.84,.442,.052,.46,.052)
    }
-   p.box(ink,0,1.6,.35,1.05,.08,.08)
+   p.box(ink,0,1.067,.442,1.05,.06,.06)
+   p.rod(teal,.32,1.219,.15,.18,.258,.18)
+   p.rod(ivory,.32,1.375,.15,.088,.075,.088)
+   p.box(gold,-.136,1.15,.027,.56,.117,.59)
+   p.box(ivory,-.136,1.253,.027,.525,.089,.54)
  }else{
    const low=item==='cases',n=low?(scale<1?3:5):1
    const gap=scale<1?.89:1.13

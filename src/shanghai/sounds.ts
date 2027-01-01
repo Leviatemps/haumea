@@ -1,10 +1,10 @@
 import {platformCueIndex,platformCues} from './lineTwo'
-import {underground,onboard} from './metroPath'
+import {acoustics} from './acoustics'
 import {SkateAudio} from './skateAudio'
 import {bund} from './transfer'
 import {Footfalls} from '../firenze/footfalls'
 import {settings} from '../config'
-import {entry,exit,garden,smooth,skateJump,type Run} from './course'
+import {exit,garden,smooth,skateJump,type Run} from './course'
 
 // Reuse the project's field recordings. All clips follow the effects slider.
 export class ShanghaiSounds{
@@ -20,6 +20,8 @@ export class ShanghaiSounds{
    player.start(0,at,length)
    return ()=>{gain.gain.setTargetAtTime(0,ctx.currentTime,.015);player.stop(ctx.currentTime+.06)}
  })
+ private roadPan?:StereoPannerNode
+ private gearPan?:StereoPannerNode
  private rotor?:AudioBufferSourceNode
  private skate?:SkateAudio
  private loaded=false
@@ -43,14 +45,25 @@ export class ShanghaiSounds{
    this.out.gain.value=settings.sfx/100
    if(this.loaded)return
    this.loaded=true
-   for(const name of ['piazza','courier','mura','cable','rotor','arrival','brakes','doors']){
+   for(const name of ['piazza','courier','mura','cable','rotor','arrival','brakes','doors','avenue']){
      const station=platformCues.some(c=>c.clip===name)
-     fetch(name==='rotor'||station?'./assets/shanghai/'+name+'.mp3':'./assets/audio/firenze/'+name+'.mp3').then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b)).then(buffer=>{
+     fetch(name==='rotor'||name==='avenue'||station?'./assets/shanghai/'+name+'.mp3':'./assets/audio/firenze/'+name+'.mp3').then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b)).then(buffer=>{
        this.sounds.set(name,buffer)
        if(name==='courier'||station)return
        const src=ctx.createBufferSource(),g=ctx.createGain()
        src.buffer=buffer;g.gain.value=0;src.loop=true
-       src.connect(g).connect(this.out!);src.start()
+       if(name==='avenue'){
+         this.roadPan=ctx.createStereoPanner()
+         src.connect(g).connect(this.roadPan).connect(this.out!)
+       }else src.connect(g).connect(this.out!)
+       src.start()
+       if(name==='cable'){
+         const gear=ctx.createBufferSource(),volume=ctx.createGain()
+         gear.buffer=buffer;gear.loop=true;gear.playbackRate.value=.71;volume.gain.value=0
+         this.gearPan=ctx.createStereoPanner()
+         gear.connect(volume).connect(this.gearPan).connect(this.out!)
+         gear.start();this.beds.set('gear',volume)
+       }
        if(name==='rotor')this.rotor=src
        this.beds.set(name,g)
      }).catch(()=>{})
@@ -97,14 +110,18 @@ export class ShanghaiSounds{
    const level=smooth(g.distance,bund-55,bund-4)*(1-smooth(g.distance,bund+2,bund+59))
    this.beds.get('rotor')?.gain.setTargetAtTime(level*(.46+.14*power),now,.132)
    this.rotor?.playbackRate.setTargetAtTime(.924+.107*power,now,.22)
-   const tunnel=underground(g.distance),car=onboard(g.distance)
-   this.beds.get('piazza')?.gain.setTargetAtTime((.46-.18*tunnel-.18*car)*(1-smooth(g.distance,entry-20,entry+16)),now,.21)
+   const mix=acoustics(g),{tunnel}=mix
+   this.beds.get('avenue')?.gain.setTargetAtTime(mix.ambient,now,.14)
+   this.roadPan?.pan.setTargetAtTime(mix.pan,now,.089)
+   this.beds.get('gear')?.gain.setTargetAtTime(mix.mechanism,now,.12)
+   this.gearPan?.pan.setTargetAtTime(mix.direction,now,.073)
+   this.beds.get('piazza')?.gain.setTargetAtTime(mix.square,now,.21)
    this.beds.get('mura')?.gain.setTargetAtTime(.13*(1-tunnel)+smooth(g.distance,exit-30,exit)*.35+(g.flying?.36:0),now,.21)
-   this.beds.get('cable')?.gain.setTargetAtTime(g.attached?.49:g.elevator?.15:.12*tunnel+.13*car,now,.08)
+   this.beds.get('cable')?.gain.setTargetAtTime(mix.cable,now,.08)
    if(this.lift&&!g.elevator)this.tone(760,745,.63,.1)
    if(!this.tether&&g.attached)this.tone(460,84,.18,.12)
    if(g.hearts<this.hearts)this.tone(145,38,.3,.28)
    this.lift=g.elevator;this.tether=g.attached;this.hearts=g.hearts
-   this.foot.update({jumpTime:g.jumps,doubleJump:g.jumps>1,slide:g.slide,y:g.y,flying:g.flying,speed:g.speed},phase,g.elevator||g.airborne||g.skating?undefined:garden(g.distance)?'wood':'stone',now)
+   this.foot.update({jumpTime:g.jumps,doubleJump:g.jumps>1,slide:g.slide,y:g.y,flying:g.flying,speed:g.speed},phase,g.elevator||g.airborne||g.skating?undefined:garden(g.distance)?'wood':tunnel>.5?'tile':'stone',now)
  }
 }
