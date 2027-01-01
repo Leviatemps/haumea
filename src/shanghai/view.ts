@@ -14,7 +14,7 @@ import {gaps} from './course'
 import {district} from './city'
 import {street} from './street'
 import {runner} from './runner'
-import {at,heading,eyeY} from './avenue'
+import {at,skyStart,skyEnd,eyeY} from './avenue'
 import {along,entry,exit,floor,height,smooth,liftDuration,type Run} from './course'
 
 export async function view(canvas:HTMLCanvasElement){
@@ -85,14 +85,15 @@ export async function view(canvas:HTMLCanvasElement){
    const pan=panorama*(settings.motion?1:.42)
    const a=pan*2.76,close=pan*pan
    // Anticipate the exit without cutting across the inside pavement.
-   const turn=heading(z+5)-heading(z-5)
-   const preview=heading(z+10)-origin.a
+   const bend=z>skyStart-10&&z<skyEnd+10
+   const turn=at(z+5).a-at(z-5).a
+   const preview=at(z+10).a-origin.a
    const theta=origin.a+turn*.044+preview*(settings.motion?(portrait?.102:.17):.048)
    const eye=s<entry?eyeY(s):y
    const incline=s<entry?(eyeY(s+5)-eyeY(s-5))/10:0
    const cam=at(camZ,u*follow+offset)
    // Follow the tangent instead of the chord: no portrait edge clipping in a 90° turn.
-   if(z<entry-16){
+   if(z<entry-16||bend){
      const x=u*follow+glide*((portrait?.49:.78)-r.curve*1.12)+
        (settings.motion?Math.tanh(r.cameraLag*1.6)*(portrait?.32:.19):0)
      cam.x=origin.x+x*Math.cos(origin.a)-Math.sin(theta)*dist
@@ -117,7 +118,7 @@ export async function view(canvas:HTMLCanvasElement){
    }
    camera.position.y-=(1.324+g.y*.33)*under+.30*glide*(1-under)
    const aim=at(aimZ,u*.45-offset*1.36)
-   if(z<entry-16){
+   if(z<entry-16||bend){
      aim.x=origin.x+Math.sin(theta)*9+u*.45*Math.cos(origin.a)+turn*.63*Math.cos(theta)
      aim.z=origin.z+Math.cos(theta)*9-u*.45*Math.sin(origin.a)-turn*.63*Math.sin(theta)
    }

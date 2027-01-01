@@ -1,10 +1,11 @@
 import {manifest,type Journey} from './passengers'
 import {dialogue} from './acting'
 import {patios,type Patio} from './terraces'
-import {inShop,servesCoffee,meal,serving,visits,units,passage,front,type Visit} from './shops'
-import {pace as routePace,entry,at,streets,crossings,corners,pedestrianGreen} from './avenue'
+import {garage,inShop,servesCoffee,meal,serving,visits,units,passage,front,type Visit} from './shops'
+import {metroX} from './metroPath'
+import {cruise as routePace,entry,at,streets,crossings,corners,pedestrianGreen} from './avenue'
 import {random} from './materials'
-import {alight,ladder,smooth,walker,partySize,type Hazard} from './course'
+import {traveler,alight,ladder,smooth,walker,partySize,type Hazard} from './course'
 import {wardrobe} from './wardrobe'
 
 const skin=[0xc9916c,0xe0b28a,0xd19a73,0x9e664e,0xe7be9e,0xba8363]
@@ -33,8 +34,9 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
    const list=groups[group],slot=group*2+Number(female)
    const tile=list[cursor[slot]++%list.length]+Number(female)
    const width=outfit.width*.75+.25+(.076*(frame-1.5))
-   const bulk=.86+frame*.092
+   const bulk=.836+frame*.098+.074*(age-.45)
    const weight=(older?.65:.81)+traits()*.35
+   const load=.09*(frame-1.5)+(older?.11:0)+(role==='coffee'?.071:0)
    const drift=traits()-.5
    const focus=traits()
    const blinkRate=1.09+traits()*1.04
@@ -45,15 +47,16 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
    const gait={
      bias:motion()*2-1,delay:.095+motion()*.44,
      toe:.021+motion()*.14,contact:(older?.643:brisk?.577:.607)+motion()*.024,
-     shift:weight*(relaxed?1.06:.84),rise:weight*(brisk?.81:.595),
+     shift:weight*(relaxed?1.06:.84)*(1+load),rise:weight*(brisk?.81:.595)*(1-load*.57),
      clearance:(older?.49:brisk?.88:.63)+motion()*.24,
      lean:(older?.078:role==='phone'&&!earCall?.047:brisk?.038:.009)+.026*drift,
-     stance:(female?.081:.093)+.019*motion()
+     stance:(female?.081:.093)+.019*motion()+.017*load
    }
    const layer=motion(),collar=motion(),fabric=motion(),part=motion()
    const unit=Math.abs(x)>6.7?units.find(u=>u.side===Math.sign(x)&&Math.abs(s-u.s)<=u.plot*.5):undefined
-   return {unit,journey:undefined as Journey|undefined,activity:'walk' as Activity,seat:0,serveSide:0,s,x,role,visit,staff,tile,gait,layer,collar,fabric,part,service:0,patio:undefined as Patio|undefined,meeting:s,heading,speed,phase,partner,encounter:undefined as Encounter|undefined,female,older,scale,hair,...outfit,build,width,bulk,weight,drift,focus,blinkRate,earphones,watch,earCall,
-     length:(older?1.09:1.26)*scale*outfit.stride,offset:r()*8,style:r(),skin:pick(skin),
+   const silhouette=age*.32+frame*.17+stature*.09
+   return {silhouette,unit,journey:undefined as Journey|undefined,activity:'walk' as Activity,seat:0,serveSide:0,s,x,role,visit,staff,tile,gait,layer,collar,fabric,part,service:0,patio:undefined as Patio|undefined,meeting:s,heading,speed,phase,partner,encounter:undefined as Encounter|undefined,female,older,scale,hair,...outfit,build,width,bulk,weight,drift,focus,blinkRate,earphones,watch,earCall,
+     length:(older?1.09:1.26)*scale*outfit.stride*(1-load*.25),offset:r()*8,style:r(),skin:pick(skin),
      hairColor:older?pick([0x645d56,0x999891,0x383430]):pick([0x1f1b1b,0x17181c,0x352421,0x432d24])}
  }
  const people:ReturnType<typeof person>[]=[]
@@ -88,6 +91,7 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
      const phase=r()*6.28,kind=r(),dir=r()<.5?0:Math.PI
      const speed=.77+r()*.68
      const pair=kind<.18,still=kind>=.18&&kind<.39
+     if(side>0&&Math.abs(s-garage.s)<7){s+=4;continue}
      const role:Role=still?'chat':pair?'pair':kind<.54?'phone':kind<.69?'coffee':kind<.9?'stroll':'shop'
      const v=still||role==='shop'?0:speed
      const yaw=still?-side*.37:role==='shop'?side*1.41:dir
@@ -110,7 +114,8 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
  for(const s of [11,43,82,111,163,185,235,291,356,382,397,420,477,493,563,582,636,680,696]){
    const k=r()<.5?1:-1
    const role=r()
-   people.push(person(s+r()*1.8,k*3.24,role<.3?'phone':role<.64?'coffee':'stroll',Math.PI,.86+r()*.4,r()*6.28,0))
+   const side=s===43?(seed%2?-1:1):s===291?-1:k
+   people.push(person(s+r()*1.8,side*3.24,role<.3?'phone':role<.64?'coffee':'stroll',Math.PI,.86+r()*.4,r()*6.28,0))
  }
  for(const c of crossings){
    for(const k of [-1,1]){
@@ -132,6 +137,7 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
    people.push(customer)
  }
  for(const shop of units){
+   if(shop===garage)continue
    if(shop.kind!==0&&shop.kind!==1&&shop.kind!==6&&r()<.68)continue
    const salon=shop.kind===6
    const worker=person(shop.s-shop.offset*.79+(salon?.547:0),shop.side*(salon?front+1.24:10.78),
@@ -155,6 +161,16 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
  // Cast the playable groups separately from background walkers. The
  // first pair strolls towards us, the later group has stopped for directions.
  for(const hazard of events){
+   if(hazard.rail==='traveler'){
+     for(let i=0;i<2;i++){
+       const a=traveler(hazard,hazard.s,i)
+       const actor=person(a.z,metroX(a.z,a.x),i===0?'stroll':'phone',Math.PI,.56,r()*6.28,0)
+       actor.encounter={hazard,index:i}
+       actor.meeting=hazard.s
+       people.push(actor)
+     }
+     continue
+   }
    if(hazard.scene==='door'){
      const actor=person(hazard.s-.84,hazard.lane*2.67,'stroll',0,1.22,r()*6.28,0)
      actor.encounter={hazard,index:0}
@@ -198,11 +214,17 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
    for(let i=0;i<partySize(hazard,seed);i++){
      const a=walker(hazard,hazard.s,i)
      const heading=walking?Math.PI:(i===0?1.83:i===1?-1.31:Math.PI-.21)
-     const actor=person(a.z,a.x,walking?(hazard.scene==='crossing'&&i===1?'phone':'pair'):i===1?'phone':'chat',heading,a.speed,
+     const courier=hazard.scene==='crossing'&&i===0
+     const actor=person(a.z,a.x,courier?'stroll':walking?(hazard.scene==='crossing'&&i===1?'phone':'pair'):i===1?'phone':'chat',heading,a.speed,
        phase,i===0?1:i===1?-1:0)
      actor.encounter={hazard,index:i}
      actor.meeting=hazard.s
      actor.earCall=false
+     if(courier){
+       actor.hat=true;actor.cut=6;actor.skirt=actor.shorts=false
+       actor.top=actor.bag=seed%3?0x277ead:0xd36824
+       actor.gait.lean=.078;actor.gait.rise*=.65;actor.length*=.9
+     }
      if(i===2){actor.style=.14;actor.phase+=.52}
      people.push(actor)
    }
@@ -263,6 +285,7 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
    }
  }
  for(const shop of units){
+   if(shop===garage)continue
    const k=shop.side,plan=meal(shop,seed),phase=r()*6.28
    if(plan?.diners){
      const center=shop.s+plan.z
@@ -324,13 +347,15 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
  // parked vehicles. The playable passengers have their own paths.
  return people.filter(a=>a.encounter||a.visit||a.staff||a.service||a.seat||Math.abs(a.x)>6.7||
    !events.some(o=>{
-     const side=Math.sign(a.x)
-     if(o.scene==='trolley'&&side===(seed%2?-1:1)&&Math.abs(a.s-o.s)<9)return true
-     if(o.scene==='terrace'&&Math.abs(a.x)<4&&Math.abs(a.s-o.s)<6)return true
-     if(o.kind==='scooter'&&side===o.lane&&Math.abs(a.s-o.s-10)<11)return true
-     if(o.scene==='bus')return side===-o.lane&&Math.abs(a.s-o.s-1)<10
-     if(o.scene==='metro')return side===(-o.lane||1)&&Math.abs(a.s-o.s-2)<7.5
-     return o.scene==='door'&&side===o.lane&&Math.abs(a.x)<4.95&&Math.abs(a.s-o.s)<6
+     // A pair shares one reservation. Filtering each shoulder separately
+     // could leave a parent alone on the edge of a bus bay.
+     const side=Math.sign(a.x),s=a.role==='pair'||a.role==='chat'?a.meeting:a.s
+     if(o.scene==='trolley'&&side===(seed%2?-1:1)&&Math.abs(s-o.s)<9)return true
+     if(o.scene==='terrace'&&Math.abs(a.x)<4&&Math.abs(s-o.s)<6)return true
+     if(o.kind==='scooter'&&side===o.lane&&Math.abs(s-o.s-10)<11)return true
+     if(o.scene==='bus')return side===-o.lane&&Math.abs(s-o.s-1)<10
+     if(o.scene==='metro')return side===(-o.lane||1)&&Math.abs(s-o.s-2)<7.5
+     return o.scene==='door'&&side===o.lane&&Math.abs(a.x)<4.95&&Math.abs(s-o.s)<6
    }))
 }
 export type Resident=ReturnType<typeof residents>[number]
@@ -340,7 +365,7 @@ export function location(p:Resident,s:number,seed=0){
  const delta=s-p.s
  // The street clock is based on route progress. Replays, pausing and seeking
  // all restore the same gathering without accumulating off-screen drift.
- const pace=routePace(p.meeting)*(p.journey?.76:1)
+ const pace=routePace(p.meeting)
  const elapsed=delta/pace
  const dir=Math.cos(p.heading)
  let x=p.x
@@ -387,6 +412,12 @@ export function location(p:Resident,s:number,seed=0){
  }
  if(p.encounter){
    const {hazard,index}=p.encounter
+   if(hazard.rail==='traveler'){
+     const a=traveler(hazard,s,index),x=metroX(a.z,a.x)
+     const walk=a.step===.48?0:Math.sin(Math.PI*a.step/.48)
+     return {x,z:a.z,yaw:Math.PI+(index?-.27:.19)*(1-walk),walk,metres:a.step,
+       cycle:a.step/p.length+p.offset,talking:false,gaze:0,elapsed,side:x,station:a.z}
+   }
    if(hazard.scene==='door'){
      const f=alight(hazard,s),q=at(f.z,f.x)
      return {x:q.x,z:q.z,yaw:q.a+f.yaw,walk:smooth(s,hazard.s-19,hazard.s-14),
@@ -410,7 +441,7 @@ export function location(p:Resident,s:number,seed=0){
        talking:p.role==='pair'&&p.partner*gaze>.13,gaze,elapsed,side:x,station:z}
    }
  }else if(p.role==='cross'){
-   const hesitation=p.focus>.49?.26+.48*p.focus:0
+   const hesitation=p.focus>.49?Math.min(.26+.48*p.focus,-pedestrianGreen/pace-.41):0
    const travel=Math.max(0,(delta-pedestrianGreen)/pace-hesitation)
    walk=smooth(travel,0,.4)
    metres=p.speed*(travel>=.4?travel-.2:travel*travel*2.5*(1-travel/.8))

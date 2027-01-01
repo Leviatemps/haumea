@@ -6,7 +6,7 @@ import {at} from './avenue'
 import {type Run} from './course'
 import {Parts,cube,flat,matte,glow} from './geometry'
 import type {limbs} from './limbs'
-import {pedalFoot,riding} from './mobility'
+import {pedalFoot,riding,overtake} from './mobility'
 
 const tire=0x1d2128,chrome=0xc4ced3,white=0xf5f2d9
 const rim=new T.TorusGeometry(.298,.031,6,24)
@@ -84,14 +84,17 @@ type RiderKit={rig:ReturnType<typeof limbs>,body:Anatomy,top:T.BufferGeometry,cl
 export function couriers(p:Parts,shade:T.Material,g:Run,kit:RiderKit){
  for(const o of g.obstacles){
    const bike=o.kind==='bike'||o.kind==='cycle'
-   if(!bike&&o.kind!=='scooter')continue
+   const passing=o.s===64&&g.seed%4!==3
+   if(!passing&&!bike&&o.kind!=='scooter')continue
    const d=o.s-g.distance
    if(d< -9||d>54)continue
-   const v=riding(o,g.distance),q=at(v.z,v.x)
+   const v=passing?overtake(g.distance,-o.lane,g.seed):riding(o,g.distance)
+   if(passing&&(v.z<g.distance-6||Math.abs(v.x)>28))continue
+   const q=at(v.z,v.x)
    const close=d<24
    p.frame(q.x,q.z,q.a+v.yaw)
    p.put(flat,shade,0xffffff,0,.021,0,1.38,2.59,1,-Math.PI/2)
-   const coat=bike?0x187577:0xf0a11b,helmet=bike?0xeacea2:0xffb523
+   const coat=bike?0x187577:passing?0x227ab4:0xf0a11b,helmet=bike?0xeacea2:passing?0xf9f6ec:0xffb523
    const paint=bike?0xe6a022:colors[(g.seed*3)%colors.length]
    frame(p,bike,v.travel,paint,true,close)
    const cargo=bike?-.638:-.761,base=bike?.774:.779

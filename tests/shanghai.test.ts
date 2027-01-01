@@ -116,8 +116,8 @@ test('Shanghai · 2 km et trois cœurs en suivant les signaux sur les deux trac�
  }
 })
 
-test('Shanghai · allure progressive de 45 à 70 km/h, freinage dans les quatre virages',()=>{
- for(const [s,kmh] of [[0,45],[150,49],[350,54],[500,57],[650,62],[entry,64],[exit,64],[bund,69],[finish,70]]){
+test('Shanghai · allure progressive de 48 à 82 km/h, freinage dans les quatre virages',()=>{
+ for(const [s,kmh] of [[0,48],[250,54],[500,61],[700,68],[entry,68],[exit,68],[1500,74],[finish,82]]){
    assert.ok(Math.abs(pace(s)*3.6-kmh)<1e-8)
  }
  for(let s=1;s<=finish;s++){

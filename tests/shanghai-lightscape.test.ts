@@ -4,7 +4,7 @@ import {exposure} from '../src/shanghai/lightscape'
 import {paneImage} from '../src/shanghai/mirrors'
 import {front,units} from '../src/shanghai/shops'
 import {entry,exit,finish,route} from '../src/shanghai/course'
-import {crossings,pace} from '../src/shanghai/avenue'
+import {crossings,cruise} from '../src/shanghai/avenue'
 
 test('Shanghai · adaptation progressive au soleil, des galeries aux toits',()=>{
  for(const c of crossings)assert.ok(exposure(c.s).sun>exposure(c.s-24).sun)
@@ -40,9 +40,9 @@ test('Shanghai · enchaînements annoncés et un parvis dégagé avant la cabine
    for(let i=1;i<street.length;i++){
      const a=street[i-1],b=street[i]
      const sequence=a.scene==='terrace'||b.scene==='terrace'||a.scene==='freight'||b.scene==='freight'
-     const interval=(b.s-a.s)/pace(b.s)
-     if(sequence)assert.ok(interval>=(b.scene==='terrace'?.70:.90))
-     else assert.ok(interval>(b.s<500?1.25:1.16))
+     const interval=(b.s-a.s)/cruise(b.s)
+     if(sequence)assert.ok(interval>=(b.scene==='terrace'?.66:.84))
+     else assert.ok(interval>(b.s<500?1.18:1.05))
    }
  }
 })

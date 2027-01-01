@@ -64,7 +64,10 @@ export function acting(a:Resident,v:Position,distance:number,time:number,runnerX
  const proximity=1-smooth(Math.abs(v.side-runnerX),.63,1.86)
  const responsive=group||!a.journey&&!a.visit&&!a.staff&&Math.abs(v.side)<4
  const startle=responsive&&a.role!=='porter'?proximity*pulse(distance,-3.7-a.focus,-1.17,.58,attention*.69):0
- const follow=startle*smooth(-distance,0,3.8)
+ // The eyes pick up a close pass first, then the head and shoulders
+ // follow. Distracted walkers disengage from the phone a little later.
+ const glance=pulse(distance,-3,-.48,1.3,attention)*proximity
+ const follow=startle*smooth(-distance,-.56+a.focus*.62,2.4+1.4*a.focus)
  yaw+=sign*(a.role==='jogger'?.86*startle:.68*follow)
  // The neighbouring seat is along the train, perpendicular to a passenger's gaze.
  if(a.journey==='talk'&&a.seat){
@@ -72,18 +75,19 @@ export function acting(a:Resident,v:Position,distance:number,time:number,runnerX
  }
  if(a.journey==='check')yaw+=.42*Math.sin(.82*t+a.offset)
  if(a.journey==='ride'||a.journey==='stand')yaw+=.24*Math.sin(.76*t)+.18*Math.cos(a.phase)
- const nod=hearing*(.044+.061*Math.sin(6.6*t))+.042*pause
+ const beatTime=t*(.84+.32*a.focus)+a.offset
+ const nod=hearing*(.044+.061*Math.sin(6.6*beatTime))+.042*pause+.024*speaking*Math.sin(5.2*beatTime)
  const reading=a.journey==='read'?.408+.034*Math.sin(1.6*t):0
  const doze=a.journey==='rest'?.32+.068*Math.sin(1.18*t+a.offset):0
  const board=a.journey==='check'?-.23-.082*Math.cos(.82*t):0
  const pitch=reading+doze+board-.112*startle+(a.older?.062:.012)+.022*Math.sin(t*1.86)+nod-.10*sip+
    (watch?.27+.19*check:0)*(1-notice)+share*(watch?.08:.22)+.04*speaking*Math.sin(5.3*t)
- const emphasis=speaking*(.48+.38*Math.sin(3.7*t+a.offset)+.14*Math.sin(t*7.7))*(1-notice)
+ const emphasis=speaking*(.48+.38*Math.sin(3.7*beatTime)+.14*Math.sin(beatTime*7.7))*(1-notice)
  const talk=(speaking+(a.staff?smooth(v.gaze,.25,.69):0)+(a.earCall?smooth(Math.sin(t*2),0,.7):0))*(1-notice)
- const mouth=talk*(.49+.28*Math.sin(16.2*t)+.21*Math.sin(26.3*t+.47))
+ const mouth=talk*(.49+.28*Math.sin(16.2*beatTime)+.21*Math.sin(26.3*beatTime+.47))
  const blink=a.journey==='rest'?1:1-smooth(Math.abs(Math.sin(.61*t*a.blinkRate+.22*Math.sin(t*1.16)+a.offset)),.016,.087)
  return {yaw,pitch,emphasis,nod,pointing,share,check,sip,mouth,blink,notice,startle,follow,
-   eyes:.68*yaw+.27*Math.sin(2.6*t+a.offset),twist:sign*.31*follow+(together?.19:.09)*yaw+.061*emphasis}
+   eyes:.68*yaw+.27*Math.sin(2.6*t+a.offset)+sign*.32*glance,twist:sign*.31*follow+(together?.19:.09)*yaw+.061*emphasis}
 }
 
 // The feet use distance as their clock. Asymmetry only changes the swinging
@@ -103,11 +107,13 @@ export function stepPose(cycle:number,length:number,amount:number,k:number,profi
 export function carriage(a:Resident,v:Position,time:number,sample:ReturnType<WalkCycle>){
  const t=time+a.offset,w=v.walk,phi=tau*v.cycle,g=a.gait
  const support=Math.sin(phi-.38)
+ const lag=w*Math.sin(phi-.72-g.delay)
+ const rebound=w*Math.cos(2*phi-g.delay-.56)
  const shift=(.011*Math.sin(t*.85)+.024*Math.sin(t*.39+a.phase)+.027*g.bias)*(1-w)
  const sway=w*(sample(0)-.004)*g.shift+shift
  const bob=w*((sample(1)-.954)*g.rise+.004*g.bias*support)+.004*Math.sin(t*(1.71+a.focus))
  const lean=g.lean+(a.activity==='commuter'?.043:.029)*w+.009*w*Math.sin(phi*2-.5)+.011*Math.sin(t*.8)
  const turn=w*((.074+.042*a.focus)*Math.cos(phi-g.delay)+.014*Math.sin(2*phi))*a.swing
- return {sway,bob,lean,turn,roll:w*.026*support*g.shift-.46*shift,
+ return {lag,rebound,sway,bob,lean,turn,roll:w*.026*support*g.shift-.46*shift,
    pelvis:-(.069+.033*a.fabric)*w*Math.cos(phi-.09-g.delay*.21),drag:.035*w*Math.sin(phi-g.delay)}
 }

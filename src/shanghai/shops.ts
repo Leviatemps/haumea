@@ -25,6 +25,7 @@ export const units=streets.flatMap(([from,to],street)=>{
      sliding:[1,3,5].includes(kind),offset:(rng()<.5?-1:1)*span*.226}
  })).flat()
 })
+export const garage=units.find(u=>u.id===319)!
 export type Unit=typeof units[number]
 export function inShop(u:Unit,s:number,x:number){
  const {a,x:cx,z:cz}=u.frame,z=s-u.s
@@ -42,7 +43,7 @@ export function visits(seed:number){
  let last=-20
  const visits=units.flatMap(shop=>{
    const {s,offset}=shop
-   if(s<24||s>entry-15||s-last<13||r()<.32)return []
+   if(shop===garage||s<24||s>entry-15||s-last<13||r()<.32)return []
    last=s
    const exiting=r()<.53,at=s+offset-24-r()*6,pace=1.26+r()*.34
    const delivery=r()<.15&&[0,1,3].includes(shop.kind)||shop.id===courier

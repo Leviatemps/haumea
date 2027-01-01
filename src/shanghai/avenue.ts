@@ -1,10 +1,10 @@
 // Plan coordinates use positive z for progress, converted to -Z at render time.
 // Each bend totals exactly a quarter turn, with short easements at either end.
-import {metroY,station,stationEnd} from './metroPath'
-export const entry=stationEnd+16
+import {metroY,underground,station,stationEnd} from './metroPath'
+export const entry=stationEnd+16,liftHeight=64
 // Cruise speed in km/h. The vertical trip adds no acceleration. Curves,
 // rolling resistance and station approaches still slow the actual runner.
-const speeds=[[0,45],[150,49],[350,54],[500,57],[650,62],[station+16,64],[entry+64,64],[entry+584,69],[entry+884,70]]
+const speeds=[[0,48],[250,54],[500,61],[station,68],[entry+liftHeight,68],[1500,74],[2000,82]]
 export function pace(s:number){
  for(let i=1;i<speeds.length;i++){
    const [end,high]=speeds[i]
@@ -12,7 +12,13 @@ export function pace(s:number){
    const [start,low]=speeds[i-1]
    return (low+(high-low)*Math.max(0,s-start)/(end-start))/3.6
  }
- return 70/3.6
+ return 82/3.6
+}
+export function cruise(s:number){
+ const road=pace(s)
+ if(s<=station||s>=stationEnd)return road
+ const rail=(50+8*Math.max(0,Math.min(1,(s-station-32)/(stationEnd-station-64))))/3.6
+ return road+(rail-road)*underground(s)
 }
 export const bends=[
  {s:128,side:1,label:'Rue des lanternes'},
@@ -73,7 +79,23 @@ for(let i=end*step-1;i>=0;i--){
  xs[i]=xs[i+1]-Math.sin(a)/step
  zs[i]=zs[i+1]-Math.cos(a)/step
 }
+// A skywalk bypasses the plant room. Four tangent quarter-circles
+// rejoin the original axis before the crane, leaving a flat landing.
+export const skyStart=entry+322, radius=15, landing=8, skyEnd=skyStart+4*radius+landing
+function skyFrame(s:number,side=0){
+ const d=s-skyStart,half=2*radius
+ const back=d>half+landing
+ const u=back?skyEnd-s:Math.min(d,half)
+ const reverse=u>radius
+ const t=(reverse?half-u:u)/radius*(Math.PI/2)
+ const x=radius*(1-Math.cos(t)),z=radius*Math.sin(t)
+ const forward=reverse?half-z:z
+ const a=back?-t:t
+ return {x:(reverse?half-x:x)+side*Math.cos(t),
+   z:(back?skyEnd-forward:d>half?s:skyStart+forward)-side*Math.sin(a),a}
+}
 export function at(s:number,side=0){
+ if(s>skyStart&&s<skyEnd)return skyFrame(s,side)
  if(s>=end)return {x:side,z:s,a:0}
  if(s<=0)return {x:side+xs[0],z:zs[0]+s,a:0}
  const v=s*step,i=Math.floor(v),t=v-i,a=heading(s)
@@ -103,6 +125,10 @@ export function visibleBlock(index:number,s:number){
  return d<202&&d> -91
 }
 export function turnSpeed(s:number){
+ // The quarter circles are longer than their projection on the avenue.
+ // Brake on approach, release gradually on the far straight.
+ const edge=Math.min(s-liftHeight-skyStart,skyEnd+liftHeight-s)
+ if(edge> -5)return 1-.39*(.5+.5*Math.sin(Math.PI*Math.min(5,edge)/10))
  for(const b of bends){
    const d=Math.abs(b.s-s)
    if(d<20)return 1-.23*(1+Math.cos(Math.PI*d/20))*.5

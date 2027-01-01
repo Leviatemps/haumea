@@ -8,7 +8,7 @@ export const patios=[
  {s:exit+132,side:1,kind:'garden',level:1.04},
  {s:exit+198,side:-1,kind:'lounge',level:-.48},
  {s:exit+264,side:-1,kind:'garden',level:.83},
- {s:exit+374,side:1,kind:'cafe',level:.55},
+ {s:exit+374,side:-1,kind:'cafe',level:.55},
  {s:exit+462,side:-1,kind:'lounge',level:.16},
  {s:bund+76,side:1,kind:'garden',level:1.39},
  {s:bund+172,side:-1,kind:'cafe',level:.88},

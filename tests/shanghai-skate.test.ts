@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Run,lane,skateJump,skateLength} from '../src/shanghai/course'
+import {pace} from '../src/shanghai/avenue'
 import {ride} from '../src/shanghai/skateMotion'
 
 test('Shanghai · le skate commence au premier contact au sol, même en double saut',()=>{
@@ -191,7 +192,7 @@ test('Shanghai · caméra et roulage limités à la glisse, courbe puis retour p
  const g=mounted(584)
  g.update(1.17)
  assert.ok(ride(g).curve>.16)
- assert.ok(g.speed<13&&ride(g).camera===1)
+ assert.ok(g.speed<.82*pace(g.distance)&&ride(g).camera===1)
  const end=mounted(656)
  end.update(.18)
  assert.ok(ride(end).camera>0&&ride(end).camera<1)

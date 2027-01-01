@@ -12,7 +12,7 @@ export const metroY=(s:number)=>s<=station||s>=stationEnd?0:-depth*underground(s
 export const onboard=(s:number)=>ease((Math.min(s-boarding,leaving-s)+10)/20)
 export const laneScale=(s:number)=>1-.53*ease((Math.min(s-boarding,leaving-s)+20)/17)
 export const metroX=(s:number,x=0)=>carCenter*onboard(s)+laneScale(s)*x
-export const railLabels={gate:'Portillon',cases:'Bagages',cart:'Chariot',shutter:'Grille',bag:'Valise'}
+export const railLabels={traveler:'Voyageurs',gate:'Portillon',cases:'Bagages',cart:'Chariot',shutter:'Grille',bag:'Valise'}
 export type Rail=keyof typeof railLabels
 export function stationName(s:number){
  if(s<station+56)return 'Métro · Nanjing Est'

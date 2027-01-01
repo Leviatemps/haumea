@@ -2,7 +2,7 @@ import * as T from 'three'
 import {Parts,cube,flat,glow,quad} from './geometry'
 import {entry} from './avenue'
 import {paint,random} from './materials'
-import {servesCoffee,meal,units,front,signs,passage,visits,type Unit} from './shops'
+import {garage,servesCoffee,meal,units,front,signs,passage,visits,type Unit} from './shops'
 import type {Run} from './course'
 import {touch} from '../config'
 
@@ -170,6 +170,7 @@ export function activity(){
    if(g.distance>entry+1)return
    if(g.seed!==seed){seed=g.seed;customers=visits(seed)}
    for(const shop of units){
+     if(shop===garage)continue
      const {s,side:k,offset:z,kind}=shop,dist=s-g.distance
      if(dist< -9||dist>64)continue
      const q=shop.frame

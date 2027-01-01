@@ -8,8 +8,8 @@ import {bund,river} from './transfer'
 export const sunSlope={x:.56,z:.39}
 export const receivers={
  street:{x:-91,z:278,y:0,scale:4,left:0,top:0,width:1024,depth:1800},
- roof:{x:-16,z:entry,y:height,scale:3.75,left:1024,top:0,width:120,depth:2000},
- bridge:{x:-16,z:along(bund)+river,y:height,scale:3.75,left:1144,top:0,width:120,depth:1230}
+ roof:{x:-16,z:entry,y:height,scale:3.75,left:1024,top:0,width:208,depth:2000},
+ bridge:{x:-16,z:along(bund)+river,y:height,scale:3.75,left:1232,top:0,width:120,depth:1230}
 }
 // The covered station has its own lights. Fold its empty surface interval
 // out of the street atlas to preserve the original shadow texel density.
@@ -62,7 +62,7 @@ export function sunlit<TMat extends T.Material>(material:TMat,receiver:Receiver)
 // Packing the strips separately avoids projecting the river or the lift onto the street.
 export function bakeDaylight(scene:T.Scene){
  const canvas=document.createElement('canvas')
- canvas.width=1280;canvas.height=2048
+ canvas.width=1360;canvas.height=2048
  const c=canvas.getContext('2d',{alpha:false})!
  const materials=new Set<T.Material>()
  const m=new T.Matrix4()
@@ -127,7 +127,7 @@ export function bakeDaylight(scene:T.Scene){
          #include <lights_fragment_end>
          vec2 uvShade=vPlan*shadeUV.xy+shadeUV.zw;
          float mask=texture2D(streetShade,uvShade,0.82).r*.86;
-         ${key==='street'?'mask*=step(0.,uvShade.x)*step(uvShade.x,.8);':''}
+         ${key==='street'?'mask*=step(0.,uvShade.x)*step(uvShade.x,'+(a.width/map.image.width).toFixed(8)+');':''}
          reflectedLight.directDiffuse*=1.-mask;
          reflectedLight.directSpecular*=1.-mask;
          ${key==='street'?'':'reflectedLight.indirectDiffuse*=1.-.27*smoothstep(3.2,4.8,abs(vPlan.x));'}

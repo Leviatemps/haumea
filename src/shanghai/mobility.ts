@@ -11,6 +11,26 @@ export function queue(delta:number,row:number,side:number){
  return {x:side*(9.15+row*6.31+distance),travel:-distance,braking:left<ramp&&!departure}
 }
 
+// The merge is on the free side, after through traffic has cleared.
+// Follow the centre of the side street rather than drifting across it.
+export function overtake(s:number,side:number,seed:number){
+ const rate=1.61+.059*(seed%4)
+ const travel=(s-49)*rate
+ const arc=Math.max(0,Math.min(Math.PI/2,travel/4))
+ return {x:side*(3.75+4*(1-Math.cos(arc))+Math.max(0,travel-2*Math.PI)),
+   z:60+Math.min(travel,0)+4*Math.sin(arc),yaw:side*arc,travel,pedal:0,stopped:0,
+   lean:side*.193*Math.sin(arc*2),look:side*.51*smooth(travel,-5,0)*(1-smooth(travel,2,7))}
+}
+export function parkingExit(delta:number,seed:number){
+ const wait=seed%4*2
+ const progress=.68*smooth(delta,-65+wait,-30)+.32*smooth(delta,-26+wait,-7)
+ return {x:11.92-6.41*progress,travel:6.41*progress,braking:delta>=-10||delta>=-33&&delta< -26+wait}
+}
+export function trafficPattern(junction:number,side:number,seed:number){
+ const mix=(junction*73+seed*179+side*41)>>>0
+ return {lead:36+mix%6,coach:mix%5===1,rows:2+(mix%3===0?1:0),paint:(mix>>2)%5}
+}
+
 export function riding(o:Hazard,s:number){
  const delta=s-o.s,bike=o.kind==='bike',side=o.lane
  const x=obstacleX(o,s)

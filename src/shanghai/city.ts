@@ -5,6 +5,7 @@ import {weathering} from './weathering'
 import {bakeDaylight,sunlit} from './daylight'
 import {highrise,terrace} from './architecture'
 import {patioAt} from './terraces'
+import {skywalk} from './skywalk'
 import {rooftops} from './roofs'
 import {riverside} from './river'
 import {bund,river,aircraft} from './transfer'
@@ -77,6 +78,7 @@ export async function district(scene:T.Scene,leaves:T.Material,liveShadows:boole
  const canopy=new T.MeshBasicMaterial({map:tree,alphaTest:.47,side:T.DoubleSide})
  function skyscraper(x:number,z:number,w:number,d:number,h:number,s=z){
    const b=block(s),side=Math.sign(x)
+   if(x>0&&z>entry+310&&z<entry+402)x=Math.max(x,39+w/2)
    const near=z>=entry+22&&Math.abs(x)<40
    const patio=near?patioAt(z,side):undefined
    if(patio){
@@ -127,11 +129,12 @@ export async function district(scene:T.Scene,leaves:T.Material,liveShadows:boole
  const start=[exit+3,...gaps.map(g=>g.end)]
  for(const [i,s] of start.entries()){
    const end=gaps[i]?.start??bund-3.85
-   for(let j=s;j<end;j+=8){
+   if(i===3)skywalk(block(along((s+end)/2)),along(s),along(end),tiles)
+   else for(let j=s;j<end;j+=8){
      const l=Math.min(end-j,8),z=along(j)+l/2,p=block(z)
      p.box(0x455b70,0,height*.5-.15,z,10.4,height-.3,l)
      p.box(0x546674,0,height-.16,z,10.5,.28,l)
-     p.put(roofPanel(l),garden(j)?roofs.wood:tiles,i===3?0xddcdb9:0xffffff,0,height,z,10.5,l,1,-Math.PI/2)
+     p.put(roofPanel(l),garden(j)?roofs.wood:tiles,0xffffff,0,height,z,10.5,l,1,-Math.PI/2)
      for(const k of [-1,1]){
        p.box(0x475465,k*4.92,height+.14,z,.51,.55,l)
        p.box(garden(j)?0x477061:0xffac29,k*4.92,height+.94,z,.092,.086,l)

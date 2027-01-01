@@ -5,7 +5,7 @@ import {fallenLeaves} from './patina'
 import type {weathering} from './weathering'
 import {sunlit,sunSlope} from './daylight'
 import {interiors} from './storefront'
-import {units,table,type Unit} from './shops'
+import {garage,units,table,type Unit} from './shops'
 import {sortingBin,streetscape} from './urban'
 import * as T from 'three'
 import {entry,at,corners,crossings,streets,slabs,curved} from './avenue'
@@ -71,6 +71,25 @@ export function cityBlocks(block:Block,fronts:T.Texture,tree:T.Texture,tower:T.M
    const geo=new T.PlaneGeometry(1,1,Math.ceil(w/2),Math.ceil(d/2)),uv=geo.attributes.uv
    for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*w/8,uv.getY(i)*d/8)
    p.put(geo,stoneFloor,0xfffcf8,x,0,z,w,d,1,-Math.PI/2)
+ }
+ const parkingSign=new T.MeshBasicMaterial({map:paint(512,96,c=>{
+   c.fillStyle='#153756';c.fillRect(0,0,512,96)
+   c.fillStyle='#edfbff';c.font='bold 54px sans-serif';c.textAlign='center'
+   c.fillText('P   地库出口   EXIT',256,66)
+ })})
+ function parking(p:Parts,w:number){
+   p.box(iron,13.88,10.38,0,10,14.4,w)
+   p.put(faces[2],buildings,0xe3e1dd,8.85,10.38,0,w,14.4,1,0,-Math.PI/2)
+   p.box(0x141d2a,15,1.51,0,.4,3.3,w)
+   p.box(0x202c34,11.86,3.03,0,6.32,.42,w)
+   p.put(flat,parkingSign,0xffffff,8.66,3.16,0,4.75,.89,1,0,-Math.PI/2)
+   p.box(0x35434c,7.33,.012,0,5,.023,4.5)
+   for(const k of [-1,1]){
+     p.box(0x596370,11.98,1.44,k*(w+4.4)/4,6.28,2.88,(w-4.4)/2)
+     for(let i=0;i<5;i++)p.box(i%2?gold:iron,8.79,.188+i*.364,2.29*k,.22,.364,.26)
+     for(let i=0;i<4;i++)p.box(0xefcb72,5.48+i*.89,.027,k*1.86,.52,.017,.096)
+     p.put(cube,glow,warm,11,2.79,1.63*k,3.48,.06,.113)
+   }
  }
  function storefront(p:Parts,k:number,w:number,z:number,front:number,food:boolean,far=false,local=-1,shopUnit?:Unit){
    const a=-k*Math.PI/2,x=front*k
@@ -290,6 +309,10 @@ export function cityBlocks(block:Block,fronts:T.Texture,tree:T.Texture,tower:T.M
        const unit=units.find(u=>u.s===s&&u.side===k)!
        const q=unit.frame
        b.frame(q.x,q.z,q.a)
+       if(unit===garage){
+         parking(b,unit.width)
+         continue
+       }
        storefront(b,k,unit.width,0,8.85,food,false,local,unit)
        const bin=(j*3+Math.round(from)+(k>0?2:0))%7===0||j===n-1&&k===-1
        if(s<entry-13)furniture(b,k,-Math.sign(unit.offset)*(.72+r()*.62),food,bin,unit)

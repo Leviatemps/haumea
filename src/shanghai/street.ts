@@ -46,7 +46,10 @@ export function street(scene:T.Scene,body:Anatomy,atlas:Cast,walkCycle:WalkCycle
    }
    for(const o of g.obstacles){
      if((o.s>bund)!==(s>=bund)||o.s<s-7||o.s>s+93||o.kind==='crane'||o.kind==='gap')continue
-     if(o.rail){railObstacle(p,o,o.rail);continue}
+     if(o.rail){
+       if(o.rail!=='traveler')railObstacle(p,o,o.rail)
+       continue
+     }
      if(o.kind==='cycle'||o.kind==='scooter'||o.kind==='taxi'||o.kind==='bike'||o.kind==='group'||o.kind==='crowd'||o.kind==='car')continue
      if(o.scene==='terrace'||o.scene==='freight'||o.scene==='sofa'||o.scene==='falling'||o.scene==='shutter'||o.scene==='ladder'){
        const q=at(o.s)

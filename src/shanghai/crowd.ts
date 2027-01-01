@@ -77,6 +77,7 @@ cloth.onBeforeCompile=shader=>{
      float v=(y-(style==0?1.18:1.26))*.43;
      if(front>.5 && x<v)fabric=cotton;
      else if(front>.5 && x<v+.036 && y>1.17)fabric*=1.53;
+     if(style==0 && dye>.62)fabric*=1.+.135*crisp*cos(192.*textile.x);
      if(style==2 && abs(y-1.09)<.028)fabric*=.49;
      float button=length(vec2(x-(style==0?0.:.064),mod(y+.022,.097)-.0485));
      if(y<1.244 && y>.939 && front>.5 && button<.011)fabric=mix(fabric,vec3(.53,.37,.18),crisp);
@@ -97,10 +98,13 @@ cloth.onBeforeCompile=shader=>{
      float stripe=smoothstep(.35,.67,cos((y-.014*sin(21.*x+z))*(79.+dye*58.)));
      fabric=mix(fabric,cotton,mix(.23,stripe*.76,crisp));
    }else if(style==6){
-     if(abs(y-1.256-.31*x)<.034)fabric=cotton;
+     if(dye<.45){
+       if(y>1.272+.24*x)fabric*=.42;
+       if(abs(y-1.19)<.012)fabric=mix(fabric,cotton,.65*crisp);
+     }else if(abs(y-1.256-.31*x)<.034)fabric=cotton;
      fabric=mix(fabric,cotton,.8*seam);
    }else if(style==7){
-     vec2 plaid=cos(87.*vec2(textile.x+.68*z,y));
+     vec2 plaid=cos((55.+56.*dye)*vec2(textile.x+.68*z,y));
      fabric*=.96+.38*crisp*(plaid.x+plaid.y);
      if(max(plaid.x,plaid.y)>.96)fabric=mix(fabric,cotton,.33*crisp);
    }else if(style==8){
@@ -245,7 +249,8 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
      const bob=posture.bob-.345*stoop+(seated?(a.seat+.094)/size-.957:0)
      const hip=.957-.029*walk+bob,shoulder=1.376+bob,head=1.608+bob-(a.older?.012:0)
      const coat=a.top,skin=a.skin,yaw=v.yaw
-     const uniform=parcel||move.serve||a.activity==='cook'
+     const courier=a.encounter?.hazard.scene==='crossing'&&a.encounter.index===0
+     const uniform=courier||parcel||move.serve||a.activity==='cook'
      if(!upstairs&&!seated&&!y&&distance<22&&distance>0&&Math.abs(v.side)>3.4)
        mirror(p,camera,v.station,v.side,size,bob,coat)
      const person=(geo:T.BufferGeometry,c:number,x:number,y:number,z:number,w:number,h:number,l:number,rx=0,ry=0,rz=0)=>{
@@ -280,10 +285,17 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
      const torsoX=sway-roll*.46,torsoZ=lean*.49
      const shoulderWidth=.171*a.width
      const frontShift=lean*.91
-     person(tops[parcel?6:uniform?4:seated&&(a.cut===2||a.cut===3)?9:a.cut],coat,sway+roll*.936+lean*rotation,bob,-lean*.922,a.width,1,a.bulk,-lean,rotation,roll)
+     person(tops[parcel||courier?6:uniform?4:seated&&(a.cut===2||a.cut===3)?9:a.cut],coat,sway+roll*.936+lean*rotation,bob,-lean*.922,a.width,1,a.bulk,-lean,rotation,roll)
      joint(a.base,sway,hip+.005,0,.343*a.width,.142,.257*a.bulk,0,posture.pelvis)
-     if(a.skirt&&!seated&&!uniform)person(a.cut===3?dress:skirt,a.base,sway,bob,.032*walk,a.width,1,a.bulk,-posture.drag,.065*sw*walk)
+     if(a.skirt&&!seated&&!uniform)person(a.cut===3?dress:skirt,a.base,sway,bob,.032*walk,a.width,1,a.bulk,-posture.drag,.065*sw*walk+.035*posture.lag)
      segment(skin,torsoX,head-.051,frontShift-.012,torsoX,shoulder+.018,torsoZ,.104)
+     if(courier){
+       const h=1.114+bob
+       person(cube,0xc99862,torsoX,h,.309,.401,.276,.281)
+       person(cube,0x976633,torsoX,h,.309,.059,.279,.285)
+       person(cube,0xfff1d8,torsoX-.096,h+.027,.452,.114,.079,.004)
+       if(near)for(let i=0;i<6;i++)person(cube,black,torsoX-.136+i*.011,h+.03,.455,.004,.039,.003)
+     }
      if(parcel){
        const side=Math.sign(a.x)
        // Shelf and bag are in the shop frame while the courier turns away.
@@ -327,7 +339,8 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
            torsoX+k*.043,shoulder-.135-.043*a.layer,torsoZ+.178+k*.043*rotation,.009,line)
        }
        if(!inTrain&&a.style<.196&&!a.staff&&!a.service&&(!a.encounter||a.encounter.index===1)){
-         person(travelPack,a.bag,sway+roll*.936+lean*rotation,bob,-lean*.922,a.width,1,a.bulk,-lean,rotation,roll)
+         person(travelPack,a.bag,sway+roll*.936+lean*rotation+.013*posture.lag,
+           bob+.014*posture.rebound,-lean*.922,a.width,1,a.bulk,-lean,rotation-.036*posture.lag,roll)
        }
      }
      // Local +z runs down the road, so the positive-Z bind face needs a half turn.
@@ -349,7 +362,7 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
      }else if(parcel&&!near)person(round,a.bag,torsoX,head+.102,faceZ,.252,.144,.264)
      if(near){
        const growth=a.activity==='child'?1.16:1
-       const width=growth*(a.female?.947:1.003)*(.955+a.style*.089)
+       const width=growth*(a.female?.947:1.003)*(.918+a.style*.078+.087*a.silhouette)
        const h=growth*(a.female?.967:1)*(.977+.05*a.part)
        const id=p.put(body.head,face,skin,torsoX*size,head*size,faceZ*size,width*size,h*size,.986*size*growth,pitch,Math.PI-glance)
        ids.setXYZW(id,a.tile,action.blink,action.mouth,a.style-.5)
@@ -361,6 +374,14 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
        if(!a.hat){
          const cut=a.hair%10,part=cut%2?1:-1
          const colour=a.hairColor
+         if(cut===7&&a.part>.36){
+           // Soft curls at the crown, with a different part on each side.
+           for(let j=0;j<6;j++){
+             const theta=j*1.047+a.part
+             person(simple,colour,.075*Math.sin(theta),head+.103+.014*Math.sin(theta*3),
+               .074*Math.cos(theta),.103,.094,.109)
+           }
+         }
          if(!a.female&&(cut===0||cut===4||cut===8)){
            person(round,colour,0,head+.062,-.026,.218,.14+.012*cut,.216)
          }
@@ -373,10 +394,11 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
            if(a.female&&(cut===0||cut===3))person(round,colour,0,head+(cut?.108:.038),-.12,.129,.124,.13)
            if(a.female&&(cut===1||cut===4||cut===5)){
              const length=cut===4?.33:.215
-             person(round,colour,.03*sw*walk,head+.079-length*.5,-.159,.103,length,.115,.22+.15*walk*sw)
+             person(round,colour,.041*posture.lag,head+.079-length*.5+.013*posture.rebound,-.159,
+               .103,length,.115,.22+.18*posture.lag,0,-.17*posture.lag)
            }
            if(long)for(const k of [-1,1]){
-             person(round,colour,k*.096,head-.034,-.018,.065,cut===9?.36:.249,.143,.097,0,.067*k)
+             person(round,colour,k*.096+.012*posture.lag,head-.034,-.018+.016*posture.rebound,.065,cut===9?.36:.249,.143,.097,0,.067*k)
            }
          }
        }
@@ -413,7 +435,7 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
        const y=inTrain?.095:seated?Math.max(.093,(a.seat-.381)/size):.093+lift
        const z=inTrain?.265+.068*a.focus+.041*k*a.gait.bias:seated?.379+.031*k:f.z
        if(near&&!seated&&lift<.19){
-         const weight=1-lift/.19
+         const weight=(1-lift/.19)**2*(.9+.13*a.bulk)
          p.put(flat,shade,0xffffff,x*size,.027,(z+.052)*size,.255*weight*size,.422*weight*size,1,-Math.PI/2,-f.out)
        }
        const hipZ=k*posture.pelvis*.092
@@ -493,7 +515,9 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
          const read=Math.min(1,Math.max(0,1.2-Math.abs(v.elapsed-.95)*1.46))
          target(read,-.163,1.24,.31)
        }
-       if(a.role==='porter'){
+       if(courier){
+         target(1,torsoX+k*.208,1.048+bob,.309)
+       }else if(a.role==='porter'){
          target(1,k*.181,(a.encounter?.hazard.scene==='sofa'?1.264:1.246)+.032*Math.sin(v.elapsed*8.2),.255)
        }else if(a.role==='jogger'){
          target(1,k*.212,1.17+.142*k*Math.sin(phase),.249+.237*k*Math.sin(phase))
@@ -570,7 +594,7 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
          person(line,white,cx,cy+.068*scale*Math.cos(tilt),cz-.068*scale*Math.sin(tilt),.102*scale,.018*scale,.102*scale,tilt)
          person(line,0xe7d2af,cx,cy,cz,.092*scale,.057*scale,.092*scale,tilt)
        }
-       if(!inTrain&&k<0&&a.style>.62&&!cup&&(!listen||a.activity==='elder')&&!a.visit?.delivery&&a.activity!=='commuter'){
+       if(!courier&&!inTrain&&k<0&&a.style>.62&&!cup&&(!listen||a.activity==='elder')&&!a.visit?.delivery&&a.activity!=='commuter'){
          const bag=arm.hx-.036+.019*Math.sin(phase-.55)*walk
          person(cube,a.bag,bag,arm.hy-.257,arm.hz,.175,.321,.274,.14*sw*walk)
          for(const l of [-1,1])segment(black,bag,arm.hy,arm.hz,bag,arm.hy-.133,arm.hz+l*.089,.014,line)

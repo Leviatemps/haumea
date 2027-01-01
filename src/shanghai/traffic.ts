@@ -1,5 +1,6 @@
 import {passengerDoor,deliveryTruck,platform} from './streetEvents'
-import {queue} from './mobility'
+import {garage} from './shops'
+import {queue,parkingExit,trafficPattern} from './mobility'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {lights} from './urban'
 import {automobile,glazing} from './vehicles'
@@ -35,6 +36,14 @@ function bus(p:Parts){
 }
 const gold=0xf2ab28,warm=0xffe6a3
 export function traffic(p:Parts,shade:T.Material,g:Run){
+ const deltaGarage=g.distance-garage.s
+ if(deltaGarage> -73&&deltaGarage<11){
+   const car=parkingExit(deltaGarage,g.seed),q=at(garage.s,car.x)
+   p.frame(q.x,q.z,q.a-Math.PI/2)
+   p.put(flat,shade,0xffffff,0,.038,0,3.09,5.61,1,-Math.PI/2)
+   automobile(p,colors[(g.seed+2)%colors.length],false,car.travel,
+     {braking:car.braking,indicator:Math.sin(g.time*7.9)>0?1:0})
+ }
  for(const o of g.obstacles){
    if(g.distance<o.s-67||g.distance>o.s+(o.kind==='scooter'?26:12))continue
    if(o.scene==='bus'||o.scene==='metro'){
@@ -96,19 +105,20 @@ export function traffic(p:Parts,shade:T.Material,g:Run){
    // Crossing traffic clears the zebra before the pedestrian signal. The
    // following row waits outside the crossing, including the front bumper.
    for(const k of [-1,1]){
-     const travel=(delta+36)*.94
+     const flow=trafficPattern(c.s,k,g.seed)
+     const travel=(delta+flow.lead)*.94
      const x=-k*travel
      if(Math.abs(x)<56){
-       const coach=c.s===198?k<0:k>0
+       const coach=flow.coach
        pose(x,k*3.33,k,coach?12:5.7)
        if(coach)bus(p)
-       else automobile(p,colors[c.s%5],false,travel)
+       else automobile(p,colors[flow.paint],false,travel)
      }
-     for(let j=0;j<3;j++){
+     for(let j=0;j<flow.rows;j++){
        const car=queue(delta,j,k)
        if(Math.abs(car.x)>50)continue
        pose(car.x,k*3.33,k,5.66)
-       automobile(p,colors[(c.s+k+j)%5],false,car.travel,{braking:car.braking})
+       automobile(p,colors[(flow.paint+1+j)%5],false,car.travel,{braking:car.braking})
      }
    }
  }
