@@ -1,3 +1,4 @@
+import {station} from '../src/shanghai/metroPath'
 import {ribbon} from '../src/shanghai/ribbon'
 import {curved} from '../src/shanghai/avenue'
 import {front,units,visits,passage} from '../src/shanghai/shops'
@@ -35,6 +36,7 @@ test('Shanghai · un sol visible sous les trois voies jusqu’au parvis, y compr
  for(const {mid,half} of tiles)if(curved(mid-half,mid+half))curvedTiles.set(mid,ribbon(mid,2*half))
  for(const c of corners)tiles.push({mid:c.s,q:c,half:c.radius,width:c.radius})
  for(const {s} of crossings)tiles.push({mid:s,q:at(s),half:6,width:74})
+ for(const t of slabs(station,entry-3))tiles.push({mid:t.mid,q:at(t.mid),half:t.depth/2,width:5})
  tiles.push({mid:entry,q:at(entry),half:3,width:3.39})
  for(let s=0;s<=entry;s+=.25)for(const x of [-lane,0,lane]){
    const p=at(s,x)

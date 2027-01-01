@@ -1,3 +1,4 @@
+import {station} from './metroPath'
 import {bund,duration} from './transfer'
 import {prepareSkate} from './skateAudio'
 import {Run,district,entry,exit,finish,spans,skateJump} from './course'
@@ -29,10 +30,11 @@ export async function start(play=false,context?:AudioContext){
  let moving=params.get('essai')==='demenagement'
  let traffic=params.get('essai')==='trafic'
  let slalom=params.get('essai')==='foule'
+ let metro=params.get('essai')==='metro'
  let skate=params.get('essai')==='skate'
  let extension=params.get('essai')==='rues'
  let roofs=params.get('essai')==='toits'
- let practice=bridge||moving||traffic||slalom||skate||extension||roofs||portrait||helicopter||params.get('essai')==='filin'
+ let practice=metro||bridge||moving||traffic||slalom||skate||extension||roofs||portrait||helicopter||params.get('essai')==='filin'
  let seen=storage.read('shanghai_flight',false)
  const audio=new ShanghaiSounds(context)
  loading(.14)
@@ -59,13 +61,13 @@ export async function start(play=false,context?:AudioContext){
    const label=start?'上海　/　2026':help?'Shanghai　/　2026':pause?'Shanghai　/　'+num(g.distance)+' m':won?'Lujiazui · Pudong':g.hit
    const title=start?'Shanghai':help?'Commandes':pause?'Pause':won?'Arrivée':'Fin de course'
    let actions=''
-   if(start)actions=button('restart',bridge?'Sur la passerelle':moving?'Sous le canapé':traffic?'Déjouer le trafic':slalom?'Traverser la foule':skate?'Essayer le skate':extension?'Explorer les rues':roofs?'Sur les toits':portrait?'Prendre l’ascenseur':helicopter?'Vers l’héliport':practice?'Essayer le filin':'Courir',true)+(!practice?button('skate','Essayer le skate'):button('all','Parcours complet'))+button('help','Commandes')
+   if(start)actions=button('restart',metro?'Entrer dans le métro':bridge?'Sur la passerelle':moving?'Sous le canapé':traffic?'Déjouer le trafic':slalom?'Traverser la foule':skate?'Essayer le skate':extension?'Explorer les rues':roofs?'Sur les toits':portrait?'Prendre l’ascenseur':helicopter?'Vers l’héliport':practice?'Essayer le filin':'Courir',true)+(!practice?button('skate','Essayer le skate')+button('metro','Métro'):button('all','Parcours complet'))+button('help','Commandes')
    if(pause)actions=button('resume','Reprendre',true)+button('restart','Recommencer')+button('help','Commandes')
    if(help)actions=button('back','Retour',true)
    if(mode==='end')actions=button('restart','Rejouer',true)+(practice?button('all','Parcours complet'):button('training','Essayer le filin'))
    ui.innerHTML=`<section class="sh-page ${start?'sh-main':''}">${header()}
     <article><div class="sh-tag">${label}</div><h1>${title}</h1>
-    ${start?`<p>${bridge?'Monte les marches et franchis la barrière au sommet.':moving?'Glisse sous le canapé puis slalome entre les voyageurs.':traffic?'Évite le scooter et surveille les véhicules. Suis les pièces pour traverser le marché.':slalom?'Suis les pièces. Deux flèches indiquent deux changements de voie.':skate?'Saute le chantier. Sur le skate, maintiens '+(touch?'le doigt après le balayage':'↑')+' pour sauter plus haut, ou saute deux fois pour un kickflip.':extension?'Rue des enseignes　·　Entraînement':roofs?'Toits du Bund　·　Entraînement':portrait?'Ascenseur panoramique　·　Entraînement':helicopter?'Du Bund à Pudong　·　Entraînement':practice?'Les grues du Bund　·　Filin':'Nanjing Road → Lujiazui　·　'+num(finish)+' m'}</p>`:
+    ${start?`<p>${metro?'Ligne 2　·　400 m sur les quais et dans la rame':bridge?'Monte les marches et franchis la barrière au sommet.':moving?'Glisse sous le canapé puis slalome entre les voyageurs.':traffic?'Évite le scooter et surveille les véhicules. Suis les pièces pour traverser le marché.':slalom?'Suis les pièces. Deux flèches indiquent deux changements de voie.':skate?'Saute le chantier. Sur le skate, maintiens '+(touch?'le doigt après le balayage':'↑')+' pour sauter plus haut, ou saute deux fois pour un kickflip.':extension?'Rue des enseignes　·　Entraînement':roofs?'Toits du Bund　·　Entraînement':portrait?'Ascenseur panoramique　·　Entraînement':helicopter?'Du Bund à Pudong　·　Entraînement':practice?'Les grues du Bund　·　Filin':'Nanjing Road → Lujiazui　·　'+num(finish)+' m'}</p>`:
     help?`<div class="sh-guide"><p><b>${touch?'Balaye à gauche ou à droite':'←　→'}</b>Une voie par geste, deux pour une double flèche</p><p><b>${touch?'Balaye vers le haut':'↑　/　Espace'}</b>Saute une ou deux fois</p><p><b>${touch?'Balaye vers le bas':'↓'}</b>Glisse sous les auvents et les poutres</p><p><b>Skate</b>Maintiens le saut pour monter plus haut, saute deux fois pour un kickflip</p><p><b>Mur orange</b>Saute dans la voie qui longe le mur</p><p><b>${hold} · Filin</b>Relâche au signal vert</p></div>`:
     pause?'':`<p>${num(g.distance)} m · ${num(g.score)} pts · ${g.coins} pièces</p><p>${practice?'Entraînement':('Record　'+num(best)+' pts')}</p>`}
     <div class="sh-actions">${actions}</div></article>
@@ -86,12 +88,13 @@ export async function start(play=false,context?:AudioContext){
      case 'skip':
        if(mode==='run'&&g.airborne&&seen){g.skipFlight();advance(0)}
        break
-     case 'all':case 'training':case 'skate':{
+     case 'metro':case 'all':case 'training':case 'skate':{
        bridge=moving=traffic=slalom=skate=extension=roofs=portrait=helicopter=false
+       metro=id==='metro'
        skate=id==='skate'
-       practice=skate||id==='training'
+       practice=metro||skate||id==='training'
        const url=new URL(location.href)
-       if(practice)url.searchParams.set('essai',skate?'skate':'filin')
+       if(practice)url.searchParams.set('essai',metro?'metro':skate?'skate':'filin')
        else url.searchParams.delete('essai')
        history.replaceState(null,'',url)
        command('restart')
@@ -117,7 +120,7 @@ export async function start(play=false,context?:AudioContext){
      case 'restart':
        // Keep both mirrored moving-day starts on the sofa layout.
        g=new Run(moving?index%2:index,bridge?66:moving?325:traffic?134:slalom?199:skate?skateJump-20:
-         extension?371:roofs?exit:portrait?entry-17:helicopter?bund-15:practice?spans[0].start-33:0)
+         metro?station-6:extension?371:roofs?exit:portrait?entry-17:helicopter?bund-15:practice?spans[0].start-33:0)
        index++
        world.draw(g,0);render('run');break
    }

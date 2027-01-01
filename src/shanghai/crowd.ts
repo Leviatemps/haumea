@@ -1,3 +1,4 @@
+import {metroY} from './metroPath'
 import {reflections} from './mirrors'
 import {gesture} from './errands'
 import {couriers} from './couriers'
@@ -203,11 +204,11 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
      if(taxi&&!taxi.visible)continue
      const v=location(a,g.distance,g.seed),distance=v.station-g.distance
      if(distance< -5||distance>(touch?46:57))continue
-     const y=a.patio?.y??0
+     const y=a.patio?.y??metroY(a.s)
      bounds.center.set(v.x,y+.92,-v.z)
      if(!clip.intersectsSphere(bounds))continue
      const near=distance<(upstairs?11:touch?12:15)
-     const seated=!!a.seat
+     const seated=!!a.seat,inTrain=seated&&y<0
      const detailed=a.visit||a.staff||a.service||a.activity!=='walk'
      const mid=seated||!!a.visit?.delivery||distance<(upstairs?33:detailed?34:touch?19:24)
      const size=a.scale,phase=v.cycle*tau,walk=v.walk,sw=Math.sin(phase),t=g.time+a.phase
@@ -223,7 +224,7 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
      const hip=.957-.029*walk+bob,shoulder=1.376+bob,head=1.608+bob-(a.older?.012:0)
      const coat=a.top,skin=a.skin,yaw=v.yaw
      const uniform=parcel||move.serve||a.activity==='cook'
-     if(!upstairs&&!seated&&distance<22&&distance>0&&Math.abs(v.side)>3.4)
+     if(!upstairs&&!seated&&!y&&distance<22&&distance>0&&Math.abs(v.side)>3.4)
        mirror(p,camera,v.station,v.side,size,bob,coat)
      const person=(geo:T.BufferGeometry,c:number,x:number,y:number,z:number,w:number,h:number,l:number,rx=0,ry=0,rz=0)=>{
        p.put(geo,geo.hasAttribute('color')?cloth:matte,c,x*size,y*size,z*size,w*size,h*size,l*size,rx,ry,rz)
@@ -280,7 +281,7 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
        for(const k of [-1,1])segment(black,sway+k*.105,1.28+bob,torsoZ+.142,torsoX+k*.092,1.416+bob,torsoZ+.063,.027)
 
      }
-     if(seated&&a.activity!=='diner'){
+     if(seated&&!inTrain&&a.activity!=='diner'){
        person(line,0xb88e54,0,(a.seat-.478)/size,.379,.052,.452,.052,0,0,Math.PI/2)
        segment(black,0,(a.seat-.478)/size,.379,0,a.seat/size,0,.033)
      }
@@ -414,7 +415,7 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
          hx=k*(.181-.108*bite)
          hy=hip+.361+.179*bite
          hz=.371-.165*bite
-         if(a.activity==='salon'){hy=hip+.094;hz=.25}
+         if(a.activity==='salon'||inTrain&&!phone){hy=hip+.094;hz=.25}
        }else if(a.activity==='photo'){
          hx=k*.083;hy=1.072+.492*move.photo;hz=.274+.057*move.photo
        }else if(salon){

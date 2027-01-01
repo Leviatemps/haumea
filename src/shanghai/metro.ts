@@ -1,0 +1,289 @@
+import * as T from 'three'
+import {Parts,cube,flat,glow} from './geometry'
+import {paint,random} from './materials'
+import {lane,type Hazard} from './course'
+import {station,stationEnd,depth,metroY,metroX,doors,carCenter,laneScale,type Rail} from './metroPath'
+
+const ink=0x172b3b,silver=0xabbec8,ivory=0xe6eeee,lime=0x88c73d,gold=0xffbd32,teal=0x168396
+const half=Math.PI/2
+function sign(title:string,en:string,exit=false){
+ return new T.MeshBasicMaterial({map:paint(768,144,c=>{
+   c.fillStyle='#102131';c.fillRect(0,0,768,144)
+   c.fillStyle=exit?'#ffcd48':'#8fc641';c.fillRect(0,0,136,144)
+   c.textAlign='center';c.fillStyle='#122235';c.font='bold 98px Arial';c.fillText(exit?'↑':'2',68,105)
+   c.fillStyle='#ffffff';c.font='bold 51px sans-serif';c.fillText(title,454,65,568)
+   c.font='bold 32px Arial';c.fillText(en,454,112,572)
+   c.fillStyle=exit?'#ffcd48':'#8fc641';c.fillRect(136,137,632,7)
+ })})
+}
+function tile(){
+ const r=random(215)
+ return new T.MeshBasicMaterial({map:paint(512,512,c=>{
+   c.fillStyle='#526476';c.fillRect(0,0,512,512)
+   for(let i=0;i<8;i++)for(let j=0;j<8;j++){
+     const x=i*64,y=j*64,v=115+r()*13
+     c.fillStyle='rgb('+v+','+(v+14)+','+(v+26)+')';c.fillRect(x+1,y+1,63,63)
+     c.fillStyle='#ffffff35';c.fillRect(x+1,y+1,63,1)
+   }
+   for(let i=0;i<19000;i++){
+     c.fillStyle=i%2?'#ffffff1d':'#08264222';c.fillRect(r()*512,r()*512,1.7,1.4)
+   }
+   for(const x of [104,398]){
+     const g=c.createLinearGradient(x-48,0,x+48,0)
+     g.addColorStop(0,'#edfaff00');g.addColorStop(.5,'#edfaff56');g.addColorStop(1,'#edfaff00')
+     c.fillStyle=g;c.fillRect(x-48,0,96,512)
+   }
+ })})
+}
+function routeMap(){
+ return new T.MeshBasicMaterial({map:paint(768,96,c=>{
+   c.fillStyle='#e3eef1';c.fillRect(0,0,768,96)
+   c.fillStyle='#69af27';c.fillRect(0,51,768,8)
+   for(const [i,name] of ['静安寺','南京西路','人民广场','南京东路','陆家嘴','东昌路','世纪大道'].entries()){
+     const x=i*108+60
+     c.fillStyle=i===3?'#d93521':'#18505d';c.font='bold 21px sans-serif';c.textAlign='center';c.fillText(name,x,32)
+     c.beginPath();c.arc(x,55,11,0,7);c.fill()
+     c.fillStyle='white';c.beginPath();c.arc(x,55,6,0,7);c.fill()
+   }
+ })})
+}
+
+// Platform and car are independent assemblies. Keep each batch short enough
+// for the frustum to discard it after the camera passes its last bay.
+export function metro(scene:T.Scene){
+ const line=sign('南京东路','East Nanjing Road'),out=sign('出口　外滩','Exit   ·   The Bund',true)
+ const direction=sign('往 浦东1号2号航站楼','Pudong Airport    →'),map=routeMap(),floor=tile()
+ const cells=new Map<number,T.Group>()
+ function cell(s:number){
+   const key=Math.floor((s-station)/32)
+   let group=cells.get(key)
+   if(!group){
+     group=new T.Group();scene.add(group);cells.set(key,group)
+   }
+   return group
+ }
+ const batches=new Map<T.Group,Parts>()
+ function parts(s:number,x=0,y=metroY(s)){
+   const group=cell(s)
+   let p=batches.get(group)
+   if(!p){p=new Parts(group);batches.set(group,p)}
+   return p.frame(x,s,0,y)
+ }
+ for(const s of [station,stationEnd]){
+   const entrance=s===station,p=parts(s)
+   for(const k of [-1,1]){
+     p.box(ink,k*4.85,2.95,0,.54,6,1.35)
+     p.put(cube,glow,lime,k*4.64,2.3,-.69,.085,4.6,.035)
+     p.box(ink,k*7.68,2.95,0,5.25,6,1)
+     if(!entrance){
+       p.box(ink,k*5.25,.6,6,.22,1.2,12)
+       p.put(cube,glow,0xc3eeff,k*5.25,1.22,6,.24,.05,12)
+     }
+   }
+   p.box(ink,0,5.33,0,10.18,1.58,1.4)
+   p.put(flat,entrance?line:out,0xffffff,0,5.28,-.71,6.65,1.25,1)
+   p.put(cube,glow,lime,0,4.53,-.68,10,.065,.09)
+ }
+ // One-metre chords keep the walking surface within millimetres of the
+ // eased incline. The handrail and roof follow those same endpoints.
+ for(let i=0;i<32;i++)for(const first of [true,false]){
+   const s=(first?station:stationEnd-32)+i
+   const dy=metroY(s+1)-metroY(s),a=Math.atan(dy),d=Math.hypot(1,dy)
+   const p=parts(s+.5,0,metroY(s)+dy/2)
+   p.box(0x697f8d,0,-.077,0,9.76,.14,d+.022,a)
+   p.box(ink,0,5.42,0,9.8,.22,d+.05,a)
+   for(const k of [-1,1]){
+     p.box(ivory,k*4.88,2.55,0,.22,6.38,1.005)
+     for(const [h,c] of [[.28,ink],[1,lime],[3.6,teal]])p.box(c,k*4.73,h,0,.12,.17,d+.03,a)
+     p.box(silver,k*4.53,1.08,0,.16,.12,d+.03,a)
+     p.put(cube,glow,0xecfeff,k*2.33,5.21,0,.34,.052,d-.043,a)
+     p.box(gold,k*3.35,.007,0,.28,.018,d+.011,a)
+   }
+   p.box(0xb9cbd5,0,.012,0,6.38,.014,.025,a)
+ }
+ for(let s=station+36;s<stationEnd-32;s+=8){
+   const p=parts(s),platform=s>=station+60&&s<=station+340
+   p.put(flat,floor,0xffffff,-.86,0,0,8.06,8.01,1,-half)
+   p.box(ink,2,5.57,0,14,.32,8.03)
+   p.box(0x344656,2,5.28,-3.91,14,.27,.15)
+   for(const x of [-3.34,.9,6.11]){
+     p.box(silver,x,5.2,0,.65,.16,7.89)
+     p.put(cube,glow,0xe4faff,x,5.09,0,.5,.073,7.8)
+   }
+   for(const k of [-1,1]){
+     const x=k<0?-4.94:8.51
+     p.box(ivory,x,2.67,0,.22,5.9,8.02)
+     p.box(ink,x-k*.12,.21,0,.14,.42,8.02)
+     p.box(lime,x-k*.13,3.54,0,.1,.36,8.02)
+     for(let i=0;i<4;i++)p.box(silver,x-k*.12,2,-3.97+i*2,.05,3.97,.025)
+     if((s-station)%24===12){
+       p.put(flat,line,0xffffff,x-k*.23,2.28,0,4.66,.88,1,0,-k*half)
+     }else{
+       p.box(teal,x-k*.18,1.92,0,.12,2.39,5.5)
+       p.put(flat,map,0xffffff,x-k*.25,1.93,0,5.36,.71,1,0,-k*half)
+     }
+   }
+   if(platform){
+     p.box(0x455664,2.98,-.73,0,.38,1.45,8.02)
+     p.box(ink,5.64,-1.46,0,5.65,.18,8.02)
+     for(const k of [-1,1])p.box(silver,carCenter+k*.74,-1.16,0,.12,.18,8.02)
+     for(let i=-3;i<=4;i++)p.box(0x566270,carCenter,-1.31,i,3.14,.16,.24)
+     if(Math.min(...doors.map(d=>Math.abs(s-d)))>9){
+       p.box(gold,2.75,.008,0,.27,.014,8.01)
+       p.box(0xffdf83,2.2,.009,0,.055,.014,8.01)
+     }
+   }else{
+     p.box(0x798c9a,5.81,-.15,0,5.31,.29,8.02)
+     p.box(teal,3.69,2.67,0,.64,5.36,8.02)
+     p.put(cube,glow,lime,3.35,1.13,0,.06,.12,8.02)
+   }
+   if((s-station)%24===20){
+     p.box(0x345665,-4.32,2.63,0,.78,5.28,.88)
+     for(const y of [.35,3.72])p.box(lime,-4.32,y,0,.85,.18,.96)
+   }
+   if([36,84,108,300,340,364].includes(s-station)){
+     for(const k of [-1,1])p.rod(silver,k*1.9,5,0,.051,.77,.051)
+     p.box(ink,-.51,4.14,0,5.6,1.02,.16)
+     p.put(flat,s>doors[1]?out:s===station+36?line:direction,0xffffff,-.51,4.14,-.09,5.28,.99,1)
+   }
+ }
+ // The two end cars have a dark windscreen, paired headlights and a coupler.
+ const start=station+80,end=station+320
+ for(const s of [start,end]){
+   const p=parts(s,carCenter)
+   p.box(ivory,0,1.55,0,4.28,4.34,.43)
+   p.box(ink,0,2.23,-.24,4.04,2.55,.14)
+   p.box(lime,0,.67,-.23,4.32,.48,.13)
+   p.box(ink,0,-.42,-.45,.63,.36,.78)
+   p.put(flat,direction,0xffffff,0,3,-.32,3.28,.62,1)
+   for(const k of [-1,1]){
+     p.box(0x244557,k*.96,1.96,-.32,1.74,1.28,.071)
+     p.put(cube,glow,0xfffedd,k*1.57,.32,-.32,.56,.25,.09)
+   }
+ }
+ for(let s=start+2;s<end;s+=4){
+   const p=parts(s,carCenter),bay=(s-start-2)%24
+   const door=doors.find(d=>Math.abs(s-d)<=4)
+   p.box(ink,0,-.51,0,4.22,.84,4.01)
+   p.box(0x688393,0,-.047,0,4.32,.094,4.002)
+   p.box(0xe4eeee,0,3.87,0,4.36,.22,4.01)
+   for(const k of [-1,1]){
+     const x=k*2.125
+     p.put(cube,glow,0xedffff,k*.83,3.72,0,.36,.08,3.89)
+     p.box(silver,k*1.67,3.53,0,.93,.12,4.01,0,0,-k*.43)
+     if(k<0&&door){
+       p.box(0xffc142,-2.16,.004,0,.46,.02,4.01)
+       p.put(cube,glow,lime,-2.14,3.47,0,.19,.16,4.01)
+       if(s!==door)p.box(gold,-2.15,1.75,Math.sign(s-door)*1.96,.21,3.49,.085)
+       continue
+     }
+     p.box(ivory,x,.44,0,.17,1.64,4.005)
+     p.box(lime,x+k*.086,.57,0,.026,.41,4.005)
+     p.box(ivory,x,3.14,0,.17,1.28,4.005)
+     // Recessed windows with raised seals and vertical mullions.
+     p.box(ink,x,1.88,0,.15,1.44,4)
+     p.box(0x274958,x,1.87,0,.16,1.17,3.36)
+     p.box(0x497183,x,2.32,0,.165,.086,3.35)
+     p.box(silver,x,1.94,-1.97,.19,3.62,.06)
+     if(bay===4||bay===16){
+       for(const j of [-1,1]){
+         p.box(silver,x,1.58,j*.82,.21,3.18,1.61)
+         p.box(ink,x,1.9,j*.82,.22,1.49,1.18)
+         p.box(0x234352,x,1.92,j*.82,.23,1.29,.98)
+         p.box(gold,x,1.56,j*.087,.24,3.12,.06)
+         p.box(lime,x+k*.115,.56,j*.82,.018,.4,1.39)
+       }
+       p.put(flat,map,0xffffff,k*1.94,3.32,0,3.53,.44,1,0,-k*half)
+     }else{
+       p.box(ink,k*1.75,.29,0,.56,.37,3.79)
+       for(let j=0;j<6;j++){
+         const z=-1.63+j*.65,c=j===0&&bay===8?0xd79451:0x269da6
+         p.box(c,k*1.71,.51,z,.67,.125,.63)
+         p.box(c,k*1.98,.86,z,.103,.75,.63,0,0,-k*.13)
+       }
+       p.rod(silver,k*1.42,1.89,-1.88,.059,3.78,.059)
+       p.rod(silver,k*1.42,2.98,0,.057,4,.057,half)
+       for(const z of [-1.33,-.25,.82]){
+         p.box(ink,k*1.42,2.82,z,.046,.33,.05)
+         for(const j of [-1,1])p.box(gold,k*1.42+j*.066,2.58,z,.033,.2,.043,0,0,j*.57)
+         p.box(gold,k*1.42,2.5,z,.24,.035,.048)
+       }
+     }
+     if(bay===12){
+       p.put(flat,line,0xffffff,x+k*.11,3.08,0,3.31,.62,1,0,k*half)
+       p.put(flat,map,0xffffff,x-k*.11,3.08,0,3.23,.41,1,0,-k*half)
+     }
+   }
+   if(!bay&&s>start+2&&!door){
+     for(let j=-2;j<=2;j++){
+       const c=j%2?ink:silver,z=-2+j*.095
+       for(const k of [-1,1])p.box(c,k*1.88,1.87,z,.56,3.73,.094)
+       p.box(c,0,3.54,z,3.64,.42,.094)
+     }
+     p.box(silver,0,.017,-2,3.41,.03,.53)
+   }
+ }
+ // Close the distant sightline in the same haze as the last visible bay.
+ // This travels beyond the farthest obstacle but before the streaming edge.
+ const endFog=new T.Mesh(flat,new T.MeshBasicMaterial({color:0x7796ac,fog:false}))
+ endFog.scale.set(15,9,1)
+ scene.add(endFog)
+ return (s:number)=>{
+   endFog.visible=s>station-112&&s<stationEnd-144
+   endFog.position.set(1.7,-depth+2.2,-s-119)
+   for(const [i,g] of cells){
+     const d=station+i*32-s
+     g.visible=d>=-48&&d<154
+   }
+ }
+}
+
+export function railObstacle(p:Parts,o:Hazard,item:Rail){
+ const scale=laneScale(o.s)
+ p.frame(metroX(o.s,o.lane*lane),o.s,0,-depth)
+ if(item==='shutter'){
+   p.box(ink,0,3.46,0,7.07,3.83,.24)
+   for(let j=0;j<19;j++)p.box(silver,0,1.69+j*.194,-.13,7,.16,.081)
+   for(let j=-7;j<=7;j++)p.box(j%2?gold:ink,j*.45,1.47,-.15,.455,.28,.17)
+   for(const k of [-1,1])p.box(ink,3.22*k,2.68,0,.25,5.36,.45)
+ }else if(item==='gate'){
+   for(const x of [-2.91,-.97,.97,2.91]){
+     p.box(silver,x,.54,0,.39,1.08,1.52)
+     p.box(ink,x,1.08,0,.4,.11,1.52)
+     p.put(cube,glow,0x4af5a1,x,.86,-.77,.23,.09,.04)
+   }
+   p.box(0x204155,0,.68,0,1.65,1.36,.11)
+   for(const k of [-1,1])p.put(cube,glow,0xff5436,0,.99,-.07,.69,.1,.04,0,0,k*.78)
+ }else if(item==='cart'){
+   p.box(0x275567,0,.58,0,1.13,.87,.82)
+   p.box(gold,0,1.01,0,1.22,.16,.9)
+   p.box(0xf4cc78,0,.6,-.42,.77,.1,.04)
+   for(const k of [-1,1]){
+     p.rod(ink,k*.42,.12,-.29,.22,.11,.22,half)
+     p.rod(silver,k*.48,1.24,.35,.052,.75,.052)
+   }
+   p.box(ink,0,1.6,.35,1.05,.08,.08)
+ }else{
+   const low=item==='cases',n=low?(scale<1?3:5):1
+   const gap=scale<1?.89:1.13
+   if(low){
+     // A tipped luggage rack. The solid base spans every playable lane.
+     p.box(ink,0,.082,0,n*gap,.113,.62)
+     for(const k of [-1,1])p.box(gold,k*(n*gap/2-.06),.256,0,.1,.47,.56)
+   }
+   for(let i=0;i<n;i++){
+     const j=(i+o.s)%5
+     const w=low?gap-.12-.024*j:.6,h=low?.41+j*.032:1.04
+     const offset=(i-(n-1)/2)*gap,c=[0xc04b31,0xb88541,0x2c617c,0x97424f,0x225769][j]
+     if(low)p.frame(metroX(o.s)+offset,o.s+.045*Math.sin(j*3),.084*Math.cos(j),-depth+.065)
+     p.box(c,0,h/2+.065,0,w,h,.44)
+     for(const k of [-1,1]){
+       p.box(ink,k*w*.31,h/2+.065,0,.061,h+.018,.46)
+       p.rod(ink,k*w*.38,.065,0,.128,.09,.128,half)
+       if(!low)p.rod(silver,k*.111,1.31,0,.034,.45,.034)
+     }
+     p.box(ink,0,low?h+.084:1.54,0,.29,.052,.07)
+     p.box(ivory,.08,h*.76,-.23,.103,.16,.021,0,0,.29)
+   }
+ }
+}

@@ -1,3 +1,4 @@
+import {station,carCenter} from './metroPath'
 import {dialogue} from './acting'
 import {patios,type Patio} from './terraces'
 import {inShop,servesCoffee,meal,serving,visits,units,passage,front,type Visit} from './shops'
@@ -106,7 +107,7 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
  }
  // A few walkers near the runner, between the planters and the inlaid stripe.
  // Keep away from overhead gates, the wall run and the pedestrian signals.
- for(const s of [11,43,82,111,163,185,235,291,356,382,397,420,477,493,563,582,636,680,698]){
+ for(const s of [11,43,82,111,163,185,235,291,356,382,397,420,477,493,563,582,636,680,696]){
    const k=r()<.5?1:-1
    const role=r()
    people.push(person(s+r()*1.8,k*3.24,role<.3?'phone':role<.64?'coffee':'stroll',Math.PI,.86+r()*.4,r()*6.28,0))
@@ -304,6 +305,24 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
    const side=c.side*(seed%2?-1:1)
    const passenger=person(c.s-8.37,side*3.59,'shop',side*.51,0,r()*6.28,0)
    passenger.activity='taxi';passenger.style=.75;people.push(passenger)
+ }
+ // Waiting passengers stand behind the tactile strip, clear of the aisle.
+ if(events.length){
+   // Sit at selected bench positions, leaving the vestibules and poles free.
+   for(const [bay,side] of [[142,1],[142,-1],[162,-1],[174,1],[178,-1],[190,1],[210,-1],[214,1],[238,-1],[250,1],[262,-1]]){
+     const s=station+bay+.325
+     const guest=person(s,carCenter+side*1.76,r()<.52?'phone':'stroll',-side*Math.PI/2,0,r()*6.28,0)
+     guest.seat=.57;guest.earCall=false;guest.style=.34;guest.scale=Math.min(1,guest.scale)
+     people.push(guest)
+   }
+   for(const at of [51,84,108,149,191,223,258,287,323,348]){
+     const s=station+at
+     people.push(person(s,-3.53,at%2?'phone':'coffee',1.3+r()*.45,0,r()*6.28,0))
+     if(at%3===0){
+       const phase=r()*6.28
+       people.push(person(s+4,-3.6,'chat',.24,0,phase,1),person(s+5.23,-3.38,'chat',Math.PI+.04,0,phase,-1))
+     }
+   }
  }
  // Keep background pedestrians off the bus bay, the metro stairwell and
  // parked vehicles. The playable passengers have their own paths.

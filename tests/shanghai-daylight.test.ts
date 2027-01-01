@@ -4,7 +4,7 @@ import {Matrix4} from 'three'
 import {at} from '../src/shanghai/avenue'
 import {along,entry,exit,finish,height} from '../src/shanghai/course'
 import {bund} from '../src/shanghai/transfer'
-import {receivers,shadowOutline,sunSlope} from '../src/shanghai/daylight'
+import {streetZ,receivers,shadowOutline,sunSlope} from '../src/shanghai/daylight'
 
 test('Shanghai · une ombre garde sa direction aux deux virages',()=>{
  for(const s of [12,128,155,322,350]){
@@ -34,6 +34,7 @@ test('Shanghai · le sol de chaque voie reste dans sa zone de projection',()=>{
    for(const side of [-5,0,5]){
      const q=at(along(s),side)
      assert.ok(q.x>=zone.x&&q.x<zone.x+zone.width/zone.scale,String(s))
+     if(s<entry)q.z=streetZ(q.z)
      assert.ok(q.z>=zone.z&&q.z<zone.z+zone.depth/zone.scale,String(s))
    }
  }

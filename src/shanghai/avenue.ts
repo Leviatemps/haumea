@@ -1,9 +1,10 @@
 // Plan coordinates use positive z for progress, converted to -Z at render time.
 // Each bend totals exactly a quarter turn, with short easements at either end.
-export const entry=716
+import {metroY,station,stationEnd} from './metroPath'
+export const entry=stationEnd+16
 // Cruise speed in km/h. The vertical trip adds no acceleration. Curves,
 // rolling resistance and station approaches still slow the actual runner.
-const speeds=[[0,45],[150,49],[350,54],[500,57],[650,62],[entry,64],[entry+64,64],[1300,69],[1600,70]]
+const speeds=[[0,45],[150,49],[350,54],[500,57],[650,62],[station+16,64],[entry+64,64],[entry+584,69],[entry+884,70]]
 export function pace(s:number){
  for(let i=1;i<speeds.length;i++){
    const [end,high]=speeds[i]
@@ -38,6 +39,7 @@ export function curved(from:number,to:number){
 export const bridge={start:72,top:85,down:101,end:114,height:4.8,steps:30}
 export function bridgeY(s:number){
  const {start,top,down,end,height}=bridge
+ if(s>=station)return metroY(s)
  return height*Math.max(0,Math.min(1,(s-start)/(top-start),(end-s)/(end-down)))
 }
 // Round the slope breaks for the lens only, never for a foot or obstacle.
@@ -84,7 +86,7 @@ export const corners=bends.map(b=>{
  return {...b,start,stop,radius,x:p.x+Math.sin(p.a)*radius,z:p.z+Math.cos(p.a)*radius,a:p.a}
 })
 // Retail blocks between plazas and crossings.
-export const streets=[[-18,58],[70,117],[139,192],[204,311],[333,360],[372,445],[467,517],[529,589],[611,663],[675,entry-3]] as const
+export const streets=[[-18,58],[70,117],[139,192],[204,311],[333,360],[372,445],[467,517],[529,589],[611,663],[675,station]] as const
 // Assign the pavement to its own 52 m render cell, even on long boulevards.
 export const cellSize=52
 export function slabs(from:number,to:number){

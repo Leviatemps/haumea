@@ -1,3 +1,4 @@
+import {underground,onboard} from './metroPath'
 import {SkateAudio} from './skateAudio'
 import {bund} from './transfer'
 import {Footfalls} from '../firenze/footfalls'
@@ -68,9 +69,10 @@ export class ShanghaiSounds{
    const level=smooth(g.distance,bund-55,bund-4)*(1-smooth(g.distance,bund+2,bund+59))
    this.beds.get('rotor')?.gain.setTargetAtTime(level*(.46+.14*power),now,.132)
    this.rotor?.playbackRate.setTargetAtTime(.924+.107*power,now,.22)
-   this.beds.get('piazza')?.gain.setTargetAtTime(.46*(1-smooth(g.distance,entry-20,entry+16)),now,.21)
-   this.beds.get('mura')?.gain.setTargetAtTime(.13+smooth(g.distance,exit-30,exit)*.35+(g.flying?.36:0),now,.21)
-   this.beds.get('cable')?.gain.setTargetAtTime(g.attached?.49:g.elevator?.15:0,now,.08)
+   const tunnel=underground(g.distance),car=onboard(g.distance)
+   this.beds.get('piazza')?.gain.setTargetAtTime((.46-.18*tunnel-.18*car)*(1-smooth(g.distance,entry-20,entry+16)),now,.21)
+   this.beds.get('mura')?.gain.setTargetAtTime(.13*(1-tunnel)+smooth(g.distance,exit-30,exit)*.35+(g.flying?.36:0),now,.21)
+   this.beds.get('cable')?.gain.setTargetAtTime(g.attached?.49:g.elevator?.15:.12*tunnel+.13*car,now,.08)
    if(this.lift&&!g.elevator)this.tone(760,745,.63,.1)
    if(!this.tether&&g.attached)this.tone(460,84,.18,.12)
    if(g.hearts<this.hearts)this.tone(145,38,.3,.28)

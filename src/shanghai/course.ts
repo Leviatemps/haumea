@@ -1,3 +1,4 @@
+import {station,stationEnd,stationName,railLabels,underground,onboard,doors,type Rail} from './metroPath'
 import {surface} from './skateSurface'
 import {bund,river,duration} from './transfer'
 import {entry,bridgeY,pace,bends,crossings,crossingX,turnSpeed} from './avenue'
@@ -15,11 +16,11 @@ export const floor=(s:number)=>s<entry?bridgeY(s):clamp(s-entry,0,height)
 export type Move='left'|'right'|'up'|'down'
 export type Kind='cycle'|'planter'|'hoist'|'cargo'|'crowd'|'group'|'car'|'trench'|'taxi'|'bike'|'cart'|'work'|'scooter'|'beam'|'fan'|'gap'|'duct'|'crane'
 export type Scene='terrace'|'sofa'|'freight'|'door'|'lorry'|'ladder'|'shutter'|'falling'|'cycle'|'trolley'|'metro'|'bus'|'split'|'jog'|'crossing'
-export type Hazard={s:number,kind:Kind,lane:number,width:number,scene?:Scene}
+export type Hazard={s:number,kind:Kind,lane:number,width:number,scene?:Scene,rail?:Rail}
 const warnings:Record<Scene,string>={terrace:'Terrasse',sofa:'Canapé',freight:'Colis',door:'Portière',lorry:'Camion',ladder:'Échelle',shutter:'Rideau',
  falling:'Barrière',cycle:'Cycliste',trolley:'Chariot',metro:'Sortie du métro',bus:'Arrêt de bus',
  split:'Foule',jog:'Joggeur',crossing:'Traversée'}
-export const label=(o:Hazard)=>o.scene?warnings[o.scene]:names[o.kind]
+export const label=(o:Hazard)=>o.rail?railLabels[o.rail]:o.scene?warnings[o.scene]:names[o.kind]
 export const spans=[{start:exit+176,end:exit+216,side:1},{start:exit+401,end:exit+446,side:-1}]
 export const shortGaps=[{start:exit+86,end:exit+91},{start:exit+305,end:exit+314}]
 export const gaps=[...shortGaps,...spans].sort((a,b)=>a.start-b.start)
@@ -60,6 +61,22 @@ export function route(seed:number){
  else add(625,'scooter',1,.8)
  add(647,layout&1?'beam':'trench',0,3.4,layout&1?'shutter':'falling')
  add(690,'cart',0,1.09,'trolley')
+ // Clear both doorways for the full steering transition, including the camera.
+ const rail=(offset:number,item:Rail,side=0)=>{
+   const kind=item==='shutter'?'beam':item==='cases'?'duct':'work'
+   list.push({s:station+offset,kind,rail:item,lane:side*mirror,width:kind==='work'?1.16:3.4})
+ }
+ rail(43,'gate')
+ rail(72,'cases')
+ rail(101,'cart',layout&1?0:1)
+ rail(155,'bag')
+ rail(181,layout&2?'bag':'cases',layout&2?-1:0)
+ rail(207,'bag',layout&1?1:0)
+ rail(233,layout&2?'cases':'bag',layout&2?0:-1)
+ rail(254,'cases')
+ rail(302,'cart')
+ rail(330,'cases')
+ rail(357,'shutter')
  // Keep takeoff and landing zones fixed, but alternate the service lanes.
  add(exit+34,'fan',layout===2?1:0,1.14);add(exit+59+layout,'duct')
  add(exit+115+layout,'beam');add(exit+139,'planter',layout&1?0:1,1.15)
@@ -264,6 +281,7 @@ export function district(s:number){
  if(s<bends[2].s)return bends[1].label
  if(s<523)return bends[2].label
  if(s<bends[3].s)return 'Rue des libraires'
+ if(s>=station&&s<stationEnd)return stationName(s)
  if(s<entry)return bends[3].label
  if(s<exit)return 'Ascenseur panoramique'
  if(s<shortGaps[0].end)return 'Toits du Bund'
@@ -377,6 +395,10 @@ export class Run{
      if(o.kind==='crane')continue
      const x=lane*(dodge(o)?safeLane(o,seed):o.lane)
      const prev=this.obstacles[i-1]
+     // Lead the eye into the open doors before the next lane cue.
+     for(const door of doors)if(prev&&prev.s<door&&o.s>door){
+       for(let dz=-9;dz<=6;dz+=3)this.tokens.push({s:door+dz,x:0,y:.9,taken:false})
+     }
      const length=prev?Math.min(16,o.s-prev.s-approach(prev)-.8):16
      for(let j=0;j<5;j++){
        const s=o.s-length+j*(length-3.6)/4
@@ -399,7 +421,7 @@ export class Run{
    }
    const ramp=this.distance>=bund?.36+.64*smooth(this.distance,bund,bund+11):1-.78*smooth(this.distance,bund-6,bund)
    const coast=this.skating?1+(this.boardPace-1)*(1-smooth(this.boardMetres,skateLength-6,skateLength)):1
-   return coast*ramp*pace(this.distance)*turnSpeed(this.distance)*(1-.66*smooth(this.distance,entry-9,entry)*(this.distance<entry?1:0))*
+   return (1-.24*underground(this.distance))*coast*ramp*pace(this.distance)*turnSpeed(this.distance)*(1-.66*smooth(this.distance,entry-9,entry)*(this.distance<entry?1:0))*
     (this.distance>=exit?.42+.58*smooth(this.distance,exit,exit+8):1)
  }
  get score(){return Math.floor(this.distance)*5+this.coins*25+this.bonus}
@@ -450,8 +472,8 @@ export class Run{
    if(channel(n))return n.s>=this.distance&&this.lane!==n.lane?'↔  Esquive':''
    if(dodge(n))return n.s>=this.distance&&Math.abs(this.x-obstacleX(n,n.s))<n.width?'↔  Esquive':''
    if(n.scene==='trolley')return '↔  Chariot ou saut'
-   if(n.scene&&low(n))return '↑  '+label(n)
-   if(n.scene&&n.kind==='beam')return '↓  '+label(n)
+   if((n.scene||n.rail)&&low(n))return '↑  '+label(n)
+   if((n.scene||n.rail)&&n.kind==='beam')return '↓  '+label(n)
    switch(n.kind){
      case 'gap':return n.s===shortGaps[1].start?'↑ ↑  Double saut':'↑  Saut'
      case 'cart':case 'duct':return '↑  Saut'
@@ -596,6 +618,10 @@ export class Run{
          }
        }
        this.air+=dt;this.vy-=dt*23;this.y+=this.vy*dt
+       // Reserve headroom under the carriage gangways during a double jump.
+       if(this.y>1.47&&onboard(s)>.42){
+         this.y=1.47;this.vy=Math.min(0,this.vy)
+       }
        if(this.y<=0){
          if(this.skating){
            this.boardLand=.36

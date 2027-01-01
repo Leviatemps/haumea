@@ -1,3 +1,5 @@
+import {metroX} from './metroPath'
+import {railObstacle} from './metro'
 import {mechanism} from './streetEvents'
 import {inShop} from './shops'
 import {bicycles} from './patina'
@@ -44,6 +46,7 @@ export function street(scene:T.Scene,body:Anatomy,atlas:Cast,walkCycle:WalkCycle
    }
    for(const o of g.obstacles){
      if((o.s>bund)!==(s>=bund)||o.s<s-7||o.s>s+93||o.kind==='crane'||o.kind==='gap')continue
+     if(o.rail){railObstacle(p,o,o.rail);continue}
      if(o.kind==='cycle'||o.kind==='scooter'||o.kind==='taxi'||o.kind==='bike'||o.kind==='group'||o.kind==='crowd'||o.kind==='car')continue
      if(o.scene==='terrace'||o.scene==='freight'||o.scene==='sofa'||o.scene==='falling'||o.scene==='shutter'||o.scene==='ladder'){
        const q=at(o.s)
@@ -103,7 +106,7 @@ export function street(scene:T.Scene,body:Anatomy,atlas:Cast,walkCycle:WalkCycle
    for(const a of g.tokens){
      if(a.s>s+64)break
      if((a.s>bund)!==(s>=bund)||a.taken||a.s<s-4)continue
-     const q=at(along(a.s),a.x)
+     const q=at(along(a.s),metroX(a.s,a.x))
      p.frame(q.x,q.z,q.a).put(flat,token,0xffffff,0,floor(a.s)+a.y+.065*Math.sin(t*3+a.s),0,.41,.41,1,0,.62*Math.sin(t*3+a.s))
    }
    p.flush()

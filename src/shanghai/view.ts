@@ -1,3 +1,4 @@
+import {metroX,underground} from './metroPath'
 import {skateboard} from './skate'
 import {ride} from './skateMotion'
 import {skatePose} from './skatePose'
@@ -23,6 +24,7 @@ export async function view(canvas:HTMLCanvasElement){
  scene.background=new T.Color(0x95c1dd)
  const haze=scene.fog=new T.FogExp2(0xffeed9,.0107)
  const streetMist=new T.Color(0xffeed9),skyMist=new T.Color(0xb9cdd7)
+ const tunnelMist=new T.Color(0x7796ac)
  const coolMist=new T.Color(0xdbe4ec)
  const sun=new T.DirectionalLight(0xffe6c6,2.45)
  const ambient=new T.HemisphereLight(0xe0efff,0xffdbbd,1.83)
@@ -64,10 +66,11 @@ export async function view(canvas:HTMLCanvasElement){
    const s=g.distance,z=g.trackZ+(g.airborne&&g.transfer>9?river:0),u=g.x,y=floor(s),origin=at(z)
    const r=ride(g)
    const light=exposure(s)
-   sun.intensity=light.sun
-   ambient.intensity=light.fill
-   haze.density=light.density
-   haze.color.lerpColors(streetMist,skyMist,light.roof).lerp(coolMist,.69*light.shade)
+   const tunnel=underground(s)
+   sun.intensity=light.sun*(1-.79*tunnel)
+   ambient.intensity=light.fill+tunnel*1.04
+   haze.density=light.density+tunnel*.008
+   haze.color.lerpColors(streetMist,skyMist,light.roof).lerp(coolMist,.69*light.shade).lerp(tunnelMist,tunnel)
    const portrait=camera.aspect<.87
    const lift=smooth(s,entry-12,entry)*(1-smooth(s,exit,exit+13))
    const panorama=smooth(g.lift,.22,3.24)*(1-smooth(g.lift,4.25,liftDuration-.64))
@@ -95,6 +98,8 @@ export async function view(canvas:HTMLCanvasElement){
      cam.x=origin.x+x*Math.cos(origin.a)-Math.sin(theta)*dist
      cam.z=origin.z-x*Math.sin(origin.a)-Math.cos(theta)*dist
    }
+   // The lens follows the same curved boarding path a few metres behind.
+   if(tunnel)cam.x=metroX(camZ,u*follow)
    // Orbit around the chest, with the entire camera path inside the closed car.
    const radius=T.MathUtils.lerp(portrait?2.36:2.68,portrait?.64:.655,close)
    camera.position.set(cam.x+lift*radius*Math.sin(a),eye-2.28*incline+g.y*(g.flying?.62:.33)+2.45+1.55*swing-1.19*lift+.36*close,
@@ -116,7 +121,8 @@ export async function view(canvas:HTMLCanvasElement){
      aim.x=origin.x+Math.sin(theta)*9+u*.45*Math.cos(origin.a)+turn*.63*Math.cos(theta)
      aim.z=origin.z+Math.cos(theta)*9-u*.45*Math.sin(origin.a)-turn*.63*Math.sin(theta)
    }
-   const tx=aim.x
+   // Aim through the runner while crossing the threshold, then look down the aisle.
+   const tx=tunnel?metroX(z,u*.52)+(metroX(z)-metroX(camZ))*9/dist:aim.x
    const ty=eye+5.7*incline+g.y*(g.flying?.85:.18)+.93-2.7*swing+.08*lift
    camera.lookAt(tx,ty+.088*lift+.498*close-.066*under,-aim.z+lift*9)
    if(settings.motion)camera.rotateZ(.072*turn-.038*u-.094*swing*(span?.side??0)+
@@ -131,10 +137,11 @@ export async function view(canvas:HTMLCanvasElement){
    look(g.time,pan*.45-turn*.55-preview*.22-(g.lane*1.94-u)*.24,.32+.65*smooth(s,0,350),dt)
    stance.apply(r,turn,g.time)
    board.draw(r)
-   const runnerPos=at(z,u+wall*.46)
+   const runnerPos=at(z,metroX(s,u+wall*.46))
+   const boardingYaw=Math.atan((metroX(s+1,u)-metroX(s-1,u))*.5)
    const angle=r.on?r.yaw:.38*r.steer*r.weight,bank=r.on?r.roll:-.094*r.steer*r.support
    hero.root.position.set(runnerPos.x,y+g.y+.016+.12*r.weight+r.deckLift,-runnerPos.z)
-   hero.root.rotation.set(r.on?r.pitch-.46*r.pop:r.after>=0?r.pitch*r.weight:-.23*incline,-origin.a-.32*pan-angle,
+   hero.root.rotation.set(r.on?r.pitch-.46*r.pop:r.after>=0?r.pitch*r.weight:-.23*incline,-origin.a-.32*pan-angle-boardingYaw,
      .51*wall-.22*turn*(1-r.weight)+bank,'YXZ')
    cable.visible=!!(span&&g.attached)
    if(span&&g.attached){

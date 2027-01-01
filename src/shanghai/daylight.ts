@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {cube,drum,matte} from './geometry'
+import {station,stationEnd} from './metroPath'
 import {entry,height,along} from './course'
 import {bund,river} from './transfer'
 
@@ -10,6 +11,9 @@ export const receivers={
  roof:{x:-16,z:entry,y:height,scale:3.75,left:1024,top:0,width:120,depth:2000},
  bridge:{x:-16,z:along(bund)+river,y:height,scale:3.75,left:1144,top:0,width:120,depth:1230}
 }
+// The covered station has its own lights. Fold its empty surface interval
+// out of the street atlas to preserve the original shadow texel density.
+export const streetZ=(z:number)=>z-Math.min(stationEnd-station,Math.max(0,z-station))
 type Receiver=keyof typeof receivers
 type Point={x:number,z:number}
 export function shadowOutline(m:T.Matrix4,y:number){
@@ -71,10 +75,11 @@ export function bakeDaylight(scene:T.Scene){
      obj.getMatrixAt(i,m)
      const e=m.elements,x=e[12],z=-e[14]
      const area=z<entry+5&&e[13]<height/2?receivers.street:z<along(bund)+river?receivers.roof:receivers.bridge
+     if(area===receivers.street)m.elements[14]=-streetZ(z)
      const top=e[13]+.5*(Math.abs(e[1])+Math.abs(e[5])+Math.abs(e[9]))-area.y
      const radius=.5*(Math.abs(e[0])+Math.abs(e[4])+Math.abs(e[8]))
      if(top<.12||x+radius<area.x||x-radius-top*sunSlope.x>area.x+area.width/area.scale||
-        z<area.z-10||z-top*sunSlope.z>area.z+area.depth/area.scale+10)continue
+        -m.elements[14]<area.z-10||-m.elements[14]-top*sunSlope.z>area.z+area.depth/area.scale+10)continue
      // Ignore distant skyline backdrops and tiny facade ornaments.
      if(top>48||top>8&&radius<.45)continue
      const outline=shadowOutline(m,area.y)
@@ -114,6 +119,7 @@ export function bakeDaylight(scene:T.Scene){
        (a.left-a.x*a.scale)/map.image.width,(a.top-a.z*a.scale)/map.image.height)}
      shader.vertexShader='varying vec2 vPlan;\n'+shader.vertexShader.replace('#include <project_vertex>',`
        vPlan=(instanceMatrix*vec4(transformed,1.)).xz*vec2(1.,-1.);
+       ${key==='street'?'vPlan.y-=clamp(vPlan.y-'+station+'.0,0.,'+(stationEnd-station)+'.0);':''}
        #include <project_vertex>
      `)
      shader.fragmentShader='varying vec2 vPlan; uniform sampler2D streetShade; uniform vec4 shadeUV;\n'+

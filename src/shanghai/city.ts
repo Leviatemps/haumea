@@ -1,3 +1,5 @@
+import {station,metroX} from './metroPath'
+import {metro} from './metro'
 import {settings} from '../config'
 import {weathering} from './weathering'
 import {bakeDaylight,sunlit} from './daylight'
@@ -92,7 +94,7 @@ export async function district(scene:T.Scene,leaves:T.Material,liveShadows:boole
    if(z>entry)skyscraper(k*(57+r()*18),z+8,19+r()*11,25,open?28+r()*43:32+r()*104)
  }
  // Infill behind the shopping streets. Leave all crossing sightlines open.
- for(let s=0;s<entry-16;s+=21){
+ for(let s=0;s<station;s+=21){
    for(const k of [-1,1]){
      const b=at(s,k*(31+r()*6))
      if(corners.some(c=>Math.abs(b.z-c.z)<11||Math.abs(b.x-c.x)<11)||
@@ -166,6 +168,7 @@ export async function district(scene:T.Scene,leaves:T.Material,liveShadows:boole
  }
  const waterfront=riverside(scene,tower,skyline,canopy)
  if(!liveShadows)bakeDaylight(scene)
+ const subway=metro(scene)
  const lift=elevator(scene)
  const shadow=new T.Mesh(flat,shade)
  shadow.rotation.x=-Math.PI/2;scene.add(shadow)
@@ -178,11 +181,12 @@ export async function district(scene:T.Scene,leaves:T.Material,liveShadows:boole
    for(const [i,b] of blocks){
      b.root.visible=visibleBlock(i,z)
    }
+   subway(s)
    lift(g)
    mist.value=1-T.MathUtils.smoothstep(Math.max(0,s-entry),2,52)
    sky.position.copy(camera.position)
    sky.position.y+=1.517*(57-Math.min(s-entry>0?(s-entry)*.24:0,16))
-   const q=at(z,g.x)
+   const q=at(z,metroX(s,g.x))
    const slope=s<entry?floor(s+.5)-floor(s-.5):0
    shadow.position.set(q.x,.03+floor(s),-q.z)
    shadow.rotation.set(-Math.PI/2+Math.atan(slope),-q.a,0,'YXZ')
