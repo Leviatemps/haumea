@@ -4,7 +4,7 @@ import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {flat,matte,glow,Parts,quad} from './geometry'
 import {paint,random} from './materials'
-import {crossings as junctions,crossingPhase} from './avenue'
+import {crossings as junctions,crossingPhase,walkSignal} from './avenue'
 
 const shell=new RoundedBoxGeometry(1,1,1,1,.092)
 const lens=new T.CircleGeometry(.5,20)
@@ -121,13 +121,13 @@ export function streetscape(){
    }
  }
 }
-export function lights(p:Parts,delta:number){
- const phase=crossingPhase(delta),walk=phase==='walk'
+export function lights(p:Parts,delta:number,blocked:number){
+ const phase=crossingPhase(delta)
  for(const k of [-1,1])for(const j of [-1,1]){
-   const x=k*4.49,z=j*6.79
+   const x=k*4.49,z=j*6.79,walk=walkSignal(delta,k,blocked)
    for(const f of [-1,1])p.put(drawings[Number(walk)],labels,0xffffff,x,walk?2.236:2.604,z+f*.132,.296,.296,1,0,f>0?Math.PI:0)
    if(k!==j)for(let n=0;n<3;n++){
-     const lit=n===(phase==='stop'?2:walk?0:1)
+     const lit=n===(phase==='stop'?2:phase==='walk'?0:1)
      p.put(lens,glow,lit?[0xff3424,0xffbb29,0x31ff9e][n]:0x1b2628,x-k*.254,4.326-n*.411,z,.309,.309,1,0,-k*Math.PI/2)
    }
  }

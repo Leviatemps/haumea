@@ -6,7 +6,7 @@ import {lights} from './urban'
 import {automobile,glazing} from './vehicles'
 import * as T from 'three'
 import {at,crossings} from './avenue'
-import {obstacleX,reversing,type Run} from './course'
+import {junctionPose,obstacleX,reversing,type Run} from './course'
 import {cube,flat,glow,matte,Parts} from './geometry'
 
 const glass=0x203546,tire=0x1d2128,chrome=0xbbc5c6
@@ -88,7 +88,7 @@ export function traffic(p:Parts,shade:T.Material,g:Run){
    const o=g.obstacles.find(o=>o.s===c.s)!
    const q=at(c.s)
    p.frame(q.x,q.z,q.a)
-   lights(p,delta)
+   lights(p,delta,o.lane)
    // The collision test, guide and vehicle all sample the same longitudinal clock.
    const pose=(x:number,z:number,side:number,length:number)=>{
      const v=at(c.s+z,x)
@@ -98,8 +98,15 @@ export function traffic(p:Parts,shade:T.Material,g:Run){
    if(c.kind==='taxi'){
      const position=obstacleX(o,g.distance)
      if(Math.abs(position)<50){
-       pose(position,0,o.lane,5.59)
-       automobile(p,c.s===64?0x2a938e:0xe9a528,true,-position*o.lane,{braking:delta>=-18&&delta<4})
+       const turn=o.turn?junctionPose(o,g.distance):undefined
+       if(turn){
+         const q=at(c.s+turn.z,turn.x)
+         p.frame(q.x,q.z,q.a+turn.yaw)
+         p.put(flat,shade,0xffffff,0,.017,0,3.2,5.59,1,-Math.PI/2)
+       }else pose(position,0,o.lane,5.59)
+       automobile(p,c.s===64?0x2a938e:0xe9a528,true,turn?.travel??-position*o.lane,{
+         braking:turn?turn.braking:delta>=-18&&delta<4,
+         steering:turn?.angle?o.lane*.39:0,indicator:turn&&Math.sin(g.time*8)>0?o.lane:0})
      }
    }
    // Crossing traffic clears the zebra before the pedestrian signal. The

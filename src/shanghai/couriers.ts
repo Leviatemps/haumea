@@ -6,7 +6,7 @@ import {at} from './avenue'
 import {type Run} from './course'
 import {Parts,cube,flat,matte,glow} from './geometry'
 import type {limbs} from './limbs'
-import {pedalFoot,riding,overtake} from './mobility'
+import {filterLane,pedalFoot,riding,overtake} from './mobility'
 
 const tire=0x1d2128,chrome=0xc4ced3,white=0xf5f2d9
 const rim=new T.TorusGeometry(.298,.031,6,24)
@@ -83,18 +83,19 @@ type RiderKit={rig:ReturnType<typeof limbs>,body:Anatomy,top:T.BufferGeometry,cl
  leather:T.Material,face:T.Material,ids:T.InstancedBufferAttribute,looks:T.InstancedBufferAttribute}
 export function couriers(p:Parts,shade:T.Material,g:Run,kit:RiderKit){
  for(const o of g.obstacles){
-   const bike=o.kind==='bike'||o.kind==='cycle'
+   const bike=o.kind==='bike'&&!o.express||o.kind==='cycle'
+   const filtering=o.kind==='taxi'&&o.s!==64&&(!o.turn||g.seed%3===0)
    const passing=o.s===64&&g.seed%4!==3
-   if(!passing&&!bike&&o.kind!=='scooter')continue
+   if(!passing&&!filtering&&!o.express&&!bike&&o.kind!=='scooter')continue
    const d=o.s-g.distance
    if(d< -9||d>54)continue
-   const v=passing?overtake(g.distance,-o.lane,g.seed):riding(o,g.distance)
+   const v=filtering?filterLane(-d,-o.lane,g.seed):passing?overtake(g.distance,-o.lane,g.seed):riding(o,g.distance)
    if(passing&&(v.z<g.distance-6||Math.abs(v.x)>28))continue
-   const q=at(v.z,v.x)
+   const q=at(filtering?o.s+v.z:v.z,v.x)
    const close=d<24
    p.frame(q.x,q.z,q.a+v.yaw)
    p.put(flat,shade,0xffffff,0,.021,0,1.38,2.59,1,-Math.PI/2)
-   const coat=bike?0x187577:passing?0x227ab4:0xf0a11b,helmet=bike?0xeacea2:passing?0xf9f6ec:0xffb523
+   const coat=bike?0x187577:filtering?0xc52c31:passing?0x227ab4:0xf0a11b,helmet=bike?0xeacea2:passing?0xf9f6ec:0xffb523
    const paint=bike?0xe6a022:colors[(g.seed*3)%colors.length]
    frame(p,bike,v.travel,paint,true,close)
    const cargo=bike?-.638:-.761,base=bike?.774:.779
@@ -127,9 +128,9 @@ export function couriers(p:Parts,shade:T.Material,g:Run,kit:RiderKit){
    p.put(round,matte,helmet,headX,hy+.103,headZ,.286,.173,.314)
    p.put(fairing,matte,tire,headX+.086*Math.sin(v.look),hy+.066,headZ+.11*Math.cos(v.look),.246,.023,.163,0,-v.look)
    for(const k of [-1,1]){
-     const down=k===-o.lane?v.stopped:0
+     const down=k===(filtering?o.lane:-o.lane)?v.stopped:0
      const foot=pedalFoot(v.pedal,k,down)
-     const ax=bike?foot.x:k*.19,ay=bike?foot.ankleY:.419,az=bike?foot.ankleZ:.114
+     const ax=bike?foot.x:k*(.19+.078*down),ay=bike?foot.ankleY:.419-.321*down,az=bike?foot.ankleZ:.114-.163*down
      if(bike){
        tube(p,chrome,.332,0,foot.y,foot.z,.028,k*.112)
        p.box(tire,k*.146,foot.y,foot.z,.111,.022,.104)

@@ -29,7 +29,7 @@ export function pickup(seconds:number){
 
 export function acting(a:Resident,v:Position,distance:number,time:number,runnerX:number){
  const t=time+a.phase,watch=a.role==='phone'&&!a.earCall
- const pair=a.role==='pair',group=a.encounter
+ const pair=a.role==='pair'||a.job==='colleague'||a.role==='coffee'&&!!a.partner,group=a.encounter
  const together=!!group||pair||a.role==='chat'||a.role==='shop'&&!!a.partner&&!a.staff
  const speaking=together?smooth(a.partner*v.gaze,.13,.68):0
  const hearing=together?smooth(-a.partner*v.gaze,.22,.85):0
@@ -41,7 +41,8 @@ export function acting(a:Resident,v:Position,distance:number,time:number,runnerX
  const sign=Math.tanh((v.side-runnerX)*2)
  const idle=.102*Math.sin(t*.73+a.offset)+.046*Math.sin(t*1.62)
  const beat=loop(t+a.offset,4.9+2.6*a.focus)
- const sip=a.role==='coffee'&&!a.visit?pulse(beat,.12,.73,1.08,1.61):0
+ const sip=a.job==='office'?pulse(v.elapsed,-.24,.19,.52,.88):
+   a.role==='coffee'&&!a.visit?pulse(beat,.12,.73,1.08,1.61):0
  const check=watch?pulse(beat,.4,1.12,2.12,2.69):0
  const share=group?.hazard.kind==='group'&&!group.hazard.scene&&group.hazard.s>60?pulse(group.hazard.s-v.station+distance,2,7,17,23):0
  const stop=a.role==='cross'?1-v.walk:0
@@ -56,6 +57,9 @@ export function acting(a:Resident,v:Position,distance:number,time:number,runnerX
  if(watch)yaw=.138+.09*check
  if(group)yaw+=share*((group.index===1?-.22:group.index===0?.12:.29)-yaw)
  if(a.service)yaw=.08*idle
+ if(a.job==='chase')yaw+=Math.sign(a.x)*.47*pulse(distance,5,11,21,28)
+ if(a.job==='handler')yaw+=Math.sign(a.x)*.58*pulse(distance,8,15,29,39)
+ if(a.job==='office')yaw-=Math.sign(a.x)*.38*pulse(v.elapsed,-.78,-.31,.23,.74)
  const target=sign*(a.role==='jogger'?.25:.69)
  if(a.activity==='child'||a.activity==='parent')yaw+=Math.sign(a.x)*Math.cos(a.heading)*pulse(v.elapsed,-2.66,-2,-.69,-.19)*.36
  if(a.visit?.delivery)yaw-=Math.sign(a.x)*pulse(v.elapsed,.21,.63,1.19,1.61)*.46
@@ -107,13 +111,15 @@ export function stepPose(cycle:number,length:number,amount:number,k:number,profi
 export function carriage(a:Resident,v:Position,time:number,sample:ReturnType<WalkCycle>){
  const t=time+a.offset,w=v.walk,phi=tau*v.cycle,g=a.gait
  const support=Math.sin(phi-.38)
+ const haste=a.job==='chase'?pulse(v.elapsed,-1.92,-1.33,-.57,.14):
+   a.activity==='commuter'?smooth(v.elapsed,-1.43,-.64):0
  const lag=w*Math.sin(phi-.72-g.delay)
  const rebound=w*Math.cos(2*phi-g.delay-.56)
  const shift=(.011*Math.sin(t*.85)+.024*Math.sin(t*.39+a.phase)+.027*g.bias)*(1-w)
  const sway=w*(sample(0)-.004)*g.shift+shift
  const bob=w*((sample(1)-.954)*g.rise+.004*g.bias*support)+.004*Math.sin(t*(1.71+a.focus))
- const lean=g.lean+(a.activity==='commuter'?.043:.029)*w+.009*w*Math.sin(phi*2-.5)+.011*Math.sin(t*.8)
+ const lean=g.lean+.064*w*haste+(a.activity==='commuter'?.043:.029)*w+.009*w*Math.sin(phi*2-.5)+.011*Math.sin(t*.8)
  const turn=w*((.074+.042*a.focus)*Math.cos(phi-g.delay)+.014*Math.sin(2*phi))*a.swing
- return {lag,rebound,sway,bob,lean,turn,roll:w*.026*support*g.shift-.46*shift,
-   pelvis:-(.069+.033*a.fabric)*w*Math.cos(phi-.09-g.delay*.21),drag:.035*w*Math.sin(phi-g.delay)}
+ return {lag,rebound,sway,bob,lean,turn,haste,roll:w*.026*support*g.shift-.46*shift,
+   pelvis:-(.069+.033*a.fabric)*w*Math.cos(phi-.09-g.delay*.21),drag:w*(.027+.027*a.fabric+.041*haste)*Math.sin(phi-g.delay)}
 }

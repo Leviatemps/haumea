@@ -35,11 +35,11 @@ test('Shanghai · enchaînements annoncés et un parvis dégagé avant la cabine
  assert.equal(finish,2000)
  for(let seed=0;seed<8;seed++){
    const street=route(seed).filter(o=>o.s<entry)
-   assert.equal(street.length,((seed>>1)&1)?36:37)
+   assert.equal(street.length,38)
    assert.ok(street.at(-1)!.s<=entry-25)
    for(let i=1;i<street.length;i++){
      const a=street[i-1],b=street[i]
-     const sequence=a.scene==='terrace'||b.scene==='terrace'||a.scene==='freight'||b.scene==='freight'
+     const sequence=a.scene==='terrace'||b.scene==='terrace'||a.scene==='freight'||b.scene==='freight'||[a,b].some(o=>o.kind==='gantry'&&o.s===559)
      const interval=(b.s-a.s)/cruise(b.s)
      if(sequence)assert.ok(interval>=(b.scene==='terrace'?.66:.84))
      else assert.ok(interval>(b.s<500?1.18:1.05))

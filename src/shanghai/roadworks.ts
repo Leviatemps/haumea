@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {lane,scaffold,type Hazard} from './course'
 import {paint,random} from './materials'
 import {cube,flat,glow,matte,Parts} from './geometry'
 
@@ -123,5 +124,40 @@ export function streetWorks(){
    for(const k of [-1,1])for(const j of [-1,1])
      p.put(cube,glow,0xfff0cc,k*1.81+j*.173,1.785,-1.101,.471,.078,.035,0,0,j*.663)
  }
- return {repair,passage}
+ function gantry(p:Parts,shade:T.Material,o:Hazard,seed:number,t:number){
+   const {high,low}=scaffold(o,seed)
+   const lintel=high*lane,pallet=low*lane
+   p.put(flat,shade,white,0,.026,0,7.9,3.8,1,-Math.PI/2)
+   // Coupled tubes define three bays. Keep their dividing lines free
+   // of uprights so even a late sidestep doesn't pass through a pole.
+   for(const k of [-1,1]){
+     const x=3.12*k
+     for(const j of [-1,1]){
+       p.rod(iron,x,1.56,j*.61,.092,3.12,.092)
+       p.box(black,x,.055,j*.61,.31,.11,.342)
+       for(let n=0;n<5;n++)p.rod(n%2?black:orange,x,.31+n*.19,j*.61,.118,.19,.118)
+       p.box(iron,0,2.77,j*.61,6.47,.128,.097)
+     }
+     p.rod(iron,x,1.47,0,.071,2.96,.071,k*.43)
+     trafficCone(p,x,-1.7)
+     p.rod(black,x,3.15,0,.21,.08,.21)
+     p.put(cube,glow,Math.sin(t*7.4+k)>.1?0xffbe38:orange,x,3.26,0,.13,.18,.13)
+     p.rod(iron,lintel+k*.773,2.2,-.26,.072,1.325,.072)
+   }
+   for(let j=-2;j<=2;j++)p.box(0x877761,0,2.886,j*.29,6.57,.097,.276)
+   p.box(iron,lintel,1.69,-.26,1.88,.8,.178)
+   p.put(flat,warning,white,lintel,1.414,-.36,1.86,.239,1)
+   for(const k of [-1,1])p.put(cube,glow,0xffdb73,lintel+.204*k,1.822,-.366,.53,.098,.021,0,0,k*.654)
+   for(let j=-1;j<=1;j++){
+     p.box(0x885b37,pallet+.683*j,.087,0,.183,.162,.903)
+     p.box(0xbf9261,pallet,.167,.32*j,1.811,.056,.28)
+   }
+   for(let j=-2;j<=2;j++)p.rod(j%2?0x33738b:iron,pallet,.331,j*.18,.175,1.75,.175,0,0,Math.PI/2)
+   for(const k of [-1,1])p.box(orange,pallet+.56*k,.31,0,.067,.256,.909)
+   p.put(flat,warning,white,pallet,.332,-.46,1.79,.215,1)
+   for(const k of [-1,1])p.put(cube,glow,0xffdb73,pallet+.203*k,.34,-.481,.481,.062,.015,0,0,-k*.428)
+   // Leave the central sightline clear, with the paint aligned to the coins.
+   for(const k of [-1,1])p.put(cube,glow,0x82e6b6,o.lane*lane+.177*k,.02,-.64,.077,.014,.488,0,-k*.84)
+ }
+ return {repair,passage,gantry}
 }

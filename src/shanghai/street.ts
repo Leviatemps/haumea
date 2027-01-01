@@ -61,11 +61,15 @@ export function street(scene:T.Scene,body:Anatomy,atlas:Cast,walkCycle:WalkCycle
      p.frame(q.x,q.z,q.a,o.s<entry?floor(o.s):0)
      if(o.s>entry&&o.s<bund){equipment(p,shade,o,g);continue}
      const x=obstacleX(o,s,g.seed),z=0,y=floor(o.s)
+     if(o.kind==='gantry'){works.gantry(p,shade,o,g.seed,t);continue}
      if(o.kind==='trench'){works.repair(p,shade,o.s,t);continue}
      if(o.kind==='beam'&&o.s<entry){works.passage(p,shade,false);continue}
      if(o.kind==='cart'){
        p.put(flat,shade,0xffffff,x,y+.026,z,2.52,1.88,1,-Math.PI/2)
        p.box(dark,x,y+.26,z,1.67,.1,.91)
+       const grip=x+(g.seed%2?-1:1)*.885
+       for(const k of [-1,1])p.rod(iron,grip,.66,z+k*.389,.046,.82,.046)
+       p.rod(dark,grip,1.058,z,.056,.867,.056,Math.PI/2)
        for(const k of [-1,1]){
          for(const d of [-1,1]){
            p.rod(dark,x+k*.65,y+.131,z+d*.33,.244,.09,.244,Math.PI/2)

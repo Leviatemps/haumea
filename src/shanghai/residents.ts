@@ -2,11 +2,11 @@ import {exchangePosition,type Exchange} from './lineTwo'
 import {manifest,type Journey} from './passengers'
 import {dialogue} from './acting'
 import {patios,type Patio} from './terraces'
-import {garage,inShop,servesCoffee,meal,serving,visits,units,passage,front,type Visit} from './shops'
+import {office,garage,inShop,servesCoffee,meal,serving,visits,units,passage,front,type Visit} from './shops'
 import {doors,metroX} from './metroPath'
-import {cruise as routePace,entry,at,streets,crossings,corners,pedestrianGreen} from './avenue'
+import {cruise as routePace,entry,at,streets,crossings,corners,pedestrianGreen,walkSignal} from './avenue'
 import {random} from './materials'
-import {traveler,alight,ladder,smooth,walker,partySize,type Hazard} from './course'
+import {unload,traveler,alight,ladder,smooth,walker,partySize,type Hazard} from './course'
 import {wardrobe} from './wardrobe'
 
 const skin=[0xc9916c,0xe0b28a,0xd19a73,0x9e664e,0xe7be9e,0xba8363]
@@ -56,7 +56,7 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
    const layer=motion(),collar=motion(),fabric=motion(),part=motion()
    const unit=Math.abs(x)>6.7?units.find(u=>u.side===Math.sign(x)&&Math.abs(s-u.s)<=u.plot*.5):undefined
    const silhouette=age*.32+frame*.17+stature*.09
-   return {exchange:undefined as Exchange|undefined,silhouette,unit,journey:undefined as Journey|undefined,activity:'walk' as Activity,seat:0,serveSide:0,s,x,role,visit,staff,tile,gait,layer,collar,fabric,part,service:0,patio:undefined as Patio|undefined,meeting:s,heading,speed,phase,partner,encounter:undefined as Encounter|undefined,female,older,scale,hair,...outfit,build,width,bulk,weight,drift,focus,blinkRate,earphones,watch,earCall,
+   return {job:undefined as 'visitor'|'colleague'|'handler'|'chase'|'office'|undefined,exchange:undefined as Exchange|undefined,silhouette,unit,journey:undefined as Journey|undefined,activity:'walk' as Activity,seat:0,serveSide:0,s,x,role,visit,staff,tile,gait,layer,collar,fabric,part,service:0,patio:undefined as Patio|undefined,meeting:s,heading,speed,phase,partner,encounter:undefined as Encounter|undefined,female,older,scale,hair,...outfit,build,width,bulk,weight,drift,focus,blinkRate,earphones,watch,earCall,
      length:(older?1.09:1.26)*scale*outfit.stride*(1-load*.25),offset:r()*8,style:r(),skin:pick(skin),
      hairColor:older?pick([0x645d56,0x999891,0x383430]):pick([0x1f1b1b,0x17181c,0x352421,0x432d24])}
  }
@@ -129,6 +129,10 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
    const dir=shop.side*(exiting?-1:1)
    const customer=person(shop.s+shop.offset,shop.side*front,exiting&&shop.kind===1&&!delivery?'coffee':'shop',
      dir*Math.PI/2,visit.pace,r()*6.28,0,visit)
+   if(office(shop)){
+     customer.job='office';customer.role='coffee';customer.shorts=customer.hat=false
+     customer.top=[0x435268,0x726958,0x473d4d,0x344c49][(seed+shop.id)%4]
+   }
    if(exiting||delivery)customer.style=.74
    if(exiting&&shop.kind===1)customer.style=.42
    if(delivery){
@@ -138,7 +142,7 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
    people.push(customer)
  }
  for(const shop of units){
-   if(shop===garage)continue
+   if(shop===garage||office(shop))continue
    if(shop.kind!==0&&shop.kind!==1&&shop.kind!==6&&r()<.68)continue
    const salon=shop.kind===6
    const worker=person(shop.s-shop.offset*.79+(salon?.547:0),shop.side*(salon?front+1.24:10.78),
@@ -170,6 +174,15 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
        actor.meeting=hazard.s
        people.push(actor)
      }
+     continue
+   }
+   if(hazard.scene==='trolley'){
+     const f=unload(hazard,hazard.s,seed)
+     const actor=person(hazard.s,f.worker,'stroll',f.yaw,1.56,r()*6.28,0)
+     actor.job='handler';actor.encounter={hazard,index:0}
+     actor.hat=true;actor.style=.42;actor.shorts=actor.skirt=false;actor.scale=1
+     actor.top=0x187687;actor.base=0x26374a;actor.cut=6
+     people.push(actor)
      continue
    }
    if(hazard.scene==='door'){
@@ -204,6 +217,13 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
          Object.assign(actor.gait,{contact:.39,clearance:1.46,lean:.12,rise:1.31})
        }
        if(role==='phone')actor.earCall=false
+       if(hazard.s===410&&i===0){
+         actor.job='visitor';actor.style=.17;actor.earphones=false
+       }
+       if(hazard.scene==='bus'&&i===2){
+         actor.job='chase';actor.role='stroll';actor.earCall=false;actor.style=.32
+         actor.swing=1.16;actor.length=1.56;actor.gait.lean=.078
+       }
        actor.encounter={hazard,index:i}
        actor.meeting=hazard.s
        people.push(actor)
@@ -225,6 +245,13 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
        actor.hat=true;actor.cut=6;actor.skirt=actor.shorts=false
        actor.top=actor.bag=seed%3?0x277ead:0xd36824
        actor.gait.lean=.078;actor.gait.rise*=.65;actor.length*=.9
+     }
+     if(hazard.s<60&&i===0){
+       actor.job='colleague';actor.watch=true;actor.style=.24
+       actor.top=actor.older?0x735441:0x426596
+     }
+     if(hazard.s<60&&i===1){
+       actor.role='coffee';actor.style=.34;actor.earphones=false
      }
      if(i===2){actor.style=.14;actor.phase+=.52}
      people.push(actor)
@@ -286,7 +313,7 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
    }
  }
  for(const shop of units){
-   if(shop===garage)continue
+   if(shop===garage||office(shop))continue
    const k=shop.side,plan=meal(shop,seed),phase=r()*6.28
    if(plan?.diners){
      const center=shop.s+plan.z
@@ -359,6 +386,7 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
      // A pair shares one reservation. Filtering each shoulder separately
      // could leave a parent alone on the edge of a bus bay.
      const side=Math.sign(a.x),s=a.role==='pair'||a.role==='chat'?a.meeting:a.s
+     if(o.kind==='gantry'&&Math.abs(a.x)<4&&Math.abs(s-o.s)<5)return true
      if(o.scene==='trolley'&&side===(seed%2?-1:1)&&Math.abs(s-o.s)<9)return true
      if(o.scene==='terrace'&&Math.abs(a.x)<4&&Math.abs(s-o.s)<6)return true
      if(o.kind==='scooter'&&side===o.lane&&Math.abs(s-o.s-10)<11)return true
@@ -403,8 +431,9 @@ export function location(p:Resident,s:number,seed=0){
  }
  if(p.visit){
    const f=passage(p.visit,s),q=inShop(p.visit.shop,f.z,f.x)
+   const moment=p.job==='office'?(s-p.visit.at)/pace:elapsed
    return {x:q.x,z:q.z,yaw:q.a+p.heading+f.turn,walk:f.walk,metres:f.travel,cycle:f.travel/p.length+p.offset,
-     talking:false,gaze:Math.sin(p.phase+elapsed),elapsed,side:f.x,station:f.z}
+     talking:false,gaze:Math.sin(p.phase+elapsed),elapsed:moment,side:f.x,station:f.z}
  }
  if(p.activity==='waiter'){
    const f=serving(elapsed),dir=p.serveSide
@@ -425,6 +454,11 @@ export function location(p:Resident,s:number,seed=0){
  }
  if(p.encounter){
    const {hazard,index}=p.encounter
+   if(p.job==='handler'){
+     const f=unload(hazard,s,seed),q=at(z,f.worker)
+     return {x:q.x,z:q.z,yaw:q.a+f.yaw,walk:f.walk,metres:f.step,cycle:f.step/p.length+p.offset,
+       talking:false,gaze:0,elapsed,side:f.worker,station:z}
+   }
    if(hazard.rail==='traveler'){
      const a=traveler(hazard,s,index),x=metroX(a.z,a.x)
      const walk=a.step===.48?0:Math.sin(Math.PI*a.step/.48)
@@ -447,7 +481,11 @@ export function location(p:Resident,s:number,seed=0){
      const forward=walker(hazard,s+.1,index)
      const dx=forward.x-x,dz=forward.z-z
      const moving=Math.hypot(dx,dz)*pace*10
-     const yaw=moving<.01?Math.PI:Math.atan2(dx,dz)
+     const heading=Math.atan2(dx,dz)
+     // Ease out of the pose before the first sidestep. Keep the head from
+     // snapping through a right angle when someone starts walking.
+     const face=hazard.s===410?Math.PI+(index<2?-.37:.37):Math.PI
+     const yaw=face+Math.atan2(Math.sin(heading-face),Math.cos(heading-face))*smooth(moving,.02,.84)
      walk=smooth(moving,0,.51)
      const q=at(z,x),gaze=dialogue((s-p.meeting)/pace,p.phase)
      return {x:q.x,z:q.z,yaw:q.a+yaw,walk,metres,cycle:metres/p.length+p.offset,
@@ -455,25 +493,28 @@ export function location(p:Resident,s:number,seed=0){
    }
  }else if(p.role==='cross'){
    const hesitation=p.focus>.49?Math.min(.26+.48*p.focus,-pedestrianGreen/pace-.41):0
-   const travel=Math.max(0,(delta-pedestrianGreen)/pace-hesitation)
+   const blocked=sides[p.s]*(seed%2?-1:1)
+   // When the signal changes, anyone already crossing continues.
+   const travel=walkSignal(Math.min(0,delta),p.partner,blocked)?Math.max(0,(delta-pedestrianGreen)/pace-hesitation):0
    walk=smooth(travel,0,.4)
    metres=p.speed*(travel>=.4?travel-.2:travel*travel*2.5*(1-travel/.8))
    z=p.s+dir*(metres-7.03)
-   // The taxi is on the centreline. Wait at the kerb on the occupied side.
-   if(p.partner===sides[p.s]*(seed%2?-1:1)){z=p.s-dir*7.03;walk=metres=0}
  }else if(p.speed){
    const section=streets.find(([lo,hi])=>p.s>=lo&&p.s<=hi)!
    const margin=dir>0?p.s-section[0]-1:section[1]-p.s-1
    const limit=dir>0?section[1]-p.s-1:p.s-section[0]-1
    // The phase of two companions may differ, but they share their forward speed.
-   const tempo=p.role==='pair'?.07:.12
+   const tempo=p.role==='pair'?.07:p.older?.045:.08+.08*p.focus
    // Parent and child pause together, then turn away from the display.
    // Integrate a smooth velocity dip so a planted foot does not slide.
    const family=p.activity==='parent'||p.activity==='child'
    const t=family?(s-p.meeting)/pace:elapsed
    const eased=(u:number)=>u<=0?0:u>=1?u-.5:u*u*u*(1-u*.5)
    const delay=family?.61*(eased((t+2.55)/.61)-eased((t+.72)/.61)):0
-   const target=p.speed*(family?(t>=-1.94&&t<=-.72?-.415:t+1.83-delay):t+tempo*(Math.sin(p.phase+t)-Math.sin(p.phase)))
+   // Speed up after the glance at the watch. Integrating the change
+   // of speed keeps the foot cycle tied to the travelled distance.
+   const late=p.activity==='commuter'?.59*.79*eased((t+1.43)/.79):0
+   const target=late+p.speed*(family?(t>=-1.94&&t<=-.72?-.415:t+1.83-delay):t+tempo*(Math.sin(p.phase+t)-Math.sin(p.phase)))
    // Walkers slow to a halt before the kerb.
    const stop=target<0?margin:limit
    const d=Math.abs(target),range=Math.min(1.8,stop*.46)

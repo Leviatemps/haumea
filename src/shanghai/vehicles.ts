@@ -140,7 +140,7 @@ function rearStrip(thickness:number,offset:number){
  return geo
 }
 const surround=rearStrip(.077,.006),led=rearStrip(.024,.012)
-type Signals={braking:boolean,indicator?:number,reverse?:boolean}
+type Signals={braking:boolean,indicator?:number,reverse?:boolean,steering?:number}
 export function automobile(p:Parts,color:number,taxi:boolean,travel:number,signals?:Signals){
  const plate=plates[color%plates.length]
  const suv=!taxi&&(color===0x46525b||color===0xedece4)
@@ -188,14 +188,14 @@ export function automobile(p:Parts,color:number,taxi:boolean,travel:number,signa
    p.put(cube,glow,0x96161a,k*.711,.4,-2.31,.119,.022,.021,0,k*.38)
    if(suv)body(k*.614,1.678,-.321,.037,.036,1.31)
    for(const j of [-1,1]){
-     const x=k*.892,z=j*1.427
-     p.put(wheel,glow,0x191b21,x,.347,z,1,1,1,0,k*Math.PI/2)
-     p.put(spokes,glow,0x22242a,x,.347,z,.61,.143,.61,0,0,Math.PI/2)
-     p.put(hubs,wheelMat,0xffffff,k*.969,.347,z,1,1,1,0,k*Math.PI/2,-k*travel/.347)
+     const x=k*.892,z=j*1.427,steer=j===1?signals?.steering??0:0
+     p.put(wheel,glow,0x191b21,x,.347,z,1,1,1,0,k*Math.PI/2-steer)
+     p.put(spokes,glow,0x22242a,x,.347,z,.61,.143,.61,0,-steer,Math.PI/2)
+     p.put(hubs,wheelMat,0xffffff,x+k*.077*Math.cos(steer),.347,z-k*.077*Math.sin(steer),1,1,1,0,k*Math.PI/2-steer,-k*travel/.347)
      p.box(0xc8cbcc,k*.958,.792,j*.52-.39,.027,.039,.159)
    }
    p.box(dark,k*.696,.619,2.228,.427,.117,.05,0,-k*.485)
-   p.put(cube,glow,0xeaffff,k*.704,.649,2.261,.394,.033,.019,0,-k*.485)
+   p.put(cube,glow,signals?.indicator===k?0xffab29:0xeaffff,k*.704,.649,2.261,.394,.033,.019,0,-k*.485)
    if(taxi){
      p.box(0xfaf2d7,k*.949,.64,0,.026,.148,2.03)
      p.box(0x174544,k*.947,.548,0,.019,.022,2.03)

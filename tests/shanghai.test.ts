@@ -79,11 +79,14 @@ test('Shanghai · une chute dans un intervalle ne coûte qu’un seul cœur',()=
 })
 
 test('Shanghai · la course s’arrête au troisième choc, jamais après',()=>{
- const g=new Run()
- g.update(100)
+ // On layout zero the idle runner hits the scaffold, group and trench.
+ const g=new Run(0)
+ for(const [s,hearts] of [[25,2],[46,1],[100,0]]){
+   while(!g.done&&g.distance<s)g.update(.05)
+   assert.equal(g.hearts,hearts)
+ }
  const s=g.distance
- assert.ok(g.done&&g.hearts===0)
- assert.ok(s>96&&s<200)
+ assert.ok(g.done&&Math.abs(s-92)<1)
  g.update(2);g.move('up');g.grip(true)
  assert.equal(g.distance,s)
  assert.equal(g.holding,false)

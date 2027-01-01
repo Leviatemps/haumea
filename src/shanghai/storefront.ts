@@ -2,14 +2,14 @@ import * as T from 'three'
 import {Parts,cube,flat,glow,quad} from './geometry'
 import {entry} from './avenue'
 import {paint,random} from './materials'
-import {garage,servesCoffee,meal,units,front,signs,passage,visits,type Unit} from './shops'
+import {office,garage,servesCoffee,meal,units,front,signs,passage,visits,type Unit} from './shops'
 import type {Run} from './course'
 import {touch} from '../config'
 
 const trim=0x342c28,brass=0xb88e54,cream=0xffedc4
-const brand=[0x903629,0x184339,0x312431,0x14759a,0x5d633e,0x137964,0x293848,0x743c26,0x254437]
+const brand=[0x903629,0x184339,0x312431,0x14759a,0x5d633e,0x137964,0x293848,0x743c26,0x254437,0x213f55]
 const glazing=new T.MeshPhongMaterial({transparent:true,opacity:.155,depthWrite:false,shininess:85,specular:0xffffff})
-const boards=[...signs,['书店','BOOKS'],['古籍书店','RARE BOOKS']]
+const boards=[...signs,['书店','BOOKS'],['古籍书店','RARE BOOKS'],['商务中心','BUSINESS CENTER']]
 const tags=boards.map((_,i)=>quad((i+.005)/boards.length,(i+.995)/boards.length))
 const plume=new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.13,depthWrite:false})
 export function interiors(fronts:T.Texture){
@@ -85,9 +85,23 @@ export function interiors(fronts:T.Texture){
    p.box(trim,x,2.976,z,.24,.658,1.93)
    p.box(trim,x,3.637,0,.66,.68,w-.33)
    const books=shop.s>529&&shop.s<589&&kind===3
-   p.put(tags[books?k<0?7:8:kind],printed,0xffffff,x-.345*k,3.64,0,3.64,.651,1,0,a)
+   p.put(tags[office(shop)?9:books?k<0?7:8:kind],printed,0xffffff,x-.345*k,3.64,0,3.64,.651,1,0,a)
    p.put(cube,glow,0xffcf8f,x-.154*k,3.285,0,.047,.049,w-.46)
    const d=-z*.79
+   if(office(shop)){
+     // Marble desk, illuminated directory and a pair of steel lift doors.
+     p.box(0x394550,x+k*2.56,1.52,z,.23,3.04,2.58)
+     for(const j of [-1,1]){
+       p.box(0x9aa9ad,x+k*2.41,1.31,z+j*.51,.091,2.62,.99)
+       p.put(cube,glow,0xfee8c7,x+k*1.35,3.29,j*1.78,1.96,.053,.106)
+     }
+     p.put(cube,glow,0xb7f3f2,x+k*2.425,2.84,z,.06,.076,.54)
+     p.box(0x293d49,x+k*1.41,.532,d,.84,1.064,2.83)
+     p.box(0xe4ddca,x+k*1.41,1.092,d,.94,.068,2.95)
+     p.box(0x1a232b,x+k*1.53,1.385,d,.09,.52,.751)
+     p.put(tags[9],printed,0xffffff,x+k*2.37,2.14,d,2.41,.49,1,0,a)
+     return
+   }
    // A narrow service bay at the rear of the premises, outside the aisle.
    const bay=-Math.sign(z)*(w*.5-.85)
    if(kind===0||kind===3||kind===4){
@@ -188,7 +202,7 @@ export function activity(){
        }
        p.rod(brass,x+k*.281*Math.sin(angle)-k*.085*Math.cos(angle),1.259,u-j*.281*Math.cos(angle)-j*.085*Math.sin(angle),.044,.667,.044)
      }
-     if(dist>(touch?35:38))continue
+     if(office(shop)||dist>(touch?35:38))continue
      const d=-z*.79,dir=-Math.sign(z)
      if(kind===1&&!servesCoffee(shop,seed)){
        p.rod(brass,k*(front+.359),.351,d+.91,.082,.702,.082)

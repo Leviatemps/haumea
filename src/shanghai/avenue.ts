@@ -139,6 +139,11 @@ export const pedestrianGreen=-18
 export function crossingPhase(delta:number){
  return delta< -25?'stop':delta<pedestrianGreen?'wait':delta<4?'walk':'stop'
 }
+// Each sidewalk has its own signal. Keep the taxi's side red until
+// the turn has cleared it. The opposite curb gets the protected interval.
+export function walkSignal(delta:number,side:number,blocked:number){
+ return side!==blocked&&crossingPhase(delta)==='walk'
+}
 export function crossingX(kind:string,side:number,delta:number){
  // The taxi brakes part way into the outer lane, then departs behind the runner.
  // The delivery cyclist coasts into one lane. Both leave the centre open.

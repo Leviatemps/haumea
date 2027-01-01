@@ -7,10 +7,11 @@ export function gesture(a:Resident,seconds:number,time:number){
  const seated=kind==='diner'||kind==='counter'
  const t=seconds+(seated?1.57:1.04)+.86*a.focus
  const hold=(start:number,end:number)=>smooth(t,start-.51,start)*(1-smooth(t,end,end+.47))
- const photo=kind==='photo'?hold(-.42,.51):0
+ const photo=kind==='photo'?hold(-.42,.51):a.job==='visitor'?
+   smooth(seconds,-2.94,-2.52)*(1-smooth(seconds,-1.84,-1.26)):0
  const hail=kind==='taxi'?hold(-.53,.39):0
  const adjust=kind==='hair'||kind==='glasses'?hold(-.11,.22):0
- const watch=kind==='commuter'?hold(-.11,.37):0
+ const watch=kind==='commuter'||a.job==='colleague'?hold(-.11,.37):0
  const point=kind==='child'?hold(-.33,.33):0
  const kitchen=kind==='cook'?(.5+.5*Math.sin(time*(2.45+a.focus)+a.phase)):0
  const bite=seated?hold(-.27,.22):0

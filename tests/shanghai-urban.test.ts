@@ -61,8 +61,8 @@ test('Shanghai · un sol visible sous les trois voies jusqu’au parvis, y compr
  }
 })
 
-test('Shanghai · chaque traversée laisse deux issues et signale la voie occupée',()=>{
- for(const seed of [0,1])for(const c of crossings){
+test('Shanghai · les carrefours signalent toutes les voies bloquées, y compris le taxi qui tourne',()=>{
+ for(let seed=0;seed<8;seed++)for(const c of crossings){
    const o=route(seed).find(o=>o.s===c.s)!
    assert.equal(o.kind,c.kind)
    assert.equal(crossingPhase(-35),'stop')
@@ -73,9 +73,10 @@ test('Shanghai · chaque traversée laisse deux issues et signale la voie occup�
      const g=new Run(seed,c.s-14)
      if(direction)g.move(direction<0?'left':'right')
      g.update(.38)
-     assert.equal(g.cue.includes('Esquive'),direction===o.lane)
+     const blocked=direction===o.lane||!!o.turn&&direction===0
+     assert.equal(g.cue.includes('Esquive'),blocked)
      while(g.distance<c.s+1)g.update(1/15)
-     assert.equal(g.hearts,direction===o.lane?2:3)
+     assert.equal(g.hearts,blocked?2:3)
    }
  }
 })

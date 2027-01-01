@@ -1,4 +1,4 @@
-import {obstacleX,smooth,type Hazard} from './course'
+import {junctionPose,obstacleX,smooth,type Hazard} from './course'
 
 // One clock in travelled metres, including during a replay or a slow frame.
 // A convoy stops in sequence. The approach is linear until the brake zone.
@@ -21,6 +21,17 @@ export function overtake(s:number,side:number,seed:number){
    z:60+Math.min(travel,0)+4*Math.sin(arc),yaw:side*arc,travel,pedal:0,stopped:0,
    lean:side*.193*Math.sin(arc*2),look:side*.51*smooth(travel,-5,0)*(1-smooth(travel,2,7))}
 }
+// A second courier filters past the stationary queue in the curbside
+// strip, yielding short of the near edge of the zebra.
+export function filterLane(delta:number,side:number,seed:number){
+ const wait=seed%3*1.3,stop=-8+wait
+ const left=Math.max(0,stop-delta),pull=Math.max(0,delta-6-wait)
+ const travel=-.51*(left<14?left*left/28:left-7)+.032*pull*pull
+ const angle=.29*smooth(delta,-46,-26)
+ return {x:side*(5.49-travel),z:side*(4.75+angle),yaw:-side*Math.PI/2,
+   travel,pedal:0,stopped:smooth(delta,stop-5,stop)*(1-smooth(pull,0,6)),
+   lean:0,look:side*.52*smooth(delta,-19,-10)*(1-smooth(delta,1,6))}
+}
 export function parkingExit(delta:number,seed:number){
  const wait=seed%4*2
  const progress=.68*smooth(delta,-65+wait,-30)+.32*smooth(delta,-26+wait,-7)
@@ -39,6 +50,12 @@ export function riding(o:Hazard,s:number){
    const slope=.03672*Math.cos(delta*.102)
    return {x,z:o.s+travel,yaw:Math.atan2(slope,.31),travel,pedal:travel*1.46,stopped:0,
      lean:-.073*Math.sin(delta*.102),look:.58*smooth(delta,-16,-7)*(1-smooth(delta,-4,4))}
+ }
+ if(o.express){
+   const f=junctionPose(o,s)
+   const stopped=smooth(delta,-8,-4)*(1-smooth(delta,4,9))
+   return {x,z:o.s+f.z,yaw:f.yaw,travel:f.travel,pedal:0,stopped,
+     lean:side*.19*Math.sin(f.angle*2)*(1-stopped),look:side*.54*smooth(delta,-21,-14)*(1-smooth(delta,-5,1))}
  }
  if(bike){
    const travel=1.98-side*x

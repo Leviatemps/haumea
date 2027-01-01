@@ -14,13 +14,13 @@ export const smooth=(t:number,a:number,b:number)=>{
 export const along=(s:number)=>s-clamp(s-entry,0,height)+(s>bund?river:0)
 export const floor=(s:number)=>s<entry?bridgeY(s):clamp(s-entry,0,height)
 export type Move='left'|'right'|'up'|'down'
-export type Kind='cycle'|'planter'|'hoist'|'cargo'|'crowd'|'group'|'car'|'trench'|'taxi'|'bike'|'cart'|'work'|'scooter'|'beam'|'fan'|'gap'|'duct'|'crane'
+export type Kind='gantry'|'cycle'|'planter'|'hoist'|'cargo'|'crowd'|'group'|'car'|'trench'|'taxi'|'bike'|'cart'|'work'|'scooter'|'beam'|'fan'|'gap'|'duct'|'crane'
 export type Scene='terrace'|'sofa'|'freight'|'door'|'lorry'|'ladder'|'shutter'|'falling'|'cycle'|'trolley'|'metro'|'bus'|'split'|'jog'|'crossing'
-export type Hazard={s:number,kind:Kind,lane:number,width:number,scene?:Scene,rail?:Rail,delay?:number}
+export type Hazard={s:number,kind:Kind,lane:number,width:number,scene?:Scene,rail?:Rail,delay?:number,turn?:boolean,express?:boolean}
 const warnings:Record<Scene,string>={terrace:'Terrasse',sofa:'Canapé',freight:'Colis',door:'Portière',lorry:'Camion',ladder:'Échelle',shutter:'Rideau',
  falling:'Barrière',cycle:'Cycliste',trolley:'Chariot',metro:'Sortie du métro',bus:'Arrêt de bus',
  split:'Foule',jog:'Joggeur',crossing:'Traversée'}
-export const label=(o:Hazard)=>o.rail?railLabels[o.rail]:o.scene?warnings[o.scene]:names[o.kind]
+export const label=(o:Hazard)=>o.turn?'Taxi en virage':o.express?'Livreur':o.s===410?'Touristes':o.rail?railLabels[o.rail]:o.scene?warnings[o.scene]:names[o.kind]
 export const spans=[
  {start:exit+176,end:exit+216,side:1,lead:30,grace:.16},
  {start:exit+401,end:exit+446,side:-1,lead:21,grace:.08}
@@ -28,18 +28,25 @@ export const spans=[
 export const shortGaps=[{start:exit+86,end:exit+91},{start:exit+305,end:exit+319}]
 export const gaps=[...shortGaps,...spans].sort((a,b)=>a.start-b.start)
 export const ramps=[{start:263,end:287,side:-1},{start:exit+250,end:exit+274,side:1}]
-export const names:Record<Kind,string>={cycle:'Cycliste',planter:'Jardinière',hoist:'Treuil',cargo:'Bagages',crowd:'Foule',group:'Piétons',car:'Voiture',trench:'Chantier',taxi:'Taxi',bike:'Vélo',cart:'Livraison',work:'Travaux',scooter:'Scooter',beam:'Passage bas',fan:'Ventilation',gap:'Vide',duct:'Conduite',crane:'Filin'}
+export const names:Record<Kind,string>={gantry:'Échafaudage',cycle:'Cycliste',planter:'Jardinière',hoist:'Treuil',cargo:'Bagages',crowd:'Foule',group:'Piétons',car:'Voiture',trench:'Chantier',taxi:'Taxi',bike:'Vélo',cart:'Livraison',work:'Travaux',scooter:'Scooter',beam:'Passage bas',fan:'Ventilation',gap:'Vide',duct:'Conduite',crane:'Filin'}
 export function route(seed:number){
  const mirror=(seed&1)?-1:1
  const list:Hazard[]=[]
  const add=(s:number,kind:Kind,x=0,width=3.4,scene?:Scene)=>list.push({s,kind,lane:x*mirror,width,scene})
- for(const c of crossings)add(c.s,c.kind,c.side,c.kind==='taxi'?2.56:1.18)
+ // A late taxi turns across the middle of the zebra at one junction.
+ // Leave the first crossing gentle and give the rider a different entrance.
+ const layout=(seed>>1)&3
+ for(const c of crossings){
+   const turn=c.s===(layout===1||layout===2?669:366)
+   const express=c.s===523&&layout!==1
+   list.push({s:c.s,kind:c.kind,lane:c.side*mirror,width:c.kind==='taxi'?2.56:1.18,turn,express})
+ }
  // Keep turns and crossing sightlines clear. Vary the situation as well
  // as its side without moving the fixed intersections or the wall run.
- const layout=(seed>>1)&3
- add(34+layout,'group',0,1.04)
+ add(19+layout%2,'gantry',layout===2?0:layout===1?-1:1)
+ add(39+layout,'group',0,1.04)
  add(92+(seed%3),'trench',0,3.4,layout&1?undefined:'falling')
- add(154,'scooter',layout&1?1:-1,.8)
+ add(154+layout%2*2,'scooter',layout&1?1:-1,.8)
  add(176,'car',layout&1?0:1,1.43,layout&1?'lorry':'door')
  // For a crowd, lane describes the opening between the two occupied lanes.
  const side=layout>=2?1:-1
@@ -59,10 +66,12 @@ export function route(seed:number){
  add(skateJump,'trench')
  add(544,'beam',0,3.4,layout>=2?'ladder':'shutter')
  if(!(layout&1))add(559,'trench',0,3.4,'freight')
+ else add(559,'gantry',layout===1?1:-1)
  add(575,'car',layout&1?-1:0,1.43,layout&1?'door':'lorry')
  if(layout&1)add(625,'cycle',0,.78,'cycle')
  else add(625,'scooter',1,.8)
- add(647,layout&1?'beam':'trench',0,3.4,layout&1?'shutter':'falling')
+ if(layout===2)add(647,'gantry',-1)
+ else add(647,layout&1?'beam':'trench',0,3.4,layout&1?'shutter':'falling')
  add(690,'cart',0,1.09,'trolley')
  // Clear both doorways for the full steering transition, including the camera.
  const rail=(offset:number,item:Rail,side=0)=>{
@@ -130,13 +139,14 @@ export function reversing(o:Hazard,s:number,seed:number){
 // The rear passenger door hinges forward. Its trailing edge swings into
 // the outer lane; the body of the taxi stays outside all three lines.
 export function doorPose(o:Hazard,s:number){
- const angle=1.18*smooth(s,o.s-26,o.s-9)*(1-smooth(s,o.s+4,o.s+17))
+ const delay=o.delay??0
+ const angle=(1.16+.033*delay)*smooth(s,o.s-26+delay*.71,o.s-9)*(1-smooth(s,o.s+4,o.s+17+delay))
  return {angle,x:o.lane*(2.54-.595*Math.sin(angle)),z:-.12-.595*Math.cos(angle)}
 }
 // The passenger steps through the jamb after the leading edge has swung
 // clear. They stay between the panel and rear wheel before walking aft.
 export function alight(o:Hazard,s:number){
- const d=s-o.s,exit=smooth(d,-20,-6),walk=smooth(d,-11,11)
+ const d=s-o.s,exit=smooth(d,-20,-6),walk=smooth(d,-11+(o.delay??0),11)
  return {x:o.lane*(2.67-.63*exit-.22*walk),z:o.s-.84-.97*walk,
    yaw:-o.lane*(1.57+1.57*walk),step:.63*exit+.97*walk,
    crouch:1-smooth(d,-17,-6),visible:d> -19}
@@ -145,10 +155,47 @@ export function ladder(s:number,station:number){
  const elapsed=(s-station)/pace(station)
  return {step:elapsed*1.03,z:station-elapsed*1.03,h:1.44+.032*Math.sin(elapsed*8.2)}
 }
+// The handler pushes the trolley away from the loading bay and lets
+// go at the curb. Once released, the load coasts across the middle lane.
+export function unload(o:Hazard,s:number,seed:number){
+ const sign=seed%2?-1:1,delta=s-o.s
+ const t=smooth(delta,-38,-19)
+ const position=4.52-2.37*t
+ return {x:sign*position,worker:sign*(position+1.21),step:2.37*t,
+   push:1-smooth(delta,-24,-18),walk:Math.sin(t*Math.PI),yaw:-sign*Math.PI/2}
+}
 export function cartX(o:Hazard,s:number,seed:number){
- return (seed&1?-1:1)*(4.6*(1-smooth(s,o.s-35,o.s-4))-.72*smooth(s,o.s-4,o.s+12))
+ const d=s-o.s
+ if(d< -24)return unload(o,s,seed).x
+ // Continue at the release velocity, gradually easing to rolling speed.
+ const u=14/19,sign=seed%2?-1:1
+ const atRelease=4.52-2.37*u*u*(3-2*u),v=2.37*6*u*(1-u)/19
+ const t=d+24,loss=(v*24-atRelease)/(24*24)
+ return sign*(atRelease-v*t+loss*t*t)
+}
+// The wheels follow a circular right/left turn. Progress is continuous
+// through the straight, the curve, the stop and the restart.
+export function junctionPose(o:Hazard,s:number){
+ const d=s-o.s,side=o.lane
+ const scooter=!!o.express,r=scooter?2.45:3.9
+ const angle=scooter?1.26:.68
+ const left=Math.max(0,-d-4),ramp=scooter?11:16
+ const speed=scooter?.78:.95
+ const travel=-speed*(left<ramp?.5*left*left/ramp:left-ramp*.5)+.023*Math.max(0,d-4)**2
+ const path=r*angle+travel,a=clamp(path/r,0,Math.PI/2)
+ const x=(scooter?lane:1.32)+r*(Math.sin(angle)-Math.sin(a))-Math.min(0,path)
+ const z=r*(Math.cos(angle)-Math.cos(a))+Math.max(0,path-r*Math.PI/2)
+ return {x:x*side,z,yaw:side*(a-Math.PI/2),travel,angle:a,braking:left<ramp&&d<4}
+}
+// Three parallel bays. One is completely clear, one has a knee-high
+// pallet, and one has a low lintel. Geometry and hit testing use this plan.
+export function scaffold(o:Hazard,seed:number){
+ const side=((seed+Number(o.s>500))&1)?-1:1
+ const low=o.lane===side?0:side
+ return {low,high:-o.lane-low}
 }
 export function obstacleX(o:Hazard,s:number,seed=0){
+ if(o.turn||o.express)return junctionPose(o,s).x
  if(o.kind==='taxi'||o.kind==='bike')return crossingX(o.kind,o.lane,s-o.s)
  if(o.kind==='hoist')return winchX(o,s)
  if(o.scene==='door')return doorPose(o,s).x
@@ -186,11 +233,21 @@ export function walker(o:Hazard,s:number,i:number){
    let x=line
    if(o.scene==='split'){
      // The friends start shoulder to shoulder and open the passage early.
-     const close=1-smooth(s,o.s-29+(o.delay??0)*2,o.s-9)
-     const inward=o.lane===0?Math.sign(occupied)*.78:-o.lane*.91
+     const photo=o.s===410
+     const wait=photo?pair*2.55+side*1.34:0
+     const start=o.s-(photo?25:31)+(o.delay??0)*1.5+wait
+     const close=1-smooth(s,start,o.s-9+wait*.42)
+     const inward=o.lane===0?Math.sign(occupied)*(photo?1.06:.78):-o.lane*.91
      x-=inward*close
      // Separate the two conversations in depth as well as across the zebra.
      const lead=(pair?1:-1)*.73*close
+     if(photo){
+       // The photographer lowers the camera first. The others peel off
+       // in two pairs and keep walking once they reach their side.
+       const time=Math.max(0,(s-start)/pace(o.s))
+       const along=speed*time*time/(time+.65)
+       return {x,z:o.s+stagger+1.12-along,step:along+.66*(1-close),side,speed}
+     }
      return {x,z:o.s+stagger-step+lead,step:step-.36*close-lead,side,speed}
    }
    if(o.scene==='metro'||o.scene==='bus'){
@@ -198,11 +255,13 @@ export function walker(o:Hazard,s:number,i:number){
      const curb=-o.lane||1,late=curb*occupied===1?6:0
      const delay=o.scene==='bus'?i*5:(i%2)*3
      const u=smooth(s,o.s-47+late+delay,o.s-10+late*.5+delay*.35)
-     const source=curb*(o.scene==='bus'?3.57:3.88)+side*.24
+     const source=curb*(o.scene==='bus'?2.93:3.88)+side*.24
      x=line+(source-line)*(1-u)
-     const z=o.s+(1-u)*(1.32+(i-1)*.49)+u*(stagger-step*.43)
+     // The last bus passenger closes the gap to the pair in front.
+     const catchUp=o.scene==='bus'&&i===2?1.6*(1-smooth(s,o.s-29,o.s-6)):0
+     const z=o.s+(1-u)*(1.32+(i-1)*.49)+u*(stagger-step*.43)+catchUp
      const stride=Math.hypot(occupied*lane-source,stagger-1.32-(i-1)*.49)
-     return {x,z,step:u*stride+.43*speed*Math.max(0,elapsed+.42),side,speed}
+     return {x,z,step:u*stride-catchUp+.43*speed*Math.max(0,elapsed+.42),side,speed}
    }
    return {x,z:o.s+stagger+(running?step:-step),step,side,speed}
  }
@@ -211,17 +270,19 @@ export function walker(o:Hazard,s:number,i:number){
  const offset=[-.435,.435,0][i]
  const elapsed=(s-o.s)/pace(o.s)
  if(o.scene==='crossing'){
-   const u=smooth(s,o.s-34+(o.delay??0)*2+i*3,o.s-4+i)
-   const travel=1.69*(u-1)
+   const u=smooth(s,o.s-39+(o.delay??0)*2+i*4,o.s-5+i)
+   const travel=(i===0?2.16:1.55)*(u-1)
    return {x:o.lane*(lane-travel)+offset,z:o.s+stagger-.49*elapsed,
      step:travel+.49*elapsed,side:0,speed:1.39}
  }
  const step=strolling?elapsed*1.12:0
- const edge=i===2?0:Math.sign(offset)*.079*smooth(s,o.s-8,o.s-1)
+ // Companions glance over their shoulders at different times.
+ const edge=i===2?0:Math.sign(offset)*.112*smooth(s,o.s-12+i*2,o.s-1)
  return {x:o.lane*lane+offset+edge,z:o.s+stagger-step,step,side:0,speed:strolling?1.12:0}
 }
 export function approach(o:Hazard){
  switch(o.kind){
+   case 'gantry':return .48
    case 'hoist':return .86
    case 'cargo':case 'planter':return .74
    case 'fan':return o.s<bund?.65:0
@@ -230,8 +291,8 @@ export function approach(o:Hazard){
    case 'car':return o.scene==='door'?2.17:2.47
    case 'cycle':return 1.6
    case 'cart':return .44
-   case 'taxi':return 1.08
-   case 'bike':return .44
+   case 'taxi':return o.turn?2.55:1.08
+   case 'bike':return o.express?1.1:.44
    case 'crowd':return o.scene==='jog'?1.6:1.35
    case 'group':return .85
    case 'scooter':return .72
@@ -246,7 +307,17 @@ export function traveler(o:Hazard,s:number,index:number){
  return {x:laneIndex*lane,z:o.s+(index?.46:-.46)+.48-step,step}
 }
 // The rendering and collision tests share the same passenger positions.
-export function touches(o:Hazard,s:number,x:number,seed:number){
+export function touches(o:Hazard,s:number,x:number,seed:number,y=0,slide=0){
+ if(o.kind==='gantry'){
+   const {low,high}=scaffold(o,seed)
+   return Math.abs(s-o.s)<=.48&&((Math.abs(x-low*lane)<.98&&y<.56)||
+     (Math.abs(x-high*lane)<.98&&(!slide||y>.15)))
+ }
+ if(o.turn||o.express){
+   const pose=junctionPose(o,s),dx=x-pose.x,dz=s-o.s-pose.z
+   const c=Math.cos(pose.yaw),r=Math.sin(pose.yaw)
+   return Math.abs(dx*c-dz*r)<(o.turn?1.12:.59)&&Math.abs(dx*r+dz*c)<(o.turn?2.45:1.12)
+ }
  if(o.rail==='traveler'){
    for(let i=0;i<2;i++){
      const a=traveler(o,s,i)
@@ -280,10 +351,11 @@ export function touches(o:Hazard,s:number,x:number,seed:number){
  return Math.abs(x-obstacleX(o,s,seed))<o.width
 }
 const low=(o:Hazard)=>o.kind==='trench'||o.kind==='cart'||o.kind==='duct'
-const dodge=(o:Hazard)=>o.kind==='cycle'||o.kind==='planter'||o.kind==='hoist'||o.kind==='cargo'||o.kind==='group'||o.kind==='crowd'||o.kind==='car'||o.kind==='taxi'||o.kind==='bike'||
+const dodge=(o:Hazard)=>o.kind==='gantry'||o.kind==='cycle'||o.kind==='planter'||o.kind==='hoist'||o.kind==='cargo'||o.kind==='group'||o.kind==='crowd'||o.kind==='car'||o.kind==='taxi'||o.kind==='bike'||
  o.kind==='scooter'||o.kind==='work'||o.kind==='fan'
-export const channel=(o:Hazard)=>o.kind==='crowd'||o.scene==='terrace'||o.rail==='traveler'
+export const channel=(o:Hazard)=>!!o.turn||o.kind==='gantry'||o.kind==='crowd'||o.scene==='terrace'||o.rail==='traveler'
 export function safeLane(o:Hazard,seed:number){
+ if(o.turn)return -o.lane
  if(channel(o))return o.lane
  if(o.kind==='scooter')return -o.lane
  const x=obstacleX(o,o.s,seed)
@@ -489,7 +561,12 @@ export class Run{
      return this.jumps?'↑  Encore !':'↑  Saute !'
    }
    if((n.kind==='gap'||low(n))&&this.jumps||n.kind==='beam'&&this.slide)return ''
-   if(channel(n))return n.s>=this.distance&&this.lane!==n.lane?'↔  Esquive':''
+   if(n.kind==='gantry'&&this.lane!==n.lane){
+     const under=this.lane===scaffold(n,this.seed).high
+     const t=Math.max(0,(n.s+.48-this.distance)/this.speed)
+     if(under?this.slide>t:this.jumps&&this.y+this.vy*t-11.5*t*t>.56)return ''
+   }
+   if(channel(n))return n.s>=this.distance&&this.lane!==safeLane(n,this.seed)?'↔  Esquive':''
    if(dodge(n))return n.s>=this.distance&&Math.abs(this.x-obstacleX(n,n.s))<n.width?'↔  Esquive':''
    if(n.scene==='trolley')return '↔  Chariot ou saut'
    if((n.scene||n.rail)&&low(n))return '↑  '+label(n)
@@ -508,6 +585,10 @@ export class Run{
    const target=safeLane(o,this.seed)
    const twice=channel(o)&&Math.abs(target-this.lane)===2
    const arrow=target*lane<(channel(o)?this.lane*lane:this.x)?(twice?'← ←':'←'):(twice?'→ →':'→')
+   if(o.kind==='gantry'){
+     const under=this.lane===scaffold(o,this.seed).high
+     if((o.s-this.distance)/this.speed<(under?.67:.51))return arrow+(under?'  ou  ↓ Glisse !':'  ou  ↑ Saute !')
+   }
    return arrow+'  '+label(o)
  }
  move(key:Move,held=false){
@@ -670,7 +751,7 @@ export class Run{
          if(s>=end)this.cursor++
        }else{
          const clear=n.kind==='beam'?this.slide>0:low(n)&&this.y>(n.kind==='trench'?.53:.65)
-         const hit=!clear&&touches(n,s,this.x,this.seed)
+         const hit=!clear&&touches(n,s,this.x,this.seed,this.y,this.slide)
          if(n.s===skateJump){
            this.boardPending=clear
            this.boardMissed=!clear

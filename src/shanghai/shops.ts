@@ -27,6 +27,9 @@ export const units=streets.flatMap(([from,to],street)=>{
 })
 export const garage=units.find(u=>u.id===319)!
 export type Unit=typeof units[number]
+// Two glazed office entrances in the commercial district. Keep a
+// separate exit schedule so a missed shop visit cannot strand a worker.
+export const office=(u:Unit)=>u.id===403||u.id===802
 export function inShop(u:Unit,s:number,x:number){
  const {a,x:cx,z:cz}=u.frame,z=s-u.s
  return {x:cx+x*Math.cos(a)+z*Math.sin(a),z:cz+z*Math.cos(a)-x*Math.sin(a),a}
@@ -55,6 +58,12 @@ export function visits(seed:number){
    const delivery={shop,exiting:true,at:shop.s+shop.offset-27,pace:1.41,delivery:true}
    if(old)Object.assign(old,delivery)
    else visits.push(delivery)
+ }
+ for(const shop of units.filter(office)){
+   const existing=visits.find(v=>v.shop===shop)
+   const employee={shop,at:shop.s+shop.offset-19-seed%5,exiting:true,pace:1.55+.08*(seed%4),delivery:false}
+   if(existing)Object.assign(existing,employee)
+   else visits.push(employee)
  }
  return visits.sort((a,b)=>a.shop.s-b.shop.s)
 }

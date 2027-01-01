@@ -18,7 +18,7 @@ import {location,residents,type Resident} from './residents'
 import {front,collection,inShop} from './shops'
 import {travelPack,threadMap} from './tailor'
 import {pace} from './avenue'
-import {entry,exit,alight,type Run} from './course'
+import {entry,exit,alight,unload,type Run} from './course'
 import {bund} from './transfer'
 import {touch} from '../config'
 
@@ -220,8 +220,8 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
      if(!clip.intersectsSphere(bounds))continue
      const near=distance<(a.journey?(touch?7:10):upstairs?11:touch?12:15)
      const seated=!!a.seat,inTrain=seated&&y<0
-     const detailed=a.visit||a.staff||a.service||a.activity!=='walk'
-     const mid=a.journey?distance<(touch?15:21):seated||!!a.visit?.delivery||distance<(upstairs?33:detailed?34:touch?19:24)
+     const detailed=a.job||a.visit||a.staff||a.service||a.activity!=='walk'
+     const mid=a.journey?distance<(touch?15:21):seated||!!a.visit?.delivery||distance<(upstairs?33:a.job==='visitor'?44:detailed?34:touch?19:24)
      const size=a.scale,phase=v.cycle*tau,walk=v.walk,sw=Math.sin(phase),t=g.time+a.phase
      // A cheap seated silhouette beyond the detailed area keeps knees bent
      // at the tier boundary. The near rig retains the animated portrait.
@@ -247,13 +247,15 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
      const parcel=a.visit?.delivery?collection((g.distance-a.visit.at)/pace(a.visit.shop.s),a.visit.pace):undefined
      const {sway,roll}=posture
      const action=acting(a,v,distance,g.time,runnerX)
+     const pushing=a.job==='handler'?unload(a.encounter!.hazard,g.distance,g.seed).push:0
+     const cameraUser=a.activity==='photo'||a.job==='visitor'
      const stoop=taxi?.crouch??0
-     const lean=posture.lean+.42*stoop-(.062+.089*a.focus)*action.startle+(move.serve?.reach??0)*.188
+     const lean=posture.lean+.143*pushing+.42*stoop-(.062+.089*a.focus)*action.startle+(move.serve?.reach??0)*.188
      const bob=posture.bob-.345*stoop+(seated?(a.seat+.094)/size-.957:0)
      const hip=.957-.029*walk+bob,shoulder=1.376+bob,head=1.608+bob-(a.older?.012:0)
      const coat=a.top,skin=a.skin,yaw=v.yaw
      const courier=a.encounter?.hazard.scene==='crossing'&&a.encounter.index===0
-     const uniform=courier||parcel||move.serve||a.activity==='cook'
+     const uniform=a.job==='handler'||courier||parcel||move.serve||a.activity==='cook'
      if(!upstairs&&!seated&&!y&&distance<22&&distance>0&&Math.abs(v.side)>3.4)
        mirror(p,camera,v.station,v.side,size,bob,coat)
      const person=(geo:T.BufferGeometry,c:number,x:number,y:number,z:number,w:number,h:number,l:number,rx=0,ry=0,rz=0)=>{
@@ -280,7 +282,7 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
        }
        continue
      }
-     const glance=action.yaw*(1-move.photo)+move.hail*.31*Math.sign(a.x)
+     const glance=action.yaw*(1-move.photo)*(1-move.watch)-move.watch*.17+move.hail*.31*Math.sign(a.x)
      const pitch=action.pitch+move.pitch
      const listen=a.role==='chat'||a.role==='pair'||a.staff||!!a.service
      const rotation=posture.turn-action.twist-.18*action.startle*Math.sign(v.side-runnerX)
@@ -292,6 +294,15 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
      joint(a.base,sway,hip+.005,0,.343*a.width,.142,.257*a.bulk,0,posture.pelvis)
      if(a.skirt&&!seated&&!uniform)person(a.cut===3?dress:skirt,a.base,sway,bob,.032*walk,a.width,1,a.bulk,-posture.drag,.065*sw*walk+.035*posture.lag)
      segment(skin,torsoX,head-.051,frontShift-.012,torsoX,shoulder+.018,torsoZ,.104)
+     if(a.job==='handler'){
+       for(const k of [-1,1])person(cube,0xeff5ca,torsoX+k*.098,1.261+bob,torsoZ+.143,.044,.329,.024,-lean,rotation)
+       person(cube,0xf5c73e,torsoX,1.153+bob,torsoZ+.143,.325,.043,.028,-lean,rotation)
+     }
+     if(a.job==='office'){
+       segment(0x244980,torsoX-.076,shoulder,torsoZ+.107,torsoX,1.234+bob,torsoZ+.165,.013)
+       segment(0x244980,torsoX+.076,shoulder,torsoZ+.107,torsoX,1.234+bob,torsoZ+.165,.013)
+       person(cube,white,torsoX,1.185+bob,torsoZ+.17,.074,.105,.012,-lean)
+     }
      if(courier){
        const h=1.114+bob
        person(cube,0xc99862,torsoX,h,.309,.401,.276,.281)
@@ -453,7 +464,7 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
        const emphasis=a.staff?working:k===(a.style>.48?1:-1)?action.emphasis:0
        const phone=a.role==='phone'&&k===1,cup=a.role==='coffee'&&k===-1
        const call=phone&&a.earCall
-       const reach=a.swing*walk*(a.older?.69:1)*(1-.19*action.notice)
+       const reach=a.swing*(1+posture.haste*.22)*walk*(a.older?.69:1)*(1-.19*action.notice)
        const {sip,share,check}=action
        const beat=(sample(5,k)-.066)*.86-.047*Math.cos(phase-a.gait.delay)*k
        const sx=k*shoulderWidth+torsoX,sz=rotation*k*shoulderWidth+torsoZ
@@ -489,7 +500,7 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
          hy=hip+.361+.179*bite
          hz=.371-.165*bite
          if(a.activity==='salon'){hy=hip+.094;hz=.25}
-       }else if(a.activity==='photo'){
+       }else if(cameraUser){
          hx=k*.083;hy=1.072+.492*move.photo;hz=.274+.057*move.photo
        }else if(salon){
          hy=1.671+.089*Math.sin(t*5+k);hz=.352
@@ -524,7 +535,11 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
          target(1,k*.181,(a.encounter?.hazard.scene==='sofa'?1.264:1.246)+.032*Math.sin(v.elapsed*8.2),.255)
        }else if(a.role==='jogger'){
          target(1,k*.212,1.17+.142*k*Math.sin(phase),.249+.237*k*Math.sin(phase))
-       }else if(action.startle&&!cup&&!call){
+       }else if(a.job==='handler'){
+         target(pushing,k*.238,1.054,.325)
+       }else if(a.job==='chase'){
+         target(posture.haste,k*.215,1.16+.124*k*sw,.214+.191*k*sw)
+       }else if(action.startle&&!cup&&!call&&!cameraUser){
          if(phone)target(action.startle,.144,1.03,.187)
          else if(a.focus>.38&&k===1)target(action.startle,.32,1.46,.31)
          else target(action.startle,.21*k,1.12,.205)
@@ -546,7 +561,7 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
            joint(skin,arm.hx-k*.039,arm.hy+.022,arm.hz-.006,.034,.057,.025)
          }
        }
-       if(a.activity==='photo'&&k===1){
+       if(cameraUser&&k===1){
          person(cube,black,0,arm.hy,arm.hz+.015,.181,.093,.055)
          person(line,black,0,arm.hy,arm.hz+.072,.078,.092,.078,Math.PI/2)
          person(line,0x44647a,0,arm.hy,arm.hz+.119,.061,.01,.061,Math.PI/2)
@@ -567,7 +582,11 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
        if(a.activity==='counter'&&k===1){
          person(line,white,arm.hx-.039,arm.hy+.029,arm.hz,.104,.134,.104,.42*move.bite)
        }
-       if(a.watch&&near&&k===-1)joint(black,arm.hx*.8+arm.ex*.2,arm.hy*.8+arm.ey*.2,arm.hz*.8+(arm.ez+sz)*.2,.094,.049,.097)
+       if(a.watch&&(near||move.watch)&&k===-1){
+         const x=arm.hx*.8+arm.ex*.2,y=arm.hy*.8+arm.ey*.2,z=arm.hz*.8+(arm.ez+sz)*.2
+         joint(black,x,y,z,.094,.049,.097)
+         if(move.watch)person(cube,0x8ddaea,x,y+.027,z,.049,.009,.054)
+       }
        if(salon)person(line,0xc0c4c6,arm.hx,arm.hy+.041,arm.hz+.077,.021,.154,.021,.24*Math.sin(t*9))
        if(parcel?.held&&k===1){
          const bag=arm.hx+.036
@@ -597,7 +616,7 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
          person(line,white,cx,cy+.068*scale*Math.cos(tilt),cz-.068*scale*Math.sin(tilt),.102*scale,.018*scale,.102*scale,tilt)
          person(line,0xe7d2af,cx,cy,cz,.092*scale,.057*scale,.092*scale,tilt)
        }
-       if(!courier&&!inTrain&&k<0&&a.style>.62&&!cup&&(!listen||a.activity==='elder')&&!a.visit?.delivery&&a.activity!=='commuter'){
+       if(!courier&&!cameraUser&&!inTrain&&k<0&&a.style>.62&&!cup&&(!listen||a.activity==='elder')&&!a.visit?.delivery&&a.activity!=='commuter'){
          const bag=arm.hx-.036+.019*Math.sin(phase-.55)*walk
          person(cube,a.bag,bag,arm.hy-.257,arm.hz,.175,.321,.274,.14*sw*walk)
          for(const l of [-1,1])segment(black,bag,arm.hy,arm.hz,bag,arm.hy-.133,arm.hz+l*.089,.014,line)
