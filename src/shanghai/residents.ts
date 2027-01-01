@@ -1,9 +1,9 @@
 import {dialogue} from './acting'
 import {patios,type Patio} from './terraces'
-import {servesCoffee,meal,serving,visits,units,passage,front,type Visit} from './shops'
+import {inShop,servesCoffee,meal,serving,visits,units,passage,front,type Visit} from './shops'
 import {pace as routePace,entry,at,streets,crossings,corners,pedestrianGreen} from './avenue'
 import {random} from './materials'
-import {ladder,smooth,walker,partySize,type Hazard} from './course'
+import {alight,ladder,smooth,walker,partySize,type Hazard} from './course'
 import {wardrobe} from './wardrobe'
 
 const skin=[0xc9916c,0xe0b28a,0xd19a73,0x9e664e,0xe7be9e,0xba8363]
@@ -50,7 +50,8 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
      stance:(female?.081:.093)+.019*motion()
    }
    const layer=motion(),collar=motion(),fabric=motion(),part=motion()
-   return {activity:'walk' as Activity,seat:0,serveSide:0,s,x,role,visit,staff,tile,gait,layer,collar,fabric,part,service:0,patio:undefined as Patio|undefined,meeting:s,heading,speed,phase,partner,encounter:undefined as Encounter|undefined,female,older,scale,hair,...outfit,build,width,bulk,weight,drift,focus,blinkRate,earphones,watch,earCall,
+   const unit=Math.abs(x)>6.7?units.find(u=>u.side===Math.sign(x)&&Math.abs(s-u.s)<=u.plot*.5):undefined
+   return {unit,activity:'walk' as Activity,seat:0,serveSide:0,s,x,role,visit,staff,tile,gait,layer,collar,fabric,part,service:0,patio:undefined as Patio|undefined,meeting:s,heading,speed,phase,partner,encounter:undefined as Encounter|undefined,female,older,scale,hair,...outfit,build,width,bulk,weight,drift,focus,blinkRate,earphones,watch,earCall,
      length:(older?1.09:1.26)*scale*outfit.stride,offset:r()*8,style:r(),skin:pick(skin),
      hairColor:older?pick([0x645d56,0x999891,0x383430]):pick([0x1f1b1b,0x17181c,0x352421,0x432d24])}
  }
@@ -153,7 +154,14 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
  // Cast the playable groups separately from background walkers. The
  // first pair strolls towards us, the later group has stopped for directions.
  for(const hazard of events){
-   if(hazard.scene==='ladder'){
+   if(hazard.scene==='door'){
+     const actor=person(hazard.s-.84,hazard.lane*2.67,'stroll',0,1.22,r()*6.28,0)
+     actor.encounter={hazard,index:0}
+     actor.meeting=hazard.s;actor.style=.52
+     people.push(actor)
+     continue
+   }
+   if(hazard.scene==='ladder'||hazard.scene==='sofa'){
      for(const side of [-1,1]){
        const actor=person(hazard.s-.26,side*2.85,'porter',Math.PI,1.03,r()*6.28,0)
        actor.meeting=hazard.s;actor.encounter={hazard,index:side}
@@ -232,7 +240,7 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
        other.length=child?.805:1.027
        other.width*=child?.94:1.07
        other.hairColor=child?0x261d16:0xa59c90
-       other.style=child?.14:.43
+       other.style=child?.14:.84
        other.gait.lean=child?.021:.096
        other.gait.rise=child?1.17:.51
        other.gait.clearance=child?1.08:.62
@@ -302,6 +310,9 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
  return people.filter(a=>a.encounter||a.visit||a.staff||a.service||a.seat||Math.abs(a.x)>6.7||
    !events.some(o=>{
      const side=Math.sign(a.x)
+     if(o.scene==='trolley'&&side===(seed%2?-1:1)&&Math.abs(a.s-o.s)<9)return true
+     if(o.scene==='terrace'&&Math.abs(a.x)<4&&Math.abs(a.s-o.s)<6)return true
+     if(o.kind==='scooter'&&side===o.lane&&Math.abs(a.s-o.s-10)<11)return true
      if(o.scene==='bus')return side===-o.lane&&Math.abs(a.s-o.s-1)<10
      if(o.scene==='metro')return side===(-o.lane||1)&&Math.abs(a.s-o.s-2)<7.5
      return o.scene==='door'&&side===o.lane&&Math.abs(a.x)<4.95&&Math.abs(a.s-o.s)<6
@@ -332,13 +343,13 @@ export function location(p:Resident,s:number,seed=0){
      gaze,elapsed:time,side:x,station}
  }
  if(p.visit){
-   const f=passage(p.visit,s),q=at(f.z,f.x)
+   const f=passage(p.visit,s),q=inShop(p.visit.shop,f.z,f.x)
    return {x:q.x,z:q.z,yaw:q.a+p.heading+f.turn,walk:f.walk,metres:f.travel,cycle:f.travel/p.length+p.offset,
      talking:false,gaze:Math.sin(p.phase+elapsed),elapsed,side:f.x,station:f.z}
  }
  if(p.activity==='waiter'){
    const f=serving(elapsed),dir=p.serveSide
-   const station=p.s+dir*f.along,q=at(station,x)
+   const station=p.s+dir*f.along,q=p.unit?inShop(p.unit,station,x):at(station,x)
    const yaw=q.a+p.heading+(1-f.turn)*dir*Math.sign(x)*Math.PI/2
    return {x:q.x,z:q.z,yaw,walk:f.walk,metres:f.along,cycle:f.along/p.length+p.offset,
      talking:false,gaze:0,elapsed,side:x,station}
@@ -355,7 +366,12 @@ export function location(p:Resident,s:number,seed=0){
  }
  if(p.encounter){
    const {hazard,index}=p.encounter
-   if(hazard.scene==='ladder'){
+   if(hazard.scene==='door'){
+     const f=alight(hazard,s),q=at(f.z,f.x)
+     return {x:q.x,z:q.z,yaw:q.a+f.yaw,walk:smooth(s,hazard.s-19,hazard.s-14),
+       metres:f.step,cycle:f.step/p.length+p.offset,talking:false,gaze:0,elapsed:(s-hazard.s)/pace,side:f.x,station:f.z}
+   }
+   if(hazard.scene==='ladder'||hazard.scene==='sofa'){
      const f=ladder(s,hazard.s),station=f.z+.255,q=at(station,x)
      return {x:q.x,z:q.z,yaw:q.a+Math.PI,walk,metres:f.step,cycle:f.step/p.length+p.offset,
        talking:false,gaze:0,elapsed:(s-hazard.s)/pace,side:x,station}
@@ -364,13 +380,17 @@ export function location(p:Resident,s:number,seed=0){
    z=a.z;x=a.x;metres=a.step
    if(hazard.scene){
      const forward=walker(hazard,s+.1,index)
-     const yaw=Math.atan2(forward.x-x,forward.z-z)
+     const dx=forward.x-x,dz=forward.z-z
+     const moving=Math.hypot(dx,dz)*pace*10
+     const yaw=moving<.01?Math.PI:Math.atan2(dx,dz)
+     walk=smooth(moving,0,.51)
      const q=at(z,x),gaze=dialogue((s-p.meeting)/pace,p.phase)
      return {x:q.x,z:q.z,yaw:q.a+yaw,walk,metres,cycle:metres/p.length+p.offset,
        talking:p.role==='pair'&&p.partner*gaze>.13,gaze,elapsed,side:x,station:z}
    }
  }else if(p.role==='cross'){
-   const travel=Math.max(0,delta-pedestrianGreen)/pace
+   const hesitation=p.focus>.49?.26+.48*p.focus:0
+   const travel=Math.max(0,(delta-pedestrianGreen)/pace-hesitation)
    walk=smooth(travel,0,.4)
    metres=p.speed*(travel>=.4?travel-.2:travel*travel*2.5*(1-travel/.8))
    z=p.s+dir*(metres-7.03)
@@ -382,19 +402,33 @@ export function location(p:Resident,s:number,seed=0){
    const limit=dir>0?section[1]-p.s-1:p.s-section[0]-1
    // The phase of two companions may differ, but they share their forward speed.
    const tempo=p.role==='pair'?.07:.12
-   const target=p.speed*(elapsed+tempo*(Math.sin(p.phase+elapsed)-Math.sin(p.phase)))
+   // Parent and child pause together, then turn away from the display.
+   // Integrate a smooth velocity dip so a planted foot does not slide.
+   const family=p.activity==='parent'||p.activity==='child'
+   const t=family?(s-p.meeting)/pace:elapsed
+   const eased=(u:number)=>u<=0?0:u>=1?u-.5:u*u*u*(1-u*.5)
+   const delay=family?.61*(eased((t+2.55)/.61)-eased((t+.72)/.61)):0
+   const target=p.speed*(family?(t>=-1.94&&t<=-.72?-.415:t+1.83-delay):t+tempo*(Math.sin(p.phase+t)-Math.sin(p.phase)))
    // Walkers slow to a halt before the kerb.
    const stop=target<0?margin:limit
    const d=Math.abs(target),range=Math.min(1.8,stop*.46)
    const blend=Math.max(0,Math.min(1,(d-stop+range)/(2*range)))
    walk=1-blend
+   if(family)walk*=1-smooth(t,-2.55,-1.94)+smooth(t,-.72,-.11)
    metres=Math.sign(target)*(d>=stop+range?stop:d-range*blend*blend)
    z+=metres*dir
+   if(p.activity==='commuter'){
+     const pass=smooth(t,-3.3,-1.5)*(1-smooth(t,-.45,1.33))
+     x-=Math.sign(x)*(Math.abs(x)-4.96)*pass
+   }
    const yielding=Math.abs(x)<3.6?smooth(delta,-12,-2)*(1-smooth(delta,1,7)):0
    x+=Math.sign(x)*(.31*yielding+.182*p.drift*Math.sin(p.phase+.89*elapsed)*walk)
  }
- const q=at(z,x),gaze=dialogue((s-p.meeting)/pace,p.phase)
+ const q=p.unit?inShop(p.unit,z,x):at(z,x),gaze=dialogue((s-p.meeting)/pace,p.phase)
  const talking=p.staff?gaze>.22:(p.role==='chat'||p.role==='pair'||!!p.encounter||!!p.service)&&p.partner*gaze>.13
  const cycle=metres/p.length+p.offset
- return {x:q.x,z:q.z,yaw:q.a+p.heading,walk,metres,cycle,talking,gaze,elapsed,side:x,station:z}
+ const browsing=p.activity==='child'||p.activity==='parent'
+ const pause=browsing?smooth((s-p.meeting)/pace,-2.34,-1.7)*(1-smooth((s-p.meeting)/pace,-.82,-.18)):0
+ const gazeAtWindow=Math.sign(x)*dir*pause*(p.activity==='child'?1.31:.56)
+ return {x:q.x,z:q.z,yaw:q.a+p.heading+gazeAtWindow,walk,metres,cycle,talking,gaze,elapsed,side:x,station:z}
 }

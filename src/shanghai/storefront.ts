@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {Parts,cube,flat,glow,quad} from './geometry'
-import {at,entry} from './avenue'
+import {entry} from './avenue'
 import {paint,random} from './materials'
 import {servesCoffee,meal,units,front,signs,passage,visits,type Unit} from './shops'
 import type {Run} from './course'
@@ -172,7 +172,7 @@ export function activity(){
    for(const shop of units){
      const {s,side:k,offset:z,kind}=shop,dist=s-g.distance
      if(dist< -9||dist>64)continue
-     const q=at(s)
+     const q=shop.frame
      p.frame(q.x,q.z,q.a)
      const visitor=customers.find(a=>a.shop===shop)
      const open=visitor?passage(visitor,g.distance).open:0

@@ -30,16 +30,19 @@ test('Shanghai · les silhouettes projetées restent sur le verre et évitent le
  }
 })
 
-test('Shanghai · onze obstacles de plus et un parvis dégagé avant la cabine',()=>{
+test('Shanghai · enchaînements annoncés et un parvis dégagé avant la cabine',()=>{
  assert.equal(entry,716)
  assert.equal(finish,1600)
  for(let seed=0;seed<8;seed++){
    const street=route(seed).filter(o=>o.s<entry)
-   assert.equal(street.length,24)
+   assert.equal(street.length,((seed>>1)&1)?25:26)
    assert.ok(street.at(-1)!.s<=entry-25)
    for(let i=1;i<street.length;i++){
      const a=street[i-1],b=street[i]
-     assert.ok((b.s-a.s)/pace(b.s)>(b.s<500?1.25:1.16))
+     const sequence=a.scene==='terrace'||b.scene==='terrace'||a.scene==='freight'||b.scene==='freight'
+     const interval=(b.s-a.s)/pace(b.s)
+     if(sequence)assert.ok(interval>=(b.scene==='terrace'?.70:.90))
+     else assert.ok(interval>(b.s<500?1.25:1.16))
    }
  }
 })

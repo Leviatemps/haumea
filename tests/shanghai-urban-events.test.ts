@@ -40,7 +40,7 @@ test('Shanghai · obstacles annoncés, camion, portière et roue libre sur les d
      }
    }
  }
- assert.equal(seen.size,12)
+ assert.equal(seen.size,15)
 })
 
 test('Shanghai · positions des mains, dépassement du joggeur et réaction aux frôlements',()=>{

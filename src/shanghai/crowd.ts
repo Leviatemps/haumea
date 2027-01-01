@@ -12,10 +12,10 @@ import {knee,bendArm} from '../firenze/stride'
 import type {Anatomy} from '../firenze/anatomy'
 import {Parts,cube,flat,matte} from './geometry'
 import {location,residents,type Resident} from './residents'
-import {front,collection} from './shops'
+import {front,collection,inShop} from './shops'
 import {travelPack,threadMap} from './tailor'
-import {at,pace} from './avenue'
-import {entry,exit,type Run} from './course'
+import {pace} from './avenue'
+import {entry,exit,alight,type Run} from './course'
 import {bund} from './transfer'
 import {touch} from '../config'
 
@@ -199,6 +199,8 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
      if(upstairs&&(a.s>bund)!==(g.distance>=bund))continue
      const d=a.s-g.distance
      if(d< -15||d>68)continue
+     const taxi=a.encounter?.hazard.scene==='door'?alight(a.encounter.hazard,g.distance):undefined
+     if(taxi&&!taxi.visible)continue
      const v=location(a,g.distance,g.seed),distance=v.station-g.distance
      if(distance< -5||distance>(touch?46:57))continue
      const y=a.patio?.y??0
@@ -215,8 +217,9 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
      const parcel=a.visit?.delivery?collection((g.distance-a.visit.at)/pace(a.visit.shop.s),a.visit.pace):undefined
      const {sway,roll}=posture
      const action=acting(a,v,distance,g.time,g.x)
-     const lean=posture.lean-.104*action.startle+(move.serve?.reach??0)*.188
-     const bob=posture.bob+(seated?(a.seat+.094)/size-.957:0)
+     const stoop=taxi?.crouch??0
+     const lean=posture.lean+.42*stoop-(.062+.089*a.focus)*action.startle+(move.serve?.reach??0)*.188
+     const bob=posture.bob-.345*stoop+(seated?(a.seat+.094)/size-.957:0)
      const hip=.957-.029*walk+bob,shoulder=1.376+bob,head=1.608+bob-(a.older?.012:0)
      const coat=a.top,skin=a.skin,yaw=v.yaw
      const uniform=parcel||move.serve||a.activity==='cook'
@@ -249,7 +252,7 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
      const glance=action.yaw*(1-move.photo)+move.hail*.31*Math.sign(a.x)
      const pitch=action.pitch+move.pitch
      const listen=a.role==='chat'||a.role==='pair'||a.staff||!!a.service
-     const rotation=posture.turn-action.twist
+     const rotation=posture.turn-action.twist-.18*action.startle*Math.sign(v.side-g.x)
      const delivery=a.service?pickup(v.elapsed):undefined
      const torsoX=sway-roll*.46,torsoZ=lean*.49
      const shoulderWidth=.171*a.width
@@ -261,7 +264,7 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
      if(parcel){
        const side=Math.sign(a.x)
        // Shelf and bag are in the shop frame while the courier turns away.
-       const pos=at(a.s+side*.405,side*(front+1.723))
+       const pos=inShop(a.visit!.shop,a.s+side*.405,side*(front+1.723))
        p.frame(pos.x,pos.z,pos.a)
        p.box(0x754028,0,.331,0,.419,.662,.312)
        p.box(0xdea968,0,.652,0,.429,.016,.321)
@@ -368,7 +371,7 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
        midIds.setXYZW(id,a.tile,action.blink,action.mouth,a.style-.5)
        midLooks.setXY(id,action.eyes,action.nod)
        joint(a.hairColor,torsoX,head+.087,faceZ-.015,.226,.139,.249)
-       if(a.female)joint(a.hairColor,torsoX,head+.009,faceZ-.069,.212,.232,.124)
+       if(a.female)joint(a.hairColor,torsoX+.016*walk*Math.sin(phase-.73),head+.009,faceZ-.069,.212,.232,.124)
      }
      for(const k of [-1,1]){
        const f=stepPose(v.cycle,a.length/size,walk,k,a.gait)
@@ -437,8 +440,12 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
          if(move.point)target(move.point,.37,1.559,.419)
          if(parcel)target(parcel.reach,.382,1.027+.122*parcel.lift,.193)
        }else if(move.watch)target(move.watch,.008,1.245,.346)
+       if(a.visit?.delivery&&k===-1){
+         const read=Math.min(1,Math.max(0,1.2-Math.abs(v.elapsed-.95)*1.46))
+         target(read,-.163,1.24,.31)
+       }
        if(a.role==='porter'){
-         target(1,k*.181,1.246+.032*Math.sin(v.elapsed*8.2),.255)
+         target(1,k*.181,(a.encounter?.hazard.scene==='sofa'?1.264:1.246)+.032*Math.sin(v.elapsed*8.2),.255)
        }else if(a.role==='jogger'){
          target(1,k*.212,1.17+.142*k*Math.sin(phase),.249+.237*k*Math.sin(phase))
        }else if(action.startle&&!cup&&!call){
@@ -492,6 +499,10 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
          person(cube,0x963b2a,bag,arm.hy-.184,arm.hz,.199,.051,.239)
          for(const l of [-1,1])segment(0x563623,bag,arm.hy,arm.hz,bag,arm.hy-.106,arm.hz+l*.077,.012,line)
        }
+       if(a.visit?.delivery&&k===-1){
+         person(cube,black,arm.hx,arm.hy+.028,arm.hz,.087,.164,.015,-.39)
+         person(cube,0x88cede,arm.hx,arm.hy+.031,arm.hz-.009,.076,.143,.005,-.39)
+       }
        if(call)person(cube,black,arm.hx-.016,arm.hy+.035,arm.hz,.016,.143,.076,.13)
        else if(phone){
          const turn=share*1.04,tilt=-.38-.38*share
@@ -510,8 +521,8 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
          person(line,white,cx,cy+.068*scale*Math.cos(tilt),cz-.068*scale*Math.sin(tilt),.102*scale,.018*scale,.102*scale,tilt)
          person(line,0xe7d2af,cx,cy,cz,.092*scale,.057*scale,.092*scale,tilt)
        }
-       if(k<0&&a.style>.62&&!cup&&!listen&&!a.visit?.delivery&&a.activity!=='commuter'){
-         const bag=arm.hx-.036
+       if(k<0&&a.style>.62&&!cup&&(!listen||a.activity==='elder')&&!a.visit?.delivery&&a.activity!=='commuter'){
+         const bag=arm.hx-.036+.019*Math.sin(phase-.55)*walk
          person(cube,a.bag,bag,arm.hy-.257,arm.hz,.175,.321,.274,.14*sw*walk)
          for(const l of [-1,1])segment(black,bag,arm.hy,arm.hz,bag,arm.hy-.133,arm.hz+l*.089,.014,line)
        }

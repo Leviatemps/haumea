@@ -179,12 +179,13 @@ export async function district(scene:T.Scene,leaves:T.Material,liveShadows:boole
      b.root.visible=visibleBlock(i,z)
    }
    lift(g)
-   mist.value=1-T.MathUtils.smoothstep(floor(s),2,52)
+   mist.value=1-T.MathUtils.smoothstep(Math.max(0,s-entry),2,52)
    sky.position.copy(camera.position)
    sky.position.y+=1.517*(57-Math.min(s-entry>0?(s-entry)*.24:0,16))
    const q=at(z,g.x)
+   const slope=s<entry?floor(s+.5)-floor(s-.5):0
    shadow.position.set(q.x,.03+floor(s),-q.z)
-   shadow.rotation.set(-Math.PI/2,-q.a,0,'YXZ')
+   shadow.rotation.set(-Math.PI/2+Math.atan(slope),-q.a,0,'YXZ')
    const rise=smooth(g.y,0,1.7)
    shade.opacity=.64-.44*rise
    shadow.scale.set(1.07+.45*rise,1.49+.51*rise,1)

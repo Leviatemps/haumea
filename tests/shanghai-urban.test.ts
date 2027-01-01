@@ -1,3 +1,5 @@
+import {ribbon} from '../src/shanghai/ribbon'
+import {curved} from '../src/shanghai/avenue'
 import {front,units,visits,passage} from '../src/shanghai/shops'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -28,7 +30,9 @@ test('Shanghai · quatre quarts de tour continus, sans obstacle pendant le braqu
 })
 
 test('Shanghai · un sol visible sous les trois voies jusqu’au parvis, y compris au mètre 303',()=>{
+ const curvedTiles=new Map<number,ReturnType<typeof ribbon>>()
  const tiles=streets.flatMap(([l,r])=>slabs(l,r)).map(t=>({mid:t.mid,q:at(t.mid),half:t.depth/2,width:9.5}))
+ for(const {mid,half} of tiles)if(curved(mid-half,mid+half))curvedTiles.set(mid,ribbon(mid,2*half))
  for(const c of corners)tiles.push({mid:c.s,q:c,half:c.radius,width:c.radius})
  for(const {s} of crossings)tiles.push({mid:s,q:at(s),half:6,width:74})
  tiles.push({mid:entry,q:at(entry),half:3,width:3.39})
@@ -37,7 +41,20 @@ test('Shanghai · un sol visible sous les trois voies jusqu’au parvis, y compr
    assert.ok(tiles.some(({mid,q,half,width})=>{
      if(!visibleBlock(Math.floor(mid/cellSize),s))return false
      const dx=p.x-q.x,dz=p.z-q.z,a=Math.sin(q.a),b=Math.cos(q.a)
-     return Math.abs(dx*a+dz*b)<=half+1e-6&&Math.abs(dx*b-dz*a)<=width+1e-6
+     const tile=curvedTiles.get(mid)
+     const x=dx*b-dz*a,y=dx*a+dz*b
+     if(!tile)return Math.abs(y)<=half+1e-6&&Math.abs(x)<=width+1e-6
+     if(Math.abs(s-mid)>half+.1)return false
+     const points=tile.geo.attributes.position,indices=tile.geo.index!
+     const edge=(u:number,v:number)=>(points.getX(v)-points.getX(u))*(y-points.getY(u))-
+       (points.getY(v)-points.getY(u))*(x-points.getX(u))
+     // Test the actual triangles, including the two seams between render cells.
+     const row=Math.min(tile.n-1,Math.max(0,Math.floor((mid+half-s)*tile.n/(2*half))))
+     for(let i=row*72;i<(row+1)*72;i+=3){
+       const u=indices.getX(i),v=indices.getX(i+1),w=indices.getX(i+2)
+       if(Math.min(edge(u,v),edge(v,w),edge(w,u))>=-1e-5)return true
+     }
+     return false
    }),'mètre '+s+' / voie '+x)
  }
 })
@@ -131,7 +148,9 @@ test('Shanghai · vitrines, entrée, sortie et portes synchronisées sur les deu
    for(const p of guests){
      const visit=p.visit!,shop=visit.shop
      cases.add([visit.exiting,shop.sliding].join())
-     const plane=at(shop.s+shop.offset,front*shop.side)
+     const {x,z,a}=shop.frame
+     const plane={x:x+shop.offset*Math.sin(a)+front*shop.side*Math.cos(a),
+       z:z+shop.offset*Math.cos(a)-front*shop.side*Math.sin(a)}
      const mid=location(p,visit.at,seed)
      assert.ok(Math.hypot(plane.x-mid.x,plane.z-mid.z)<.001)
      assert.equal(passage(visit,visit.at-24).open,0)

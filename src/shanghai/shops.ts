@@ -1,4 +1,4 @@
-import {pace as routePace,entry,streets} from './avenue'
+import {at,curved,pace as routePace,entry,streets} from './avenue'
 import {random} from './materials'
 import {ease} from './transfer'
 
@@ -13,11 +13,23 @@ export const units=streets.flatMap(([from,to],street)=>{
  return Array.from({length:n},(_,i)=>[-1,1].map(side=>{
    const s=from+(i+.5)*width
    const kind=(i*3+(side>0?1:0)+street*2)%7
-   return {s,width,side,kind,id:street*100+i*2+Number(side>0),
-     sliding:[1,3,5].includes(kind),offset:(rng()<.5?-1:1)*width*.226}
+   // The two ends of a façade meet the next plots exactly, even on the
+   // outside of a sweep. A shop and its door move in one rigid frame.
+   const left=at(s-width/2,side*front),right=at(s+width/2,side*front)
+   const dx=right.x-left.x,dz=right.z-left.z
+   const a=Math.atan2(dx,dz)
+   const frame={a,x:(left.x+right.x)/2-side*front*Math.cos(a),
+     z:(left.z+right.z)/2+side*front*Math.sin(a)}
+   const span=curved(s-width/2,s+width/2)?Math.hypot(dx,dz):width
+   return {s,width:span,plot:width,frame,side,kind,id:street*100+i*2+Number(side>0),
+     sliding:[1,3,5].includes(kind),offset:(rng()<.5?-1:1)*span*.226}
  })).flat()
 })
 export type Unit=typeof units[number]
+export function inShop(u:Unit,s:number,x:number){
+ const {a,x:cx,z:cz}=u.frame,z=s-u.s
+ return {x:cx+x*Math.cos(a)+z*Math.sin(a),z:cz+z*Math.cos(a)-x*Math.sin(a),a}
+}
 // Distribute take-away exchanges among the cafés instead of repeating
 // one handoff in every shop along the extended boulevard.
 const cafes=units.filter(u=>u.kind===1&&u.s>0)

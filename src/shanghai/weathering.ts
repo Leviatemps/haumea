@@ -4,7 +4,7 @@ import {at,entry} from './avenue'
 import {flat,Parts,shadowMaterial} from './geometry'
 import {settings} from '../config'
 import {frontage,skitter,type Leaf} from './patina'
-import {front,type Unit} from './shops'
+import {inShop,front,type Unit} from './shops'
 
 type Pen=CanvasRenderingContext2D
 type RNG=()=>number
@@ -115,7 +115,7 @@ function leafShape(){
  return g
 }
 export function weathering(scene:T.Scene,fronts:T.Texture){
- const decals:{s:number,x:number,y:number,w:number,h:number,slot:number,yaw:number,wall:boolean}[]=[]
+ const decals:{s:number,x:number,y:number,w:number,h:number,slot:number,yaw:number,wall:boolean,unit?:Unit}[]=[]
  const leaves:Leaf[]=[]
  const p=new Parts(scene,true),shade=shadowMaterial()
  const leaf=leafShape(),dry=new T.MeshLambertMaterial({side:T.DoubleSide})
@@ -134,7 +134,7 @@ export function weathering(scene:T.Scene,fronts:T.Texture){
    const {s,side:k,width}=u
    const {age,poster,side,height,crack}=frontage(u)
    const wall=(slot:number,x:number,y:number,z:number,w:number,h:number)=>
-     decals.push({slot,x:k*x,y,s:s+z,w,h,yaw:k*Math.PI/2,wall:true})
+     decals.push({unit:u,slot,x:k*x,y,s:s+z,w,h,yaw:k*Math.PI/2,wall:true})
    if(poster>=0)wall(5+poster,front-.492,height,side*(width/2-.14),.38,.54+age*.26)
    if(age>.39)wall(9+u.id%4,front-.027,7.9,side*width*.39,.82+age*.84,4.7+age*2.7)
    if(age>.52)wall(13+u.id%3,front-.353,3.64,0,3.64,.65)
@@ -147,7 +147,7 @@ export function weathering(scene:T.Scene,fronts:T.Texture){
    if(s<entry+4){
      for(const d of decals){
        if(d.s<s-11||d.s>s+53)continue
-       const q=at(d.s,d.x)
+       const q=d.unit?inShop(d.unit,d.s,d.x):at(d.s,d.x)
        p.frame(q.x,q.z,q.a+d.yaw)
        const i=p.put(sheet,ink,0xffffff,0,d.y,0,d.w,d.h,1,d.wall?0:-Math.PI/2)
        tiles.setXY(i,d.slot%4,3-Math.floor(d.slot/4))

@@ -33,7 +33,9 @@ export function acting(a:Resident,v:Position,distance:number,time:number,runnerX
  const speaking=together?smooth(a.partner*v.gaze,.13,.68):0
  const hearing=together?smooth(-a.partner*v.gaze,.22,.85):0
  const pause=together?1-smooth(Math.abs(v.gaze),.02,.37):0
- const notice=group?pulse(distance,-4,-1,2.4,8.6):
+ const distracted=watch||a.earCall
+ const attention=distracted?3.2+1.5*a.focus:6.4+4.4*a.focus
+ const notice=group?pulse(distance,-4,-1,distracted?.68:2.4,attention):
    !together&&!a.visit&&Math.abs(v.side)<4&&a.focus>.17?pulse(distance,-3,.4,3,9)*.69:0
  const sign=Math.tanh((v.side-runnerX)*2)
  const idle=.102*Math.sin(t*.73+a.offset)+.046*Math.sin(t*1.62)
@@ -53,11 +55,14 @@ export function acting(a:Resident,v:Position,distance:number,time:number,runnerX
  if(watch)yaw=.138+.09*check
  if(group)yaw+=share*((group.index===1?-.22:group.index===0?.12:.29)-yaw)
  if(a.service)yaw=.08*idle
- const target=group&&!pair?(group.index===2?.06:a.partner*.96):sign*.69
+ const target=sign*(a.role==='jogger'?.25:.69)
+ if(a.activity==='child'||a.activity==='parent')yaw+=Math.sign(a.x)*Math.cos(a.heading)*pulse(v.elapsed,-2.66,-2,-.69,-.19)*.36
+ if(a.visit?.delivery)yaw-=Math.sign(a.x)*pulse(v.elapsed,.21,.63,1.19,1.61)*.46
  yaw+=notice*(target-yaw)
  // People turn only when passed closely. A few recoil, others lift a hand.
  const proximity=1-smooth(Math.abs(v.side-runnerX),.63,1.86)
- const startle=group&&a.role!=='porter'?proximity*pulse(distance,-5,-1.7,.58,watch?2.8:5.7):0
+ const responsive=group||!a.visit&&!a.staff&&Math.abs(v.side)<4
+ const startle=responsive&&a.role!=='porter'?proximity*pulse(distance,-3.7-a.focus,-1.17,.58,attention*.69):0
  const follow=startle*smooth(-distance,0,3.8)
  yaw+=sign*(a.role==='jogger'?.86*startle:.68*follow)
  const nod=hearing*(.044+.061*Math.sin(6.6*t))+.042*pause
@@ -91,8 +96,8 @@ export function carriage(a:Resident,v:Position,time:number,sample:ReturnType<Wal
  const shift=(.011*Math.sin(t*.85)+.024*Math.sin(t*.39+a.phase)+.027*g.bias)*(1-w)
  const sway=w*(sample(0)-.004)*g.shift+shift
  const bob=w*((sample(1)-.954)*g.rise+.004*g.bias*support)+.004*Math.sin(t*(1.71+a.focus))
- const lean=g.lean+.029*w+.009*w*Math.sin(phi*2-.5)+.011*Math.sin(t*.8)
- const turn=w*(.099*Math.cos(phi-g.delay)+.014*Math.sin(2*phi))*a.swing
+ const lean=g.lean+(a.activity==='commuter'?.043:.029)*w+.009*w*Math.sin(phi*2-.5)+.011*Math.sin(t*.8)
+ const turn=w*((.074+.042*a.focus)*Math.cos(phi-g.delay)+.014*Math.sin(2*phi))*a.swing
  return {sway,bob,lean,turn,roll:w*.026*support*g.shift-.46*shift,
-   pelvis:-.084*w*Math.cos(phi-.12),drag:.035*w*Math.sin(phi-g.delay)}
+   pelvis:-(.069+.033*a.fabric)*w*Math.cos(phi-.09-g.delay*.21),drag:.035*w*Math.sin(phi-g.delay)}
 }

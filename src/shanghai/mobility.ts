@@ -35,7 +35,7 @@ export function riding(o:Hazard,s:number){
  const ahead=Math.max(0,-delta-30)
  const travel=.4*(delta+ahead-6*Math.tanh(ahead/6))
  const slope=(obstacleX(o,s+.01)-obstacleX(o,s-.01))*50
- const lean=side*.128*(Math.sin(Math.PI*smooth(delta,-28,-14))-.74*Math.sin(Math.PI*smooth(delta,-16,-5)))
+ const lean=side*.128*(Math.sin(Math.PI*smooth(delta,-34,-23))-.74*Math.sin(Math.PI*smooth(delta,-24,-14)))
  return {x,z:o.s-travel,yaw:Math.PI-Math.atan2(slope,.4),travel,pedal:0,stopped:0,
    lean,look:side*.34*Math.sin(Math.PI*smooth(delta,-34,-16))}
 }

@@ -13,7 +13,7 @@ import {gaps} from './course'
 import {district} from './city'
 import {street} from './street'
 import {runner} from './runner'
-import {at,heading} from './avenue'
+import {at,heading,eyeY} from './avenue'
 import {along,entry,exit,floor,height,smooth,liftDuration,type Run} from './course'
 
 export async function view(canvas:HTMLCanvasElement){
@@ -83,7 +83,10 @@ export async function view(canvas:HTMLCanvasElement){
    const a=pan*2.76,close=pan*pan
    // Anticipate the exit without cutting across the inside pavement.
    const turn=heading(z+5)-heading(z-5)
-   const theta=origin.a+turn*(portrait?.058:.105)
+   const preview=heading(z+10)-origin.a
+   const theta=origin.a+turn*.044+preview*(settings.motion?(portrait?.102:.17):.048)
+   const eye=s<entry?eyeY(s):y
+   const incline=s<entry?(eyeY(s+5)-eyeY(s-5))/10:0
    const cam=at(camZ,u*follow+offset)
    // Follow the tangent instead of the chord: no portrait edge clipping in a 90° turn.
    if(z<entry-16){
@@ -94,7 +97,7 @@ export async function view(canvas:HTMLCanvasElement){
    }
    // Orbit around the chest, with the entire camera path inside the closed car.
    const radius=T.MathUtils.lerp(portrait?2.36:2.68,portrait?.64:.655,close)
-   camera.position.set(cam.x+lift*radius*Math.sin(a),y+g.y*(g.flying?.62:.33)+2.45+1.55*swing-1.19*lift+.36*close,
+   camera.position.set(cam.x+lift*radius*Math.sin(a),eye-2.28*incline+g.y*(g.flying?.62:.33)+2.45+1.55*swing-1.19*lift+.36*close,
      -cam.z+lift*(radius*Math.cos(a)-dist))
    // Follow a slide below the awning until the camera itself clears
    // the rear supports. The canopy stays in place for the whole crossing.
@@ -114,7 +117,7 @@ export async function view(canvas:HTMLCanvasElement){
      aim.z=origin.z+Math.cos(theta)*9-u*.45*Math.sin(origin.a)-turn*.63*Math.sin(theta)
    }
    const tx=aim.x
-   const ty=y+g.y*(g.flying?.85:.18)+.93-2.7*swing+.08*lift
+   const ty=eye+5.7*incline+g.y*(g.flying?.85:.18)+.93-2.7*swing+.08*lift
    camera.lookAt(tx,ty+.088*lift+.498*close-.066*under,-aim.z+lift*9)
    if(settings.motion)camera.rotateZ(.072*turn-.038*u-.094*swing*(span?.side??0)+
      glide*(.093*r.curve-.024*r.steer))
@@ -125,13 +128,13 @@ export async function view(canvas:HTMLCanvasElement){
    stance.reset()
    resetHead()
    hero.update(dt,r.on?'idle':pose,g.speed,(g.lane*1.94-u)*.58,g.slide?.83-g.slide:g.air,0,0,g.slide,false,g.jumps===2,Math.abs(wall))
-   look(g.time,pan*.45-turn*.66-(g.lane*1.94-u)*.24,.32+.65*smooth(s,0,350),dt)
+   look(g.time,pan*.45-turn*.55-preview*.22-(g.lane*1.94-u)*.24,.32+.65*smooth(s,0,350),dt)
    stance.apply(r,turn,g.time)
    board.draw(r)
    const runnerPos=at(z,u+wall*.46)
    const angle=r.on?r.yaw:.38*r.steer*r.weight,bank=r.on?r.roll:-.094*r.steer*r.support
    hero.root.position.set(runnerPos.x,y+g.y+.016+.12*r.weight+r.deckLift,-runnerPos.z)
-   hero.root.rotation.set(r.on?r.pitch-.46*r.pop:r.after>=0?r.pitch*r.weight:0,-origin.a-.32*pan-angle,
+   hero.root.rotation.set(r.on?r.pitch-.46*r.pop:r.after>=0?r.pitch*r.weight:-.23*incline,-origin.a-.32*pan-angle,
      .51*wall-.22*turn*(1-r.weight)+bank,'YXZ')
    cable.visible=!!(span&&g.attached)
    if(span&&g.attached){
@@ -152,8 +155,10 @@ export async function view(canvas:HTMLCanvasElement){
      hero.feet.forEach((foot,i)=>{
        foot.getWorldPosition(stamp.position)
        const pressure=1-smooth(stamp.position.y-y,.098,.39)
-       stamp.position.y=y+.036
-       stamp.rotation.set(-Math.PI/2,-origin.a,0,'YXZ')
+       const forward=(stamp.position.x-origin.x)*Math.sin(origin.a)+(-stamp.position.z-origin.z)*Math.cos(origin.a)
+       const tread=s<entry?floor(s+forward):y
+       stamp.position.y=tread+.038
+       stamp.rotation.set(-Math.PI/2+Math.atan(incline),-origin.a,0,'YXZ')
        stamp.scale.set(.32*pressure,.54*pressure,1)
        stamp.updateMatrix();contact.setMatrixAt(i,stamp.matrix)
      })

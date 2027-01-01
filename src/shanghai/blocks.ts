@@ -1,3 +1,5 @@
+import {ribbon} from './ribbon'
+import {passages} from './passages'
 import {covers} from './skateSurface'
 import {fallenLeaves} from './patina'
 import type {weathering} from './weathering'
@@ -6,7 +8,7 @@ import {interiors} from './storefront'
 import {units,table,type Unit} from './shops'
 import {sortingBin,streetscape} from './urban'
 import * as T from 'three'
-import {entry,at,corners,crossings,streets,slabs} from './avenue'
+import {entry,at,corners,crossings,streets,slabs,curved} from './avenue'
 import {paint,pavement,random,signs} from './materials'
 import {Parts,cube,flat,glow,matte,quad,shadowMaterial} from './geometry'
 
@@ -168,7 +170,7 @@ export function cityBlocks(block:Block,fronts:T.Texture,tree:T.Texture,tower:T.M
    // Reserve kerb space on either mirrored route, preserving the random
    // stream for the rest of the block and the café tables behind the kerb.
    const s=unit.s+z
-   const reserved=[176,572].some(v=>Math.abs(s-v)<4.2)||
+   const reserved=s>70&&s<116||s>470&&s<511||s>258&&s<291||s>139&&s<174||s>399&&s<427||s>612&&s<659||s>677&&s<701||[176,575].some(v=>Math.abs(s-v)<4.2)||
      [223,247].some(v=>Math.abs(s-v-2.5)<3.5)||Math.abs(s-432)<6.6
    const x=k*(4.42+r()*.21)
    const kind=r()
@@ -240,6 +242,11 @@ export function cityBlocks(block:Block,fronts:T.Texture,tree:T.Texture,tower:T.M
      for(let j=-3;j<=3;j++)p.box(0x88867c,x+j*.113,.046,t,.05,.012,.39)
    }
  }
+ // The two groups separate on a marked pedestrian crossing.
+ for(let j=-5;j<=5;j++){
+   const q=at(410+j*.55)
+   block(410).frame(q.x,q.z,q.a).box(0xdad7c3,0,.009,0,6.6,.01,.254)
+ }
  // Shallow, bolted utility covers. Reuse the block's existing batches.
  for(const {s,length} of covers){
    const q=at(s),p=block(s).frame(q.x,q.z,q.a)
@@ -253,21 +260,37 @@ export function cityBlocks(block:Block,fronts:T.Texture,tree:T.Texture,tower:T.M
      }
    }
  }
+ passages(block)
  for(const [from,to] of streets){
    const n=Math.round((to-from)/10),w=(to-from)/n
    for(const {mid,depth} of slabs(from,to)){
      const q=at(mid),p=block(mid).frame(q.x,q.z,q.a)
-     floor(p,19,depth,0,0)
-     for(const k of [-1,1])p.box(0x887b6f,k*3.48,.002,0,.16,.007,depth)
+     if(curved(mid-depth/2,mid+depth/2)){
+       // Use the very same cross sections at cell boundaries, including
+       // the inner edge. A tangent-aligned box would leave triangular gaps.
+       const {n,geo}=ribbon(mid,depth)
+       p.put(geo,stoneFloor,0xfffcf8,0,0,0,1,1,1,-Math.PI/2)
+       for(const k of [-1,1])for(let i=0;i<n;i++){
+         const s=mid-depth/2+i*depth/n
+         const a=at(s,k*3.48),b=at(s+depth/n,k*3.48)
+         p.frame((a.x+b.x)/2,(a.z+b.z)/2,Math.atan2(b.x-a.x,b.z-a.z))
+         p.box(0x887b6f,0,.002,0,.16,.007,Math.hypot(b.x-a.x,b.z-a.z)+.004)
+       }
+     }else{
+       floor(p,19,depth,0,0)
+       for(const k of [-1,1])p.box(0x887b6f,k*3.48,.002,0,.16,.007,depth)
+     }
    }
    for(let j=0;j<n;j++){
-     const s=from+(j+.5)*w,q=at(s),b=block(s).frame(q.x,q.z,q.a)
+     const s=from+(j+.5)*w,b=block(s)
      const food=s>143&&s<305||s>467&&s<589
      for(const k of [-1,1]){
        const lot=j+(k===1?1:0)
        const local=s>311&&!food?(lot%4===1?-1:2+lot%2):food?(lot%5<3?lot%2:-1):lot%4===1?3:-1
        const unit=units.find(u=>u.s===s&&u.side===k)!
-       storefront(b,k,w,0,8.85,food,false,local,unit)
+       const q=unit.frame
+       b.frame(q.x,q.z,q.a)
+       storefront(b,k,unit.width,0,8.85,food,false,local,unit)
        const bin=(j*3+Math.round(from)+(k>0?2:0))%7===0||j===n-1&&k===-1
        if(s<entry-13)furniture(b,k,-Math.sign(unit.offset)*(.72+r()*.62),food,bin,unit)
      }

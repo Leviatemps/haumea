@@ -26,6 +26,24 @@ export const crossings=[
  {s:523,side:1,kind:'bike'},
  {s:669,side:1,kind:'taxi'}
 ] as const
+// Paired arcs meet the next junction at its original heading.
+export const sweeps=[
+ {start:4,peak:30,end:56,degrees:-15},
+ {start:374,peak:398,end:422,degrees:-30},
+ {start:531,peak:559,end:587,degrees:45}
+]
+export function curved(from:number,to:number){
+ return sweeps.some(b=>from<b.end&&to>b.start)
+}
+export const bridge={start:72,top:85,down:101,end:114,height:4.8,steps:30}
+export function bridgeY(s:number){
+ const {start,top,down,end,height}=bridge
+ return height*Math.max(0,Math.min(1,(s-start)/(top-start),(end-s)/(end-down)))
+}
+// Round the slope breaks for the lens only, never for a foot or obstacle.
+export function eyeY(s:number){
+ return (bridgeY(s-2)+2*bridgeY(s-1)+3*bridgeY(s)+2*bridgeY(s+1)+bridgeY(s+2))/9
+}
 const half=11,ease=4,step=8,end=630
 const xs=new Float64Array(end*step+1),zs=new Float64Array(xs.length)
 export function heading(s:number){
@@ -37,6 +55,12 @@ export function heading(s:number){
    const area=v<ease?v*v/(2*ease):v-ease/2
    const part=u>=2*half?1:u<=half?area/(2*half-ease):1-area/(2*half-ease)
    a+=b.side*part*Math.PI/2
+ }
+ for(const b of sweeps){
+   if(s<=b.start)break
+   if(s>=b.end)continue
+   const u=(s-b.start)/(b.end-b.start)
+   a+=b.degrees*Math.PI/180*Math.sin(Math.PI*u)**2
  }
  return a
 }
@@ -59,7 +83,7 @@ export const corners=bends.map(b=>{
  const radius=(q.z-p.z)*Math.cos(p.a)+(q.x-p.x)*Math.sin(p.a)
  return {...b,start,stop,radius,x:p.x+Math.sin(p.a)*radius,z:p.z+Math.cos(p.a)*radius,a:p.a}
 })
-// Straight stretches between plazas and crossings.
+// Retail blocks between plazas and crossings.
 export const streets=[[-18,58],[70,117],[139,192],[204,311],[333,360],[372,445],[467,517],[529,589],[611,663],[675,entry-3]] as const
 // Assign the pavement to its own 52 m render cell, even on long boulevards.
 export const cellSize=52

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {at} from './avenue'
-import {doorPose,ladder,smooth,type Hazard} from './course'
+import {doorPose,ladder,reversing,smooth,type Hazard} from './course'
 import {cube,flat,glow,matte,Parts} from './geometry'
 import {paint} from './materials'
 import {automobile,glazing} from './vehicles'
@@ -23,7 +23,9 @@ const line=sign('南京路','37    NANJING RD','#204549')
 
 export function passengerDoor(p:Parts,o:Hazard,s:number,flash:boolean){
  const k=o.lane,paint=0x138f83
- automobile(p,paint,true,0,{braking:true,indicator:flash?-k:0})
+ const car=reversing(o,s,0)
+ automobile(p,paint,true,car.z,{braking:car.braking,indicator:flash?(s<o.s-28?k:-k):0})
+ if(s<o.s-28)return
  const d=doorPose(o,s)
  // A dark jamb behind the panel keeps the open edge legible at a distance.
  p.box(dark,-.962*k,.645,-.7,.036,.64,1.08)
@@ -38,7 +40,7 @@ export function passengerDoor(p:Parts,o:Hazard,s:number,flash:boolean){
  p.put(cube,glow,flash?0xff5421:0xe32d16,0,.5,-.602,.106,.096,.018)
 }
 
-export function deliveryTruck(p:Parts,brake:boolean,flash:boolean){
+export function deliveryTruck(p:Parts,brake:boolean,flash:boolean,unloading=false){
  p.box(dark,0,.52,0,1.92,.34,4.44)
  p.put(panel,matte,0x087576,0,1.39,1.52,2.01,1.85,1.61)
  p.put(panel,glazing,0x1e363e,0,1.829,1.62,2.03,.82,1.394)
@@ -48,16 +50,26 @@ export function deliveryTruck(p:Parts,brake:boolean,flash:boolean){
      p.rod(0x191d21,k*.973,.388,z,.773,.268,.773,0,0,Math.PI/2)
      p.rod(silver,k*1.11,.388,z,.434,.049,.434,0,0,Math.PI/2)
    }
-   p.box(silver,k*.538,1.735,-2.36,1.059,2.065,.048)
-   p.box(white,k*.538,1.718,-2.394,.967,1.972,.04)
-   p.rod(dark,k*.347,1.724,-2.438,.042,1.816,.042)
-   for(let j=0;j<3;j++)p.box(dark,k*.982,1.01+.7*j,-2.438,.161,.064,.058)
+   if(unloading){
+     p.box(dark,k*.524,1.72,-2.354,1.05,2.04,.034)
+     p.box(silver,k*1.03,1.735,-2.89,.064,2.065,1.069)
+     for(let j=0;j<(k===1?2:3);j++){
+       p.box(0xad7345,k*.457,.953+.469*j,-2.47,.878,.455,.58)
+       p.box(0xefd4ae,k*.457,.953+.469*j,-2.47,.111,.463,.59)
+     }
+   }else{
+     p.box(silver,k*.538,1.735,-2.36,1.059,2.065,.048)
+     p.box(white,k*.538,1.718,-2.394,.967,1.972,.04)
+     p.rod(dark,k*.347,1.724,-2.438,.042,1.816,.042)
+     for(let j=0;j<3;j++)p.box(dark,k*.982,1.01+.7*j,-2.438,.161,.064,.058)
+   }
    p.put(cube,glow,brake?0xff301e:0xf8fdff,k*.701,.614,-2.387,.313,.126,.069)
    p.put(cube,glow,flash?yellow:orange,k*.956,.614,-2.387,.139,.126,.069)
    p.box(0x155c79,k*1.099,1.178,-.791,.022,.35,2.99)
    p.box(dark,k*1.134,1.81,2.109,.147,.36,.15)
  }
- p.put(flat,freight,0xffffff,0,1.8,-2.467,1.68,.42,1)
+ if(unloading)p.box(silver,0,.663,-2.77,2.182,.096,.982)
+ else p.put(flat,freight,0xffffff,0,1.8,-2.467,1.68,.42,1)
  p.box(dark,0,.366,-2.29,2.16,.119,.184)
  for(let i=-5;i<=5;i++)p.box(i%2?white:0xb03424,i*.19,.369,-2.39,.181,.074,.025)
 }
@@ -98,7 +110,55 @@ export function platform(p:Parts,o:Hazard,s:number){
 export function mechanism(p:Parts,o:Hazard,s:number,time:number){
  const delta=s-o.s
  const flash=Math.sin(time*8.4)>0
- if(o.scene==='falling'){
+ if(o.scene==='terrace'){
+   // The two tables and their seats end at the same opening as the hit test.
+   for(const i of [-1,0,1]){
+     if(i===o.lane)continue
+     const x=i*1.94,wood=0x875032
+     p.rod(dark,x,.039,0,.68,.064,.68)
+     p.rod(silver,x,.41,0,.102,.78,.102)
+     p.rod(wood,x,.815,0,1.31,.1,1.31)
+     p.rod(white,x,.877,0,.41,.026,.41)
+     p.rod(0x95362a,x+.353,.992,.123,.14,.245,.14)
+     for(const k of [-1,1]){
+       p.box(wood,x,.48,k*.983,.61,.077,.49)
+       for(const j of [-1,1]){
+         p.rod(dark,x+j*.254,.233,k*.803,.039,.464,.039)
+         p.rod(dark,x+j*.254,.484,k*1.189,.042,.965,.042)
+       }
+       for(let j=0;j<3;j++)p.box(wood,x,.675+j*.118,k*1.188,.579,.081,.055)
+     }
+     if(i){
+       const a=x+i*.46
+       p.rod(dark,a,1.29,.061,.064,2.58,.064)
+       p.rod(i<0?0x972d25:0x117467,a,2.42,.061,2.22,.144,2.22)
+       for(let j=0;j<8;j++){
+         const angle=j*Math.PI/4
+         p.box(white,a+.54*Math.sin(angle),2.332,.061+.54*Math.cos(angle),.077,.036,1,0,-angle)
+       }
+     }
+   }
+ }else if(o.scene==='freight'){
+   for(let i=-4;i<=4;i++){
+     const x=.665*i,h=.49+.057*(i%3)
+     p.box(0x794729,x,.06,0,.658,.12,.76)
+     p.put(panel,matte,i%3?0xc38a51:0xad6635,x,.12+h/2,0,.648,h,.633)
+     p.box(0xe4c289,x,.124+h/2,0,.097,h+.012,.642)
+     if(i%2)p.box(white,x-.168,.33,-.321,.147,.102,.01)
+   }
+ }else if(o.scene==='sofa'){
+   const f=ladder(s,o.s),y=f.h-.213,z=f.z-o.s
+   p.put(panel,matte,0x874631,0,y+.142,z,5.23,.264,.926)
+   p.put(panel,matte,0x9b563e,0,y+.509,z+.347,5.18,.787,.248)
+   for(let i=-1;i<=1;i++){
+     p.put(panel,matte,0xc17b58,i*1.501,y+.352,z-.074,1.49,.217,.767)
+     p.put(panel,matte,0xab6443,i*1.501,y+.646,z+.185,1.485,.513,.236,-.126)
+   }
+   for(const k of [-1,1]){
+     p.put(panel,matte,0x9f5536,k*2.431,y+.459,z,.34,.612,.951)
+     p.rod(dark,k*2.69,y+.037,z,.076,.58,.076,0,0,Math.PI/2)
+   }
+ }else if(o.scene==='falling'){
    const tilt=.68*(1-smooth(delta,-31,-10))
    for(const k of [-1,1]){
      p.box(dark,3.033*k,.088,0,.67,.176,.73)

@@ -18,11 +18,11 @@ export const bicycles=units.flatMap(u=>{
  if(!n||table(u)||u.kind<=2)return []
  const r=random(93893*u.id)
  return Array.from({length:n},(_,i)=>({
-   id:u.id,s:u.s-Math.sign(u.offset)*((n===1?.96+r()*1.62:.77+i*2.08)),
+   unit:u,id:u.id,s:u.s-Math.sign(u.offset)*((n===1?.96+r()*1.62:.77+i*2.08)),
    x:u.side*(7.58+r()*.39),yaw:(r()<.5?Math.PI:0)+(r()-.5)*.81,
    color:[0xe6b328,0x235975,0x378987,0xa4482b,0x484742][Math.floor(r()*5)],
    basket:r()<.48,crank:r()*Math.PI
- }))
+ })).filter(b=>Math.abs(b.s-u.s)+.9<u.width*.5)
 })
 
 export function fallenLeaves(s:number,x:number,id:number){

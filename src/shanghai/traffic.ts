@@ -36,7 +36,7 @@ function bus(p:Parts){
 const gold=0xf2ab28,warm=0xffe6a3
 export function traffic(p:Parts,shade:T.Material,g:Run){
  for(const o of g.obstacles){
-   if(g.distance<o.s-67||g.distance>o.s+12)continue
+   if(g.distance<o.s-67||g.distance>o.s+(o.kind==='scooter'?26:12))continue
    if(o.scene==='bus'||o.scene==='metro'){
      if(o.scene==='bus'){
        const side=-o.lane,q=at(o.s+1,4.58*side)
@@ -45,6 +45,22 @@ export function traffic(p:Parts,shade:T.Material,g:Run){
        bus(p)
      }
      platform(p,o,g.distance)
+   }
+   if(o.scene==='trolley'){
+     const side=g.seed%2?-1:1
+     const q=at(o.s+3.68,4.63*side)
+     p.frame(q.x,q.z,q.a)
+     p.put(flat,shade,0xffffff,0,.022,0,3.54,6.12,1,-Math.PI/2)
+     deliveryTruck(p,true,Math.sin(g.time*7.8)>0,true)
+   }
+   if(o.kind==='scooter'){
+     // Leave a gap between parked vehicles at the courier's actual merge.
+     for(const k of [-1,1]){
+       const q=at(o.s+9.4+k*5.6,4.14*o.lane)
+       p.frame(q.x,q.z,q.a+Math.PI)
+       p.put(flat,shade,0xffffff,0,.022,0,3.31,5.71,1,-Math.PI/2)
+       automobile(p,k===1?0x46525b:0xedece4,false,0)
+     }
    }
    if(o.kind!=='car')continue
    const car=reversing(o,g.distance,g.seed)

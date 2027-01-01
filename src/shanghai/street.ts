@@ -1,4 +1,5 @@
 import {mechanism} from './streetEvents'
+import {inShop} from './shops'
 import {bicycles} from './patina'
 import {parked,parkedBicycle} from './couriers'
 import {roofEquipment} from './roofs'
@@ -38,24 +39,24 @@ export function street(scene:T.Scene,body:Anatomy,atlas:Cast,walkCycle:WalkCycle
    }
    if(s<entry)for(const b of bicycles){
      if(b.s<s-10||b.s>s+53)continue
-     const q=at(b.s,b.x)
+     const q=inShop(b.unit,b.s,b.x)
      parkedBicycle(p.frame(q.x,q.z,q.a+b.yaw),shade,b.color,b.basket,b.crank)
    }
    for(const o of g.obstacles){
      if((o.s>bund)!==(s>=bund)||o.s<s-7||o.s>s+93||o.kind==='crane'||o.kind==='gap')continue
      if(o.kind==='cycle'||o.kind==='scooter'||o.kind==='taxi'||o.kind==='bike'||o.kind==='group'||o.kind==='crowd'||o.kind==='car')continue
-     if(o.scene==='falling'||o.scene==='shutter'||o.scene==='ladder'){
+     if(o.scene==='terrace'||o.scene==='freight'||o.scene==='sofa'||o.scene==='falling'||o.scene==='shutter'||o.scene==='ladder'){
        const q=at(o.s)
-       mechanism(p.frame(q.x,q.z,q.a),o,s,t)
+       mechanism(p.frame(q.x,q.z,q.a,floor(o.s)),o,s,t)
        continue
      }
      // The fabric edge and scaffold crossbar sit one metre in front of the centre.
      const q=at(along(o.s)+(o.kind==='beam'&&o.s<entry?1.03:0))
-     p.frame(q.x,q.z,q.a)
+     p.frame(q.x,q.z,q.a,o.s<entry?floor(o.s):0)
      if(o.s>entry&&o.s<bund){equipment(p,shade,o,g);continue}
      const x=obstacleX(o,s,g.seed),z=0,y=floor(o.s)
      if(o.kind==='trench'){works.repair(p,shade,o.s,t);continue}
-     if(o.kind==='beam'&&o.s<entry){works.passage(p,shade,o.s===223||o.s===546);continue}
+     if(o.kind==='beam'&&o.s<entry){works.passage(p,shade,false);continue}
      if(o.kind==='cart'){
        p.put(flat,shade,0xffffff,x,y+.026,z,2.52,1.88,1,-Math.PI/2)
        p.box(dark,x,y+.26,z,1.67,.1,.91)
