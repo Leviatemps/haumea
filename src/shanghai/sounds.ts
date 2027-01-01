@@ -1,3 +1,4 @@
+import {platformCueIndex,platformCues} from './lineTwo'
 import {underground,onboard} from './metroPath'
 import {SkateAudio} from './skateAudio'
 import {bund} from './transfer'
@@ -25,6 +26,9 @@ export class ShanghaiSounds{
  private lift=false
  private tether=false
  private hearts=3
+ private lastDistance=0
+ private run?:Run
+ private railSources=new Set<AudioBufferSourceNode>()
  constructor(private ctx?:AudioContext){}
  enable(play:boolean){
    if(!play||settings.muted){
@@ -39,10 +43,11 @@ export class ShanghaiSounds{
    this.out.gain.value=settings.sfx/100
    if(this.loaded)return
    this.loaded=true
-   for(const name of ['piazza','courier','mura','cable','rotor']){
-     fetch(name==='rotor'?'./assets/shanghai/rotor.mp3':'./assets/audio/firenze/'+name+'.mp3').then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b)).then(buffer=>{
+   for(const name of ['piazza','courier','mura','cable','rotor','arrival','brakes','doors']){
+     const station=platformCues.some(c=>c.clip===name)
+     fetch(name==='rotor'||station?'./assets/shanghai/'+name+'.mp3':'./assets/audio/firenze/'+name+'.mp3').then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b)).then(buffer=>{
        this.sounds.set(name,buffer)
-       if(name==='courier')return
+       if(name==='courier'||station)return
        const src=ctx.createBufferSource(),g=ctx.createGain()
        src.buffer=buffer;g.gain.value=0;src.loop=true
        src.connect(g).connect(this.out!);src.start()
@@ -50,6 +55,28 @@ export class ShanghaiSounds{
        this.beds.set(name,g)
      }).catch(()=>{})
    }
+ }
+ private platform(g:Run){
+   const ctx=this.ctx!
+   if(g!==this.run||g.distance<this.lastDistance){
+     for(const source of this.railSources)source.stop()
+     this.railSources.clear()
+     this.run=g
+     this.lastDistance=g.distance
+   }
+   const index=platformCueIndex(this.lastDistance,g.distance)
+   this.lastDistance=g.distance
+   if(index<0)return
+   const c=platformCues[index],buffer=this.sounds.get(c.clip)
+   if(!buffer)return
+   const source=ctx.createBufferSource(),gain=ctx.createGain(),pan=ctx.createStereoPanner()
+   gain.gain.value=c.level
+   pan.pan.value=c.clip==='arrival'?-.11:c.clip==='brakes'?.39:.13
+   source.buffer=buffer
+   source.connect(gain).connect(pan).connect(this.out!)
+   this.railSources.add(source)
+   source.onended=()=>this.railSources.delete(source)
+   source.start(0,c.offset,c.duration)
  }
  private tone(start:number,end:number,duration:number,level:number){
    const ctx=this.ctx!,t=ctx.currentTime
@@ -62,6 +89,7 @@ export class ShanghaiSounds{
  }
  update(g:Run,phase:number){
    if(!this.ctx||!this.out||settings.muted)return
+   this.platform(g)
    const now=this.ctx.currentTime
    if(!this.skate&&(g.skating||g.distance>=skateJump-22&&g.distance<skateJump))this.skate=new SkateAudio(this.ctx,this.out)
    this.skate?.update(g)

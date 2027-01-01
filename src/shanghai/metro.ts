@@ -1,5 +1,8 @@
 import * as T from 'three'
-import {Parts,cube,flat,glow} from './geometry'
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
+import {lineService} from './concourse'
+import {trainShift} from './lineTwo'
+import {Parts,cube,flat,glow,matte} from './geometry'
 import {closedDoor,cushion,trainStart,trainEnd} from './passengers'
 import {paint,random} from './materials'
 import {lane,type Hazard} from './course'
@@ -36,6 +39,39 @@ function tile(){
    }
  })})
 }
+function glass(){
+ return new T.MeshBasicMaterial({map:paint(384,144,c=>{
+   const g=c.createLinearGradient(0,0,0,144)
+   for(const [t,col] of [[0,'#1b3646'],[.21,'#537489'],[.55,'#244657'],[1,'#0d2433']] as const)g.addColorStop(t,col)
+   c.fillStyle=g;c.fillRect(0,0,384,144)
+   c.transform(1,0,-.32,1,0,0)
+   for(const x of [36,56,64,288]){
+     c.fillStyle='#cef7ff11';c.fillRect(x,0,x===288?54:15,144)
+   }
+   for(const x of [13,208]){
+     c.fillStyle='#d9faff85';c.fillRect(x,14,164,3)
+     c.fillStyle='#c1eeff38';c.fillRect(x,19,164,6)
+   }
+   c.fillStyle='#96c67740';c.fillRect(0,76,448,4)
+ })})
+}
+function carpet(){
+ const r=random(1278)
+ return new T.MeshBasicMaterial({map:paint(512,512,c=>{
+   const gradient=c.createLinearGradient(0,0,512,0)
+   for(const [at,color] of [[0,'#1a3444'],[.22,'#476070'],[.32,'#698594'],[.5,'#527080'],
+     [.68,'#698594'],[.78,'#476070'],[1,'#1a3444']] as const)gradient.addColorStop(at,color)
+   c.fillStyle=gradient;c.fillRect(0,0,512,512)
+   for(let i=0;i<17500;i++){
+     c.fillStyle=i%2?'#e7f8ff30':'#12263635'
+     c.fillRect(r()*512,r()*512,1+r()*1.7,1.5)
+   }
+   for(const x of [109,400]){
+     c.fillStyle='#ffdc78';c.fillRect(x,0,3,512)
+   }
+   c.fillStyle='#293e4b66';c.fillRect(0,0,512,2)
+ })})
+}
 function routeMap(){
  return new T.MeshBasicMaterial({map:paint(768,96,c=>{
    c.fillStyle='#e3eef1';c.fillRect(0,0,768,96)
@@ -54,7 +90,9 @@ function routeMap(){
 export function metro(scene:T.Scene){
  const line=sign('南京东路','East Nanjing Road'),out=sign('出口　外滩','Exit   ·   The Bund',true)
  const direction=sign('往 浦东1号2号航站楼','Pudong Airport    →'),map=routeMap(),floor=tile()
- const cells=new Map<number,T.Group>()
+ const service=lineService(scene)
+ const platformCells=new Map<number,T.Group>(),carCells=new Map<number,T.Group>()
+ let cells=platformCells
  function cell(s:number){
    const key=Math.floor((s-station)/32)
    let group=cells.get(key)
@@ -125,6 +163,7 @@ export function metro(scene:T.Scene){
      }
    }
    if(platform){
+     p.box(0x182d3e,8.51,-.82,0,.24,1.58,8.02)
      p.box(0x455664,2.98,-.73,0,.38,1.45,8.02)
      p.box(ink,5.64,-1.46,0,5.65,.18,8.02)
      for(const k of [-1,1])p.box(silver,carCenter+k*.74,-1.16,0,.12,.18,8.02)
@@ -142,31 +181,52 @@ export function metro(scene:T.Scene){
      p.box(0x345665,-4.32,2.63,0,.78,5.28,.88)
      for(const y of [.35,3.72])p.box(lime,-4.32,y,0,.85,.18,.96)
    }
-   if([36,84,108,300,340,364].includes(s-station)){
+   if([36,340,364].includes(s-station)){
      for(const k of [-1,1])p.rod(silver,k*1.9,5,0,.051,.77,.051)
      p.box(ink,-.51,4.14,0,5.6,1.02,.16)
-     p.put(flat,s>doors[1]?out:s===station+36?line:direction,0xffffff,-.51,4.14,-.09,5.28,.99,1)
+     p.put(flat,s>doors[1]?out:line,0xffffff,-.51,4.14,-.09,5.28,.99,1)
    }
  }
  // The two end cars have a dark windscreen, paired headlights and a coupler.
+ const vinyl=carpet(),pane=glass(),nose=new RoundedBoxGeometry(1,1,1,2,.134)
  const start=trainStart,end=trainEnd
+ cells=carCells
  for(const s of [start,end]){
    const p=parts(s,carCenter)
-   p.box(ivory,0,1.55,0,4.28,4.34,.43)
-   p.box(ink,0,2.23,-.24,4.04,2.55,.14)
-   p.box(lime,0,.67,-.23,4.32,.48,.13)
+   p.put(nose,matte,ivory,0,1.76,0,4.38,4.45,.54)
+   p.put(nose,matte,ink,0,2.23,-.245,4.14,2.55,.15)
+   p.put(nose,matte,lime,0,.67,-.23,4.32,.48,.15)
+   p.put(nose,matte,0x293d4b,0,-.54,-.22,3.8,.61,.41)
+   for(let j=0;j<4;j++)for(const k of [-1,1]){
+     p.box(0x111f2a,k*1.04,-.35-j*.087,-.43,1.03,.04,.021)
+   }
    p.box(ink,0,-.42,-.45,.63,.36,.78)
+   p.box(ink,0,.014,-.29,4.12,.33,.32)
+   for(const k of [-1,1]){
+     p.box(0x12212a,.95*k,1.62,-.376,1.19,.041,.045,0,0,k*.46)
+     p.box(silver,1.18*k,1.58,-.38,.68,.019,.022,0,0,-k*.43)
+     p.box(ink,1.49*k,.357,-.309,1.03,.34,.206)
+     for(const j of [-1,1])p.rod(j===1?0xf9eed6:0x9eb3bd,1.49*k+.22*j,.357,-.42,.213,.042,.213,half)
+   }
    p.put(flat,direction,0xffffff,0,3,-.32,3.28,.62,1)
    for(const k of [-1,1]){
-     p.box(0x244557,k*.96,1.96,-.32,1.74,1.28,.071)
-     p.put(cube,glow,0xfffedd,k*1.57,.32,-.32,.56,.25,.09)
+     p.put(flat,pane,0xffffff,k*.96,1.96,-.36,1.74,1.28,1)
+     p.put(cube,glow,0xfffedd,k*1.49,.357,-.418,.149,.143,.04)
    }
  }
  for(let s=start+2;s<end;s+=4){
    const p=parts(s,carCenter),bay=(s-start-2)%24
    const door=doors.find(d=>Math.abs(s-d)<=4)
-   p.box(ink,0,-.51,0,4.22,.84,4.01)
-   p.box(0x688393,0,-.047,0,4.32,.094,4.002)
+   p.box(ink,0,-.325,0,4.22,.47,4.01)
+   if(bay===0||bay===20){
+     p.box(0x152634,0,-.68,0,2.24,.36,3.4)
+     for(const j of [-1,1])for(const k of [-1,1]){
+       p.rod(0x101c27,.74*k,-.73,j*1.14,.68,.22,.68,0,0,half)
+       p.rod(silver,.86*k,-.73,j*1.14,.39,.042,.39,0,0,half)
+     }
+   }
+   p.put(flat,vinyl,0xffffff,0,0,0,4.32,4,1,-half)
+   p.box(0x688393,0,-.053,0,4.32,.094,4.002)
    p.box(0xe4eeee,0,3.87,0,4.36,.22,4.01)
    for(const k of [-1,1]){
      const x=k*2.125
@@ -174,8 +234,19 @@ export function metro(scene:T.Scene){
      p.box(silver,k*1.67,3.53,0,.93,.12,4.01,0,0,-k*.43)
      if(k<0&&door){
        p.box(0xffc142,-2.16,.004,0,.46,.02,4.01)
-       p.put(cube,glow,lime,-2.14,3.47,0,.19,.16,4.01)
+       p.box(ink,-2.14,3.54,0,.19,.39,4.01)
        if(s!==door)p.box(gold,-2.15,1.75,Math.sign(s-door)*1.96,.21,3.49,.085)
+       continue
+     }
+     if(k<0&&closedDoor(s)&&(s<doors[0]-12||s>doors[1]+12)){
+       // Ordinary pairs of doors remain visible during arrival and departure.
+       p.box(ivory,x,3.61,0,.17,.67,4.005)
+       p.box(gold,x,0,0,.32,.034,2.85)
+       for(const j of [-1,1]){
+         p.box(ivory,x,1.58,j*1.69,.17,3.39,.62)
+         p.box(ink,x,1.62,j*1.39,.18,3.27,.064)
+         p.box(lime,x,.57,j*1.71,.19,.41,.58)
+       }
        continue
      }
      p.box(ivory,x,.44,0,.17,1.64,4.005)
@@ -183,8 +254,9 @@ export function metro(scene:T.Scene){
      p.box(ivory,x,3.14,0,.17,1.28,4.005)
      // Recessed windows with raised seals and vertical mullions.
      p.box(ink,x,1.88,0,.15,1.44,4)
-     p.box(0x274958,x,1.87,0,.16,1.17,3.36)
-     p.box(0x497183,x,2.32,0,.165,.086,3.35)
+     if(!closedDoor(s))for(const face of [-1,1]){
+       p.put(flat,pane,0xffffff,x+.09*face,1.87,0,3.36,1.17,1,0,face*half)
+     }
      p.box(silver,x,1.94,-1.97,.19,3.62,.06)
      if(closedDoor(s)){
        for(const j of [-1,1]){
@@ -232,8 +304,15 @@ export function metro(scene:T.Scene){
  return (s:number)=>{
    endFog.visible=s>station-112&&s<stationEnd-144
    endFog.position.set(1.7,-depth+2.2,-s-119)
-   for(const [i,g] of cells){
+   service(s)
+   for(const [i,g] of platformCells){
      const d=station+i*32-s
+     g.visible=d>=-48&&d<154
+   }
+   const shift=trainShift(s)
+   for(const [i,g] of carCells){
+     const d=station+i*32+shift-s
+     g.position.z=-shift
      g.visible=d>=-48&&d<154
    }
  }

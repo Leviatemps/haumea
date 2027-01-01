@@ -1,8 +1,9 @@
+import {exchangePosition,type Exchange} from './lineTwo'
 import {manifest,type Journey} from './passengers'
 import {dialogue} from './acting'
 import {patios,type Patio} from './terraces'
 import {garage,inShop,servesCoffee,meal,serving,visits,units,passage,front,type Visit} from './shops'
-import {metroX} from './metroPath'
+import {doors,metroX} from './metroPath'
 import {cruise as routePace,entry,at,streets,crossings,corners,pedestrianGreen} from './avenue'
 import {random} from './materials'
 import {traveler,alight,ladder,smooth,walker,partySize,type Hazard} from './course'
@@ -55,7 +56,7 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
    const layer=motion(),collar=motion(),fabric=motion(),part=motion()
    const unit=Math.abs(x)>6.7?units.find(u=>u.side===Math.sign(x)&&Math.abs(s-u.s)<=u.plot*.5):undefined
    const silhouette=age*.32+frame*.17+stature*.09
-   return {silhouette,unit,journey:undefined as Journey|undefined,activity:'walk' as Activity,seat:0,serveSide:0,s,x,role,visit,staff,tile,gait,layer,collar,fabric,part,service:0,patio:undefined as Patio|undefined,meeting:s,heading,speed,phase,partner,encounter:undefined as Encounter|undefined,female,older,scale,hair,...outfit,build,width,bulk,weight,drift,focus,blinkRate,earphones,watch,earCall,
+   return {exchange:undefined as Exchange|undefined,silhouette,unit,journey:undefined as Journey|undefined,activity:'walk' as Activity,seat:0,serveSide:0,s,x,role,visit,staff,tile,gait,layer,collar,fabric,part,service:0,patio:undefined as Patio|undefined,meeting:s,heading,speed,phase,partner,encounter:undefined as Encounter|undefined,female,older,scale,hair,...outfit,build,width,bulk,weight,drift,focus,blinkRate,earphones,watch,earCall,
      length:(older?1.09:1.26)*scale*outfit.stride*(1-load*.25),offset:r()*8,style:r(),skin:pick(skin),
      hairColor:older?pick([0x645d56,0x999891,0x383430]):pick([0x1f1b1b,0x17181c,0x352421,0x432d24])}
  }
@@ -343,6 +344,14 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
    }
    people.push(guest)
  }
+ if(events.length)for(const door of doors)for(const enter of [false,true]){
+   const exchange={door,enter,delay:r()*1.7}
+   const position=exchangePosition(exchange,door)
+   const passenger=person(position.z,position.x,'stroll',position.yaw,1.42,r()*6.28,0)
+   passenger.exchange=exchange
+   passenger.style=enter?.14:.43
+   people.push(passenger)
+ }
  // Keep background pedestrians off the bus bay, the metro stairwell and
  // parked vehicles. The playable passengers have their own paths.
  return people.filter(a=>a.encounter||a.visit||a.staff||a.service||a.seat||Math.abs(a.x)>6.7||
@@ -370,6 +379,10 @@ export function location(p:Resident,s:number,seed=0){
  const dir=Math.cos(p.heading)
  let x=p.x
  let z=p.s,walk=p.speed>0?1:0,metres=0
+ if(p.exchange){
+   const f=exchangePosition(p.exchange,s)
+   return {...f,station:f.z,side:f.x,elapsed,cycle:f.metres/p.length+p.offset,talking:false,gaze:0}
+ }
  if(p.journey==='walk'){
    const t=Math.tanh(elapsed*p.speed/2.5),travel=2.5*t
    const station=p.s+dir*travel

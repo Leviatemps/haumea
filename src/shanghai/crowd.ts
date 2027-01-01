@@ -1,3 +1,4 @@
+import {trainShift} from './lineTwo'
 import {visiblePassenger} from './passengers'
 import {metroY,metroX} from './metroPath'
 import {reflections} from './mirrors'
@@ -202,7 +203,7 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
    if(seed!==g.seed){
      seed=g.seed;population=residents(seed,g.obstacles);guests=residents(seed,[],true)
    }
-   const runnerX=metroX(g.distance,g.x)
+   const runnerX=metroX(g.distance,g.x),shift=trainShift(g.distance)
    for(const a of upstairs?guests:population){
      if(upstairs&&(a.s>bund)!==(g.distance>=bund))continue
      const d=a.s-g.distance
@@ -210,7 +211,9 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
      if(a.journey&&!visiblePassenger(a.x,a.s,camera.position.x,-camera.position.z))continue
      const taxi=a.encounter?.hazard.scene==='door'?alight(a.encounter.hazard,g.distance):undefined
      if(taxi&&!taxi.visible)continue
-     const v=location(a,g.distance,g.seed),distance=v.station-g.distance
+     const v=location(a,g.distance,g.seed)
+     if(a.journey&&a.x>3){v.station+=shift;v.z+=shift}
+     const distance=v.station-g.distance
      if(distance< -5||distance>(touch?46:57))continue
      const y=a.patio?.y??metroY(a.s)
      bounds.center.set(v.x,y+.92,-v.z)
