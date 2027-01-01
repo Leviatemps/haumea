@@ -36,7 +36,10 @@ export async function view(canvas:HTMLCanvasElement){
  const leaves=foliage()
  const [city,{hero,wind,wrist,body,atlas,walkCycle,look,resetHead}]=await Promise.all([district(scene,leaves,settings.shadows),runner()])
  scene.add(hero.root)
- const drawBoard=skateboard(scene),stance=skatePose(hero.root)
+ const board=skateboard(scene),stance=skatePose(hero.root)
+ // Compile the hidden deck and instanced wheels with street lighting before play.
+ if(render.extensions.has('KHR_parallel_shader_compile'))await render.compileAsync(board.axle,camera,scene)
+ else render.compile(board.axle,camera,scene)
  const flight=airlift(scene)
  const life=street(scene,body,atlas,walkCycle,leaves)
  const cable=new T.Mesh(new T.CylinderGeometry(.019,.019,1,7),new T.MeshBasicMaterial({color:0xfff0cf}))
@@ -77,7 +80,7 @@ export async function view(canvas:HTMLCanvasElement){
    const offset=swing*(span?.side??0)*(portrait?1.84:3.88)*(settings.motion?1:0)
    const camZ=z-dist
    const pan=panorama*(settings.motion?1:.42)
-   const a=pan*2.62,close=pan*pan
+   const a=pan*2.76,close=pan*pan
    // Anticipate the exit without cutting across the inside pavement.
    const turn=heading(z+5)-heading(z-5)
    const theta=origin.a+turn*(portrait?.058:.105)
@@ -85,13 +88,13 @@ export async function view(canvas:HTMLCanvasElement){
    // Follow the tangent instead of the chord: no portrait edge clipping in a 90° turn.
    if(z<entry-16){
      const x=u*follow+glide*((portrait?.49:.78)-r.curve*1.12)+
-       (settings.motion?T.MathUtils.clamp(r.cameraLag,-.4,.4)*.43:0)
+       (settings.motion?Math.tanh(r.cameraLag*1.6)*(portrait?.32:.19):0)
      cam.x=origin.x+x*Math.cos(origin.a)-Math.sin(theta)*dist
      cam.z=origin.z-x*Math.sin(origin.a)-Math.cos(theta)*dist
    }
    // Orbit around the chest, with the entire camera path inside the closed car.
-   const radius=T.MathUtils.lerp(portrait?2.36:2.68,portrait?.92:.855,close)
-   camera.position.set(cam.x+lift*radius*Math.sin(a),y+g.y*(g.flying?.62:.33)+2.45+1.55*swing-1.19*lift+.32*close,
+   const radius=T.MathUtils.lerp(portrait?2.36:2.68,portrait?.64:.655,close)
+   camera.position.set(cam.x+lift*radius*Math.sin(a),y+g.y*(g.flying?.62:.33)+2.45+1.55*swing-1.19*lift+.36*close,
      -cam.z+lift*(radius*Math.cos(a)-dist))
    // Follow a slide below the awning until the camera itself clears
    // the rear supports. The canopy stays in place for the whole crossing.
@@ -112,7 +115,7 @@ export async function view(canvas:HTMLCanvasElement){
    }
    const tx=aim.x
    const ty=y+g.y*(g.flying?.85:.18)+.93-2.7*swing+.08*lift
-   camera.lookAt(tx,ty+.088*lift+.449*close-.066*under,-aim.z+lift*9)
+   camera.lookAt(tx,ty+.088*lift+.498*close-.066*under,-aim.z+lift*9)
    if(settings.motion)camera.rotateZ(.072*turn-.038*u-.094*swing*(span?.side??0)+
      glide*(.093*r.curve-.024*r.steer))
    sun.position.set(origin.x+30*sunSlope.x,y+30,-origin.z-4-30*sunSlope.z);sun.target.position.set(origin.x,y,-origin.z-4)
@@ -124,7 +127,7 @@ export async function view(canvas:HTMLCanvasElement){
    hero.update(dt,r.on?'idle':pose,g.speed,(g.lane*1.94-u)*.58,g.slide?.83-g.slide:g.air,0,0,g.slide,false,g.jumps===2,Math.abs(wall))
    look(g.time,pan*.45-turn*.66-(g.lane*1.94-u)*.24,.32+.65*smooth(s,0,350),dt)
    stance.apply(r,turn,g.time)
-   drawBoard(r)
+   board.draw(r)
    const runnerPos=at(z,u+wall*.46)
    const angle=r.on?r.yaw:.38*r.steer*r.weight,bank=r.on?r.roll:-.094*r.steer*r.support
    hero.root.position.set(runnerPos.x,y+g.y+.016+.12*r.weight+r.deckLift,-runnerPos.z)

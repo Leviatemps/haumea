@@ -28,7 +28,7 @@ test('Shanghai · les deux appuis restent au sol pendant la phase de soutien',()
 test('Shanghai · les interlocuteurs se répondent et les deux regards suivent le téléphone',()=>{
  for(let seed=0;seed<8;seed++){
    const people=residents(seed,route(seed))
-   const group=people.filter(p=>p.encounter&&p.meeting>60)
+   const group=people.filter(p=>p.encounter?.hazard.kind==='group'&&p.meeting>60)
    assert.equal(group[1].role,'phone')
    for(const a of group){
      for(const delta of [-26,-15,-1]){

@@ -42,7 +42,7 @@ export function street(scene:T.Scene,body:Anatomy,atlas:Cast,walkCycle:WalkCycle
    }
    for(const o of g.obstacles){
      if((o.s>bund)!==(s>=bund)||o.s<s-7||o.s>s+93||o.kind==='crane'||o.kind==='gap')continue
-     if(o.kind==='scooter'||o.kind==='taxi'||o.kind==='bike'||o.kind==='group'||o.kind==='car')continue
+     if(o.kind==='scooter'||o.kind==='taxi'||o.kind==='bike'||o.kind==='group'||o.kind==='crowd'||o.kind==='car')continue
      // The fabric edge and scaffold crossbar sit one metre in front of the centre.
      const q=at(along(o.s)+(o.kind==='beam'&&o.s<entry?1.03:0))
      p.frame(q.x,q.z,q.a)

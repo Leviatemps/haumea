@@ -7,7 +7,7 @@ test('Shanghai · les acteurs de rue et les points de contact avancent ensemble'
  for(let seed=0;seed<8;seed++){
    const events=route(seed)
    const actors=residents(seed,events).filter(a=>a.encounter)
-   for(const o of events.filter(o=>o.kind==='group')){
+   for(const o of events.filter(o=>o.kind==='group'||o.kind==='crowd')){
      const people=actors.filter(a=>a.encounter?.hazard===o)
      assert.equal(people.length,partySize(o,seed))
      for(const [i,p] of people.entries()){
@@ -98,4 +98,34 @@ test('Shanghai · suivre les indications visibles suffit sur les huit variantes 
    assert.ok(g.elevator)
  }
  assert.equal(layouts.size,8)
+})
+
+test('Shanghai · deux slaloms, une seule voie praticable indiquée par les pièces',()=>{
+ for(let seed=0;seed<8;seed++){
+   const run=new Run(seed)
+   const waves=run.obstacles.filter(o=>o.kind==='crowd')
+   assert.deepEqual(waves.map(o=>o.s),[223,247,388,410,431])
+   assert.deepEqual(waves.map(o=>partySize(o,seed)),[2,3,3,4,3])
+   const gaps=waves.map(o=>safeLane(o,seed))
+   assert.equal(Math.abs(gaps[1]-gaps[0]),1)
+   assert.equal(Math.abs(gaps[3]),0)
+   assert.equal(Math.abs(gaps[2]-gaps[4]),2)
+   for(const o of waves){
+     const gap=safeLane(o,seed)
+     const trail=run.tokens.filter(t=>t.s>=o.s-16&&t.s<o.s)
+     assert.equal(trail.length,5)
+     assert.ok(trail.every(t=>t.x===gap*lane))
+     for(const side of [-1,0,1]){
+       for(const fps of [15,60]){
+         const g=new Run(seed,o.s-13)
+         if(side)g.move(side===1?'right':'left')
+         while(g.distance<o.s+2)g.update(1/fps)
+         assert.equal(g.hearts,side===gap?3:2,seed+' / '+o.s+' / '+side)
+       }
+     }
+     for(let s=o.s-2;s<o.s+2;s+=.02){
+       for(const dx of [-.47,0,.47])assert.ok(!touches(o,s,gap*lane+dx,seed))
+     }
+   }
+ }
 })

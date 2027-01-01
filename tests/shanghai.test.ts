@@ -2,7 +2,7 @@ import {pace} from '../src/shanghai/avenue'
 import {aircraft,bund,duration,river} from '../src/shanghai/transfer'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Run,along,entry,exit,finish,floor,height,liftDuration,obstacleX,ramps,spans} from '../src/shanghai/course'
+import {Run,along,entry,exit,finish,floor,height,liftDuration,safeLane,ramps,spans} from '../src/shanghai/course'
 
 test('Shanghai · arrêt dans la cabine, 64 m verticaux et ouverture avant le départ',()=>{
  const g=new Run(0,entry-10)
@@ -101,8 +101,8 @@ test('Shanghai · 1,6 km et trois cœurs en suivant les signaux sur les deux tra
        if(cue==='Relâche')g.grip(false)
        if(cue==='↑  Saute !'||cue==='↑  Encore !')g.move('up')
        if(cue==='↓  Glisse !')g.move('down')
-       if(n&&cue==='↔  Esquive'&&Math.abs(g.x-obstacleX(n,n.s))<n.width){
-         g.move(g.lane>0?'left':'right'); delay=0
+       if(n&&cue==='↔  Esquive'&&g.lane!==safeLane(n,seed)){
+         g.move(g.lane>safeLane(n,seed)?'left':'right'); delay=0
        }
      }
      delay+=1/fps

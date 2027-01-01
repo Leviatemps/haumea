@@ -200,3 +200,17 @@ test('Shanghai · caméra et roulage limités à la glisse, courbe puis retour p
  assert.ok(Math.abs(ride(end).cameraLag)<1e-8)
  assert.equal(ride(new Run(0,600)).camera,0)
 })
+
+test('Shanghai · le skate franchit les plaques sans saut de hauteur',()=>{
+ for(const centre of [560,634]){
+   const g=mounted(centre-2)
+   let last=ride(g).deckLift
+   for(let i=0;i<32;i++){
+     g.distance+=.125
+     const {deckLift,vibration}=ride(g)
+     assert.ok(Math.abs(deckLift-last)<.006)
+     assert.ok(Math.abs(vibration)<=.003)
+     last=deckLift
+   }
+ }
+})

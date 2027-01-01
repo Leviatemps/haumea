@@ -1,12 +1,13 @@
 import {clamp,skateLength,type Run} from './course'
 import {surface} from './skateSurface'
 
-// Short, reusable mono buffers, built on approach rather than on contact.
+// Short, reusable mono buffers, synthesized once during world loading.
 // Impacts combine a dry attack with a damped wood or steel resonance.
-function sample(ctx:AudioContext,kind:'wheels'|'scrub'|'wood'|'steel'|'grip'){
- const rate=ctx.sampleRate
+function sample(kind:'wheels'|'scrub'|'wood'|'steel'|'grip',ctx?:AudioContext){
+ const rate=32000
  const loop=kind==='wheels'||kind==='scrub'
- const buffer=ctx.createBuffer(1,Math.floor(rate*(loop?1:.22)),rate)
+ const length=Math.floor(rate*(loop?1:.22))
+ const buffer=ctx?ctx.createBuffer(1,length,rate):new AudioBuffer({numberOfChannels:1,length,sampleRate:rate})
  const data=buffer.getChannelData(0)
  let bass=0,mid=0,top=0
  const a=1-Math.exp(-920/rate),b=1-Math.exp(-4900/rate),c=1-Math.exp(-14500/rate)
@@ -32,6 +33,15 @@ function sample(ctx:AudioContext,kind:'wheels'|'scrub'|'wood'|'steel'|'grip'){
  return buffer
 }
 
+function sounds(ctx?:AudioContext){
+ return {wood:sample('wood',ctx),steel:sample('steel',ctx),grip:sample('grip',ctx),
+   wheels:sample('wheels',ctx),scrub:sample('scrub',ctx)}
+}
+let bank:ReturnType<typeof sounds>|undefined
+export function prepareSkate(){
+ // No AudioContext or user gesture needed on modern mobile browsers.
+ if(typeof AudioBuffer!=='undefined')bank??=sounds()
+}
 export class SkateAudio{
  private readonly clips
  private readonly wheel
@@ -43,9 +53,9 @@ export class SkateAudio{
  private jumped=0
  private duck=false
  constructor(private ctx:AudioContext,private out:GainNode){
-   this.clips={wood:sample(ctx,'wood'),steel:sample(ctx,'steel'),grip:sample(ctx,'grip')}
-   this.wheel=this.loop(sample(ctx,'wheels'))
-   this.scrape=this.loop(sample(ctx,'scrub'))
+   this.clips=bank??=sounds(ctx)
+   this.wheel=this.loop(this.clips.wheels)
+   this.scrape=this.loop(this.clips.scrub)
  }
  private loop(buffer:AudioBuffer){
    const src=this.ctx.createBufferSource(),gain=this.ctx.createGain(),filter=this.ctx.createBiquadFilter()

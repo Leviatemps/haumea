@@ -153,6 +153,19 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
  // Cast the playable groups separately from background walkers. The
  // first pair strolls towards us, the later group has stopped for directions.
  for(const hazard of events){
+   if(hazard.kind==='crowd'){
+     let phase=0
+     for(let i=0;i<partySize(hazard,seed);i++){
+       const a=walker(hazard,hazard.s,i)
+       if(a.side!==1)phase=r()*6.28
+       const role=a.side?'pair':(i+hazard.s)%2?'stroll':'coffee'
+       const actor=person(a.z,a.x,role,Math.PI,a.speed,phase,-a.side)
+       actor.encounter={hazard,index:i}
+       actor.meeting=hazard.s
+       people.push(actor)
+     }
+     continue
+   }
    if(hazard.kind!=='group')continue
    const phase=r()*6.28,walking=hazard.s<60
    for(let i=0;i<partySize(hazard,seed);i++){

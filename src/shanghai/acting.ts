@@ -40,7 +40,7 @@ export function acting(a:Resident,v:Position,distance:number,time:number,runnerX
  const beat=loop(t+a.offset,4.9+2.6*a.focus)
  const sip=a.role==='coffee'&&!a.visit?pulse(beat,.12,.73,1.08,1.61):0
  const check=watch?pulse(beat,.4,1.12,2.12,2.69):0
- const share=group&&group.hazard.s>60?pulse(group.hazard.s-v.station+distance,2,7,17,23):0
+ const share=group?.hazard.kind==='group'&&group.hazard.s>60?pulse(group.hazard.s-v.station+distance,2,7,17,23):0
  const stop=a.role==='cross'?1-v.walk:0
  const scan=stop*Math.sin(2.4*v.elapsed+a.phase)*.69
  const pointing=group?.index===0?share*(.54+.46*speaking):0

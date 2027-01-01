@@ -13,13 +13,13 @@ export const smooth=(t:number,a:number,b:number)=>{
 export const along=(s:number)=>s-clamp(s-entry,0,height)+(s>bund?river:0)
 export const floor=(s:number)=>clamp(s-entry,0,height)
 export type Move='left'|'right'|'up'|'down'
-export type Kind='planter'|'hoist'|'cargo'|'group'|'car'|'trench'|'taxi'|'bike'|'cart'|'work'|'scooter'|'beam'|'fan'|'gap'|'duct'|'crane'
+export type Kind='planter'|'hoist'|'cargo'|'crowd'|'group'|'car'|'trench'|'taxi'|'bike'|'cart'|'work'|'scooter'|'beam'|'fan'|'gap'|'duct'|'crane'
 export type Hazard={s:number,kind:Kind,lane:number,width:number}
 export const spans=[{start:exit+176,end:exit+216,side:1},{start:exit+401,end:exit+446,side:-1}]
 export const shortGaps=[{start:exit+86,end:exit+91},{start:exit+305,end:exit+314}]
 export const gaps=[...shortGaps,...spans].sort((a,b)=>a.start-b.start)
 export const ramps=[{start:263,end:287,side:-1},{start:exit+250,end:exit+274,side:1}]
-export const names:Record<Kind,string>={planter:'Jardinière',hoist:'Treuil',cargo:'Bagages',group:'Piétons',car:'Voiture',trench:'Chantier',taxi:'Taxi',bike:'Vélo',cart:'Livraison',work:'Travaux',scooter:'Scooter',beam:'Passage bas',fan:'Ventilation',gap:'Vide',duct:'Conduite',crane:'Filin'}
+export const names:Record<Kind,string>={planter:'Jardinière',hoist:'Treuil',cargo:'Bagages',crowd:'Foule',group:'Piétons',car:'Voiture',trench:'Chantier',taxi:'Taxi',bike:'Vélo',cart:'Livraison',work:'Travaux',scooter:'Scooter',beam:'Passage bas',fan:'Ventilation',gap:'Vide',duct:'Conduite',crane:'Filin'}
 export function route(seed:number){
  const mirror=(seed&1)?-1:1
  const list:Hazard[]=[]
@@ -32,22 +32,18 @@ export function route(seed:number){
  add(92+(seed%3),'trench')
  add(154,'scooter',-1,.8)
  add(176,'car',layout===2?1:0,1.43)
- add(223,'beam')
- if(layout&1){
-   add(247,'cart',-1,1.04)
-   add(296,'group',0,1.04)
- }else{
-   add(248,'group',layout?1:0,1.04)
-   add(297,'cart',1,1.04)
- }
+ // For a crowd, lane describes the opening between the two occupied lanes.
+ const side=layout>=2?1:-1
+ add(223,'crowd',layout&1?0:side)
+ add(247,'crowd',layout&1?side:0)
+ if(layout&1)add(296,'group',0,1.04)
+ else add(297,'cart',1,1.04)
  add(275,'duct')
  add(346,layout>=2?'trench':'beam')
- if(layout===1||layout===2)add(389,'car',-1,1.43)
- else add(388,'trench')
- // The service alley, covered arcade and final boulevard. Keep the 24 m
- // approach to each corner free, and leave the lift lobby clear.
- add(411,'cart',layout&1?0:1,1.04)
- add(432,layout===3?'trench':'beam')
+ // A faster weave before the galleries, with a clear exit into the bend.
+ add(388,'crowd',-side)
+ add(410,'crowd',0)
+ add(431,'crowd',side)
  add(482,'group',layout&1?1:0,1.04)
  add(skateJump,'trench')
  add(546,layout===2?'trench':'beam')
@@ -89,15 +85,39 @@ export function obstacleX(o:Hazard,s:number,seed=0){
  if(o.kind==='car')return reversing(o,s,seed).x
  return o.lane*lane*(o.kind==='scooter'?1-smooth(s,o.s-26,o.s-6):1)
 }
-export const partySize=(o:Hazard,seed:number)=>o.s<60?2+(seed%2):3-(seed%2)
+// Which of the two occupied lanes has a companion? Keep each party
+// together in the actor list so they share a conversation and stride rate.
+function companions(o:Hazard){
+ if(o.s===410)return 3
+ if(o.s===223)return 0
+ return (o.s+o.lane+1)%3===0?1:2
+}
+export const partySize=(o:Hazard,seed:number)=>o.kind==='crowd'?2+Number(!!(companions(o)&1))+Number(!!(companions(o)&2)):
+ o.s<60?2+(seed%2):3-(seed%2)
 export function walker(o:Hazard,s:number,i:number){
+ if(o.kind==='crowd'){
+   const mask=companions(o),split=1+(mask&1)
+   const pair=i<split?0:1
+   const paired=!!(mask&(1<<pair))
+   const side=paired?((pair?i-split:i)===0?-1:1):0
+   const occupied=pair?(o.lane===1?0:1):(o.lane===-1?0:-1)
+   const phase=(o.s+pair*3)%7
+   const speed=paired?1.01+.078*phase:1.16+.066*phase
+   const elapsed=(s-o.s)/pace(o.s)
+   const step=elapsed*speed
+   const stagger=(pair?1:-1)*.52+side*.19*Math.cos(phase)
+   // Each pair approaches together, then makes room shoulder-first.
+   const spacing=.42+.055*Math.sin(phase)+.045*smooth(s,o.s-10,o.s-2)
+   const drift=.18*Math.sin(phase+elapsed*.73)
+   return {x:occupied*lane+side*spacing+drift,z:o.s+stagger-step,step,side,speed}
+ }
  const strolling=o.s<60
  const stagger=[.06,-.22,.95][i]
  const offset=[-.435,.435,0][i]
  const elapsed=(s-o.s)/pace(o.s)
  const step=strolling?elapsed*1.12:0
  const edge=i===2?0:Math.sign(offset)*.079*smooth(s,o.s-8,o.s-1)
- return {x:o.lane*lane+offset+edge,z:o.s+stagger-step,step}
+ return {x:o.lane*lane+offset+edge,z:o.s+stagger-step,step,side:0,speed:strolling?1.12:0}
 }
 export function approach(o:Hazard){
  switch(o.kind){
@@ -107,6 +127,7 @@ export function approach(o:Hazard){
    case 'car':return 2.47
    case 'taxi':return 1.08
    case 'bike':return .44
+   case 'crowd':return 1.35
    case 'group':return .85
    case 'scooter':return .72
    default:return 0
@@ -115,7 +136,7 @@ export function approach(o:Hazard){
 // Only the physical footprint can hit the runner. Steering behind the
 // bumper remains possible and there is no invisible wall between groups.
 export function touches(o:Hazard,s:number,x:number,seed:number){
- if(o.kind==='group'){
+ if(o.kind==='group'||o.kind==='crowd'){
    for(let i=0;i<partySize(o,seed);i++){
      const a=walker(o,s,i)
      if(Math.hypot(a.x-x,a.z-s)<.569)return true
@@ -130,9 +151,10 @@ export function touches(o:Hazard,s:number,x:number,seed:number){
  return Math.abs(x-obstacleX(o,s,seed))<o.width
 }
 const low=(o:Hazard)=>o.kind==='trench'||o.kind==='cart'||o.kind==='duct'
-const dodge=(o:Hazard)=>o.kind==='planter'||o.kind==='hoist'||o.kind==='cargo'||o.kind==='group'||o.kind==='car'||o.kind==='taxi'||o.kind==='bike'||
+const dodge=(o:Hazard)=>o.kind==='planter'||o.kind==='hoist'||o.kind==='cargo'||o.kind==='group'||o.kind==='crowd'||o.kind==='car'||o.kind==='taxi'||o.kind==='bike'||
  o.kind==='scooter'||o.kind==='work'||o.kind==='fan'
 export function safeLane(o:Hazard,seed:number){
+ if(o.kind==='crowd')return o.lane
  const x=obstacleX(o,o.s,seed)
  if(Math.abs(x)>=o.width)return 0
  // Pass behind the side the car is backing out of.
@@ -327,6 +349,7 @@ export class Run{
      return this.jumps?'↑  Encore !':'↑  Saute !'
    }
    if((n.kind==='gap'||low(n))&&this.jumps||n.kind==='beam'&&this.slide)return ''
+   if(n.kind==='crowd')return n.s>=this.distance&&this.lane!==n.lane?'↔  Esquive':''
    if(dodge(n))return n.s>=this.distance&&Math.abs(this.x-obstacleX(n,n.s))<n.width?'↔  Esquive':''
    switch(n.kind){
      case 'gap':return n.s===shortGaps[1].start?'↑ ↑  Double saut':'↑  Saut'
@@ -339,7 +362,7 @@ export class Run{
  get guidance(){
    const cue=this.cue,o=this.next
    if(!o||o.s>=bund||cue!=='↔  Esquive')return cue
-   const arrow=safeLane(o,this.seed)*lane<this.x?'←':'→'
+   const arrow=safeLane(o,this.seed)*lane<(o.kind==='crowd'?this.lane*lane:this.x)?'←':'→'
    return arrow+'  '+names[o.kind]
  }
  move(key:Move,held=false){

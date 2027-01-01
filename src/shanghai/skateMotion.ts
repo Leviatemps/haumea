@@ -1,4 +1,4 @@
-import {surface} from './skateSurface'
+import {covers,surface} from './skateSurface'
 import {clamp,skateJump,skateLength,smooth,type Run} from './course'
 import {heading,pace} from './avenue'
 
@@ -42,8 +42,10 @@ export function ride(g:Run){
  const flip=2*Math.PI*smooth(progress,.065,.925)
  const clearance=smooth(progress,0,.25)*(1-smooth(progress,.73,1))
  const road=on?surface(g.distance):null
- const vibration=on&&!g.jumps?(.55*Math.sin(g.distance*5.7)+.45*Math.sin(g.distance*9.3))*
-   (road==='stone'?.008:road==='metal'?.004:.002):0
+ // Keep deck movement below 7 Hz at street speed. The higher-frequency
+ // road grain belongs to the audio, not the rider's knees.
+ const vibration=on&&!g.jumps?(.61*Math.sin(g.distance*1.52)+.39*Math.sin(g.distance*2.41))*
+   (road==='stone'?.003:road==='metal'?.002:.001):0
  const brake=on?g.boardBrake*(1-air)*(1-leave):0
  const cant=-.135*bank-.155*steer+.039*settle+.012*sway+vibration
  let s=g.boardTarget,x=g.boardX,y=0,yaw=.14*(1-mount),pitch=0,roll=0
@@ -51,7 +53,10 @@ export function ride(g:Run){
    s=g.distance;x=g.x;y=g.y
    yaw=steer*.38;roll=cant*(1-step)
    pitch=pop*.46+.07*air*Math.tanh(g.vy*.31)
-   y+=.055*air+Math.abs(vibration)+(road==='metal'?.015:0)
+   // Let the trucks ride up and down the lip instead of teleporting 15 mm.
+   let lip=0
+   for(const c of covers)lip+=.015*smooth(c.length/2-Math.abs(g.distance-c.s),-.32,.38)
+   y+=.055*air+(.003+vibration+lip)*(1-air)
  }else if(release&&visible){
    // Integrate a separate trajectory, even if the player changes lanes
    // immediately or jumps on the final metre. Stop short of the street furniture.

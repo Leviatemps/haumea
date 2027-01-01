@@ -24,17 +24,26 @@ export function skatePose(root:T.Group){
  const euler=new T.Euler(),q=new T.Quaternion(),parent=new T.Quaternion()
  const from=new T.Vector3(),to=new T.Vector3(),base=new T.Vector3()
  const hip=new T.Vector3(),ankle=new T.Vector3(),knee=new T.Vector3(),axis=new T.Vector3()
+ // The rig is solved from pelvis to extremities. Refresh each joint once
+ // its parent is final, without walking all the way up the rig per query.
+ const inverse=new T.Matrix4(),scale=new T.Vector3(),position=new T.Vector3()
+ function parentRotation(node:T.Object3D){
+   node.parent!.matrixWorld.decompose(position,parent,scale)
+ }
  function orient(node:T.Object3D,yaw:number,pitch:number,roll=0){
-   node.parent!.getWorldQuaternion(parent).invert()
+   parentRotation(node);parent.invert()
    node.quaternion.copy(parent).multiply(q.setFromEuler(euler.set(pitch,yaw,roll,'YXZ')))
+   node.updateWorldMatrix(false,false)
  }
  function aim(node:T.Object3D,end:T.Object3D,target:T.Vector3){
-   node.getWorldPosition(base)
-   end.getWorldPosition(from).sub(base).normalize()
+   base.setFromMatrixPosition(node.matrixWorld)
+   end.updateWorldMatrix(false,false)
+   from.setFromMatrixPosition(end.matrixWorld).sub(base).normalize()
    to.copy(target).sub(base).normalize()
-   node.parent!.getWorldQuaternion(parent)
+   parentRotation(node)
    q.setFromUnitVectors(from,to).multiply(parent)
    node.quaternion.premultiply(q.premultiply(parent.invert()))
+   node.updateWorldMatrix(false,false)
  }
  const tip=new T.Vector3()
  function apply(r:Ride,turn:number,t:number){
@@ -57,7 +66,9 @@ export function skatePose(root:T.Group){
    // The front foot (right) bears the landing first. Shift the mass back
    // between the trucks, then over the free leg as it reaches the ground.
    const height=.796-load+.048*leave-.119*step
-   pelvis.position.copy(pelvis.parent!.worldToLocal(base.set(-.04-.13*lean+.138*step,height,shift)))
+   pelvis.parent!.updateWorldMatrix(true,false)
+   inverse.copy(pelvis.parent!.matrixWorld).invert()
+   pelvis.position.set(-.04-.13*lean+.138*step,height,shift).applyMatrix4(inverse)
    orient(pelvis,1.14-.92*leave+.038*r.sway,.18+.18*duck+.08*flex)
    orient(spine,1.03-.9*leave,.22+.62*duck+.16*flex,lean)
    orient(back,.84-.79*leave,.21+.75*duck+.14*flex,lean)
@@ -70,11 +81,14 @@ export function skatePose(root:T.Group){
      const drift=.085*Math.sin(t*(i?3.7:2.9)+i)+.06*Math.sin(t*5.2+side)
      const spread=.58+.24*air+.15*flex-.31*duck-.37*leave
      const lift=side*lean+drift+.19*air+.15*flex
-     arm.getWorldPosition(tip)
+     arm.parent!.updateWorldMatrix(false,false) // clavicle
+     arm.updateWorldMatrix(false,false)
+     tip.setFromMatrixPosition(arm.matrixWorld)
      tip.x+=side*spread;tip.y+=-.66+lift;tip.z+=-side*.34-.15
      if(i===0&&duck>0)tip.lerp(base.set(.32,.08,-.13),duck)
      aim(arm,elbow,tip)
-     elbow.getWorldPosition(tip)
+     elbow.updateWorldMatrix(false,false)
+     tip.setFromMatrixPosition(elbow.matrixWorld)
      tip.x+=side*(spread+.1);tip.y+=-.19+lift+.12*Math.cos(2.6*t+side)
      tip.z+=.35-side*.33+.23*duck
      if(i===0&&duck>0){
@@ -89,7 +103,7 @@ export function skatePose(root:T.Group){
    for(const [i,{thigh,calf,foot,upper,lower}] of legs.entries()){
      const rear=i===0,side=rear?1:-1
      const yaw=rear?1.54-1.47*step:.93-.48*leave
-     thigh.getWorldPosition(hip)
+     hip.copy(thigh.position).applyMatrix4(thigh.parent!.matrixWorld)
      ankle.set(-.057,.092,-side*.247-.03)
      if(rear){
        const plant=Math.max(0,Math.min(.68,after))

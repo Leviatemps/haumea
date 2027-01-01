@@ -43,17 +43,27 @@ export function portrait(material:T.MeshStandardMaterial,atlas:Cast,expression?:
      float eyelid=length(vec2(xFace-.0355,1.66*(q.y-.008)));
      float blink=identity.y*(1.-smoothstep(.009,.021,eyelid));
      ${expression?`
-       float eyes=.425,lips=.776;
-       float u=.506+q.x*4.05;
+       float eyes=.427,lips=.776;
+       float u=.505+q.x*4.07;
        float v=mix(eyes,lips,(.008-q.y)/.074);
        u+=identity.w*.012*(1.-smoothstep(.003,.013,eyelid));
        v-=identity.x*.012*(1.-smoothstep(.002,.016,abs(q.y-.025)));
        float speak=identity.z*(1.-smoothstep(.015,.032,xFace));
        v-=speak*.013*smoothstep(lips-.013,lips+.026,v);
        vec2 st=clamp(vec2(u,1.-v),.001,.999);
-       vec3 face=texture2D(portraits,st).rgb;
+       // Recover detail in the close-up only. Clamp the local contrast
+       // to avoid a bright outline at the hairline and around the lips.
+       float detail=1.-smoothstep(.007,.024,max(fwidth(st.x),fwidth(st.y)));
+       vec3 face=texture2D(portraits,st,-.38*detail).rgb;
+       vec3 soft=texture2D(portraits,st,1.22).rgb;
+       float features=1.-smoothstep(.014,.032,eyelid);
+       float mouth=1.-smoothstep(.005,.021,abs(q.y+.066));
+       float brow=1.-smoothstep(.004,.016,abs(q.y-.024));
+       face+=clamp(face-soft,vec3(-.052),vec3(.046))*detail*(.21+.53*max(max(features,mouth),brow));
+       float glint=length(vec2(q.x-sign(q.x)*.0355+.0013,q.y-.0096));
+       face+=vec3(.23,.22,.2)*detail*(1.-smoothstep(.00035,.0016+fwidth(q.y),glint));
        vec3 lid=texture2D(portraits,vec2(st.x,.619)).rgb;
-       float lash=1.-smoothstep(.0005,.0017,abs(q.y-.006-4.*pow(abs(xFace-.0355),2.)));
+       float lash=1.-smoothstep(.0005,.0017+fwidth(q.y),abs(q.y-.006-4.*pow(abs(xFace-.0355),2.)));
        face=mix(face,lid*(1.-.84*lash),blink);
        float blend=smoothstep(.018,.056,q.z)*(1.-smoothstep(.059,.086,q.y))
          *(1.-smoothstep(.09,.116,-q.y))*(1.-smoothstep(.058,.093,xFace));
@@ -106,6 +116,7 @@ export function portrait(material:T.MeshStandardMaterial,atlas:Cast,expression?:
      float shine=smoothstep(.028,.064,q.y)+smoothstep(.043,.079,xFace);
      float nose=1.-smoothstep(.008,.028,abs(q.x)+abs(q.y+.022)*.45);
      roughnessFactor=mix(roughnessFactor,.46,blend*min(1.,.51*shine+nose));
+     ${expression?'roughnessFactor=mix(roughnessFactor,.32,blend*detail*(1.-blink)*(1.-smoothstep(.007,.014,eyelid)));':''}
    `)
  }
 }

@@ -71,7 +71,7 @@ export function skateboard(scene:T.Scene){
  deck.position.y=-.095
  axle.add(deck)
  scene.add(axle,shadow)
- return (r:Ride)=>{
+ function draw(r:Ride){
    axle.visible=shadow.visible=r.visible
    if(!r.visible)return
    const {s,x,y,yaw,pitch,roll}=r
@@ -84,4 +84,5 @@ export function skateboard(scene:T.Scene){
    shadow.scale.set(.55+.24*y,1.25+.3*y,1)
    shadow.material.opacity=.86*(1-smooth(y,0,1.65))
  }
+ return {axle,draw}
 }
