@@ -17,7 +17,7 @@ import {Parts,cube,flat,matte} from './geometry'
 import {location,residents,type Resident} from './residents'
 import {front,collection,inShop} from './shops'
 import {travelPack,threadMap} from './tailor'
-import {pace} from './avenue'
+import {at,pace} from './avenue'
 import {smooth,entry,exit,alight,unload,type Run} from './course'
 import {bund} from './transfer'
 import {touch} from '../config'
@@ -232,6 +232,10 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
      const taxi=a.encounter?.hazard.scene==='door'?alight(a.encounter.hazard,g.distance):undefined
      if(taxi&&!taxi.visible)continue
      const v=location(a,g.distance,g.seed)
+     if(a.patio&&a.patio.s>bund){
+       const q=at(a.patio.z,v.x),dz=v.z-a.patio.z
+       v.x=q.x+dz*Math.sin(q.a);v.z=q.z+dz*Math.cos(q.a);v.yaw+=q.a
+     }
      if(a.journey&&a.x>3){v.station+=shift;v.z+=shift}
      const distance=v.station-g.distance
      if(distance< -5||distance>(touch?46:57))continue

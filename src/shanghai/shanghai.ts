@@ -126,7 +126,7 @@ export async function start(play=false,context?:AudioContext){
      case 'restart':
        // Keep both mirrored moving-day starts on the sofa layout.
        g=new Run(moving?index%2:index,bridge?66:moving?325:traffic?134:slalom?199:skate?skateJump-20:
-         fork?369:high?2000:sprint?bund:sky?exit+286:metro?station-6:extension?371:roofs?exit:portrait?entry-17:helicopter?bund-15:practice?spans[0].start-33:0)
+         fork?339:high?2000:sprint?bund:sky?exit+286:metro?station-6:extension?371:roofs?exit:portrait?entry-17:helicopter?bund-15:practice?spans[0].start-33:0)
        if(sprint)g.skipFlight()
        // Vary both the street and rooftop layouts on the next attempt.
        index=(index+9)%routeCount
@@ -141,7 +141,7 @@ export async function start(play=false,context?:AudioContext){
      g.boardMissed&&g.distance<skateJump+19?'Skate manqué · À pied':''
    const location=g.airborne?(g.transfer<takeoff?'Embarquement':g.transfer<touchdown-2?'Huangpu  ·  黄浦江':'Lujiazui  ·  陆家嘴'):
      g.distance===bund?'Lujiazui':district(g.distance)
-   bindStats('sh-location',skateLabel||g.branchName||location)
+   bindStats('sh-location',skateLabel||g.forkPreview||g.branchName||location)
    el('sh-skip').hidden=!(seen&&g.airborne)
    el('sh-location').hidden=g.elevator
    ui.querySelector<HTMLElement>('.pace')!.style.visibility=g.airborne?'hidden':''

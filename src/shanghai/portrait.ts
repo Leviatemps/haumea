@@ -46,6 +46,10 @@ export function portrait(material:T.MeshStandardMaterial,atlas:Cast,expression?:
        float eyes=.427,lips=.776;
        float u=.505+q.x*4.07;
        float v=mix(eyes,lips,(.008-q.y)/.074);
+       // Fade into clean skin samples before the atlas reaches the fringe.
+       float forehead=smoothstep(.037,.061,q.y);
+       v=mix(v,.25+.012*sin(81.*q.x+112.*q.y),forehead);
+       u=mix(u,.5+(u-.5)*.81,forehead);
        u+=identity.w*.012*(1.-smoothstep(.003,.013,eyelid));
        v-=identity.x*.012*(1.-smoothstep(.002,.016,abs(q.y-.025)));
        float speak=identity.z*(1.-smoothstep(.015,.032,xFace));
@@ -60,12 +64,16 @@ export function portrait(material:T.MeshStandardMaterial,atlas:Cast,expression?:
        float mouth=1.-smoothstep(.005,.021,abs(q.y+.066));
        float brow=1.-smoothstep(.004,.016,abs(q.y-.024));
        face+=clamp(face-soft,vec3(-.052),vec3(.046))*detail*(.21+.53*max(max(features,mouth),brow));
+       float flush=identity.x*(1.-smoothstep(.007,.036,length(vec2(xFace-.046,q.y+.024))));
+       face*=vec3(1.+.073*flush,1.-.042*flush,1.-.053*flush);
+       vec2 pore=floor(q.xy*1770.);
+       face*=1.+.034*detail*(fract(52.982*fract(dot(pore,vec2(.06711,.005837))))-.5);
        float glint=length(vec2(q.x-sign(q.x)*.0355+.0013,q.y-.0096));
        face+=vec3(.23,.22,.2)*detail*(1.-smoothstep(.00035,.0016+fwidth(q.y),glint));
        vec3 lid=texture2D(portraits,vec2(st.x,.619)).rgb;
        float lash=1.-smoothstep(.0005,.0017+fwidth(q.y),abs(q.y-.006-4.*pow(abs(xFace-.0355),2.)));
        face=mix(face,lid*(1.-.84*lash),blink);
-       float blend=smoothstep(.018,.056,q.z)*(1.-smoothstep(.059,.086,q.y))
+       float blend=smoothstep(.018,.056,q.z)*(1.-smoothstep(.078,.102,q.y))
          *(1.-smoothstep(.09,.116,-q.y))*(1.-smoothstep(.058,.093,xFace));
      `:`
        float tile=floor(identity.x+.5),row=floor(tile*.25),column=mod(tile,4.);
@@ -116,7 +124,7 @@ export function portrait(material:T.MeshStandardMaterial,atlas:Cast,expression?:
      float shine=smoothstep(.028,.064,q.y)+smoothstep(.043,.079,xFace);
      float nose=1.-smoothstep(.008,.028,abs(q.x)+abs(q.y+.022)*.45);
      roughnessFactor=mix(roughnessFactor,.46,blend*min(1.,.51*shine+nose));
-     ${expression?'roughnessFactor=mix(roughnessFactor,.32,blend*detail*(1.-blink)*(1.-smoothstep(.007,.014,eyelid)));':''}
+     ${expression?'roughnessFactor=mix(roughnessFactor,.39,detail*blend*identity.x*min(1.,shine+.7*nose)); roughnessFactor=mix(roughnessFactor,.32,blend*detail*(1.-blink)*(1.-smoothstep(.007,.014,eyelid)));':''}
    `)
  }
 }

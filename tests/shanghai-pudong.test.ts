@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Run,along,finish,gaps,robot,route,routeCount,cradle,cleaning,exit,lane,touches,safeLane} from '../src/shanghai/course'
 import {bund} from '../src/shanghai/transfer'
-import {at,bowStart,bowEnd} from '../src/shanghai/avenue'
+import {at,bankAt,bowStart,bowEnd,eastStart} from '../src/shanghai/avenue'
 import {location,residents} from '../src/shanghai/residents'
 import {stride} from '../src/shanghai/stride'
 import {acoustics} from '../src/shanghai/acoustics'
@@ -101,7 +101,10 @@ test('Shanghai · le pont du Dragon rejoint les toits sans décaler les voies',(
  assert.equal(bowEnd,along(2560))
  for(const x of [-lane,0,lane]){
    for(const z of [bowStart,bowEnd]){
-     assert.deepEqual(at(z,x),{x,z,a:0})
+     const centre=at(z)
+     assert.equal(bankAt(z),0)
+     assert.deepEqual(at(z,x),{x:centre.x+x,z:centre.z,a:0})
+     assert.ok(Math.abs(centre.x-at(bowStart).x)<1e-6)
      assert.ok(Math.abs(at(z-.01,x).a-at(z+.01,x).a)<.00001)
    }
    for(let z=bowStart;z<bowEnd;z+=.5){
@@ -110,7 +113,7 @@ test('Shanghai · le pont du Dragon rejoint les toits sans décaler les voies',(
      assert.ok(at(z+.5,x).z>p.z)
    }
  }
- assert.equal(at(along(2480)).x,26)
+ assert.ok(Math.abs(at(along(2480)).x-at(bowStart).x-26)<.001)
  assert.equal(new Run(0,finish).speed*3.6,90)
 })
 
@@ -138,5 +141,23 @@ test('Shanghai · au chantier, le second saut permet de franchir les 16 mètres'
    if(twice)g.move('up')
    while(g.distance<2676)g.update(1/60)
    assert.equal(g.hearts,twice?3:2)
+ }
+})
+
+test('Shanghai · Pudong conserve le métrage dans les courbes et trois quarts de tour',()=>{
+ assert.deepEqual(at(eastStart),{x:0,z:eastStart,a:0})
+ for(const [a,b,sign] of [[1782,1818,-1],[2578,2608,1],[2608,2638,-1]]){
+   assert.ok(Math.abs(at(along(b)).a-at(along(a)).a-sign*Math.PI/2)<1e-7)
+ }
+ for(let z=eastStart;z<along(finish);z+=.25){
+   const q=at(z),r=at(z+.25)
+   assert.ok(Math.abs(Math.hypot(q.x-r.x,q.z-r.z)-.25)<.00001)
+   assert.ok(Math.abs(r.a-q.a)<.02)
+   for(const side of [-7,7])assert.ok(at(z+.25,side).z>at(z,side).z)
+ }
+ assert.ok(bankAt(along(2430))<0&&bankAt(along(2480))>0&&bankAt(along(2530))<0)
+ for(const [a,b] of [[2180,2232],[2728,2784]]){
+   const p=at(along(a)),q=at(along(b))
+   assert.ok(Math.abs(Math.hypot(p.x-q.x,p.z-q.z)-(b-a))<1e-6)
  }
 })

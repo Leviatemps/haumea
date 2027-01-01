@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {at} from './avenue'
 import {Parts,cube,flat,glow,matte} from './geometry'
 import {type Patio} from './terraces'
 
@@ -106,4 +107,15 @@ export function highrise(p:Parts,glass:T.Material,x:number,z:number,w:number,d:n
    p.rod(dark,x,h+3.43,z,.145,5.63,.145)
    p.put(cube,glow,0xf44b32,x,h+6.32,z,.153,.17,.153)
  }
+}
+
+// Reject plots on the inside of a tight turn when the route doubles back
+// into the building footprint. Only evaluated at city construction time.
+export function clearPlot(s:number,x:number){
+ const q=at(s,x),ca=Math.cos(q.a),sa=Math.sin(q.a)
+ for(let d=-64;d<=64;d+=2){
+   const b=at(s+d),dx=b.x-q.x,dz=b.z-q.z
+   if(Math.abs(dx*ca-dz*sa)<17&&Math.abs(dx*sa+dz*ca)<19)return false
+ }
+ return true
 }

@@ -1,7 +1,7 @@
 import {station,stationEnd,stationName,railLabels,metroX,onboard,doors,type Rail} from './metroPath'
 import {surface} from './skateSurface'
 import {bund,river,duration} from './transfer'
-import {at,garageStation,entry,liftHeight,bridgeY,cruise,pace,bends,crossings,crossingX,turnSpeed} from './avenue'
+import {garageStation,entry,liftHeight,bridgeY,cruise,pace,bends,crossings,crossingX,turnSpeed} from './avenue'
 // s measures travelled metres, including the vertical part inside the lift.
 // z is horizontal distance down the avenue, independent of lift progress.
 export {entry}
@@ -88,7 +88,7 @@ export function route(seed:number){
  }
  rail(43,'gate')
  rail(72,'cases')
- rail(101,'cart',layout&1?0:1)
+ rail(90,'cart',layout&1?0:1)
  rail(155,'bag')
  // The opening moves one lane at a time between the three pairs.
  const flow=(seed>>3)&3
@@ -117,13 +117,13 @@ export function route(seed:number){
  add(bund+68+rhythm,rhythm>=2?'beam':'duct')
  add(bund+97,rhythm>=2?'duct':'beam')
  add(bund+122,'platform',-bank)
- add(bund+146+flow,'cargo',-bank,1.15)
  add(bund+171,flow>=2?'duct':'beam')
  add(bund+193,'solar',flow%2?bank:0)
  add(bund+214,flow>=2?'beam':'duct')
  add(bund+236,'platform',flow%2?-bank:bank)
  add(bund+258,rhythm%2?'duct':'beam')
  add(bund+280,rhythm%2?'beam':'duct')
+ add(bund+305+flow,'cargo',-bank,1.15)
  // Markets gradually give way to the conservatory, bridge and worksite.
  // Leave a full approach before each swing and a clear landing beyond it.
  const cart=(s:number,side:number)=>add(s,'cargo',side,1.08,'robot')
@@ -501,15 +501,15 @@ export const insideGate=(s:number)=>s>=entry-15&&s<exit+3.8
 // event slots so a choice cannot skip a hit or rewind the pickup cursor.
 export const forks=[
  {start:369,end:375,merge:450,side:-1,left:'Rue',right:'Galerie',reward:[150,100]},
- {start:804,end:820,merge:984,side:1,left:'Quai',right:'Rame',reward:[100,200]},
- {start:bund+150,end:bund+158,merge:bund+256,side:-1,left:'Technique',right:'Jardin',reward:[250,150]}
+ {start:794,end:820,merge:984,side:1,left:'Quai',right:'Rame',reward:[100,200]},
+ {start:bund+126,end:bund+158,merge:bund+256,side:-1,left:'Technique',right:'Jardin',reward:[250,150]}
 ]
 export const forkAt=(s:number)=>forks.find(f=>s>=f.start&&s<f.merge)
 export function branchX(s:number,x:number,alternate:boolean){
  const f=forkAt(s)
  if(!f)return metroX(s,x)
  if(f===forks[1])return alternate?x:metroX(s,x)
- const mix=smooth(s,f.end,f.end+9)*(1-smooth(s,f.merge-13,f.merge))
+ const mix=smooth(s,f.end,f.end+12)*(1-smooth(s,f.merge-16,f.merge))
  return (alternate?1:-1)*mix*2.15+x*(1-.41*mix)
 }
 function alternate(o:Hazard):Hazard|undefined{
@@ -553,7 +553,23 @@ export class Run{
      }
    }
  }
- get deciding(){const f=forkAt(this.distance);return f&&this.distance<f.end?f:undefined}
+ // Preview both exits without intercepting the previous obstacle's input.
+ get forkPreview(){
+   if(this.deciding)return ''
+   const f=forks.find(f=>this.distance<f.start&&this.distance>=f.end-2.5*cruise(f.end))
+   return f?f.left+'  /  '+f.right+' · bientôt':''
+ }
+ get deciding(){
+   // An early choice must not steer the runner back into the turning taxi.
+   // Keep the evasive lane until the rear bumper is behind the runner.
+   const s=this.distance,first=forks[0]
+   if(s>=first.end-21&&s<first.start){
+     const n=this.next
+     if(!n||n.s>first.start||n.kind==='taxi'&&(n.turn?this.lane===-n.lane:this.lane!==n.lane))return first
+   }
+   const f=forkAt(s)
+   return f&&s<f.end?f:undefined
+ }
  get onQuay(){return this.choices[1]===-1&&forkAt(this.distance)===forks[1]}
  isAlternate(s:number){
    const f=forkAt(s)
@@ -561,7 +577,7 @@ export class Run{
  }
  pathX(s:number,x=0){return branchX(s,x,this.isAlternate(s))}
  get branchName(){
-   const f=forkAt(this.distance)
+   const f=this.deciding??forkAt(this.distance)
    if(!f)return ''
    const side=this.choices[forks.indexOf(f)]
    if(!side&&this.deciding)return 'Choisis ta voie'
@@ -571,7 +587,7 @@ export class Run{
    const f=this.deciding
    if(!f)return ''
    const side=this.choices[forks.indexOf(f)]
-   return side?this.branchName+'  ·  +'+f.reward[side<0?0:1]+' sans choc':'← '+f.left+'    '+f.right+' →'
+   return side?this.branchName+'  ·  +'+f.reward[side<0?0:1]+' sans choc':'← '+f.left+'   ·   '+f.right+' →'
  }
 
  distance=0;time=0;lane=0;x=0;y=0;vy=0;slide=0;jumps=0;air=0
@@ -707,12 +723,7 @@ export class Run{
    }
    const ramp=this.distance>=bund?.19+.81*smooth(this.distance,bund,bund+14):1-.81*smooth(this.distance,bund-10,bund)
    const coast=this.skating?1+(this.boardPace-1)*(1-smooth(this.boardMetres,skateLength-6,skateLength)):1
-   let choicePace=1
-   for(const f of forks)if(this.distance>=f.start-3&&this.distance<f.end+9){
-     choicePace-=(f===forks[1]?.34:.68)*smooth(this.distance,f.start-3,f.start+1)*(1-smooth(this.distance,f.end,f.end+9))
-   }
-   const bendSpeed=this.distance>2400&&this.distance<2560?Math.cos(at(this.trackZ).a):1
-   return bendSpeed*choicePace*coast*ramp*cruise(this.distance)*turnSpeed(this.distance)*(1-.66*smooth(this.distance,entry-9,entry)*(this.distance<entry?1:0))*
+   return coast*ramp*cruise(this.distance)*turnSpeed(this.distance)*(1-.66*smooth(this.distance,entry-9,entry)*(this.distance<entry?1:0))*
     (this.distance>=exit?.42+.58*smooth(this.distance,exit,exit+8):1)
  }
  get score(){return Math.floor(this.distance)*5+this.coins*25+this.bonus+this.routeBonus}
@@ -725,10 +736,7 @@ export class Run{
  get promptNow(){
    const o=this.next
    if(!o||this.elevator||this.span)return false
-   // The first obstacle follows a short acceleration out of a fork.
-   // Estimate travel time with the speed ahead, not the slowest instant.
-   const f=forkAt(this.distance)
-   const dt=(o.s-this.distance)/(f&&this.distance<f.end+9?cruise(this.distance):this.speed)
+   const dt=(o.s-this.distance)/this.speed
    switch(o.kind){
      case 'gap':return this.jumps===0?dt<.37:doubleGap(o.s)&&this.jumps===1&&this.air>.24
      case 'trench':return dt<.51&&!this.jumps

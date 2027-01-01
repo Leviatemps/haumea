@@ -14,7 +14,7 @@ import * as T from 'three'
 import {bund,touchdown} from './transfer'
 import {crowd} from './crowd'
 import type {Anatomy} from '../firenze/anatomy'
-import {at} from './avenue'
+import {at,bankAt} from './avenue'
 import {traffic} from './traffic'
 import {smooth,branchX,forkAt,along,entry,floor,obstacleX,type Run} from './course'
 import {cube,flat,glow,Parts,shadowMaterial} from './geometry'
@@ -62,7 +62,7 @@ export function street(scene:T.Scene,body:Anatomy,atlas:Cast,walkCycle:WalkCycle
      // The fabric edge and scaffold crossbar sit one metre in front of the centre.
      const divided=!!forkAt(o.s)
      const q=at(along(o.s)+(o.kind==='beam'&&o.s<entry&&!divided?1.03:0),divided?branchX(o.s,0,!!o.alternate):0)
-     p.frame(q.x,q.z,q.a,o.s<entry?floor(o.s):0)
+     p.frame(q.x,q.z,q.a,o.s<entry?floor(o.s):0).bank(bankAt(along(o.s)))
      if(divided)p.squeeze(.59)
      if(o.s>=2000&&o.scene){freight(p,shade,o,s,t);continue}
      if(o.s>entry&&(o.s>=2000||o.alternate||o.s<bund||o.kind==='cargo'||o.kind==='solar'||o.kind==='platform')){equipment(p,shade,o,g);continue}
@@ -137,7 +137,7 @@ export function street(scene:T.Scene,body:Anatomy,atlas:Cast,walkCycle:WalkCycle
        const point=other&&a.alt?a.alt:a
        const q=at(along(a.s),branchX(a.s,point.x,other))
        const size=i?.28:.41
-       p.frame(q.x,q.z,q.a).put(flat,token,i?0x90b4cb:0xffffff,0,floor(a.s)+point.y+.065*Math.sin(t*3+a.s),0,size,size,1,0,.62*Math.sin(t*3+a.s))
+       p.frame(q.x,q.z,q.a).put(flat,token,i?0x90b4cb:0xffffff,0,floor(a.s)+bankAt(along(a.s))*point.x+point.y+.065*Math.sin(t*3+a.s),0,size,size,1,0,.62*Math.sin(t*3+a.s))
      }
    }
    p.flush()

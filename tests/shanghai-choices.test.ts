@@ -1,3 +1,4 @@
+import {cruise} from '../src/shanghai/avenue'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Run,forks,branchX,lane,routeCount,route,touches,cycleTravel} from '../src/shanghai/course'
@@ -88,4 +89,29 @@ test('Shanghai · couples synchronisés et silence pendant les annonces',()=>{
  const g=new Run(0,719)
  g.conversation={s:g.distance,x:1,meeting:742}
  assert.equal(new Dialogue().sample(g,1),undefined)
+})
+
+test('Shanghai · annonce anticipée et vitesse de croisière sur les trois embranchements',()=>{
+ for(const f of forks){
+   const g=new Run(0,f.end-2.49*cruise(f.end))
+   assert.ok(g.forkPreview.includes(f.left)&&g.forkPreview.includes(f.right))
+   for(let s=f.start-3;s<=f.end+10;s+=.25){
+     g.distance=s
+     assert.equal(g.speed,cruise(s))
+   }
+ }
+})
+test('Shanghai · le choix anticipé après une esquive reste indépendant du taxi',()=>{
+ for(const seed of [0,1]){
+   const g=new Run(seed,352),side=-g.next!.lane
+   g.move(side===1?'right':'left')
+   g.update(.31)
+   assert.equal(g.choices[0],0)
+   assert.equal(g.deciding,forks[0])
+   g.move(side===1?'left':'right')
+   assert.equal(g.lane,side)
+   while(g.distance<375)g.update(.032)
+   assert.equal(g.hearts,3)
+   assert.equal(g.choices[0],-side)
+ }
 })

@@ -1,5 +1,7 @@
 import {sunlit} from './daylight'
-import {highrise,terrace} from './architecture'
+import {at} from './avenue'
+import {chord,ribbon} from './skywalk'
+import {clearPlot,highrise,terrace} from './architecture'
 import {patioAt} from './terraces'
 import * as T from 'three'
 import {Parts,cube,flat,glow} from './geometry'
@@ -88,7 +90,7 @@ export function riverside(scene:T.Scene,tower:T.Material,skyline:T.Texture,canop
    }
    for(let row=0;row<3;row++)for(let j=-9;j<=9;j++){
      const x=j*37+7*Math.cos(j+row)
-     if(Math.abs(x)<(k>0?53:91))continue
+     if(Math.abs(x)<(k>0&&x>0?76:65))continue
      const z=bank+k*(83+39*row+4*Math.sin(j*78))
      if(k===1&&Math.abs(z-(landing+76))<34&&Math.abs(x-81)<36)continue
      const h=21+(k===1?92:39)*(.5+.5*Math.cos(j*11+row*18))
@@ -104,7 +106,7 @@ export function riverside(scene:T.Scene,tower:T.Material,skyline:T.Texture,canop
      p.box(j%3===0?ivory:j%3===1?navy:teal,x,.8,bank+k*15,4.7,1.6,2.2)
    }
    for(let j=-15;j<=15;j++){
-     if(Math.abs(j)<2)continue
+     if(Math.abs(j)<2||k>0&&j===2)continue
      const x=j*27,h=14+r()*(k===1?108:45),w=17+r()*9,b=bank+k*(34+r()*24)
      if(k===1&&Math.abs(x-81)<28&&Math.abs(b-landing-76)<32)continue
      p.box(navy,x,h/2,b,w,h,22)
@@ -137,33 +139,42 @@ export function riverside(scene:T.Scene,tower:T.Material,skyline:T.Texture,canop
      c.fillStyle='#d2ebf43d';c.fillRect(i+1,0,1,256);c.fillRect(0,i+1,256,1)
    }
  })}),'bridge')
- const platform=new T.BoxGeometry(1,1,1,6,1,5)
  const glass=new T.MeshPhongMaterial({color:0x76bdce,transparent:true,opacity:.43,depthWrite:false})
- // Elevated link with glazed wind screens and steel ribs over the riverfront.
+ ribbon(p,landing,landing+320,5.11,deck)
  for(let i=0;i<40;i++){
-   const z=landing+4+i*8
-   p.put(platform,deck,0xffffff,0,height-.32,z,10.22,.64,8)
-   p.box(navy,0,height-1,z,8.1,1.2,8.05)
+   const station=landing+4+i*8,q=at(station),z=0
+   for(let j=station-4;j<station+4;j+=2){
+     const t=at(j+1)
+     p.frame(t.x,t.z,t.a)
+     p.box(navy,0,height-.41,0,10.18,.79,2.77)
+     p.box(navy,0,height-1,0,8.1,1.2,2.65)
+     for(const k of [-1,1]){
+       const line=chord(p,j,j+2,k*3.67)
+       p.box(ivory,0,.009,0,.093,.017,line-.06)
+       const length=chord(p,j,j+2,k*4.87)
+       p.box(teal,0,.23,0,.46,.46,length+.032)
+       p.put(cube,glass,0xffffff,0,.93,0,.084,1.12,length+.005)
+       p.box(0xc7d7de,0,1.49,0,.124,.091,length+.02)
+       p.put(cube,glow,0x78edeb,-k*.26,.31,0,.028,.064,length+.04)
+     }
+   }
+   p.frame(q.x,q.z,q.a)
    if(i%5===3)for(const k of [-1,1])for(let n=0;n<3;n++)
      p.box(0xbde4de,k*.417,height+.011,z+.816*n,.958,.015,.098,0,k*.46)
    if(i%3===0)p.rod(0x83989f,0,31,z,3.21,62,3.21)
    for(const k of [-1,1]){
-     p.box(ivory,k*3.67,height+.009,z,.093,.017,7.77)
-     p.box(teal,k*4.85,height+.23,z,.46,.46,8.02)
-     p.put(cube,glass,0xffffff,k*4.87,height+.93,z,.084,1.12,8)
-     p.box(0xc7d7de,k*4.87,height+1.49,z,.124,.091,8)
      p.box(0xbacacf,k*4.87,height+.94,z,.108,1.1,.139)
-     p.put(cube,glow,0x78edeb,k*4.61,height+.31,z,.028,.064,7.93)
      if(i%6<3&&i>1){
        p.box(ivory,k*4.43,height+3.06,z,.31,6.53,.39,0,0,k*.143)
        p.box(ivory,k*2.01,height+6.32,z,4.2,.26,.38)
        p.put(cube,glow,0xffd692,k*1.89,height+6.17,z,3.71,.045,.24)
      }
      if(i%3===0&&i>2){
-       const patio=patioAt(z,k)
+       const patio=patioAt(station,k)
        const offset=21+r()*16,h=71+r()*88
        const x=k*(patio?patio.edge+6.21+8.5:offset)
-       if(patio)terrace(p,patio,canopy)
+       if(patio)terrace(p,{...patio,z:0},canopy)
+       else if(!clearPlot(station,x))continue
        const style=(i+(k>0?1:0))%4
        highrise(p,tower,x,z,17,21,h,[0xbceeee,0xffe6c9,0xaccee2,0xdde8ee][style],style,true)
      }

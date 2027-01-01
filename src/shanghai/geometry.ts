@@ -19,12 +19,13 @@ export function quad(start:number,end:number){
 }
 type Instance={mesh:T.InstancedMesh,capacity:number}
 export class Parts{
- private sx=1
+ private sx=1;private slope=0
+ bank(slope:number){this.slope=slope;return this}
  squeeze(x:number){this.sx=x;return this}
  private px=0;private py=0;private pz=0;private yaw=0;private ca=1;private sa=0
  // Place a rigid assembly in a street frame. Instances retain world-space matrices.
  frame(x=0,z=0,a=0,y=0){
-   this.py=y;this.sx=1
+   this.py=y;this.sx=1;this.slope=0
    this.px=x;this.pz=z;this.yaw=a;this.ca=Math.cos(a);this.sa=Math.sin(a)
    return this
  }
@@ -54,8 +55,12 @@ export class Parts{
    }
    const o=this.pen
    x*=this.sx
-   o.position.set(this.px+x*this.ca+z*this.sa,y+this.py,-this.pz+x*this.sa-z*this.ca);o.scale.set(w,h,d)
+   o.position.set(this.px+x*this.ca+z*this.sa,y+this.py+x*this.slope,-this.pz+x*this.sa-z*this.ca);o.scale.set(w,h,d)
    o.rotation.set(rx,ry-this.yaw,rz,'YXZ');o.updateMatrix()
+   if(this.slope){
+     const e=o.matrix.elements
+     for(let i=0;i<12;i+=4)e[i+1]+=this.slope*(e[i]*this.ca+e[i+2]*this.sa)
+   }
    if(this.sx!==1){
      const e=o.matrix.elements
      for(let i=0;i<12;i+=4){

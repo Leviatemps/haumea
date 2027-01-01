@@ -18,7 +18,7 @@ import {curtainWall} from './facades'
 import {roofSlabs,random} from './materials'
 import {Parts,cube,flat,glow,shadowMaterial} from './geometry'
 
-import {at,corners,crossings,cellSize,visibleBlock} from './avenue'
+import {bankAt,at,corners,crossings,cellSize,visibleBlock} from './avenue'
 import {cityBlocks} from './blocks'
 
 const iron=0x304355,warm=0xffdb8b,gold=0xff9c18
@@ -158,7 +158,8 @@ export async function district(scene:T.Scene,leaves:T.Material,liveShadows:boole
    for(let j=-6;j<=6;j++)p.box(j%2?iron:gold,j*.69,height+.009,z-.51,.72,.016,.84,0,.28)
  }
  for(const span of spans){
-   const z=along(span.start+.51*(span.end-span.start)),p=block(z),k=span.side
+   const stationZ=along(span.start+.51*(span.end-span.start)),q=at(stationZ)
+   const z=0,p=block(stationZ).frame(q.x,q.z,q.a),k=span.side
    const lift=anchorRise(span)-30
    // Trussed crane, a real anchor at the centre of its crossbeam.
    for(const a of [-1,1])for(const j of [-1,1])p.box(gold,k*8+a*1.25,48+lift/2,z+j*1.25,.25,96+lift,.25)
@@ -166,14 +167,14 @@ export async function district(scene:T.Scene,leaves:T.Material,liveShadows:boole
      p.box(0xe38a18,k*8,i,z,2.84,.24,2.84)
      p.box(gold,k*8,i+1.5,z-1.23,.19,4,.18,0,0,i%2?.69:-.69)
    }
-   p.frame(0,0,0,lift)
+   p.frame(q.x,q.z,q.a,lift)
    for(const dy of [0,1.6])p.box(gold,k*5,height+32+dy,z,20,.25,1.03)
    for(let i=-5;i<15;i++)p.box(0xe98e20,k*i,height+32.8,z-.45,.22,1.92,.17,0,0,i%2?.59:-.59)
    p.box(iron,0,height+31.85,z,1.42,.84,1.13)
    p.put(cube,glow,warm,0,height+31.48,z-.6,.85,.19,.09)
    p.box(iron,k*7.9,height+30.2,z-2.1,3.1,3.4,2.21)
  }
- pudong(block,tower,canopy,leaves,roof,roofPanel)
+ pudong(block,tower,canopy,leaves,roof)
  const waterfront=riverside(scene,tower,skyline,canopy)
  if(!liveShadows)bakeDaylight(scene)
  const subway=metro(scene)
@@ -196,8 +197,8 @@ export async function district(scene:T.Scene,leaves:T.Material,liveShadows:boole
    sky.position.y+=1.517*(57-Math.min(s-entry>0?(s-entry)*.24:0,16))
    const q=at(z,g.pathX(s,g.x))
    const slope=s<entry?floor(s+.5)-floor(s-.5):0
-   shadow.position.set(q.x,.03+floor(s),-q.z)
-   shadow.rotation.set(-Math.PI/2+Math.atan(slope),-q.a,0,'YXZ')
+   shadow.position.set(q.x,.03+floor(s)+bankAt(z)*g.pathX(s,g.x),-q.z)
+   shadow.rotation.set(-Math.PI/2+Math.atan(slope),-q.a,Math.atan(bankAt(z)),'YZX')
    const rise=smooth(g.y,0,1.7)
    shade.opacity=.64-.44*rise
    shadow.scale.set(1.07+.45*rise,1.49+.51*rise,1)

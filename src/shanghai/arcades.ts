@@ -16,7 +16,7 @@ export function arcades(scene:T.Scene,leaves:T.Material){
      c.fillStyle='#ffe1a0';c.textAlign='center';c.font='bold 64px sans-serif'
      c.fillText(i?'空中花园   GARDEN':'商场   GALLERIA',384,88)
    })})
-   const start=f.end+9,end=f.merge-13
+   const start=f.end+12,end=f.merge-16
    for(let s=start;s<=end;s++){
      const q=at(along(s))
      p.frame(q.x,q.z,q.a,i?height:0)

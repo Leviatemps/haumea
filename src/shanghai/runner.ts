@@ -6,6 +6,32 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {anatomy} from '../firenze/anatomy'
 import {Hero} from '../hero'
 
+// The source rig shares a material between scalp, beard and brows. Retain
+// complete connected locks, never fragments clipped at a fixed height.
+function scalp(geo:T.BufferGeometry){
+ const pos=geo.attributes.position,tri=geo.index!
+ const parent=Int32Array.from({length:pos.count},(_,i)=>i)
+ function root(i:number){
+   while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i]}
+   return i
+ }
+ for(let j=0;j<tri.count;j+=3){
+   const a=root(tri.getX(j))
+   parent[root(tri.getX(j+1))]=a
+   parent[root(tri.getX(j+2))]=a
+ }
+ const hair=new Set<number>(),keep:number[]=[]
+ for(let i=0;i<pos.count;i++)if(pos.getY(i)>1.75)hair.add(root(i))
+ for(let i=0;i<tri.count;i++)if(hair.has(root(tri.getX(i))))keep.push(tri.getX(i))
+ geo.setIndex(keep)
+ for(let i=0;i<pos.count;i++){
+   const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i)
+   const edge=T.MathUtils.smoothstep(z,.035,.068)*T.MathUtils.smoothstep(y,1.73,1.75)*(1-T.MathUtils.smoothstep(y,1.758,1.79))
+   pos.setY(i,y+edge*(.011*Math.exp(-(((x+.015)/.024)**2))+.0008*Math.sin(x*452)))
+ }
+ geo.computeVertexNormals()
+}
+
 // Refit the shared animation rig in bind space. No new skeleton or duplicate
 // animation download when the player changes worlds.
 export async function runner(){
@@ -27,12 +53,11 @@ export async function runner(){
    if(id>=8&&id!==9){node.visible=false;return}
    const geo=node.geometry as T.BufferGeometry
    const tri=geo.index!,pos=geo.attributes.position
-   if(id===1||id===3||id>4){
+   if(id===3)scalp(geo)
+   if(id===1||id>4){
      const keep:number[]=[]
      for(let j=0;j<tri.count;j+=3){
        const face=[tri.getX(j),tri.getX(j+1),tri.getX(j+2)]
-       if(id===3&&face.every(n=>pos.getY(n)<1.727&&pos.getZ(n)>.041&&Math.abs(pos.getX(n))<.072))continue
-       if(id===3&&face.every(n=>pos.getY(n)<1.668&&pos.getZ(n)>-.015))continue
        if(id>4&&face.every(n=>pos.getY(n)>1.105&&Math.abs(pos.getX(n))<.32))continue
        if(id>4&&face.every(n=>pos.getY(n)<1.078&&pos.getY(n)>.92&&Math.abs(pos.getX(n))>.08))continue
        if(id===1&&face.every(n=>pos.getZ(n)<-.19&&Math.abs(pos.getX(n))<.22))continue
@@ -116,7 +141,7 @@ export async function runner(){
          float x=abs(thread.x),y=thread.y,z=thread.z;
          ${id===3?`
            float fibre=thread.x*953.+y*336.+z*532.+4.*sin(65.*y+32.*z);
-           diffuseColor.rgb*=1.33+.36*sin(fibre*.19)+.59*sin(fibre)*(1.-smoothstep(1.,4.,fwidth(fibre)));
+           diffuseColor.rgb*=1.16+.13*sin(fibre*.19)+.33*sin(fibre*1.35)*(1.-smoothstep(1.,4.,1.35*fwidth(fibre)));
          `:id===2?`
            float fold=cos(113.*y+4.*sin(18.*y)+2.*sin(33.*x)+47.*z);
            float seam=1.-smoothstep(.001,.005,abs(z+.024+.012*sin(14.*y)));

@@ -96,16 +96,51 @@ function skyFrame(s:number,side=0){
  return {x:(reverse?half-x:x)+side*Math.cos(t),
    z:(back?skyEnd-forward:d>half?s:skyStart+forward)-side*Math.sin(a),a}
 }
-// The offset and its first two derivatives vanish where the bridge
-// rejoins the straight roofs. The same normal offsets all three lanes.
-export const bowStart=2400+420-liftHeight,bowEnd=bowStart+160
-export function at(s:number,side=0){
- if(s>bowStart&&s<bowEnd){
-   const t=Math.PI*(s-bowStart)/(bowEnd-bowStart)
-   const sn=Math.sin(t),x=26*sn**3
-   const a=Math.atan(78*Math.PI*sn*sn*Math.cos(t)/(bowEnd-bowStart))
-   return {x:x+side*Math.cos(a),z:s-side*Math.sin(a),a}
+// Pudong uses arc length, including the Dragon bridge. The rendering cells
+// and gameplay stay indexed by station, even where world Z advances slowly.
+export const eastStart=1700+420-liftHeight,bowStart=eastStart+700,bowEnd=bowStart+160
+const headings=[
+ [1700,0],[1708,0],[1738,35],[1752,35],[1772,45],[1782,45],
+ [1818,-45],[1828,-45],[1848,-35],[1862,-35],[1892,0],
+ [1900,0],[1920,12],[1940,0],[1960,-12],[1980,0],
+ [2024,0],[2048,45],[2072,0],[2096,-45],[2120,0],
+ // Constant heading through the cable span, S return through the glasshouse.
+ [2140,0],[2156,9],[2244,9],[2260,0],[2284,-24],[2300,-24],[2324,0],
+ [2340,9],[2350,0],[2362,0],[2372,-9],[2388,0],
+ [2560,0],[2578,-45],[2608,45],[2638,-45],[2656,0],
+ [2800,0],[2840,32],[2890,0],[2940,-32],[2980,0],[3000,0]
+]
+const count=1300*step
+const eastX=new Float64Array(count+1),eastZ=new Float64Array(count+1),eastAngle=new Float64Array(count+1)
+eastZ[0]=eastStart
+for(let i=1,j=1;i<=count;i++){
+ const s=1700+i/step
+ while(s>headings[j][0])j++
+ const [a,from]=headings[j-1],[b,to]=headings[j],t=(s-a)/(b-a)
+ let angle=(from+(to-from)*t*t*(3-2*t))*Math.PI/180
+ if(s>2400&&s<2560){
+   const f=Math.PI*(s-2400)/160
+   angle=Math.asin(78*Math.PI/160*Math.sin(f)**2*Math.cos(f))
  }
+ eastAngle[i]=angle
+ const mid=(angle+eastAngle[i-1])*.5
+ eastX[i]=eastX[i-1]+Math.sin(mid)/step
+ eastZ[i]=eastZ[i-1]+Math.cos(mid)/step
+}
+// Inward camber at the three reversals. Fade to flat on the approach slabs.
+export function bankAt(s:number){
+ if(s<=bowStart||s>=bowEnd)return 0
+ const t=Math.PI*(s-bowStart)/160
+ return -.072*Math.sin(t)*(2-3*Math.sin(t)**2)
+}
+function eastFrame(s:number,side:number){
+ const d=(s-eastStart)*step,i=Math.min(count-1,Math.floor(d)),u=Math.min(1,d-i)
+ const a=eastAngle[i]+(eastAngle[i+1]-eastAngle[i])*u
+ const x=eastX[i]+(eastX[i+1]-eastX[i])*u,z=eastZ[i]+(eastZ[i+1]-eastZ[i])*u
+ return {x:x+side*Math.cos(a),z:z-side*Math.sin(a)+Math.max(0,d-count)/step,a}
+}
+export function at(s:number,side=0){
+ if(s>=eastStart)return eastFrame(s,side)
  if(s>skyStart&&s<skyEnd)return skyFrame(s,side)
  if(s>=end)return {x:side,z:s,a:0}
  if(s<=0)return {x:side+xs[0],z:zs[0]+s,a:0}

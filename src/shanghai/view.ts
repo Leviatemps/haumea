@@ -15,7 +15,7 @@ import {anchorRise,gaps} from './course'
 import {district} from './city'
 import {street} from './street'
 import {runner} from './runner'
-import {at,bowStart,bowEnd,skyStart,skyEnd,eyeY} from './avenue'
+import {at,bankAt,eastStart,skyStart,skyEnd,eyeY} from './avenue'
 import {along,entry,exit,floor,height,smooth,liftDuration,type Run} from './course'
 
 export async function view(canvas:HTMLCanvasElement){
@@ -98,11 +98,14 @@ export async function view(canvas:HTMLCanvasElement){
    const pan=panorama*(settings.motion?1:.42)
    const a=pan*2.76,close=pan*pan
    // Anticipate the exit without cutting across the inside pavement.
-   const bend=z>skyStart-10&&z<skyEnd+10||z>bowStart-10&&z<bowEnd+10
+   const bend=z>skyStart-10&&z<skyEnd+10||z>=eastStart&&!span
+   const approachYaw=(station:number)=>Math.atan((g.pathX(station+1,u)-g.pathX(station-1,u))*.5)
+   const change=tunnel?0:approachYaw(s+4)-approachYaw(s-4)
    const turn=at(z+5).a-at(z-5).a
    const preview=at(z+10).a-origin.a
    const theta=origin.a+turn*.044+preview*(settings.motion?(portrait?.102:.17):.048)
-   const eye=s<entry?eyeY(s):y
+   const slope=bankAt(z),rise=slope*g.pathX(s,u)
+   const eye=s<entry?eyeY(s):y+rise
    const incline=s<entry?(eyeY(s+5)-eyeY(s-5))/10:0
    const followX=g.pathX(s,u*follow),lookX=g.pathX(s,u*.45)
    const cam=at(camZ,followX+offset)
@@ -143,7 +146,7 @@ export async function view(canvas:HTMLCanvasElement){
      const load=g.recovery
      camera.position.y-=.036*g.impact*smooth(load,0,.19)*(1-smooth(load,.19,.32))
    }
-   if(settings.motion)camera.rotateZ(.072*turn-.038*u-.094*swing*(span?.side??0)+
+   if(settings.motion)camera.rotateZ(.072*turn-.038*u+.42*slope-.094*swing*(span?.side??0)+
      glide*(.093*r.curve-.024*r.steer))
    sun.position.set(origin.x+30*sunSlope.x,y+30,-origin.z-4-30*sunSlope.z);sun.target.position.set(origin.x,y,-origin.z-4)
    wind.value.set(settings.motion?Math.max(.43*r.speed*r.weight,smooth(s,bund-22,bund-3)*(1-smooth(s,bund,bund+13))):0,g.time)
@@ -153,22 +156,23 @@ export async function view(canvas:HTMLCanvasElement){
    stance.reset()
    resetHead()
    hero.update(dt,r.on?'idle':pose,g.speed,(g.lane*1.94-u)*.58,g.slide?.83-g.slide:g.air,0,0,g.slide,false,g.jumps===2||g.recovery>0&&g.impact>.94,Math.abs(wall))
-   const motion=stride(g,turn)
-   look(g.time,pan*.45-turn*.55-preview*.22-(g.lane*1.94-u)*.24,.32+.65*smooth(s,0,350),dt,motion)
+   const motion=stride(g,turn+change)
+   look(g.time,pan*.45-turn*.55-preview*.22-change*.32-(g.lane*1.94-u)*.24,Math.min(1,.32+.43*smooth(s,0,350)+.17*smooth(g.speed,12,23)+motion.settle*.24+.05*Math.sin(g.time*3.1)),dt,motion)
    stance.apply(r,turn,g.time)
    if(boarding&&!boarding.hidden)stance.board(boarding)
    board.draw(r)
    const runnerPos=at(z,g.pathX(s,u+wall*.46))
-   const boardingYaw=Math.atan((g.pathX(s+1,u)-g.pathX(s-1,u))*.5)
+   const boardingYaw=approachYaw(s)
    const angle=r.on?r.yaw:.38*r.steer*r.weight,bank=r.on?r.roll:-.094*r.steer*r.support
-   hero.root.position.set(runnerPos.x,y+g.y+.016+.12*r.weight+r.deckLift,-runnerPos.z)
+   hero.root.position.set(runnerPos.x,y+rise+g.y+.016+.12*r.weight+r.deckLift,-runnerPos.z)
    hero.root.rotation.set(r.on?r.pitch-.46*r.pop:r.after>=0?r.pitch*r.weight:-.23*incline,-origin.a-.32*pan-angle-boardingYaw,
-     .51*wall-.22*turn*(1-r.weight)+bank,'YXZ')
+     .51*wall-(.22*turn+.13*change)*(1-r.weight)+bank+.38*slope,'YXZ')
    cable.visible=!!(span&&g.attached)
    if(span&&g.attached){
      hero.grip(1)
      wrist.getWorldPosition(hand)
-     target.set(0,height+anchorRise(span)+1.85,-along(span.start+.51*(span.end-span.start)))
+     const hook=at(along(span.start+.51*(span.end-span.start)))
+     target.set(hook.x,height+anchorRise(span)+1.85,-hook.z)
      cable.position.copy(hand).lerp(target,.5)
      cable.scale.y=target.distanceTo(hand)
      cable.quaternion.setFromUnitVectors(axis,target.sub(hand).normalize())
@@ -182,11 +186,12 @@ export async function view(canvas:HTMLCanvasElement){
    if(contact.visible){
      hero.feet.forEach((foot,i)=>{
        foot.getWorldPosition(stamp.position)
-       const pressure=1-smooth(stamp.position.y-y,.098,.39)
+       const pressure=1-smooth(stamp.position.y-y-rise,.098,.39)
        const forward=(stamp.position.x-origin.x)*Math.sin(origin.a)+(-stamp.position.z-origin.z)*Math.cos(origin.a)
-       const tread=s<entry?floor(s+forward):y
+       const side=(stamp.position.x-origin.x)*Math.cos(origin.a)+(stamp.position.z+origin.z)*Math.sin(origin.a)
+       const tread=s<entry?floor(s+forward):y+bankAt(z+forward)*side
        stamp.position.y=tread+.038
-       stamp.rotation.set(-Math.PI/2+Math.atan(incline),-origin.a,0,'YXZ')
+       stamp.rotation.set(-Math.PI/2+Math.atan(incline),-origin.a,Math.atan(slope),'YZX')
        stamp.scale.set(.32*pressure,.54*pressure,1)
        stamp.updateMatrix();contact.setMatrixAt(i,stamp.matrix)
      })
