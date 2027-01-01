@@ -1,4 +1,4 @@
-import {station,carCenter} from './metroPath'
+import {manifest,type Journey} from './passengers'
 import {dialogue} from './acting'
 import {patios,type Patio} from './terraces'
 import {inShop,servesCoffee,meal,serving,visits,units,passage,front,type Visit} from './shops'
@@ -52,7 +52,7 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
    }
    const layer=motion(),collar=motion(),fabric=motion(),part=motion()
    const unit=Math.abs(x)>6.7?units.find(u=>u.side===Math.sign(x)&&Math.abs(s-u.s)<=u.plot*.5):undefined
-   return {unit,activity:'walk' as Activity,seat:0,serveSide:0,s,x,role,visit,staff,tile,gait,layer,collar,fabric,part,service:0,patio:undefined as Patio|undefined,meeting:s,heading,speed,phase,partner,encounter:undefined as Encounter|undefined,female,older,scale,hair,...outfit,build,width,bulk,weight,drift,focus,blinkRate,earphones,watch,earCall,
+   return {unit,journey:undefined as Journey|undefined,activity:'walk' as Activity,seat:0,serveSide:0,s,x,role,visit,staff,tile,gait,layer,collar,fabric,part,service:0,patio:undefined as Patio|undefined,meeting:s,heading,speed,phase,partner,encounter:undefined as Encounter|undefined,female,older,scale,hair,...outfit,build,width,bulk,weight,drift,focus,blinkRate,earphones,watch,earCall,
      length:(older?1.09:1.26)*scale*outfit.stride,offset:r()*8,style:r(),skin:pick(skin),
      hairColor:older?pick([0x645d56,0x999891,0x383430]):pick([0x1f1b1b,0x17181c,0x352421,0x432d24])}
  }
@@ -306,23 +306,19 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
    const passenger=person(c.s-8.37,side*3.59,'shop',side*.51,0,r()*6.28,0)
    passenger.activity='taxi';passenger.style=.75;people.push(passenger)
  }
- // Waiting passengers stand behind the tactile strip, clear of the aisle.
- if(events.length){
-   // Sit at selected bench positions, leaving the vestibules and poles free.
-   for(const [bay,side] of [[142,1],[142,-1],[162,-1],[174,1],[178,-1],[190,1],[210,-1],[214,1],[238,-1],[250,1],[262,-1]]){
-     const s=station+bay+.325
-     const guest=person(s,carCenter+side*1.76,r()<.52?'phone':'stroll',-side*Math.PI/2,0,r()*6.28,0)
-     guest.seat=.57;guest.earCall=false;guest.style=.34;guest.scale=Math.min(1,guest.scale)
-     people.push(guest)
+ if(events.length)for(const ticket of manifest(seed)){
+   const {s,x,journey,heading,speed,phase,partner,meeting}=ticket
+   const role=journey==='talk'?'chat':journey==='scroll'||journey==='standPhone'?'phone':journey==='wait'&&r()<.28?'coffee':'stroll'
+   const guest=person(s,x,role,heading,speed,phase,partner)
+   guest.journey=journey;guest.meeting=meeting
+   guest.earCall=false
+   if(x>3){
+     if(journey!=='stand'&&journey!=='standPhone')guest.seat=.57
+     guest.scale=Math.min(1.02,guest.scale)
+     guest.earphones=journey==='rest'||journey==='ride'&&r()<.57
+     if(guest.seat)guest.gait.lean=journey==='rest'?.14:journey==='read'?.115:journey==='scroll'?.081:.012+r()*.043
    }
-   for(const at of [51,84,108,149,191,223,258,287,323,348]){
-     const s=station+at
-     people.push(person(s,-3.53,at%2?'phone':'coffee',1.3+r()*.45,0,r()*6.28,0))
-     if(at%3===0){
-       const phase=r()*6.28
-       people.push(person(s+4,-3.6,'chat',.24,0,phase,1),person(s+5.23,-3.38,'chat',Math.PI+.04,0,phase,-1))
-     }
-   }
+   people.push(guest)
  }
  // Keep background pedestrians off the bus bay, the metro stairwell and
  // parked vehicles. The playable passengers have their own paths.
@@ -344,11 +340,17 @@ export function location(p:Resident,s:number,seed=0){
  const delta=s-p.s
  // The street clock is based on route progress. Replays, pausing and seeking
  // all restore the same gathering without accumulating off-screen drift.
- const pace=routePace(p.meeting)
+ const pace=routePace(p.meeting)*(p.journey?.76:1)
  const elapsed=delta/pace
  const dir=Math.cos(p.heading)
  let x=p.x
  let z=p.s,walk=p.speed>0?1:0,metres=0
+ if(p.journey==='walk'){
+   const t=Math.tanh(elapsed*p.speed/2.5),travel=2.5*t
+   const station=p.s+dir*travel
+   return {x,z:station,yaw:p.heading,walk:1-t*t,metres:travel,cycle:travel/p.length+p.offset,
+     talking:false,gaze:0,elapsed,side:x,station}
+ }
  if(p.patio){
    const deck=p.patio
    // Walk towards the near end of the balcony, easing to a stop at the rail.

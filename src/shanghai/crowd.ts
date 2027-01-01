@@ -1,4 +1,5 @@
-import {metroY} from './metroPath'
+import {visiblePassenger} from './passengers'
+import {metroY,metroX} from './metroPath'
 import {reflections} from './mirrors'
 import {gesture} from './errands'
 import {couriers} from './couriers'
@@ -21,6 +22,7 @@ import {bund} from './transfer'
 import {touch} from '../config'
 
 const cloth=new T.MeshLambertMaterial({vertexColors:true})
+const silhouette=new T.SphereGeometry(.5,5,3)
 const simple=new T.SphereGeometry(.5,6,4)
 const round=new T.SphereGeometry(.5,12,9)
 const limbShape=new T.CylinderGeometry(.56,.42,1,7)
@@ -196,10 +198,12 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
    if(seed!==g.seed){
      seed=g.seed;population=residents(seed,g.obstacles);guests=residents(seed,[],true)
    }
+   const runnerX=metroX(g.distance,g.x)
    for(const a of upstairs?guests:population){
      if(upstairs&&(a.s>bund)!==(g.distance>=bund))continue
      const d=a.s-g.distance
      if(d< -15||d>68)continue
+     if(a.journey&&!visiblePassenger(a.x,a.s,camera.position.x,-camera.position.z))continue
      const taxi=a.encounter?.hazard.scene==='door'?alight(a.encounter.hazard,g.distance):undefined
      if(taxi&&!taxi.visible)continue
      const v=location(a,g.distance,g.seed),distance=v.station-g.distance
@@ -207,17 +211,35 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
      const y=a.patio?.y??metroY(a.s)
      bounds.center.set(v.x,y+.92,-v.z)
      if(!clip.intersectsSphere(bounds))continue
-     const near=distance<(upstairs?11:touch?12:15)
+     const near=distance<(a.journey?(touch?7:10):upstairs?11:touch?12:15)
      const seated=!!a.seat,inTrain=seated&&y<0
      const detailed=a.visit||a.staff||a.service||a.activity!=='walk'
-     const mid=seated||!!a.visit?.delivery||distance<(upstairs?33:detailed?34:touch?19:24)
+     const mid=a.journey?distance<(touch?15:21):seated||!!a.visit?.delivery||distance<(upstairs?33:detailed?34:touch?19:24)
      const size=a.scale,phase=v.cycle*tau,walk=v.walk,sw=Math.sin(phase),t=g.time+a.phase
+     // A cheap seated silhouette beyond the detailed area keeps knees bent
+     // at the tier boundary. The near rig retains the animated portrait.
+     if(a.journey&&!mid){
+       p.frame(v.x,v.z,v.yaw,y)
+       const shape=(c:number,x:number,h:number,z:number,w:number,b:number,d:number,tilt=0)=>
+         p.put(silhouette,matte,c,x,h,z,w,b,d,tilt)
+       const hip=seated?a.seat+.094:.957*size
+       shape(a.top,0,hip+.246*size,0,.49*a.width*size,.68*size,.344*size)
+       shape(a.skin,0,hip+.65*size,.018,.232*size,.298*size,.25*size)
+       shape(a.hairColor,0,hip+.724*size,-.014,.251*size,.195*size,.273*size)
+       for(const k of [-1,1]){
+         if(seated)shape(a.base,k*.104,hip-.017,.18,.17,.176,.52)
+         const z=seated?.34:k*.18*walk*Math.cos(phase)
+         shape(a.base,k*.104,hip*.53,z,.153,hip,.168)
+         shape(a.top,k*.214,hip+.245,.035,.122,.52,.148,seated?-.38:0)
+       }
+       continue
+     }
      const sample=walkCycle(v.cycle)
      const posture=carriage(a,v,g.time,sample)
      const move=gesture(a,v.elapsed,g.time)
      const parcel=a.visit?.delivery?collection((g.distance-a.visit.at)/pace(a.visit.shop.s),a.visit.pace):undefined
      const {sway,roll}=posture
-     const action=acting(a,v,distance,g.time,g.x)
+     const action=acting(a,v,distance,g.time,runnerX)
      const stoop=taxi?.crouch??0
      const lean=posture.lean+.42*stoop-(.062+.089*a.focus)*action.startle+(move.serve?.reach??0)*.188
      const bob=posture.bob-.345*stoop+(seated?(a.seat+.094)/size-.957:0)
@@ -253,7 +275,7 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
      const glance=action.yaw*(1-move.photo)+move.hail*.31*Math.sign(a.x)
      const pitch=action.pitch+move.pitch
      const listen=a.role==='chat'||a.role==='pair'||a.staff||!!a.service
-     const rotation=posture.turn-action.twist-.18*action.startle*Math.sign(v.side-g.x)
+     const rotation=posture.turn-action.twist-.18*action.startle*Math.sign(v.side-runnerX)
      const delivery=a.service?pickup(v.elapsed):undefined
      const torsoX=sway-roll*.46,torsoZ=lean*.49
      const shoulderWidth=.171*a.width
@@ -304,11 +326,22 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
          segment(white,torsoX+k*.067,shoulder+.051,torsoZ+.076+k*.067*rotation,
            torsoX+k*.043,shoulder-.135-.043*a.layer,torsoZ+.178+k*.043*rotation,.009,line)
        }
-       if(a.style<.196&&!a.staff&&!a.service&&(!a.encounter||a.encounter.index===1)){
+       if(!inTrain&&a.style<.196&&!a.staff&&!a.service&&(!a.encounter||a.encounter.index===1)){
          person(travelPack,a.bag,sway+roll*.936+lean*rotation,bob,-lean*.922,a.width,1,a.bulk,-lean,rotation,roll)
        }
      }
      // Local +z runs down the road, so the positive-Z bind face needs a half turn.
+     if(inTrain&&a.journey==='read'){
+       const by=hip+.252+.009*Math.sin(t*1.72)
+       for(const k of [-1,1]){
+         person(cube,a.bag,k*.073,by,.362,.151,.197,.019,-.64,k*.22)
+         person(cube,0xf5ebd7,k*.073,by+.012,.346,.144,.186,.014,-.64,k*.22)
+       }
+     }
+     if(inTrain&&a.journey==='ride'&&a.style>.49){
+       person(round,a.bag,0,hip+.17,.225,.324,.255,.17)
+       person(cube,0xbc9553,0,hip+.188,.312,.063,.041,.018)
+     }
      const faceZ=frontShift+(sample(14)-.076)*walk
      if(a.activity==='cook'){
        person(line,white,torsoX,head+.134,faceZ,.237,.125,.253)
@@ -377,7 +410,8 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
      for(const k of [-1,1]){
        const f=stepPose(v.cycle,a.length/size,walk,k,a.gait)
        const x=k*a.gait.stance*a.width,lift=f.lift
-       const y=seated?Math.max(.093,(a.seat-.381)/size):.093+lift,z=seated?.379+.031*k:f.z
+       const y=inTrain?.095:seated?Math.max(.093,(a.seat-.381)/size):.093+lift
+       const z=inTrain?.265+.068*a.focus+.041*k*a.gait.bias:seated?.379+.031*k:f.z
        if(near&&!seated&&lift<.19){
          const weight=1-lift/.19
          p.put(flat,shade,0xffffff,x*size,.027,(z+.052)*size,.255*weight*size,.422*weight*size,1,-Math.PI/2,-f.out)
@@ -410,12 +444,26 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
          hx=k*(.196+.046*Math.cos(3*t))
          hy=(1.106+(k>0?.127*move.kitchen:0))/size
          hz=(.324+.062*Math.sin(t*2.7+k))/size
+       }else if(inTrain){
+         // Targets relative to the lowered hips keep the wrists on the lap.
+         const breath=.009*Math.sin(t*1.72)
+         hx=k*(.115+.038*a.focus);hy=hip+.095+breath;hz=.28
+         if(a.journey==='read'){
+           hx=k*.132;hy=hip+.229+breath;hz=.351
+         }else if(a.journey==='scroll'){
+           hx=k*.074;hy=hip+.267+.08*check+breath;hz=.337+.027*Math.sin(t*1.38)
+           if(k<0){hx+=.023*Math.cos(t*4.6);hy-=.032}
+         }else if(a.journey==='talk'){
+           hy+=emphasis*.186;hx+=k*emphasis*.073;hz+=emphasis*.055
+         }else if(a.journey==='rest'){
+           hx=k*.048;hy+=.031*k;hz=.225
+         }
        }else if(seated){
          const bite=k===1?move.bite:0
          hx=k*(.181-.108*bite)
          hy=hip+.361+.179*bite
          hz=.371-.165*bite
-         if(a.activity==='salon'||inTrain&&!phone){hy=hip+.094;hz=.25}
+         if(a.activity==='salon'){hy=hip+.094;hz=.25}
        }else if(a.activity==='photo'){
          hx=k*.083;hy=1.072+.492*move.photo;hz=.274+.057*move.photo
        }else if(salon){
@@ -454,7 +502,7 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
          else if(a.focus>.38&&k===1)target(action.startle,.32,1.46,.31)
          else target(action.startle,.21*k,1.12,.205)
        }
-       const arm=bendArm(sx,shoulder,k*(call?.315:.257),1.101,call?.134:-.091+.44*walk*sample(8,k),hx,hy,hz-sz)
+       const arm=bendArm(sx,shoulder,k*(call?.315:.257),inTrain?hip+.143:1.101,call?.134:-.091+.44*walk*sample(8,k),hx,hy,hz-sz)
        arm.hz+=sz
        const sleeve=!uniform&&a.cut===8?white:coat
        if(near){
@@ -522,7 +570,7 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
          person(line,white,cx,cy+.068*scale*Math.cos(tilt),cz-.068*scale*Math.sin(tilt),.102*scale,.018*scale,.102*scale,tilt)
          person(line,0xe7d2af,cx,cy,cz,.092*scale,.057*scale,.092*scale,tilt)
        }
-       if(k<0&&a.style>.62&&!cup&&(!listen||a.activity==='elder')&&!a.visit?.delivery&&a.activity!=='commuter'){
+       if(!inTrain&&k<0&&a.style>.62&&!cup&&(!listen||a.activity==='elder')&&!a.visit?.delivery&&a.activity!=='commuter'){
          const bag=arm.hx-.036+.019*Math.sin(phase-.55)*walk
          person(cube,a.bag,bag,arm.hy-.257,arm.hz,.175,.321,.274,.14*sw*walk)
          for(const l of [-1,1])segment(black,bag,arm.hy,arm.hz,bag,arm.hy-.133,arm.hz+l*.089,.014,line)

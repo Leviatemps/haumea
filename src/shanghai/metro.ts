@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {Parts,cube,flat,glow} from './geometry'
+import {closedDoor,cushion,trainStart,trainEnd} from './passengers'
 import {paint,random} from './materials'
 import {lane,type Hazard} from './course'
 import {station,stationEnd,depth,metroY,metroX,doors,carCenter,laneScale,type Rail} from './metroPath'
@@ -148,7 +149,7 @@ export function metro(scene:T.Scene){
    }
  }
  // The two end cars have a dark windscreen, paired headlights and a coupler.
- const start=station+80,end=station+320
+ const start=trainStart,end=trainEnd
  for(const s of [start,end]){
    const p=parts(s,carCenter)
    p.box(ivory,0,1.55,0,4.28,4.34,.43)
@@ -185,7 +186,7 @@ export function metro(scene:T.Scene){
      p.box(0x274958,x,1.87,0,.16,1.17,3.36)
      p.box(0x497183,x,2.32,0,.165,.086,3.35)
      p.box(silver,x,1.94,-1.97,.19,3.62,.06)
-     if(bay===4||bay===16){
+     if(closedDoor(s)){
        for(const j of [-1,1]){
          p.box(silver,x,1.58,j*.82,.21,3.18,1.61)
          p.box(ink,x,1.9,j*.82,.22,1.49,1.18)
@@ -197,7 +198,7 @@ export function metro(scene:T.Scene){
      }else{
        p.box(ink,k*1.75,.29,0,.56,.37,3.79)
        for(let j=0;j<6;j++){
-         const z=-1.63+j*.65,c=j===0&&bay===8?0xd79451:0x269da6
+         const z=cushion(j),c=j===0&&bay===8?0xd79451:0x269da6
          p.box(c,k*1.71,.51,z,.67,.125,.63)
          p.box(c,k*1.98,.86,z,.103,.75,.63,0,0,-k*.13)
        }
