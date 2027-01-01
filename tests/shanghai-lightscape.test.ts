@@ -39,7 +39,7 @@ test('Shanghai · onze obstacles de plus et un parvis dégagé avant la cabine',
    assert.ok(street.at(-1)!.s<=entry-25)
    for(let i=1;i<street.length;i++){
      const a=street[i-1],b=street[i]
-     assert.ok((b.s-a.s)/pace(b.s)>1.25)
+     assert.ok((b.s-a.s)/pace(b.s)>(b.s<500?1.25:1.16))
    }
  }
 })

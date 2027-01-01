@@ -83,7 +83,7 @@ type RiderKit={rig:ReturnType<typeof limbs>,body:Anatomy,top:T.BufferGeometry,cl
  leather:T.Material,face:T.Material,ids:T.InstancedBufferAttribute,looks:T.InstancedBufferAttribute}
 export function couriers(p:Parts,shade:T.Material,g:Run,kit:RiderKit){
  for(const o of g.obstacles){
-   const bike=o.kind==='bike'
+   const bike=o.kind==='bike'||o.kind==='cycle'
    if(!bike&&o.kind!=='scooter')continue
    const d=o.s-g.distance
    if(d< -9||d>54)continue

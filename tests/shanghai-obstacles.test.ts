@@ -33,7 +33,7 @@ test('Shanghai · freinage continu, aucune collision à distance ou sur les deux
        while(g.distance<o.s+4)g.update(1/30)
        assert.equal(g.hearts,dir===o.lane?2:3)
      }
-     if(o.kind==='car'){
+     if(o.kind==='car'&&o.scene!=='door'){
        let last=Infinity
        for(let s=o.s-50;s<=o.s+4;s+=.25){
          const car=reversing(o,s,seed)

@@ -1,3 +1,4 @@
+import {mechanism} from './streetEvents'
 import {bicycles} from './patina'
 import {parked,parkedBicycle} from './couriers'
 import {roofEquipment} from './roofs'
@@ -42,19 +43,27 @@ export function street(scene:T.Scene,body:Anatomy,atlas:Cast,walkCycle:WalkCycle
    }
    for(const o of g.obstacles){
      if((o.s>bund)!==(s>=bund)||o.s<s-7||o.s>s+93||o.kind==='crane'||o.kind==='gap')continue
-     if(o.kind==='scooter'||o.kind==='taxi'||o.kind==='bike'||o.kind==='group'||o.kind==='crowd'||o.kind==='car')continue
+     if(o.kind==='cycle'||o.kind==='scooter'||o.kind==='taxi'||o.kind==='bike'||o.kind==='group'||o.kind==='crowd'||o.kind==='car')continue
+     if(o.scene==='falling'||o.scene==='shutter'||o.scene==='ladder'){
+       const q=at(o.s)
+       mechanism(p.frame(q.x,q.z,q.a),o,s,t)
+       continue
+     }
      // The fabric edge and scaffold crossbar sit one metre in front of the centre.
      const q=at(along(o.s)+(o.kind==='beam'&&o.s<entry?1.03:0))
      p.frame(q.x,q.z,q.a)
      if(o.s>entry&&o.s<bund){equipment(p,shade,o,g);continue}
-     const x=obstacleX(o,s),z=0,y=floor(o.s)
+     const x=obstacleX(o,s,g.seed),z=0,y=floor(o.s)
      if(o.kind==='trench'){works.repair(p,shade,o.s,t);continue}
      if(o.kind==='beam'&&o.s<entry){works.passage(p,shade,o.s===223||o.s===546);continue}
      if(o.kind==='cart'){
        p.put(flat,shade,0xffffff,x,y+.026,z,2.52,1.88,1,-Math.PI/2)
        p.box(dark,x,y+.26,z,1.67,.1,.91)
        for(const k of [-1,1]){
-         for(const d of [-1,1])p.rod(dark,x+k*.65,y+.131,z+d*.33,.244,.09,.244,0,0,Math.PI/2)
+         for(const d of [-1,1]){
+           p.rod(dark,x+k*.65,y+.131,z+d*.33,.244,.09,.244,Math.PI/2)
+           p.box(0xc8c9bc,x+k*.65,y+.131,z+d*.38,.173,.038,.014,0,0,-x/.122)
+         }
          p.box(0x915225,x+.398*k,y+.5,z,.74,.34,.78)
          for(let j=0;j<3;j++)p.box(0xc78d52,x+.4*k,y+.37+j*.129,z-.4,.78,.1,.07)
          for(let j=0;j<10;j++)p.ellipse(j%3?0xff8513:0xffae24,x+.4*k+(j%4-1.5)*.165,y+.683+.062*Math.sin(j),z+Math.cos(j*2.39)*.247,.182,.167,.179)

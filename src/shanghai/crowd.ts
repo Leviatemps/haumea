@@ -214,7 +214,8 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
      const move=gesture(a,v.elapsed,g.time)
      const parcel=a.visit?.delivery?collection((g.distance-a.visit.at)/pace(a.visit.shop.s),a.visit.pace):undefined
      const {sway,roll}=posture
-     const lean=posture.lean+(move.serve?.reach??0)*.188
+     const action=acting(a,v,distance,g.time,g.x)
+     const lean=posture.lean-.104*action.startle+(move.serve?.reach??0)*.188
      const bob=posture.bob+(seated?(a.seat+.094)/size-.957:0)
      const hip=.957-.029*walk+bob,shoulder=1.376+bob,head=1.608+bob-(a.older?.012:0)
      const coat=a.top,skin=a.skin,yaw=v.yaw
@@ -245,7 +246,6 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
        }
        continue
      }
-     const action=acting(a,v,distance,g.time,g.x)
      const glance=action.yaw*(1-move.photo)+move.hail*.31*Math.sign(a.x)
      const pitch=action.pitch+move.pitch
      const listen=a.role==='chat'||a.role==='pair'||a.staff||!!a.service
@@ -437,6 +437,15 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
          if(move.point)target(move.point,.37,1.559,.419)
          if(parcel)target(parcel.reach,.382,1.027+.122*parcel.lift,.193)
        }else if(move.watch)target(move.watch,.008,1.245,.346)
+       if(a.role==='porter'){
+         target(1,k*.181,1.246+.032*Math.sin(v.elapsed*8.2),.255)
+       }else if(a.role==='jogger'){
+         target(1,k*.212,1.17+.142*k*Math.sin(phase),.249+.237*k*Math.sin(phase))
+       }else if(action.startle&&!cup&&!call){
+         if(phone)target(action.startle,.144,1.03,.187)
+         else if(a.focus>.38&&k===1)target(action.startle,.32,1.46,.31)
+         else target(action.startle,.21*k,1.12,.205)
+       }
        const arm=bendArm(sx,shoulder,k*(call?.315:.257),1.101,call?.134:-.091+.44*walk*sample(8,k),hx,hy,hz-sz)
        arm.hz+=sz
        const sleeve=!uniform&&a.cut===8?white:coat

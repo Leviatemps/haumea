@@ -1,3 +1,4 @@
+import {passengerDoor,deliveryTruck,platform} from './streetEvents'
 import {queue} from './mobility'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {lights} from './urban'
@@ -35,11 +36,24 @@ function bus(p:Parts){
 const gold=0xf2ab28,warm=0xffe6a3
 export function traffic(p:Parts,shade:T.Material,g:Run){
  for(const o of g.obstacles){
-   if(o.kind!=='car'||g.distance<o.s-67||g.distance>o.s+10)continue
+   if(g.distance<o.s-67||g.distance>o.s+12)continue
+   if(o.scene==='bus'||o.scene==='metro'){
+     if(o.scene==='bus'){
+       const side=-o.lane,q=at(o.s+1,4.58*side)
+       p.frame(q.x,q.z,q.a)
+       p.put(flat,shade,0xffffff,0,.026,0,3.54,11.38,1,-Math.PI/2)
+       bus(p)
+     }
+     platform(p,o,g.distance)
+   }
+   if(o.kind!=='car')continue
    const car=reversing(o,g.distance,g.seed)
    const q=at(o.s+car.z,car.x)
    p.frame(q.x,q.z,q.a+car.yaw)
    p.put(flat,shade,0xffffff,0,.022,0,3.47,6.12,1,-Math.PI/2)
+   const flash=Math.sin(g.time*9.3)>0
+   if(o.scene==='door'){passengerDoor(p,o,g.distance,flash);continue}
+   if(o.scene==='lorry'){deliveryTruck(p,car.braking,flash);continue}
    const paint=[0xedece4,0x23546e,0x46525b,0x963639][(g.seed+Number(o.s>300))%4]
    automobile(p,paint,false,car.z,{reverse:true,braking:car.braking,indicator:Math.sin(g.time*9.3)>0?car.side:0})
  }

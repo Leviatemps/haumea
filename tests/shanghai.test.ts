@@ -116,9 +116,12 @@ test('Shanghai · 1,6 km et trois cœurs en suivant les signaux sur les deux tra
  }
 })
 
-test('Shanghai · vitesse de course majorée de 20 % en rue et sur les toits',()=>{
- for(const s of [0,64,200,395,exit+20,exit+131,exit+337,bund-6]){
-   assert.ok(Math.abs(new Run(0,s).speed/(10.4+.0056*(s<entry?s:s-entry+416))-1.2)<1e-8)
+test('Shanghai · allure progressive de 45 à 70 km/h, freinage dans les quatre virages',()=>{
+ for(const [s,kmh] of [[0,45],[150,49],[350,54],[500,57],[650,62],[entry,64],[exit,64],[bund,69],[finish,70]]){
+   assert.ok(Math.abs(pace(s)*3.6-kmh)<1e-8)
+ }
+ for(let s=1;s<=finish;s++){
+   assert.ok(pace(s)>=pace(s-1)&&pace(s)-pace(s-1)<.01)
  }
  for(const s of [128,322,456,600]){
    assert.ok(Math.abs(new Run(0,s).speed/pace(s)-.77)<1e-8)

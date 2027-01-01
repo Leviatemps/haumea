@@ -165,40 +165,49 @@ export function cityBlocks(block:Block,fronts:T.Texture,tree:T.Texture,tower:T.M
    }
  }
  function furniture(p:Parts,k:number,z:number,food:boolean,bin:boolean,unit:Unit){
+   // Reserve kerb space on either mirrored route, preserving the random
+   // stream for the rest of the block and the café tables behind the kerb.
+   const s=unit.s+z
+   const reserved=[176,572].some(v=>Math.abs(s-v)<4.2)||
+     [223,247].some(v=>Math.abs(s-v-2.5)<3.5)||Math.abs(s-432)<6.6
    const x=k*(4.42+r()*.21)
    const kind=r()
-   if(bin){
-     sortingBin(p,x,z)
-   }else if(kind<(food?.21:.50)){
-     wear.leaves.push(...fallenLeaves(unit.s+z,x,unit.id))
-     const size=7.6+r()*3.8,offset=.083*size*.86
-     p.put(flat,trees,k>0?0xe2e1cd:0xffffff,x+offset*Math.cos(.2),size*.5-.07,z+offset*Math.sin(.2*k),size*.86,size,1,0,.2*k)
-     p.put(flat,trees,0xdeddc6,x,size*.5-.065,z+size*.076*.83,size*.76,size,1,0,1.59)
-     // Keep the crown pointing away from the sun, even on the east-west avenue.
-     const a=Math.atan2(sunSlope.x,sunSlope.z)-p.angle
-     const reach=size*.57*Math.hypot(sunSlope.x,sunSlope.z)
-     p.put(leafShadow,treeShade,0x090d19,x-reach*Math.sin(a),.019,z-reach*Math.cos(a),
-       size*.75,size*.79,1,-Math.PI/2,Math.PI-a)
-     p.box(0x756759,x,.135,z,1.12,.27,1.4)
-     p.box(0x352f23,x,.274,z,1,.032,1.22)
-   }else if(kind<.76){
-     p.rod(iron,x,2.18,z,.12,4.36,.12)
-     p.rod(iron,x,.49,z,.23,.98,.23)
-     for(const l of [-1,1]){
-       p.box(iron,x,4.09,z+l*.39,.068,.07,.83)
-       p.ellipse(0xffe6bc,x,4.38,z+l*.73,.41,.58,.41)
-       p.rod(iron,x,4.65,z+l*.73,.35,.08,.35)
-     }
+   if(reserved){
+     if(!bin&&kind<(food?.21:.50))r()
    }else{
-     for(const j of [-1,1]){
-       p.box(iron,x,.231,z+j*.69,.51,.461,.08)
-       p.box(iron,x+k*.258,.655,z+j*.69,.06,.645,.069,0,0,-k*.14)
-       p.box(iron,x,.626,z+j*.69,.56,.052,.054)
+     if(bin){
+       sortingBin(p,x,z)
+     }else if(kind<(food?.21:.50)){
+       wear.leaves.push(...fallenLeaves(unit.s+z,x,unit.id))
+       const size=7.6+r()*3.8,offset=.083*size*.86
+       p.put(flat,trees,k>0?0xe2e1cd:0xffffff,x+offset*Math.cos(.2),size*.5-.07,z+offset*Math.sin(.2*k),size*.86,size,1,0,.2*k)
+       p.put(flat,trees,0xdeddc6,x,size*.5-.065,z+size*.076*.83,size*.76,size,1,0,1.59)
+       // Keep the crown pointing away from the sun, even on the east-west avenue.
+       const a=Math.atan2(sunSlope.x,sunSlope.z)-p.angle
+       const reach=size*.57*Math.hypot(sunSlope.x,sunSlope.z)
+       p.put(leafShadow,treeShade,0x090d19,x-reach*Math.sin(a),.019,z-reach*Math.cos(a),
+         size*.75,size*.79,1,-Math.PI/2,Math.PI-a)
+       p.box(0x756759,x,.135,z,1.12,.27,1.4)
+       p.box(0x352f23,x,.274,z,1,.032,1.22)
+     }else if(kind<.76){
+       p.rod(iron,x,2.18,z,.12,4.36,.12)
+       p.rod(iron,x,.49,z,.23,.98,.23)
+       for(const l of [-1,1]){
+         p.box(iron,x,4.09,z+l*.39,.068,.07,.83)
+         p.ellipse(0xffe6bc,x,4.38,z+l*.73,.41,.58,.41)
+         p.rod(iron,x,4.65,z+l*.73,.35,.08,.35)
+       }
+     }else{
+       for(const j of [-1,1]){
+         p.box(iron,x,.231,z+j*.69,.51,.461,.08)
+         p.box(iron,x+k*.258,.655,z+j*.69,.06,.645,.069,0,0,-k*.14)
+         p.box(iron,x,.626,z+j*.69,.56,.052,.054)
+       }
+       for(let j=0;j<3;j++)p.box(0x925434,x+k*(.252+.019*j),.692+.116*j,z,.073,.102,1.85,0,0,-k*.14)
+       for(let j=0;j<5;j++)p.box(0x945837,x+j*.136-.265,.54,z,.12,.08,1.87)
      }
-     for(let j=0;j<3;j++)p.box(0x925434,x+k*(.252+.019*j),.692+.116*j,z,.073,.102,1.85,0,0,-k*.14)
-     for(let j=0;j<5;j++)p.box(0x945837,x+j*.136-.265,.54,z,.12,.08,1.87)
+     p.put(flat,shade,0xffffff,x,.023,z,1.76,2.67,1,-Math.PI/2)
    }
-   p.put(flat,shade,0xffffff,x,.023,z,1.76,2.67,1,-Math.PI/2)
    // Preserve the street's original random sequence for the next block.
    if(food&&r()<.56)r()
    const plan=table(unit)

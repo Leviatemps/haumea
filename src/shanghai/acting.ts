@@ -40,7 +40,7 @@ export function acting(a:Resident,v:Position,distance:number,time:number,runnerX
  const beat=loop(t+a.offset,4.9+2.6*a.focus)
  const sip=a.role==='coffee'&&!a.visit?pulse(beat,.12,.73,1.08,1.61):0
  const check=watch?pulse(beat,.4,1.12,2.12,2.69):0
- const share=group?.hazard.kind==='group'&&group.hazard.s>60?pulse(group.hazard.s-v.station+distance,2,7,17,23):0
+ const share=group?.hazard.kind==='group'&&!group.hazard.scene&&group.hazard.s>60?pulse(group.hazard.s-v.station+distance,2,7,17,23):0
  const stop=a.role==='cross'?1-v.walk:0
  const scan=stop*Math.sin(2.4*v.elapsed+a.phase)*.69
  const pointing=group?.index===0?share*(.54+.46*speaking):0
@@ -55,15 +55,20 @@ export function acting(a:Resident,v:Position,distance:number,time:number,runnerX
  if(a.service)yaw=.08*idle
  const target=group&&!pair?(group.index===2?.06:a.partner*.96):sign*.69
  yaw+=notice*(target-yaw)
+ // People turn only when passed closely. A few recoil, others lift a hand.
+ const proximity=1-smooth(Math.abs(v.side-runnerX),.63,1.86)
+ const startle=group&&a.role!=='porter'?proximity*pulse(distance,-5,-1.7,.58,watch?2.8:5.7):0
+ const follow=startle*smooth(-distance,0,3.8)
+ yaw+=sign*(a.role==='jogger'?.86*startle:.68*follow)
  const nod=hearing*(.044+.061*Math.sin(6.6*t))+.042*pause
- const pitch=(a.older?.062:.012)+.022*Math.sin(t*1.86)+nod-.10*sip+
+ const pitch=-.112*startle+(a.older?.062:.012)+.022*Math.sin(t*1.86)+nod-.10*sip+
    (watch?.27+.19*check:0)*(1-notice)+share*(watch?.08:.22)+.04*speaking*Math.sin(5.3*t)
  const emphasis=speaking*(.48+.38*Math.sin(3.7*t+a.offset)+.14*Math.sin(t*7.7))*(1-notice)
  const talk=(speaking+(a.staff?smooth(v.gaze,.25,.69):0)+(a.earCall?smooth(Math.sin(t*2),0,.7):0))*(1-notice)
  const mouth=talk*(.49+.28*Math.sin(16.2*t)+.21*Math.sin(26.3*t+.47))
  const blink=1-smooth(Math.abs(Math.sin(.61*t*a.blinkRate+.22*Math.sin(t*1.16)+a.offset)),.016,.087)
- return {yaw,pitch,emphasis,nod,pointing,share,check,sip,mouth,blink,notice,
-   eyes:.68*yaw+.27*Math.sin(2.6*t+a.offset),twist:(together?.19:.09)*yaw+.061*emphasis}
+ return {yaw,pitch,emphasis,nod,pointing,share,check,sip,mouth,blink,notice,startle,follow,
+   eyes:.68*yaw+.27*Math.sin(2.6*t+a.offset),twist:sign*.31*follow+(together?.19:.09)*yaw+.061*emphasis}
 }
 
 // The feet use distance as their clock. Asymmetry only changes the swinging

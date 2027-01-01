@@ -1,11 +1,17 @@
 // Plan coordinates use positive z for progress, converted to -Z at render time.
 // Each bend totals exactly a quarter turn, with short easements at either end.
 export const entry=716
-// Stretch the last approach to the lift without speeding up the roof jumps.
-// The first streets keep their pace and the roof keeps its old take-off windows.
+// Cruise speed in km/h. The vertical trip adds no acceleration. Curves,
+// rolling resistance and station approaches still slow the actual runner.
+const speeds=[[0,45],[150,49],[350,54],[500,57],[650,62],[entry,64],[entry+64,64],[1300,69],[1600,70]]
 export function pace(s:number){
- const progress=s<=396?s:s<entry?396+20*(s-396)/(entry-396):416+s-entry
- return 1.2*(10.4+.0056*progress)
+ for(let i=1;i<speeds.length;i++){
+   const [end,high]=speeds[i]
+   if(s>end)continue
+   const [start,low]=speeds[i-1]
+   return (low+(high-low)*Math.max(0,s-start)/(end-start))/3.6
+ }
+ return 70/3.6
 }
 export const bends=[
  {s:128,side:1,label:'Rue des lanternes'},

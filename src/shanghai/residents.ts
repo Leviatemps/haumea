@@ -3,11 +3,11 @@ import {patios,type Patio} from './terraces'
 import {servesCoffee,meal,serving,visits,units,passage,front,type Visit} from './shops'
 import {pace as routePace,entry,at,streets,crossings,corners,pedestrianGreen} from './avenue'
 import {random} from './materials'
-import {smooth,walker,partySize,type Hazard} from './course'
+import {ladder,smooth,walker,partySize,type Hazard} from './course'
 import {wardrobe} from './wardrobe'
 
 const skin=[0xc9916c,0xe0b28a,0xd19a73,0x9e664e,0xe7be9e,0xba8363]
-type Role='phone'|'chat'|'stroll'|'pair'|'cross'|'coffee'|'shop'
+type Role='porter'|'jogger'|'phone'|'chat'|'stroll'|'pair'|'cross'|'coffee'|'shop'
 export type Activity='walk'|'child'|'parent'|'elder'|'escort'|'commuter'|'photo'|'taxi'|'glasses'|'hair'|'diner'|'waiter'|'cook'|'salon'|'counter'
 type Encounter={hazard:Hazard,index:number}
 export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false){
@@ -153,13 +153,31 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
  // Cast the playable groups separately from background walkers. The
  // first pair strolls towards us, the later group has stopped for directions.
  for(const hazard of events){
+   if(hazard.scene==='ladder'){
+     for(const side of [-1,1]){
+       const actor=person(hazard.s-.26,side*2.85,'porter',Math.PI,1.03,r()*6.28,0)
+       actor.meeting=hazard.s;actor.encounter={hazard,index:side}
+       actor.scale=1;actor.style=.12;actor.hat=true;actor.cut=6
+       actor.top=0xe2691b;actor.base=0x203546;actor.skirt=actor.shorts=false
+       actor.bag=0xffbc2f
+       people.push(actor)
+     }
+     continue
+   }
    if(hazard.kind==='crowd'){
      let phase=0
      for(let i=0;i<partySize(hazard,seed);i++){
        const a=walker(hazard,hazard.s,i)
        if(a.side!==1)phase=r()*6.28
-       const role=a.side?'pair':(i+hazard.s)%2?'stroll':'coffee'
-       const actor=person(a.z,a.x,role,Math.PI,a.speed,phase,-a.side)
+       const role=a.side?'pair':hazard.scene==='jog'?'jogger':(i+hazard.s)%2?'phone':'coffee'
+       const actor=person(a.z,a.x,role,role==='jogger'?0:Math.PI,a.speed,phase,-a.side)
+       if(role==='jogger'){
+         actor.earphones=actor.shorts=true;actor.skirt=false;actor.cut=1
+         actor.top=hazard.lane>0?0x268e98:0xc6532f
+         actor.style=.1;actor.length=1.97;actor.swing=1.13
+         Object.assign(actor.gait,{contact:.39,clearance:1.46,lean:.12,rise:1.31})
+       }
+       if(role==='phone')actor.earCall=false
        actor.encounter={hazard,index:i}
        actor.meeting=hazard.s
        people.push(actor)
@@ -167,11 +185,11 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
      continue
    }
    if(hazard.kind!=='group')continue
-   const phase=r()*6.28,walking=hazard.s<60
+   const phase=r()*6.28,walking=hazard.s<60||hazard.scene==='crossing'
    for(let i=0;i<partySize(hazard,seed);i++){
      const a=walker(hazard,hazard.s,i)
      const heading=walking?Math.PI:(i===0?1.83:i===1?-1.31:Math.PI-.21)
-     const actor=person(a.z,a.x,walking?'pair':i===1?'phone':'chat',heading,walking?1.12:0,
+     const actor=person(a.z,a.x,walking?(hazard.scene==='crossing'&&i===1?'phone':'pair'):i===1?'phone':'chat',heading,a.speed,
        phase,i===0?1:i===1?-1:0)
      actor.encounter={hazard,index:i}
      actor.meeting=hazard.s
@@ -270,7 +288,7 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
  // passenger is on the side from which the taxi actually approaches.
  for(const c of corners){
    if((seed+c.s)%3===1&&c.s>200)continue
-   const tourist=person(c.s-6.1,-c.side*3.48,'shop',c.side*1.13,0,r()*6.28,0)
+   const tourist=person(c.s-6.1,-c.side*3.78,'shop',c.side*1.13,1.12,r()*6.28,0)
    tourist.activity='photo';tourist.style=.11;people.push(tourist)
  }
  for(const c of crossings){
@@ -279,7 +297,15 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
    const passenger=person(c.s-8.37,side*3.59,'shop',side*.51,0,r()*6.28,0)
    passenger.activity='taxi';passenger.style=.75;people.push(passenger)
  }
- return people
+ // Keep background pedestrians off the bus bay, the metro stairwell and
+ // parked vehicles. The playable passengers have their own paths.
+ return people.filter(a=>a.encounter||a.visit||a.staff||a.service||a.seat||Math.abs(a.x)>6.7||
+   !events.some(o=>{
+     const side=Math.sign(a.x)
+     if(o.scene==='bus')return side===-o.lane&&Math.abs(a.s-o.s-1)<10
+     if(o.scene==='metro')return side===(-o.lane||1)&&Math.abs(a.s-o.s-2)<7.5
+     return o.scene==='door'&&side===o.lane&&Math.abs(a.x)<4.95&&Math.abs(a.s-o.s)<6
+   }))
 }
 export type Resident=ReturnType<typeof residents>[number]
 
@@ -317,10 +343,32 @@ export function location(p:Resident,s:number,seed=0){
    return {x:q.x,z:q.z,yaw,walk:f.walk,metres:f.along,cycle:f.along/p.length+p.offset,
      talking:false,gaze:0,elapsed,side:x,station}
  }
+ if(p.activity==='photo'){
+   // Ease to a standstill before lifting the camera, then resume walking.
+   const before=Math.min(0,elapsed+2.32),after=Math.max(0,elapsed+.25)
+   const approach=before*before/(.58-before),departure=after*after/(.58+after)
+   const metres=p.speed*(departure-approach)
+   const walk=1-(.58/(.58+after-before))**2
+   const station=p.s+metres,q=at(station,x)
+   return {x:q.x,z:q.z,yaw:q.a+p.heading*(1-walk),walk,metres,cycle:metres/p.length+p.offset,
+     talking:false,gaze:0,elapsed,side:x,station}
+ }
  if(p.encounter){
    const {hazard,index}=p.encounter
+   if(hazard.scene==='ladder'){
+     const f=ladder(s,hazard.s),station=f.z+.255,q=at(station,x)
+     return {x:q.x,z:q.z,yaw:q.a+Math.PI,walk,metres:f.step,cycle:f.step/p.length+p.offset,
+       talking:false,gaze:0,elapsed:(s-hazard.s)/pace,side:x,station}
+   }
    const a=walker(hazard,s,index)
    z=a.z;x=a.x;metres=a.step
+   if(hazard.scene){
+     const forward=walker(hazard,s+.1,index)
+     const yaw=Math.atan2(forward.x-x,forward.z-z)
+     const q=at(z,x),gaze=dialogue((s-p.meeting)/pace,p.phase)
+     return {x:q.x,z:q.z,yaw:q.a+yaw,walk,metres,cycle:metres/p.length+p.offset,
+       talking:p.role==='pair'&&p.partner*gaze>.13,gaze,elapsed,side:x,station:z}
+   }
  }else if(p.role==='cross'){
    const travel=Math.max(0,delta-pedestrianGreen)/pace
    walk=smooth(travel,0,.4)

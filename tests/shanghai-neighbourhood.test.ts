@@ -1,3 +1,4 @@
+import {pace} from '../src/shanghai/avenue'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {location,residents} from '../src/shanghai/residents'
@@ -46,7 +47,7 @@ test('Shanghai · le livreur prend sa commande avant de franchir la porte et tou
    assert.ok(orders.length)
    for(const v of orders){
      assert.ok(v.exiting&&[0,1,3].includes(v.shop.kind))
-     const speed=1.2*(10.4+.0056*v.shop.s)
+     const speed=pace(v.shop.s)
      let prev=passage(v,v.at-4*speed)
      for(let i=-399;i<=310;i++){
        const time=i/100,f=passage(v,v.at+time*speed),bag=collection(time,v.pace)

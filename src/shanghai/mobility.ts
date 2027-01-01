@@ -14,6 +14,12 @@ export function queue(delta:number,row:number,side:number){
 export function riding(o:Hazard,s:number){
  const delta=s-o.s,bike=o.kind==='bike',side=o.lane
  const x=obstacleX(o,s)
+ if(o.kind==='cycle'){
+   const travel=.31*delta
+   const slope=.03672*Math.cos(delta*.102)
+   return {x,z:o.s+travel,yaw:Math.atan2(slope,.31),travel,pedal:travel*1.46,stopped:0,
+     lean:-.073*Math.sin(delta*.102),look:.58*smooth(delta,-16,-7)*(1-smooth(delta,-4,4))}
+ }
  if(bike){
    const travel=1.98-side*x
    const stopped=smooth(delta,-8,-4)*(1-smooth(delta,4,9))
@@ -26,9 +32,9 @@ export function riding(o:Hazard,s:number){
  }
  // The scooter faces the player. Follow the tangent of the lane change,
  // looking into the turn before the front wheel enters it.
- const ahead=Math.max(0,-delta-26)
+ const ahead=Math.max(0,-delta-30)
  const travel=.4*(delta+ahead-6*Math.tanh(ahead/6))
- const slope=(obstacleX(o,s+.05)-obstacleX(o,s-.05))*10
+ const slope=(obstacleX(o,s+.01)-obstacleX(o,s-.01))*50
  const lean=side*.128*(Math.sin(Math.PI*smooth(delta,-28,-14))-.74*Math.sin(Math.PI*smooth(delta,-16,-5)))
  return {x,z:o.s-travel,yaw:Math.PI-Math.atan2(slope,.4),travel,pedal:0,stopped:0,
    lean,look:side*.34*Math.sin(Math.PI*smooth(delta,-34,-16))}
