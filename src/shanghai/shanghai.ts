@@ -1,5 +1,5 @@
 import {bund,duration} from './transfer'
-import {Run,district,entry,exit,finish,spans} from './course'
+import {Run,district,entry,exit,finish,spans,skateJump,skateLength} from './course'
 import {view} from './view'
 import {ShanghaiSounds} from './sounds'
 import {icon,circle} from '../ui/art'
@@ -24,9 +24,10 @@ export async function start(play=false,context?:AudioContext){
  const manual=qa&&params.get('qa')!=='live'
  let helicopter=params.get('essai')==='vol'
  let portrait=params.get('essai')==='portrait'
+ let skate=params.get('essai')==='skate'
  let extension=params.get('essai')==='rues'
  let roofs=params.get('essai')==='toits'
- let practice=extension||roofs||portrait||helicopter||params.get('essai')==='filin'
+ let practice=skate||extension||roofs||portrait||helicopter||params.get('essai')==='filin'
  let seen=storage.read('shanghai_flight',false)
  const audio=new ShanghaiSounds(context)
  loading(.14)
@@ -51,13 +52,13 @@ export async function start(play=false,context?:AudioContext){
    const label=start?'上海　/　2026':help?'Shanghai　/　2026':pause?'Shanghai　/　'+num(g.distance)+' m':won?'Lujiazui · Pudong':g.hit
    const title=start?'Shanghai':help?'Commandes':pause?'Pause':won?'Arrivée':'Fin de course'
    let actions=''
-   if(start)actions=button('restart',extension?'Explorer les rues':roofs?'Sur les toits':portrait?'Prendre l’ascenseur':helicopter?'Vers l’héliport':practice?'Essayer le filin':'Courir',true)+button('help','Commandes')
+   if(start)actions=button('restart',skate?'Essayer le skate':extension?'Explorer les rues':roofs?'Sur les toits':portrait?'Prendre l’ascenseur':helicopter?'Vers l’héliport':practice?'Essayer le filin':'Courir',true)+button('help','Commandes')
    if(pause)actions=button('resume','Reprendre',true)+button('restart','Recommencer')+button('help','Commandes')
    if(help)actions=button('back','Retour',true)
    if(mode==='end')actions=button('restart','Rejouer',true)+(practice?button('all','Parcours complet'):button('training','Essayer le filin'))
    ui.innerHTML=`<section class="sh-page ${start?'sh-main':''}">${header()}
     <article><div class="sh-tag">${label}</div><h1>${title}</h1>
-    ${start?`<p>${extension?'Rue des enseignes　·　Entraînement':roofs?'Toits du Bund　·　Entraînement':portrait?'Ascenseur panoramique　·　Entraînement':helicopter?'Du Bund à Pudong　·　Entraînement':practice?'Les grues du Bund　·　Filin':'Nanjing Road → Lujiazui　·　'+num(finish)+' m'}</p>`:
+    ${start?`<p>${skate?'Saute le chantier pour atterrir sur le skate.':extension?'Rue des enseignes　·　Entraînement':roofs?'Toits du Bund　·　Entraînement':portrait?'Ascenseur panoramique　·　Entraînement':helicopter?'Du Bund à Pudong　·　Entraînement':practice?'Les grues du Bund　·　Filin':'Nanjing Road → Lujiazui　·　'+num(finish)+' m'}</p>`:
     help?`<div class="sh-guide"><p><b>${touch?'Balaye à gauche ou à droite':'←　→'}</b>Suis la flèche vers la voie libre</p><p><b>${touch?'Balaye vers le haut':'↑　/　Espace'}</b>Saute une ou deux fois</p><p><b>${touch?'Balaye vers le bas':'↓'}</b>Glisse sous les auvents et les poutres</p><p><b>Mur orange</b>Saute dans la voie qui longe le mur</p><p><b>${hold} · Filin</b>Relâche au signal vert</p></div>`:
     pause?'':`<p>${num(g.distance)} m · ${num(g.score)} pts · ${g.coins} pièces</p><p>${practice?'Entraînement':('Record　'+num(best)+' pts')}</p>`}
     <div class="sh-actions">${actions}</div></article>
@@ -79,7 +80,7 @@ export async function start(play=false,context?:AudioContext){
        if(mode==='run'&&g.airborne&&seen){g.skipFlight();advance(0)}
        break
      case 'all':case 'training':{
-       extension=roofs=portrait=helicopter=false
+       skate=extension=roofs=portrait=helicopter=false
        practice=id==='training'
        const url=new URL(location.href)
        if(practice)url.searchParams.set('essai','filin')
@@ -105,19 +106,25 @@ export async function start(play=false,context?:AudioContext){
        break
      case 'resume':if(mode==='pause')render('run');break
      case 'restart':
-       g=new Run(index++,extension?392:roofs?exit:portrait?entry-17:helicopter?bund-15:practice?spans[0].start-33:0)
+       g=new Run(index++,skate?skateJump-20:extension?392:roofs?exit:portrait?entry-17:helicopter?bund-15:practice?spans[0].start-33:0)
        world.draw(g,0);render('run');break
    }
  }
  function hud(){
    updateRace({distance:g.distance,speed:g.speed,hearts:g.hearts,score:g.score,coins:g.coins,seals:0},16)
-   bindStats('sh-location',g.airborne?(g.transfer<3?'Embarquement':g.transfer<14?'Huangpu  ·  黄浦江':'Lujiazui  ·  陆家嘴'):g.distance===bund?'Lujiazui':district(g.distance))
+   const approaching=g.next?.s===skateJump&&g.distance>=skateJump-20
+   const skateLabel=g.skating||approaching||g.boardPending
+   const location=g.airborne?(g.transfer<3?'Embarquement':g.transfer<14?'Huangpu  ·  黄浦江':'Lujiazui  ·  陆家嘴'):
+     g.distance===bund?'Lujiazui':district(g.distance)
+   bindStats('sh-location',skateLabel?'Skate · '+(g.skating?g.boardRemaining:skateLength)+' m':location)
    el('sh-skip').hidden=!(seen&&g.airborne)
    el('sh-location').hidden=g.elevator
    ui.querySelector<HTMLElement>('.pace')!.style.visibility=g.airborne?'hidden':''
    el('sh-bar').style.transform='scaleX('+g.distance/finish+')'
    const hint=g.guidance
-   bindStats('sh-cue',hint==='Accroche'?hold+' · Filin':hint==='Relâche'?'Relâche !':hint)
+   const duck=g.skating&&g.next?.kind==='beam'&&hint.startsWith('↓')
+   bindStats('sh-cue',duck?(g.promptNow?'↓  Baisse-toi !':'↓  Baisse-toi'):
+     hint==='Accroche'?hold+' · Filin':hint==='Relâche'?'Relâche !':hint)
    el('sh-cue').dataset.release=String(hint==='Relâche'||g.promptNow)
    el('sh-hit').hidden=g.invulnerable<.88
  }

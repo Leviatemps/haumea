@@ -1,3 +1,5 @@
+import {skateboard,ride} from './skate'
+import {skatePose} from './skatePose'
 import {exposure} from './lightscape'
 import {sunSlope} from './daylight'
 import {foliage} from './roofs'
@@ -33,6 +35,7 @@ export async function view(canvas:HTMLCanvasElement){
  const leaves=foliage()
  const [city,{hero,wind,wrist,body,atlas,walkCycle,look,resetHead}]=await Promise.all([district(scene,leaves,settings.shadows),runner()])
  scene.add(hero.root)
+ const drawBoard=skateboard(scene),stance=skatePose(hero.root)
  const flight=airlift(scene)
  const life=street(scene,body,atlas,walkCycle,leaves)
  const cable=new T.Mesh(new T.CylinderGeometry(.019,.019,1,7),new T.MeshBasicMaterial({color:0xfff0cf}))
@@ -55,6 +58,7 @@ export async function view(canvas:HTMLCanvasElement){
  let wall=0,frames=0,budget=0
  function draw(g:Run,dt:number){
    const s=g.distance,z=g.trackZ+(g.airborne&&g.transfer>9?river:0),u=g.x,y=floor(s),origin=at(z)
+   const r=ride(g)
    const light=exposure(s)
    sun.intensity=light.sun
    ambient.intensity=light.fill
@@ -78,7 +82,7 @@ export async function view(canvas:HTMLCanvasElement){
    const cam=at(camZ,u*follow+offset)
    // Follow the tangent instead of the chord: no portrait edge clipping in a 90° turn.
    if(z<entry-16){
-     const x=u*follow
+     const x=u*follow+(settings.motion?.54:0)*smooth(g.boardMetres,0,10)*(1-smooth(r.after,-5,4))
      cam.x=origin.x+x*Math.cos(origin.a)-Math.sin(theta)*dist
      cam.z=origin.z-x*Math.sin(origin.a)-Math.cos(theta)*dist
    }
@@ -111,12 +115,17 @@ export async function view(canvas:HTMLCanvasElement){
    wind.value.set(settings.motion?smooth(s,bund-22,bund-3)*(1-smooth(s,bund,bund+13)):0,g.time)
    const pose=g.airborne?(g.transfer<1.53||g.transfer>16.45?'run':'walk'):g.elevator?'idle':g.flying?'zip':g.wall?'run':g.y?'jump':g.slide?'slide':g.invulnerable>1.09?'hit':'run'
    wall=T.MathUtils.damp(wall,g.wall,11,dt)
+   stance.reset()
    resetHead()
-   hero.update(dt,pose,g.speed,(g.lane*1.94-u)*.58,g.slide?.83-g.slide:g.air,0,0,g.slide,false,g.jumps===2,Math.abs(wall))
+   hero.update(dt,r.on?'idle':pose,g.speed,(g.lane*1.94-u)*.58,g.slide?.83-g.slide:g.air,0,0,g.slide,false,g.jumps===2,Math.abs(wall),r.weight*(.67+.26*r.air-.48*r.slide))
    look(g.time,pan*.45-turn*.66-(g.lane*1.94-u)*.24,.32+.65*smooth(s,0,350),dt)
+   stance.apply(r,turn,g.time)
+   drawBoard(g,r,turn)
+   const stepOff=r.after>0&&r.after<3.6?.12*Math.sin(Math.PI*r.after/3.6):0
    const runnerPos=at(z,u+wall*.46)
-   hero.root.position.set(runnerPos.x,y+g.y+.016,-runnerPos.z)
-   hero.root.rotation.set(0,-origin.a-.32*pan,.51*wall-.22*turn,'YXZ')
+   hero.root.position.set(runnerPos.x,y+g.y+.016+.12*r.weight+stepOff,-runnerPos.z)
+   hero.root.rotation.set(.22*r.air*Math.tanh(g.vy*.31),-origin.a-.32*pan-.38*r.steer*r.weight,
+     .51*wall-(.22-.126*r.weight)*turn-.094*r.steer*r.weight,'YXZ')
    cable.visible=!!(span&&g.attached)
    if(span&&g.attached){
      hero.grip(1)
@@ -131,7 +140,7 @@ export async function view(canvas:HTMLCanvasElement){
      // Stay below the rotor disc until the chase camera clears the nose.
      camera.position.y-=.53*smooth(g.transfer,16.9,17.89)*(1-smooth(s,bund,bund+7))
    }
-   contact.visible=!g.airborne&&g.y<.34&&!gaps.some(a=>s>=a.start&&s<a.end)
+   contact.visible=r.weight<.15&&!g.airborne&&g.y<.34&&!gaps.some(a=>s>=a.start&&s<a.end)
    if(contact.visible){
      hero.feet.forEach((foot,i)=>{
        foot.getWorldPosition(stamp.position)

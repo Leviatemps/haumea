@@ -48,7 +48,7 @@ export function route(seed:number){
  add(411,'cart',layout&1?0:1,1.04)
  add(432,layout===3?'trench':'beam')
  add(482,'group',layout&1?1:0,1.04)
- add(503,'trench')
+ add(skateJump,'trench')
  add(546,layout===2?'trench':'beam')
  add(572,'car',layout===3?0:-1,1.43)
  add(625,'scooter',1,.8)
@@ -155,6 +155,7 @@ export function district(s:number){
  if(s<=bund)return 'Héliport du Bund'
  return s<bund+150?'Lujiazui':'Passerelle de Pudong'
 }
+export const skateJump=503,skateLength=150
 export const liftDuration=7.6
 // Wait for the shoulders and feet to clear the door before re-enabling jumps.
 export const insideGate=(s:number)=>s>=entry-15&&s<exit+3.8
@@ -164,6 +165,15 @@ export class Run{
  attached=false;holding=false;released=false;missed=false;feedback='';notice=0
  readonly obstacles:Hazard[]
  readonly tokens:{s:number,x:number,y:number,taken:boolean}[]=[]
+ // A successful clearance arms the pickup. Count only distance after
+ // touchdown, including any subsequent ollies in the same section.
+ boardPending=false
+ boardStart:number|null=null
+ boardMissX:number|null=null
+ boardExitX=0
+ get boardMetres(){return this.boardStart===null?-1:this.distance-this.boardStart}
+ get skating(){return this.boardMetres>=0&&this.boardMetres<skateLength}
+ get boardRemaining(){return this.skating?Math.ceil(skateLength-this.boardMetres):0}
  cursor=0
  transfer=0
  get airborne(){return this.distance===bund&&this.transfer<duration}
@@ -369,7 +379,14 @@ export class Run{
        this.y+=(1.28-this.y)*(1-Math.exp(-dt*9));this.vy=0;this.air+=dt
      }else if(this.jumps){
        this.air+=dt;this.vy-=dt*23;this.y+=this.vy*dt
-       if(this.y<=0)this.y=this.vy=this.jumps=this.air=0
+       if(this.y<=0){
+         if(this.boardPending){
+           // Interpolate within the physics step, independent of render FPS.
+           this.boardStart=clamp(s-this.speed*this.y/this.vy,prev,s)
+           this.boardPending=false
+         }
+         this.y=this.vy=this.jumps=this.air=0
+       }
      }
      const n=this.next
      if(n&&n.kind!=='crane'&&s>=n.s-approach(n)){
@@ -384,12 +401,17 @@ export class Run{
        }else{
          const clear=n.kind==='beam'?this.slide>0:low(n)&&this.y>(n.kind==='trench'?.53:.65)
          const hit=!clear&&touches(n,s,this.x,this.seed)
+         if(n.s===skateJump){
+           this.boardPending=clear
+           if(!clear)this.boardMissX=this.x
+         }
          if(hit)this.damage(names[n.kind])
          const tail=n.kind==='group'?1.5:approach(n)
          if(hit||s>=n.s+tail)this.cursor++
        }
      }
    }
+   if(this.skating)this.boardExitX=this.x
    for(const t of this.tokens){
      if(t.s>s+.75)break
      if(!t.taken&&Math.abs(t.s-s)<.74&&Math.abs(t.x-this.x)<.95&&Math.abs(t.y-this.y-.9)<1.17){
