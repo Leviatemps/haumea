@@ -1,3 +1,5 @@
+import {fallenLeaves} from './patina'
+import type {weathering} from './weathering'
 import {sunlit,sunSlope} from './daylight'
 import {interiors} from './storefront'
 import {units,table,type Unit} from './shops'
@@ -25,7 +27,7 @@ function lettering(){
    })
  })
 }
-export function cityBlocks(block:Block,fronts:T.Texture,tree:T.Texture,tower:T.Material,heritage:T.Texture){
+export function cityBlocks(block:Block,fronts:T.Texture,tree:T.Texture,tower:T.Material,heritage:T.Texture,wear:ReturnType<typeof weathering>){
  const buildShop=interiors(fronts)
  const traditional=new T.MeshBasicMaterial({map:heritage})
  const junction=streetscape()
@@ -68,7 +70,9 @@ export function cityBlocks(block:Block,fronts:T.Texture,tree:T.Texture,tower:T.M
      p.put(faces[(i+2)%4],buildings,0xcacdd0,x+k*5,h*.5,t,9.98,h,1,0,j>0?Math.PI:0)
      p.box(stone,x+k*5,h*.28,t,10,.21,.23)
    }
-   p.put(faces[i],historic?traditional:buildings,k<0?0xfffffe:0xdddbd6,x,(h+sill)/2,z,w+.02,h-sill,1,0,a)
+   const age=shopUnit?wear.shop(shopUnit):0
+   const tint=new T.Color(k<0?0xfffffe:0xdddbd6).lerp(new T.Color(0xb49873),age*.49)
+   p.put(faces[i],historic?traditional:buildings,tint.getHex(),x,(h+sill)/2,z,w+.02,h-sill,1,0,a)
    for(const j of [-1,1]){
      p.box(c,x,h*.5,z+j*(w/2-.14),.54,h,.32)
      p.box(stone,x-.16*k,2.45,z+j*(w/2-.14),.64,4.9,.45)
@@ -151,6 +155,7 @@ export function cityBlocks(block:Block,fronts:T.Texture,tree:T.Texture,tower:T.M
    if(bin){
      sortingBin(p,x,z)
    }else if(kind<(food?.21:.50)){
+     wear.leaves.push(...fallenLeaves(unit.s+z,x,unit.id))
      const size=7.6+r()*3.8,offset=.083*size*.86
      p.put(flat,trees,k>0?0xe2e1cd:0xffffff,x+offset*Math.cos(.2),size*.5-.07,z+offset*Math.sin(.2*k),size*.86,size,1,0,.2*k)
      p.put(flat,trees,0xdeddc6,x,size*.5-.065,z+size*.076*.83,size*.76,size,1,0,1.59)
@@ -203,6 +208,10 @@ export function cityBlocks(block:Block,fronts:T.Texture,tree:T.Texture,tower:T.M
    }
    if(r()<.46){
      const t=z-2.32
+     if((unit.id*13)%7<2){
+       const w=.69+.38*Math.cos(unit.id)
+       p.put(flat,wear.water,0xffffff,k*2.89,.012,t,w,1.32+w,1,-Math.PI/2,Math.sin(unit.id)*.32)
+     }
      p.box(0x3a4242,x,.024,t,.81,.039,.41)
      for(let j=-3;j<=3;j++)p.box(0x88867c,x+j*.113,.046,t,.05,.012,.39)
    }

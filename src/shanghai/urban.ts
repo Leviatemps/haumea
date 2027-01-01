@@ -1,3 +1,4 @@
+import {crossingPaint} from './crosswalk'
 import {sunlit} from './daylight'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -11,10 +12,10 @@ const hood=new T.CylinderGeometry(.5,.5,1,12,1,true,Math.PI*.43,Math.PI*1.14)
 const black=0x20262b,graphite=0x35434a,steel=0x8c9798
 const visor=new T.MeshLambertMaterial({side:T.DoubleSide})
 const disk=new T.CircleGeometry(.5,32)
-const band=new T.PlaneGeometry(1,1,6,1)
-const road=new T.PlaneGeometry(1,1,74,6)
+const centre=new T.PlaneGeometry(1,1,8,6)
+const road=new T.PlaneGeometry(1,1,33,6)
 const uv=road.attributes.uv
-for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*18.5,uv.getY(i)*1.5)
+for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*8.25,uv.getY(i)*1.5)
 const drawings=Array.from({length:8},(_,i)=>quad((i+.009)/8,(i+.991)/8))
 function inks(){
  return new T.MeshBasicMaterial({map:paint(2048,256,p=>{
@@ -71,18 +72,13 @@ export function streetscape(){
    }
  })
  const surface=sunlit(new T.MeshPhongMaterial({map:asphalt,bumpMap:asphalt,bumpScale:.085,shininess:12,specular:0x33373d}),'street')
- const stripe=sunlit(new T.MeshLambertMaterial({map:paint(512,64,p=>{
-   p.fillStyle='#e3ded2';p.fillRect(0,0,512,64)
-   for(let j=0;j<850;j++){
-     p.fillStyle=r()<.91?'#6a60544a':'#55585cbd'
-     p.fillRect(r()*512,r()*64,r()*4+.4,r()*6+1)
-   }
- })}),'street')
+ const crossings=[0,1,2].map(i=>sunlit(new T.MeshPhongMaterial({
+   map:crossingPaint(asphalt,i),shininess:12,specular:0x33373d
+ }),'street'))
  return (p:Parts,index:number)=>{
-   p.put(road,surface,0xffffff,0,0,0,148,12,1,-Math.PI/2)
-   const width=[7.6,6.94,8.14][index]
-   for(let i=-6;i<=6;i++)p.put(band,stripe,0xffffff,0,.009,i*.86,width,.435,1,-Math.PI/2)
+   p.put(centre,crossings[index],0xffffff,0,0,0,16,12,1,-Math.PI/2)
    for(const k of [-1,1]){
+     p.put(road,surface,0xffffff,k*41,0,0,66,12,1,-Math.PI/2)
      // The double centreline and the kerb markings stop outside the zebra.
      for(const j of [-1,1]){
        p.box(0xd7d3c7,k*39,.004,j*5.63,68,.006,.11)

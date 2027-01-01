@@ -1,3 +1,4 @@
+import {weathering} from './weathering'
 import {bakeDaylight,sunlit} from './daylight'
 import {highrise,terrace} from './architecture'
 import {patioAt} from './terraces'
@@ -58,7 +59,8 @@ export async function district(scene:T.Scene,leaves:T.Material,liveShadows:boole
    }
    return b.parts.frame()
  }
- cityBlocks(block,fronts,tree,tower,heritage)
+ const wear=weathering(scene,fronts)
+ cityBlocks(block,fronts,tree,tower,heritage,wear)
  const r=random(7701)
  for(const {start,end,side} of ramps){
    const y=start<entry?0:height,s=along((start+end)/2),q=at(s),p=block(s).frame(q.x,q.z,q.a),z=0
@@ -167,6 +169,7 @@ export async function district(scene:T.Scene,leaves:T.Material,liveShadows:boole
  shadow.rotation.x=-Math.PI/2;scene.add(shadow)
  return (g:Run,camera:T.Camera)=>{
    const s=g.distance,z=g.trackZ+(g.airborne?aircraft(g.transfer).progress*river:0)
+   wear.update(s,g.time)
    waterfront(g)
    riverMist.value=T.MathUtils.smoothstep(z,along(bund)-112,along(bund)-28)*(1-T.MathUtils.smoothstep(z,along(bund)+river,along(bund)+river+84))
    for(const [i,b] of blocks){

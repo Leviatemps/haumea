@@ -1,4 +1,5 @@
-import {parked} from './couriers'
+import {bicycles} from './patina'
+import {parked,parkedBicycle} from './couriers'
 import {roofEquipment} from './roofs'
 import {streetWorks} from './roadworks'
 import type {WalkCycle} from './walk'
@@ -33,6 +34,11 @@ export function street(scene:T.Scene,body:Anatomy,atlas:Cast,walkCycle:WalkCycle
    if(s<entry)for(let i=0;i<5;i++){
      const z=[21,102,181,238,350][i]
      if(z>s-8&&z<s+53){const q=at(z,(i%2?-1:1)*7.27);p.frame(q.x,q.z,q.a+Math.PI+.09*(i-2));parked(p,shade,i)}
+   }
+   if(s<entry)for(const b of bicycles){
+     if(b.s<s-10||b.s>s+53)continue
+     const q=at(b.s,b.x)
+     parkedBicycle(p.frame(q.x,q.z,q.a+b.yaw),shade,b.color,b.basket,b.crank)
    }
    for(const o of g.obstacles){
      if((o.s>bund)!==(s>=bund)||o.s<s-7||o.s>s+93||o.kind==='crane'||o.kind==='gap')continue

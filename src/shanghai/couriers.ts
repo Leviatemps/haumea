@@ -145,3 +145,24 @@ export function couriers(p:Parts,shade:T.Material,g:Run,kit:RiderKit){
    }
  }
 }
+
+export function parkedBicycle(p:Parts,shade:T.Material,color:number,basket:boolean,crank:number){
+ p.put(flat,shade,0xffffff,0,.017,0,.94,2.38,1,-Math.PI/2)
+ frame(p,true,crank*.33,color,false,true)
+ p.rod(tire,-.16,.172,-.14,.026,.394,.026,0,0,-.55)
+ for(const k of [-1,1]){
+   const y=.332+k*.168*Math.cos(crank),z=k*.168*Math.sin(crank)
+   tube(p,chrome,.332,0,y,z,.023,k*.108)
+   p.box(tire,k*.167,y,z,.13,.033,.078)
+ }
+ if(!basket)return
+ p.box(tire,0,.791,.63,.36,.033,.317)
+ for(const k of [-1,1]){
+   p.box(tire,k*.187,1.008,.63,.021,.022,.326)
+   p.box(tire,0,1.008,.63+k*.16,.394,.022,.019)
+   for(let j=-2;j<=2;j++){
+     p.box(tire,k*.18,.9,.63+j*.076,.012,.22,.012)
+     p.box(tire,j*.07,.9,.63+k*.159,.012,.22,.012)
+   }
+ }
+}
