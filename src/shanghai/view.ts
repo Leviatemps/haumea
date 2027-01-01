@@ -72,7 +72,8 @@ export async function view(canvas:HTMLCanvasElement){
    const swing=span?smooth(g.window,-.38,.22)*(1-smooth(g.window,.66,1)):0
    const aimZ=z+9
    const follow=portrait?.76:.39
-   const dist=(portrait?4.18:4.73)+swing*2.35
+   const glide=settings.motion?r.camera:0
+   const dist=(portrait?4.18:4.73)+swing*2.35+glide*(.16+.24*r.air)
    const offset=swing*(span?.side??0)*(portrait?1.84:3.88)*(settings.motion?1:0)
    const camZ=z-dist
    const pan=panorama*(settings.motion?1:.42)
@@ -83,7 +84,8 @@ export async function view(canvas:HTMLCanvasElement){
    const cam=at(camZ,u*follow+offset)
    // Follow the tangent instead of the chord: no portrait edge clipping in a 90° turn.
    if(z<entry-16){
-     const x=u*follow+(settings.motion?.54:0)*smooth(g.boardMetres,0,10)*(1-smooth(r.after,-5,4))
+     const x=u*follow+glide*((portrait?.49:.78)-r.curve*1.12)+
+       (settings.motion?T.MathUtils.clamp(r.cameraLag,-.4,.4)*.43:0)
      cam.x=origin.x+x*Math.cos(origin.a)-Math.sin(theta)*dist
      cam.z=origin.z-x*Math.sin(origin.a)-Math.cos(theta)*dist
    }
@@ -102,7 +104,7 @@ export async function view(canvas:HTMLCanvasElement){
        under=Math.max(under,smooth(delta,settings.motion?-7:-15,1)*(1-smooth(delta,5,settings.motion?12:19)))
      }
    }
-   camera.position.y-=(1.324+g.y*.33)*under
+   camera.position.y-=(1.324+g.y*.33)*under+.30*glide*(1-under)
    const aim=at(aimZ,u*.45-offset*1.36)
    if(z<entry-16){
      aim.x=origin.x+Math.sin(theta)*9+u*.45*Math.cos(origin.a)+turn*.63*Math.cos(theta)
@@ -111,7 +113,8 @@ export async function view(canvas:HTMLCanvasElement){
    const tx=aim.x
    const ty=y+g.y*(g.flying?.85:.18)+.93-2.7*swing+.08*lift
    camera.lookAt(tx,ty+.088*lift+.449*close-.066*under,-aim.z+lift*9)
-   if(settings.motion)camera.rotateZ(.072*turn-.038*u-.094*swing*(span?.side??0))
+   if(settings.motion)camera.rotateZ(.072*turn-.038*u-.094*swing*(span?.side??0)+
+     glide*(.093*r.curve-.024*r.steer))
    sun.position.set(origin.x+30*sunSlope.x,y+30,-origin.z-4-30*sunSlope.z);sun.target.position.set(origin.x,y,-origin.z-4)
    wind.value.set(settings.motion?Math.max(.43*r.speed*r.weight,smooth(s,bund-22,bund-3)*(1-smooth(s,bund,bund+13))):0,g.time)
    const pose=g.airborne?(g.transfer<1.53||g.transfer>16.45?'run':'walk'):g.elevator?'idle':g.flying?'zip':g.wall?'run':g.y?'jump':g.slide?'slide':g.invulnerable>1.09?'hit':'run'
@@ -124,8 +127,8 @@ export async function view(canvas:HTMLCanvasElement){
    drawBoard(r)
    const runnerPos=at(z,u+wall*.46)
    const angle=r.on?r.yaw:.38*r.steer*r.weight,bank=r.on?r.roll:-.094*r.steer*r.support
-   hero.root.position.set(runnerPos.x,y+g.y+.016+.12*r.weight,-runnerPos.z)
-   hero.root.rotation.set(r.on?r.pitch:r.after>=0?r.pitch*r.weight:0,-origin.a-.32*pan-angle,
+   hero.root.position.set(runnerPos.x,y+g.y+.016+.12*r.weight+r.deckLift,-runnerPos.z)
+   hero.root.rotation.set(r.on?r.pitch-.46*r.pop:r.after>=0?r.pitch*r.weight:0,-origin.a-.32*pan-angle,
      .51*wall-.22*turn*(1-r.weight)+bank,'YXZ')
    cable.visible=!!(span&&g.attached)
    if(span&&g.attached){

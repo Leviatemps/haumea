@@ -116,3 +116,87 @@ test('Shanghai · le skate manqué reste visible puis le redémarrage remet les 
  assert.ok(!restart.boardMissed&&ride(restart).visible)
  assert.equal(ride(restart).weight,0)
 })
+
+function mounted(s=575){
+ const g=new Run(0,s)
+ g.boardStart=508
+ return g
+}
+
+test('Shanghai · inertie latérale, contre-braquage et retour sans dépassement',()=>{
+ for(const fps of [15,30,60,120]){
+   const g=mounted()
+   g.move('right');g.update(.09)
+   assert.ok(g.x>0&&g.x<lane*.6&&g.boardLateral>0&&ride(g).cameraLag<0)
+   const x=g.x
+   g.move('left');g.update(.008)
+   assert.ok(g.x>x)
+   for(let i=0;i<fps;i++){
+     g.update(1/fps)
+     assert.ok(g.x>=0&&g.x<lane)
+   }
+   assert.ok(g.x<.001)
+   assert.ok(ride(g).brake>0)
+ }
+})
+
+test('Shanghai · ollie immédiat, grand saut maintenu et absorption de la réception',()=>{
+ for(const fps of [15,30,60,120]){
+   const short=mounted(),high=mounted()
+   for(const g of [short,high]){
+     g.move('up',true)
+     g.update(.09)
+     assert.ok(ride(g).pop>.9&&ride(g).pitch>.4)
+   }
+   short.releaseJump()
+   let peak=0,large=0
+   for(let i=0;i<fps*.6;i++){
+     short.update(1/fps);high.update(1/fps)
+     peak=Math.max(peak,short.y);large=Math.max(large,high.y)
+   }
+   assert.ok(large>peak+.29)
+   assert.ok(high.boardBoost>.99)
+   high.releaseJump()
+   while(high.jumps&&high.distance<600)high.update(1/120)
+   high.update(.09)
+   assert.ok(ride(high).flex>.8)
+   assert.equal(ride(high).flip,0)
+ }
+})
+
+test('Shanghai · kickflip complet, pieds dégagés et rattrapage avant le sol',()=>{
+ for(const drop of [false,true])for(const fps of [15,30,60,120]){
+   const g=mounted()
+   g.move('up');g.update(.21);g.move('up')
+   let angle=0,peak=0
+   for(let i=0;i<fps&&g.jumps;i++){
+     if(drop&&i/fps>=.18&&g.vy>0)g.move('down')
+     g.update(1/fps)
+     const r=ride(g)
+     assert.ok(r.y>=0)
+     if(!g.jumps)break
+     assert.ok(r.flip>=angle&&r.flip<=Math.PI*2)
+     if(r.flip>2&&r.flip<4.2)assert.ok(r.clearance>.95&&r.y<g.y)
+     peak=Math.max(peak,r.clearance)
+     angle=r.flip
+   }
+   assert.equal(angle,Math.PI*2)
+   assert.equal(peak,1)
+   assert.equal(g.jumps,0)
+   assert.equal(ride(g).flip,0)
+ }
+})
+
+test('Shanghai · caméra et roulage limités à la glisse, courbe puis retour progressif',()=>{
+ const g=mounted(584)
+ g.update(1.17)
+ assert.ok(ride(g).curve>.16)
+ assert.ok(g.speed<13&&ride(g).camera===1)
+ const end=mounted(656)
+ end.update(.18)
+ assert.ok(ride(end).camera>0&&ride(end).camera<1)
+ end.update(.5)
+ assert.equal(ride(end).camera,0)
+ assert.ok(Math.abs(ride(end).cameraLag)<1e-8)
+ assert.equal(ride(new Run(0,600)).camera,0)
+})

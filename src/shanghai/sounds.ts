@@ -1,7 +1,8 @@
+import {SkateAudio} from './skateAudio'
 import {bund} from './transfer'
 import {Footfalls} from '../firenze/footfalls'
 import {settings} from '../config'
-import {entry,exit,garden,smooth,type Run} from './course'
+import {entry,exit,garden,smooth,skateJump,type Run} from './course'
 
 // Reuse the project's field recordings. All clips follow the effects slider.
 export class ShanghaiSounds{
@@ -18,8 +19,7 @@ export class ShanghaiSounds{
    return ()=>{gain.gain.setTargetAtTime(0,ctx.currentTime,.015);player.stop(ctx.currentTime+.06)}
  })
  private rotor?:AudioBufferSourceNode
- private wheels?:AudioBufferSourceNode
- private rolling=false
+ private skate?:SkateAudio
  private loaded=false
  private lift=false
  private tether=false
@@ -50,24 +50,6 @@ export class ShanghaiSounds{
      }).catch(()=>{})
    }
  }
- // Filtered pavement noise with pairs of small impacts, one per truck.
- private wheelBed(ctx:AudioContext){
-   const buffer=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate)
-   const samples=buffer.getChannelData(0)
-   let low=0,high=0
-   for(let i=0;i<samples.length;i++){
-     const t=i/samples.length,noise=Math.random()*2-1
-     low+=.032*(noise-low);high+=.19*(noise-high)
-     const joint=(t*3)%1
-     const impact=Math.exp(-joint*51)+.75*Math.exp(-((joint+.88)%1)*51)
-     samples[i]=(.91*low+.13*high)*(1+1.6*impact)
-   }
-   const src=ctx.createBufferSource(),gain=ctx.createGain()
-   src.buffer=buffer;src.loop=true;gain.gain.value=0
-   src.connect(gain).connect(this.out!);src.start()
-   this.beds.set('wheels',gain)
-   this.wheels=src
- }
  private tone(start:number,end:number,duration:number,level:number){
    const ctx=this.ctx!,t=ctx.currentTime
    const osc=ctx.createOscillator(),gain=ctx.createGain()
@@ -80,12 +62,8 @@ export class ShanghaiSounds{
  update(g:Run,phase:number){
    if(!this.ctx||!this.out||settings.muted)return
    const now=this.ctx.currentTime
-   const rolling=g.skating&&!g.jumps
-   if(rolling&&!this.wheels)this.wheelBed(this.ctx)
-   if(rolling&&!this.rolling)this.tone(173,57,.093,.15)
-   if(rolling)this.wheels?.playbackRate.setTargetAtTime(g.speed/15,now,.08)
-   if(rolling!==this.rolling)this.beds.get('wheels')?.gain.setTargetAtTime(rolling?.32:0,now,.032)
-   this.rolling=rolling
+   if(!this.skate&&(g.skating||g.distance>=skateJump-22&&g.distance<skateJump))this.skate=new SkateAudio(this.ctx,this.out)
+   this.skate?.update(g)
    const power=smooth(g.transfer,2.4,5.3)-smooth(g.transfer,12.7,15.1)
    const level=smooth(g.distance,bund-55,bund-4)*(1-smooth(g.distance,bund+2,bund+59))
    this.beds.get('rotor')?.gain.setTargetAtTime(level*(.46+.14*power),now,.132)

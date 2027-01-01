@@ -1,3 +1,4 @@
+import {surface} from './skateSurface'
 import {bund,river,duration} from './transfer'
 import {entry,pace,bends,crossings,crossingX,turnSpeed} from './avenue'
 // s measures travelled metres, including the vertical part inside the lift.
@@ -175,6 +176,37 @@ export class Run{
  boardX=0
  boardTurn=0
  boardExit=0
+ boardLateral=0
+ boardPace=1
+ boardBrake=0
+ boardLand=0
+ boardImpact=0
+ boardHold=false
+ boardBoost=0
+ boardFlip=0
+ boardLaunchTime:number|null=null
+ boardCamera=0
+ boardBank=0
+ private steerBoard(dt:number){
+   // Analytic critically damped lateral motion. Retain velocity through a
+   // reversal while keeping the collision centre on the rendered board.
+   const target=lane*this.lane,delta=this.x-target
+   const response=this.jumps?14:17,k=Math.exp(-response*dt)
+   const impulse=this.boardLateral+response*delta
+   this.x=clamp(target+(delta+impulse*dt)*k,-lane,lane)
+   this.boardLateral=(this.boardLateral-response*impulse*dt)*k
+   this.boardCamera+=(this.x-this.boardCamera)*(1-Math.exp(-dt*12))
+   this.boardBank+=(turnSpeed(this.distance)-1-this.boardBank)*(1-Math.exp(-dt*6))
+   const material=surface(this.distance)
+   const resistance=material==='metal'?.055:material==='stone'?.023:0
+   const drag=this.jumps?0:resistance+.038*Math.abs(this.boardTurn)+(this.slide?.048:0)
+   const targetSpeed=1-drag+.023*(material==='asphalt'?1:0)
+   this.boardPace+=(targetSpeed-this.boardPace)*(1-Math.exp(-dt*4))
+   const brake=clamp(drag*5+(turnSpeed(this.distance)-turnSpeed(this.distance+5))*5)
+   this.boardBrake+=(brake-this.boardBrake)*(1-Math.exp(-dt*9))
+   this.boardLand=Math.max(0,this.boardLand-dt)
+ }
+ releaseJump(){this.boardHold=false}
  boardRelease?:{x:number,y:number,vy:number,turn:number}
  // Update the intercept at physics rate. A second impulse changes the
  // landing zone gradually, without pulling the board back under a miss.
@@ -190,7 +222,8 @@ export class Run{
      this.boardRelease??={x:this.x,y:this.y,vy:this.vy,turn:this.boardTurn}
      return
    }
-   this.boardTurn+=((lane*this.lane-this.x)*.42-this.boardTurn)*(1-Math.exp(-dt*12))
+   const turn=m>=0?clamp(this.boardLateral*.087,-.79,.79):(lane*this.lane-this.x)*.42
+   this.boardTurn+=(turn-this.boardTurn)*(1-Math.exp(-dt*19))
    if(m>=0)return
    if(!this.boardPending&&this.next?.s!==skateJump){
      this.boardMount=Math.max(0,this.boardMount-dt*7)
@@ -245,7 +278,8 @@ export class Run{
      return height*6*t*(1-t)/(liftDuration-1.9)
    }
    const ramp=this.distance>=bund?.36+.64*smooth(this.distance,bund,bund+11):1-.78*smooth(this.distance,bund-6,bund)
-   return ramp*pace(this.distance)*turnSpeed(this.distance)*(1-.66*smooth(this.distance,entry-9,entry)*(this.distance<entry?1:0))*
+   const coast=this.skating?1+(this.boardPace-1)*(1-smooth(this.boardMetres,skateLength-6,skateLength)):1
+   return coast*ramp*pace(this.distance)*turnSpeed(this.distance)*(1-.66*smooth(this.distance,entry-9,entry)*(this.distance<entry?1:0))*
     (this.distance>=exit?.42+.58*smooth(this.distance,exit,exit+8):1)
  }
  get score(){return Math.floor(this.distance)*5+this.coins*25+this.bonus}
@@ -308,13 +342,18 @@ export class Run{
    const arrow=safeLane(o,this.seed)*lane<this.x?'←':'→'
    return arrow+'  '+names[o.kind]
  }
- move(key:Move){
+ move(key:Move,held=false){
    if(this.done||this.airborne||this.distance>=bund-17&&this.distance<bund||this.elevator||this.flying||insideGate(this.distance))return
    if(key==='down'){
+     this.releaseJump()
      if(this.y>.01)this.vy=-14
      else this.slide=.83
    }else if(key==='up'){
      if(this.jumps>=2||this.jumps&&this.air<.10)return
+     if(this.skating){
+       this.boardHold=held&&!this.jumps
+       if(!this.jumps){this.boardBoost=0;this.boardFlip=0;this.boardLaunchTime=this.time;this.boardLand=0}
+     }
      this.vy=this.jumps?6.2:7.7
      this.jumps++;this.slide=this.air=0
    }else{
@@ -379,7 +418,8 @@ export class Run{
    if(s>=entry&&s<exit){
      this.distance=entry;this.x=this.y=this.vy=this.slide=this.jumps=this.wall=0;return
    }
-   this.x+=(lane*this.lane-this.x)*(1-Math.exp(-dt*13))
+   if(this.skating)this.steerBoard(dt)
+   else this.x+=(lane*this.lane-this.x)*(1-Math.exp(-dt*13))
    const wall=ramps.find(a=>a.side===this.lane&&s>=a.start&&s<a.end-2)
    if(this.y>0&&wall&&Math.abs(this.x)>1.65)this.wall=wall.side
    if(!wall||this.wall!==this.lane)this.wall=0
@@ -415,9 +455,30 @@ export class Run{
      if(this.wall){
        this.y+=(1.28-this.y)*(1-Math.exp(-dt*9));this.vy=0;this.air+=dt
      }else if(this.jumps){
+       if(this.skating){
+         // An immediate ollie always clears a barrier. Holding up adds
+         // impulse only during the rising phase, without delaying takeoff.
+         if(this.boardHold&&this.jumps===1&&this.vy>0){
+           const boost=Math.max(0,Math.min(this.air+dt,.265)-Math.max(this.air,.115))
+           this.vy+=14*boost
+           this.boardBoost+=boost/.15
+         }
+         if(this.jumps===2){
+           // Finish the rotation before contact, including a fast drop.
+           const remaining=(this.vy+Math.sqrt(this.vy*this.vy+46*this.y))/23
+           this.boardFlip=clamp(this.boardFlip+dt*Math.max(1/.46,(1-this.boardFlip)/Math.max(dt,remaining-.068)))
+         }
+       }
        this.air+=dt;this.vy-=dt*23;this.y+=this.vy*dt
        if(this.y<=0){
+         if(this.skating){
+           this.boardLand=.36
+           this.boardImpact=clamp(-this.vy/10,.6,1.2)
+           this.boardFlip=this.boardBoost=0
+           this.releaseJump()
+         }
          if(this.boardPending){
+           this.boardCamera=this.x
            // Interpolate within the physics step, independent of render FPS.
            this.boardStart=clamp(s-this.speed*this.y/this.vy,prev,s)
            this.boardPending=false

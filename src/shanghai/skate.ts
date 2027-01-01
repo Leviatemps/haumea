@@ -40,6 +40,11 @@ function board(){
    }
    for(const j of [-1,1])add(new T.BoxGeometry(.117,.004,.021).rotateY(-k*j*.36),0x24e6c6,.052*j,.13,k*.356)
  }
+ // Contrasting inlay on the underside makes the half-turn legible.
+ for(const side of [-1,1]){
+   add(new T.BoxGeometry(.195,.003,.035).rotateY(side*.44),0xff7c28,0,.092,.093*side)
+   add(new T.BoxGeometry(.195,.003,.012).rotateY(side*.44),0x38efd3,0,.092,.148*side)
+ }
  const root=new T.Group()
  const body=new T.Mesh(mergeGeometries(parts),new T.MeshPhongMaterial({vertexColors:true,shininess:24}))
  body.castShadow=body.receiveShadow=true
@@ -62,15 +67,18 @@ function board(){
 
 export function skateboard(scene:T.Scene){
  const {root:deck,spin}=board(),shadow=new T.Mesh(flat,shadowMaterial())
- scene.add(deck,shadow)
+ const axle=new T.Group()
+ deck.position.y=-.095
+ axle.add(deck)
+ scene.add(axle,shadow)
  return (r:Ride)=>{
-   deck.visible=shadow.visible=r.visible
+   axle.visible=shadow.visible=r.visible
    if(!r.visible)return
    const {s,x,y,yaw,pitch,roll}=r
    spin(s/.048)
    const q=at(s,x)
-   deck.position.set(q.x,y+.006,-q.z)
-   deck.rotation.set(pitch,-q.a-yaw,roll,'YXZ')
+   axle.position.set(q.x,y+.101,-q.z)
+   axle.rotation.set(pitch,-q.a-yaw,roll+r.flip,'YXZ')
    shadow.position.set(q.x,.032,-q.z)
    shadow.rotation.set(-Math.PI/2,-q.a-yaw,0,'YXZ')
    shadow.scale.set(.55+.24*y,1.25+.3*y,1)

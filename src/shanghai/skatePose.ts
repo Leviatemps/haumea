@@ -51,9 +51,9 @@ export function skatePose(root:T.Group){
    root.position.setScalar(0);root.quaternion.identity();model.quaternion.identity()
    const {step,leave,after,air,flex,slide:duck}=r
    const balance=(.017*r.sway+.047*r.settle)*(1-leave)
-   const lean=turn*.19+r.steer*.27+balance
-   const load=.137*flex+.096*air+.35*duck+.013*r.sway+.016*(1-r.speed)
-   const shift=.033*r.sway+.047*flex+.049*leave
+   const lean=turn*.24+r.steer*.32+balance
+   const load=.137*flex+.096*air+.398*duck+.013*r.sway+.016*(1-r.speed)+.095*r.boost+.057*r.clearance+.058*r.pop+r.vibration
+   const shift=.033*r.sway+.047*flex+.049*leave-.077*r.brake-.054*r.pop
    // The front foot (right) bears the landing first. Shift the mass back
    // between the trucks, then over the free leg as it reaches the ground.
    const height=.796-load+.048*leave-.119*step
@@ -61,7 +61,7 @@ export function skatePose(root:T.Group){
    orient(pelvis,1.14-.92*leave+.038*r.sway,.18+.18*duck+.08*flex)
    orient(spine,1.03-.9*leave,.22+.62*duck+.16*flex,lean)
    orient(back,.84-.79*leave,.21+.75*duck+.14*flex,lean)
-   orient(chest,.59-.62*leave+.042*r.sway,.22+.85*duck+.08*air+.12*flex,lean)
+   orient(chest,.59-.62*leave+.042*r.sway,.22+.85*duck+.12*air+.12*flex-.12*r.brake,lean)
    orient(neck,.32-.32*leave-.13*r.gaze,.12+.53*duck,lean*.57)
    orient(head,.05-lean-.28*r.gaze,.075+.24*duck+.14*r.focus+.06*flex,lean*.26)
    // Independent shoulder and elbow targets keep the hands clear of the knees.
@@ -72,10 +72,15 @@ export function skatePose(root:T.Group){
      const lift=side*lean+drift+.19*air+.15*flex
      arm.getWorldPosition(tip)
      tip.x+=side*spread;tip.y+=-.66+lift;tip.z+=-side*.34-.15
+     if(i===0&&duck>0)tip.lerp(base.set(.32,.08,-.13),duck)
      aim(arm,elbow,tip)
      elbow.getWorldPosition(tip)
      tip.x+=side*(spread+.1);tip.y+=-.19+lift+.12*Math.cos(2.6*t+side)
      tip.z+=.35-side*.33+.23*duck
+     if(i===0&&duck>0){
+       // Reach alongside the rear knee rather than through it.
+       tip.lerp(base.set(.28,.08,-.14),duck)
+     }
      aim(elbow,hand,tip)
      hand.rotateX(.16*side+.09*drift)
    }
@@ -95,6 +100,11 @@ export function skatePose(root:T.Group){
        ankle.x+=.024*leave
        ankle.y+=.076*(1-r.descent)*(r.m<0?1:0)+.17*step*Math.max(0,Math.min(1,after))
      }
+     // Match foot height to the pitching deck, independently of torso
+     // rotation. Flick the lead shoe out of the way of the spinning rail.
+     ankle.y+=(rear?-.112:.105)*r.pop+.135*r.clearance
+     ankle.x+=(rear?.042:-.14)*r.clearance
+     ankle.z+=rear?-.055*r.pop:.083*r.pop
      axis.subVectors(ankle,hip)
      const d=axis.length(),along=(upper*upper-lower*lower+d*d)/(2*d)
      axis.normalize()
@@ -102,7 +112,7 @@ export function skatePose(root:T.Group){
      knee.add(hip).addScaledVector(axis,along)
      orient(thigh,yaw,Math.PI);aim(thigh,calf,knee)
      orient(calf,yaw,Math.PI);aim(calf,foot,ankle)
-     orient(foot,yaw,2.03+(rear?.38*r.rearLift+.19*Math.sin(Math.PI*step):0))
+     orient(foot,yaw,2.03+(rear?.38*r.rearLift+.19*Math.sin(Math.PI*step):-.23*r.pop),-.31*r.pop+side*.14*r.clearance)
    }
    model.rotation.set(0,Math.PI,0)
    if(r.weight<1)for(const {node,p,q} of saved){

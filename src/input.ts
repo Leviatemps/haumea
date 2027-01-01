@@ -5,7 +5,7 @@ const moves:Record<string,Action>={
   arrowup:'up',' ':'up',w:'up',z:'up',arrowdown:'down',s:'down'
 }
 const actions:Record<string,string>={escape:'escape',r:'restart',m:'sound',f:'full',f3:'info',enter:'enter'}
-export function controls(canvas:HTMLCanvasElement,command:(id:string)=>void,move:(a:Action)=>void,grip?:(held:boolean)=>void){
+export function controls(canvas:HTMLCanvasElement,command:(id:string)=>void,move:(a:Action)=>void,grip?:(held:boolean)=>void,releaseJump?:()=>void){
   document.addEventListener('keydown',e=>{
     if(e.ctrlKey||e.altKey||e.metaKey)return
     const k=e.key.toLowerCase()
@@ -17,6 +17,9 @@ export function controls(canvas:HTMLCanvasElement,command:(id:string)=>void,move
     if(e.repeat)return
     if(actions[k])command(actions[k])
     else move(moves[k])
+  })
+  if(releaseJump)document.addEventListener('keyup',e=>{
+    if(moves[e.key.toLowerCase()]==='up')releaseJump()
   })
   document.addEventListener('click',e=>{
     const button=(e.target as HTMLElement).closest<HTMLElement>('[data-act]')
@@ -45,6 +48,10 @@ export function controls(canvas:HTMLCanvasElement,command:(id:string)=>void,move
     const action=padKey(e)
     if(action&&e.detail===0)move(action)
   })
+  let jumping:number|undefined
+  const lift=(e:PointerEvent)=>{
+    if(e.pointerId===jumping){jumping=undefined;releaseJump?.()}
+  }
   let start:{x:number,y:number,t:number,id:number}|undefined
   canvas.addEventListener('pointerdown',e=>{
     if(start||e.button!==0)return
@@ -61,12 +68,15 @@ export function controls(canvas:HTMLCanvasElement,command:(id:string)=>void,move
     const flick=!diagonal&&major/Math.max(1,e.timeStamp-start.t)>.55
     if(major>=Math.max(13,threshold*(flick ? .76 : 1))*(diagonal&&e.type!=='pointerup'?1.32:1)){
       start=undefined
-      move(Math.abs(dx)>Math.abs(dy)?dx>0?'right':'left':dy>0?'down':'up')
+      const direction=Math.abs(dx)>Math.abs(dy)?dx>0?'right':'left':dy>0?'down':'up'
+      if(direction==='up')jumping=e.pointerId
+      move(direction)
     }
   }
   canvas.addEventListener('pointermove',swipe)
   canvas.addEventListener('pointerup',e=>{swipe(e);if(start?.id===e.pointerId)start=undefined})
   canvas.addEventListener('pointercancel',e=>{if(start?.id===e.pointerId)start=undefined})
   canvas.addEventListener('lostpointercapture',e=>{if(start?.id===e.pointerId)start=undefined})
+  if(releaseJump)for(const event of ['pointerup','pointercancel','lostpointercapture'] as const)canvas.addEventListener(event,lift)
   canvas.addEventListener('contextmenu',e=>e.preventDefault())
 }

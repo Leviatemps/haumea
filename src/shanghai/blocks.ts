@@ -1,3 +1,4 @@
+import {covers} from './skateSurface'
 import {fallenLeaves} from './patina'
 import type {weathering} from './weathering'
 import {sunlit,sunSlope} from './daylight'
@@ -228,6 +229,19 @@ export function cityBlocks(block:Block,fronts:T.Texture,tree:T.Texture,tower:T.M
      }
      p.box(0x3a4242,x,.024,t,.81,.039,.41)
      for(let j=-3;j<=3;j++)p.box(0x88867c,x+j*.113,.046,t,.05,.012,.39)
+   }
+ }
+ // Shallow, bolted utility covers. Reuse the block's existing batches.
+ for(const {s,length} of covers){
+   const q=at(s),p=block(s).frame(q.x,q.z,q.a)
+   p.box(0x42494a,0,.005,0,6.32,.01,length)
+   for(let j=-1;j<=1;j++){
+     const x=2.09*j
+     p.box(0x818989,x,.012,0,2.07,.008,length-.054)
+     for(const side of [-1,1]){
+       for(const end of [-1,1])p.rod(iron,x+.93*side,.019,(length/2-.12)*end,.062,.007,.062)
+       for(let n=0;n<6;n++)p.box(0x60696b,x+.46*side,.018,(n-2.5)*length*.115,.79,.006,.029,0,.18*side)
+     }
    }
  }
  for(const [from,to] of streets){

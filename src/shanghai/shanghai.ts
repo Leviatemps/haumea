@@ -58,8 +58,8 @@ export async function start(play=false,context?:AudioContext){
    if(mode==='end')actions=button('restart','Rejouer',true)+(practice?button('all','Parcours complet'):button('training','Essayer le filin'))
    ui.innerHTML=`<section class="sh-page ${start?'sh-main':''}">${header()}
     <article><div class="sh-tag">${label}</div><h1>${title}</h1>
-    ${start?`<p>${skate?'Saute le chantier pour atterrir sur le skate.':extension?'Rue des enseignes　·　Entraînement':roofs?'Toits du Bund　·　Entraînement':portrait?'Ascenseur panoramique　·　Entraînement':helicopter?'Du Bund à Pudong　·　Entraînement':practice?'Les grues du Bund　·　Filin':'Nanjing Road → Lujiazui　·　'+num(finish)+' m'}</p>`:
-    help?`<div class="sh-guide"><p><b>${touch?'Balaye à gauche ou à droite':'←　→'}</b>Suis la flèche vers la voie libre</p><p><b>${touch?'Balaye vers le haut':'↑　/　Espace'}</b>Saute une ou deux fois</p><p><b>${touch?'Balaye vers le bas':'↓'}</b>Glisse sous les auvents et les poutres</p><p><b>Mur orange</b>Saute dans la voie qui longe le mur</p><p><b>${hold} · Filin</b>Relâche au signal vert</p></div>`:
+    ${start?`<p>${skate?'Saute le chantier. Sur le skate, maintiens '+(touch?'le doigt après le balayage':'↑')+' pour sauter plus haut, ou saute deux fois pour un kickflip.':extension?'Rue des enseignes　·　Entraînement':roofs?'Toits du Bund　·　Entraînement':portrait?'Ascenseur panoramique　·　Entraînement':helicopter?'Du Bund à Pudong　·　Entraînement':practice?'Les grues du Bund　·　Filin':'Nanjing Road → Lujiazui　·　'+num(finish)+' m'}</p>`:
+    help?`<div class="sh-guide"><p><b>${touch?'Balaye à gauche ou à droite':'←　→'}</b>Suis la flèche vers la voie libre</p><p><b>${touch?'Balaye vers le haut':'↑　/　Espace'}</b>Saute une ou deux fois</p><p><b>${touch?'Balaye vers le bas':'↓'}</b>Glisse sous les auvents et les poutres</p><p><b>Skate</b>Maintiens le saut pour monter plus haut, saute deux fois pour un kickflip</p><p><b>Mur orange</b>Saute dans la voie qui longe le mur</p><p><b>${hold} · Filin</b>Relâche au signal vert</p></div>`:
     pause?'':`<p>${num(g.distance)} m · ${num(g.score)} pts · ${g.coins} pièces</p><p>${practice?'Entraînement':('Record　'+num(best)+' pts')}</p>`}
     <div class="sh-actions">${actions}</div></article>
     ${help?'':button('map','←　Carte des mondes')}</section>`
@@ -102,6 +102,7 @@ export async function start(play=false,context?:AudioContext){
      case 'pause':
        if(mode==='run'){
          if(!g.attached)g.holding=false
+         g.releaseJump()
          render('pause')
        }
        break
@@ -153,7 +154,7 @@ export async function start(play=false,context?:AudioContext){
    }
    requestAnimationFrame(tick)
  }
- controls(canvas,command,key=>{if(mode==='run')g.move(key)},down=>{if(mode==='run')g.grip(down)})
+ controls(canvas,command,key=>{if(mode==='run')g.move(key,true)},down=>{if(mode==='run')g.grip(down)},()=>g.releaseJump())
  window.addEventListener('resize',()=>{world.resize();world.draw(g,0)})
  const pause=()=>{if(mode==='run')command('pause')}
  document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
