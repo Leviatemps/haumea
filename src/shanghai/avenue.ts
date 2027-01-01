@@ -1,6 +1,8 @@
 // Plan coordinates use positive z for progress, converted to -Z at render time.
 // Each bend totals exactly a quarter turn, with short easements at either end.
 import {metroY,underground,station,stationEnd} from './metroPath'
+// Centre of plot 319, the garage facing the avenue.
+export const garageStation=204+(311-204)*9.5/11
 export const entry=stationEnd+16,liftHeight=64
 // Cruise speed in km/h. The vertical trip adds no acceleration. Curves,
 // rolling resistance and station approaches still slow the actual runner.

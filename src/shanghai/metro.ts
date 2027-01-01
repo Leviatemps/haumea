@@ -301,7 +301,7 @@ export function metro(scene:T.Scene){
  const endFog=new T.Mesh(flat,new T.MeshBasicMaterial({color:0x7796ac,fog:false}))
  endFog.scale.set(15,9,1)
  scene.add(endFog)
- return (s:number)=>{
+ return (s:number,quay=false)=>{
    endFog.visible=s>station-112&&s<stationEnd-144
    endFog.position.set(1.7,-depth+2.2,-s-119)
    service(s)
@@ -309,7 +309,7 @@ export function metro(scene:T.Scene){
      const d=station+i*32-s
      // Both windows and the sliding doors are opaque except at the two
      // vestibules. Restore the whole platform well before either opening.
-     const hidden=s>boarding+22&&s<leaving-43&&d> -48&&d+32<leaving-10-s
+     const hidden=!quay&&s>boarding+22&&s<leaving-43&&d> -48&&d+32<leaving-10-s
      g.visible=!hidden&&d>=-48&&d<154
    }
    const shift=trainShift(s)
@@ -322,9 +322,11 @@ export function metro(scene:T.Scene){
 }
 
 export function railObstacle(p:Parts,o:Hazard,item:Rail,s:number){
- const scale=laneScale(o.s)
- p.frame(metroX(o.s,o.lane*lane),o.s,0,-depth)
+ const place=o.alternate?(_s:number,x=0)=>x:metroX
+ const scale=o.alternate?1:laneScale(o.s)
+ p.frame(place(o.s,o.lane*lane),o.s,0,-depth)
  if(item==='shutter'){
+   if(o.alternate)p.squeeze(.84)
    p.box(ink,0,3.46,0,7.07,3.83,.24)
    for(let j=0;j<19;j++)p.box(silver,0,1.69+j*.194,-.13,7,.16,.081)
    for(let j=-7;j<=7;j++)p.box(j%2?gold:ink,j*.45,1.47,-.15,.455,.28,.17)
@@ -339,7 +341,7 @@ export function railObstacle(p:Parts,o:Hazard,item:Rail,s:number){
    for(const k of [-1,1])p.put(cube,glow,0xff5436,0,.99,-.07,.69,.1,.04,0,0,k*.78)
  }else if(item==='cart'){
    const f=cleaning(o,s)
-   p.frame(metroX(o.s,o.lane*lane),f.z,0,-depth)
+   p.frame(place(o.s,o.lane*lane),f.z,0,-depth)
    p.box(0x275567,0,.58,0,1.13,.87,.82)
    p.box(gold,0,1.01,0,1.22,.16,.9)
    p.box(0xf4cc78,0,.6,-.42,.77,.1,.04)
@@ -367,7 +369,7 @@ export function railObstacle(p:Parts,o:Hazard,item:Rail,s:number){
      const j=(i+o.s)%5
      const w=low?gap-.12-.024*j:.6,h=low?.41+j*.032:1.04
      const offset=(i-(n-1)/2)*gap,c=[0xc04b31,0xb88541,0x2c617c,0x97424f,0x225769][j]
-     if(low)p.frame(metroX(o.s)+offset,o.s+.045*Math.sin(j*3),.084*Math.cos(j),-depth+.065)
+     if(low)p.frame(place(o.s)+offset,o.s+.045*Math.sin(j*3),.084*Math.cos(j),-depth+.065)
      p.box(c,0,h/2+.065,0,w,h,.44)
      for(const k of [-1,1]){
        p.box(ink,k*w*.31,h/2+.065,0,.061,h+.018,.46)

@@ -1,4 +1,4 @@
-import {metroX} from './metroPath'
+import {arcades} from './arcades'
 import {railObstacle} from './metro'
 import {mechanism} from './streetEvents'
 import {inShop} from './shops'
@@ -15,12 +15,13 @@ import {crowd} from './crowd'
 import type {Anatomy} from '../firenze/anatomy'
 import {at} from './avenue'
 import {traffic} from './traffic'
-import {along,entry,floor,obstacleX,type Run} from './course'
+import {smooth,branchX,forkAt,along,entry,floor,obstacleX,type Run} from './course'
 import {cube,flat,glow,Parts,shadowMaterial} from './geometry'
 import {disc} from './materials'
 
 const dark=0x203042,yellow=0xffac20
 export function street(scene:T.Scene,body:Anatomy,atlas:Cast,walkCycle:WalkCycle,leaves:T.Material){
+ const passages=arcades(scene,leaves)
  const equipment=roofEquipment(leaves)
  const shops=activity()
  const works=streetWorks()
@@ -44,7 +45,8 @@ export function street(scene:T.Scene,body:Anatomy,atlas:Cast,walkCycle:WalkCycle
      const q=inShop(b.unit,b.s,b.x)
      parkedBicycle(p.frame(q.x,q.z,q.a+b.yaw),shade,b.color,b.basket,b.crank)
    }
-   for(const o of g.obstacles){
+   passages(s)
+   for(const branch of [g.obstacles,g.branches])for(const o of branch){
      if((o.s>bund)!==(s>=bund)||o.s<s-7||o.s>s+93||o.kind==='crane'||o.kind==='gap')continue
      if(o.rail){
        if(o.rail!=='traveler')railObstacle(p,o,o.rail,s)
@@ -57,13 +59,27 @@ export function street(scene:T.Scene,body:Anatomy,atlas:Cast,walkCycle:WalkCycle
        continue
      }
      // The fabric edge and scaffold crossbar sit one metre in front of the centre.
-     const q=at(along(o.s)+(o.kind==='beam'&&o.s<entry?1.03:0))
+     const divided=!!forkAt(o.s)
+     const q=at(along(o.s)+(o.kind==='beam'&&o.s<entry&&!divided?1.03:0),divided?branchX(o.s,0,!!o.alternate):0)
      p.frame(q.x,q.z,q.a,o.s<entry?floor(o.s):0)
-     if(o.s>entry&&(o.s<bund||o.kind==='cargo'||o.kind==='solar'||o.kind==='platform')){equipment(p,shade,o,g);continue}
+     if(divided)p.squeeze(.59)
+     if(o.s>entry&&(o.alternate||o.s<bund||o.kind==='cargo'||o.kind==='solar'||o.kind==='platform')){equipment(p,shade,o,g);continue}
      const x=obstacleX(o,s,g.seed),z=0,y=floor(o.s)
-     if(o.kind==='gantry'){works.gantry(p,shade,o,g.seed,t);continue}
+     if(o.scene==='tailgate'){
+       const h=2.66-1.29*smooth(s,o.s-40,o.s-12)
+       p.box(iron,.13,h,0,5.64,.18,1.77)
+       for(const k of [-1,1]){
+         p.box(dark,.13,h,k*.87,5.64,.241,.093)
+         p.box(iron,2.85,1.71,k*.89,.13,2.53,.125)
+         p.box(yellow,2.85,h,k*.89,.19,.32,.153)
+         for(let j=-7;j<=7;j++)p.box(yellow,.13+j*.37,h,k*.925,.16,.245,.033,0,0,.37)
+         p.put(cube,glow,Math.sin(t*8)>0?0xffaf21:0xb83315,-2.61,h,k*.932,.12,.17,.061)
+       }
+       continue
+     }
+     if(o.kind==='gantry'){works.gantry(p,shade,o,g.seed,t,s);continue}
      if(o.kind==='trench'){works.repair(p,shade,o.s,t);continue}
-     if(o.kind==='beam'&&o.s<entry){works.passage(p,shade,false);continue}
+     if(o.kind==='beam'&&o.s<entry&&!divided){works.passage(p,shade,false);continue}
      if(o.kind==='cart'){
        p.put(flat,shade,0xffffff,x,y+.026,z,2.52,1.88,1,-Math.PI/2)
        p.box(dark,x,y+.26,z,1.67,.1,.91)
@@ -110,9 +126,17 @@ export function street(scene:T.Scene,body:Anatomy,atlas:Cast,walkCycle:WalkCycle
    }
    for(const a of g.tokens){
      if(a.s>s+64)break
-     if((a.s>bund)!==(s>=bund)||a.taken||a.s<s-4)continue
-     const q=at(along(a.s),metroX(a.s,a.x))
-     p.frame(q.x,q.z,q.a).put(flat,token,0xffffff,0,floor(a.s)+a.y+.065*Math.sin(t*3+a.s),0,.41,.41,1,0,.62*Math.sin(t*3+a.s))
+     if((a.s>bund)!==(s>=bund)||a.s<s-6)continue
+     const alt=g.isAlternate(a.s)
+     for(let i=0;i<2;i++){
+       if(!i&&a.taken)continue
+       if(i&&!a.alt)break
+       const other=i?!alt:alt
+       const point=other&&a.alt?a.alt:a
+       const q=at(along(a.s),branchX(a.s,point.x,other))
+       const size=i?.28:.41
+       p.frame(q.x,q.z,q.a).put(flat,token,i?0x90b4cb:0xffffff,0,floor(a.s)+point.y+.065*Math.sin(t*3+a.s),0,size,size,1,0,.62*Math.sin(t*3+a.s))
+     }
    }
    p.flush()
  }

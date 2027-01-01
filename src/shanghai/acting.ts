@@ -35,7 +35,7 @@ export function acting(a:Resident,v:Position,distance:number,time:number,runnerX
  const hearing=together?smooth(-a.partner*v.gaze,.22,.85):0
  const pause=together?1-smooth(Math.abs(v.gaze),.02,.37):0
  const distracted=watch||a.earCall
- const attention=distracted?3.2+1.5*a.focus:6.4+4.4*a.focus
+ const attention=distracted?2.45+2.7*a.focus:a.older?8.3+4*a.focus:5.7+5.9*a.focus
  const notice=group?pulse(distance,-4,-1,distracted?.68:2.4,attention):
    !together&&!a.visit&&(!a.journey||a.journey==='walk'||a.journey==='wait')&&Math.abs(v.side)<4&&a.focus>.17?pulse(distance,-3,.4,3,9)*.69:0
  const sign=Math.tanh((v.side-runnerX)*2)
@@ -72,7 +72,8 @@ export function acting(a:Resident,v:Position,distance:number,time:number,runnerX
  // follow. Distracted walkers disengage from the phone a little later.
  const glance=pulse(distance,-3,-.48,1.3,attention)*proximity
  const follow=startle*smooth(-distance,-.56+a.focus*.62,2.4+1.4*a.focus)
- yaw+=sign*(a.role==='jogger'?.86*startle:.68*follow)
+ yaw+=sign*(a.role==='jogger'?.86*startle:(.47+.41*a.focus)*follow)
+ if(a.activity==='map')yaw*=.39
  // The neighbouring seat is along the train, perpendicular to a passenger's gaze.
  if(a.journey==='talk'&&a.seat){
    yaw=a.partner*Math.sign(a.x-carCenter)*(.42+.23*hearing+.108*speaking)+idle*.4
@@ -84,11 +85,11 @@ export function acting(a:Resident,v:Position,distance:number,time:number,runnerX
  const reading=a.journey==='read'?.408+.034*Math.sin(1.6*t):0
  const doze=a.journey==='rest'?.32+.068*Math.sin(1.18*t+a.offset):0
  const board=a.journey==='check'?-.23-.082*Math.cos(.82*t):0
- const pitch=reading+doze+board-.112*startle+(a.older?.062:.012)+.022*Math.sin(t*1.86)+nod-.10*sip+
+ const pitch=(a.activity==='map'?.47:0)+reading+doze+board-.112*startle+(a.older?.062:.012)+.022*Math.sin(t*1.86)+nod-.10*sip+
    (watch?.27+.19*check:0)*(1-notice)+share*(watch?.08:.22)+.04*speaking*Math.sin(5.3*t)
  const emphasis=speaking*(.48+.38*Math.sin(3.7*beatTime)+.14*Math.sin(beatTime*7.7))*(1-notice)
  const talk=(speaking+(a.staff?smooth(v.gaze,.25,.69):0)+(a.earCall?smooth(Math.sin(t*2),0,.7):0))*(1-notice)
- const mouth=talk*(.49+.28*Math.sin(16.2*beatTime)+.21*Math.sin(26.3*beatTime+.47))
+ const mouth=Math.max(talk,startle*(.53+.47*a.focus))*(.49+.28*Math.sin(16.2*beatTime)+.21*Math.sin(26.3*beatTime+.47))
  const blink=a.journey==='rest'?1:1-smooth(Math.abs(Math.sin(.61*t*a.blinkRate+.22*Math.sin(t*1.16)+a.offset)),.016,.087)
  return {yaw,pitch,emphasis,nod,pointing,share,check,sip,mouth,blink,notice,startle,follow,
    eyes:.68*yaw+.27*Math.sin(2.6*t+a.offset)+sign*.32*glance,twist:sign*.31*follow+(together?.19:.09)*yaw+.061*emphasis}

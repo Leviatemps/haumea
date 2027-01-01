@@ -1,6 +1,6 @@
 import {trainShift} from './lineTwo'
 import {visiblePassenger} from './passengers'
-import {metroY,metroX} from './metroPath'
+import {metroY} from './metroPath'
 import {reflections} from './mirrors'
 import {gesture} from './errands'
 import {couriers} from './couriers'
@@ -18,7 +18,7 @@ import {location,residents,type Resident} from './residents'
 import {front,collection,inShop} from './shops'
 import {travelPack,threadMap} from './tailor'
 import {pace} from './avenue'
-import {entry,exit,alight,unload,type Run} from './course'
+import {smooth,entry,exit,alight,unload,type Run} from './course'
 import {bund} from './transfer'
 import {touch} from '../config'
 
@@ -210,6 +210,7 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
  const empty:Resident[]=[]
  let seed=-1,population=buckets(empty),guests=buckets(empty)
  return (p:Parts,shade:T.Material,g:Run,camera:T.PerspectiveCamera)=>{
+   g.conversation=undefined
    const upstairs=g.distance>=exit
    if((g.distance>entry+1&&!upstairs)||g.airborne)return
    camera.updateMatrixWorld()
@@ -217,13 +218,16 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
    if(seed!==g.seed){
      seed=g.seed;population=buckets(residents(seed,g.obstacles));guests=buckets(residents(seed,[],true))
    }
-   const runnerX=metroX(g.distance,g.x),shift=trainShift(g.distance)
+   const runnerX=g.pathX(g.distance,g.x),shift=trainShift(g.distance)
    const cast=upstairs?guests:population
    const first=Math.floor((g.distance-15)/cellSize),last=Math.floor((g.distance+68)/cellSize)
    for(let cell=first;cell<=last;cell++)for(const a of cast.get(cell)??empty){
      if(upstairs&&(a.s>bund)!==(g.distance>=bund))continue
      const d=a.s-g.distance
      if(d< -15||d>68)continue
+     // The seed cache can outlive a Run. Match the encounter by station
+     // and actor index, not object identity or whichever face is visible.
+     if(g.bump&&a.encounter?.hazard.s===g.bump.hazard.s&&a.encounter.index===g.bump.index)g.bump.female=a.female
      if(a.journey&&!visiblePassenger(a.x,a.s,camera.position.x,-camera.position.z))continue
      const taxi=a.encounter?.hazard.scene==='door'?alight(a.encounter.hazard,g.distance):undefined
      if(taxi&&!taxi.visible)continue
@@ -231,6 +235,10 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
      if(a.journey&&a.x>3){v.station+=shift;v.z+=shift}
      const distance=v.station-g.distance
      if(distance< -5||distance>(touch?46:57))continue
+     if(distance>=12&&distance<25&&a.voicePair&&Math.abs(v.side-runnerX)<7&&
+       (!g.conversation||a.meeting<g.conversation.meeting)&&(!a.encounter||!g.isAlternate(a.s))){
+       g.conversation={meeting:a.meeting,x:v.side-runnerX,s:g.distance}
+     }
      const y=a.patio?.y??metroY(a.s)
      bounds.center.set(v.x,y+.92,-v.z)
      if(!clip.intersectsSphere(bounds))continue
@@ -262,7 +270,7 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
      const move=gesture(a,v.elapsed,g.time)
      const parcel=a.visit?.delivery?collection((g.distance-a.visit.at)/pace(a.visit.shop.s),a.visit.pace):undefined
      const {sway,roll}=posture
-     const action=acting(a,v,distance,g.time,runnerX)
+     const action=acting(a,v,distance,g.time,a.encounter&&a.s>=380&&a.s<450?(g.isAlternate(a.s)?9:g.x):runnerX)
      const pushing=a.job==='handler'?unload(a.encounter!.hazard,g.distance,g.seed).push:0
      const cameraUser=a.activity==='photo'||a.job==='visitor'
      const stoop=taxi?.crouch??0
@@ -321,10 +329,21 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
      }
      if(courier){
        const h=1.114+bob
+       if(a.focus>.35){
+         person(cube,0xebe4cd,torsoX+.031,h+.188,.312,.301,.095,.244)
+         person(cube,0xb67037,torsoX+.053,h+.189,.312,.041,.096,.245)
+       }
        person(cube,0xc99862,torsoX,h,.309,.401,.276,.281)
        person(cube,0x976633,torsoX,h,.309,.059,.279,.285)
        person(cube,0xfff1d8,torsoX-.096,h+.027,.452,.114,.079,.004)
        if(near)for(let i=0;i<6;i++)person(cube,black,torsoX-.136+i*.011,h+.03,.455,.004,.039,.003)
+     }
+     if(a.activity==='map'){
+       // Folded metro plan, held at both ends.
+       for(const k of [-1,1]){
+         person(cube,0xf0e9ce,.093*k,1.22+bob,.339,.193,.233,.009,-.61,k*.21)
+         for(let j=0;j<3;j++)person(cube,[0x117963,0xb74a36,0x5076a7][j],.092*k,1.153+bob+j*.062,.309+j*.042,.155,.012,.014,-.61,k*.21,.19*k)
+       }
      }
      if(parcel){
        const side=Math.sign(a.x)
@@ -561,6 +580,14 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
          if(phone)target(action.startle,.144,1.03,.187)
          else if(a.focus>.38&&k===1)target(action.startle,.32,1.46,.31)
          else target(action.startle,.21*k,1.12,.205)
+       }
+       if(a.activity==='couple'&&k===a.partner*Math.sign(a.x)*Math.sign(Math.cos(a.heading))){
+         target(1,k*.395/size,(.958+.021*Math.sin(t*2))/size,.065/size)
+       }else if(a.activity==='map')target(1,k*.176,1.195+bob,.322)
+       else if(a.style<.196&&a.activity==='walk'&&a.role==='stroll'&&!a.encounter&&!a.visit&&!a.journey&&k===1){
+         const u=v.elapsed+1.46+a.focus
+         const tug=smooth(u,-.58,-.16)*(1-smooth(u,.21,.56))
+         target(tug,torsoX+.159,1.35+bob+.065*Math.sin(u*9),torsoZ+.143)
        }
        const arm=bendArm(sx,shoulder,k*(call?.315:.257),inTrain?hip+.143:1.101,call?.134:-.091+.44*walk*sample(8,k),hx,hy,hz-sz)
        arm.hz+=sz

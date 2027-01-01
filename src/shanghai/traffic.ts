@@ -37,7 +37,7 @@ function bus(p:Parts){
 const gold=0xf2ab28,warm=0xffe6a3
 export function traffic(p:Parts,shade:T.Material,g:Run){
  const deltaGarage=g.distance-garage.s
- if(deltaGarage> -73&&deltaGarage<11){
+ if(deltaGarage> -73&&deltaGarage<11&&!g.obstacles.some(o=>o.scene==='garage')){
    const car=parkingExit(deltaGarage,g.seed),q=at(garage.s,car.x)
    p.frame(q.x,q.z,q.a-Math.PI/2)
    p.put(flat,shade,0xffffff,0,.038,0,3.09,5.61,1,-Math.PI/2)
@@ -48,12 +48,18 @@ export function traffic(p:Parts,shade:T.Material,g:Run){
    if(g.distance<o.s-67||g.distance>o.s+(o.kind==='scooter'?26:12))continue
    if(o.scene==='bus'||o.scene==='metro'){
      if(o.scene==='bus'){
-       const side=-o.lane,q=at(o.s+1,4.58*side)
+       const side=-1,q=at(o.s+1,5.63*side)
        p.frame(q.x,q.z,q.a)
        p.put(flat,shade,0xffffff,0,.026,0,3.54,11.38,1,-Math.PI/2)
        bus(p)
      }
      platform(p,o,g.distance)
+   }
+   if(o.scene==='tailgate'){
+     const q=at(o.s,5.25)
+     p.frame(q.x,q.z,q.a+Math.PI/2)
+     deliveryTruck(p,true,Math.sin(g.time*8)>0)
+     continue
    }
    if(o.scene==='trolley'){
      const side=g.seed%2?-1:1
@@ -80,7 +86,7 @@ export function traffic(p:Parts,shade:T.Material,g:Run){
    if(o.scene==='door'){passengerDoor(p,o,g.distance,flash);continue}
    if(o.scene==='lorry'){deliveryTruck(p,car.braking,flash);continue}
    const paint=[0xedece4,0x23546e,0x46525b,0x963639][(g.seed+Number(o.s>300))%4]
-   automobile(p,paint,false,car.z,{reverse:true,braking:car.braking,indicator:Math.sin(g.time*9.3)>0?car.side:0})
+   automobile(p,paint,false,o.scene==='garage'?car.x:car.z,{reverse:true,braking:car.braking,indicator:Math.sin(g.time*9.3)>0?car.side:0})
  }
  for(const c of crossings){
    const delta=g.distance-c.s

@@ -1,4 +1,4 @@
-import {metroX,underground,onboard} from './metroPath'
+import {underground,onboard} from './metroPath'
 import {skateboard} from './skate'
 import {stride} from './stride'
 import {ride} from './skateMotion'
@@ -75,7 +75,7 @@ export async function view(canvas:HTMLCanvasElement){
    const tunnel=underground(s)
    // Broad cool light from the station strips and a softer cabin fill.
    // Fixed to the scene and kept static in reduced-motion mode.
-   const cabin=onboard(s)
+   const cabin=g.onQuay?0:onboard(s)
    const wash=settings.motion?.061*Math.cos((s-736)*Math.PI/4)*(1-cabin):0
    sun.color.lerpColors(sunDay,sunTube,tunnel)
    ambient.color.lerpColors(fillDay,fillTube,tunnel)
@@ -104,16 +104,17 @@ export async function view(canvas:HTMLCanvasElement){
    const theta=origin.a+turn*.044+preview*(settings.motion?(portrait?.102:.17):.048)
    const eye=s<entry?eyeY(s):y
    const incline=s<entry?(eyeY(s+5)-eyeY(s-5))/10:0
-   const cam=at(camZ,u*follow+offset)
+   const followX=g.pathX(s,u*follow),lookX=g.pathX(s,u*.45)
+   const cam=at(camZ,followX+offset)
    // Follow the tangent instead of the chord: no portrait edge clipping in a 90° turn.
    if(z<entry-16||bend){
-     const x=u*follow+glide*((portrait?.49:.78)-r.curve*1.12)+
+     const x=followX+glide*((portrait?.49:.78)-r.curve*1.12)+
        (settings.motion?Math.tanh(r.cameraLag*1.6)*(portrait?.32:.19):0)
      cam.x=origin.x+x*Math.cos(origin.a)-Math.sin(theta)*dist
      cam.z=origin.z-x*Math.sin(origin.a)-Math.cos(theta)*dist
    }
    // The lens follows the same curved boarding path a few metres behind.
-   if(tunnel)cam.x=metroX(camZ,u*follow)
+   if(tunnel)cam.x=g.pathX(camZ,u*follow)
    // Orbit around the chest, with the entire camera path inside the closed car.
    const radius=T.MathUtils.lerp(portrait?2.36:2.68,portrait?.64:.655,close)
    camera.position.set(cam.x+lift*radius*Math.sin(a),eye-2.28*incline+g.y*(g.flying?.62:.33)+2.45+1.55*swing-1.19*lift+.36*close,
@@ -121,20 +122,21 @@ export async function view(canvas:HTMLCanvasElement){
    // Follow a slide below the awning until the camera itself clears
    // the rear supports. The canopy stays in place for the whole crossing.
    let under=0
-   for(const o of g.obstacles){
-     if(o.s>s+15)break
+   for(const event of g.obstacles){
+     if(event.s>s+15)break
+     const o=g.isAlternate(event.s)?g.alternatives.get(event)??event:event
      if(o.kind!=='beam'||o.s<s-19)continue
      const delta=s-o.s
      under=Math.max(under,smooth(delta,settings.motion?-7:-15,1)*(1-smooth(delta,5,settings.motion?12:19)))
    }
    camera.position.y-=(1.324+g.y*.33)*under+.30*glide*(1-under)
-   const aim=at(aimZ,u*.45-offset*1.36)
+   const aim=at(aimZ,lookX-offset*1.36)
    if(z<entry-16||bend){
-     aim.x=origin.x+Math.sin(theta)*9+u*.45*Math.cos(origin.a)+turn*.63*Math.cos(theta)
-     aim.z=origin.z+Math.cos(theta)*9-u*.45*Math.sin(origin.a)-turn*.63*Math.sin(theta)
+     aim.x=origin.x+Math.sin(theta)*9+lookX*Math.cos(origin.a)+turn*.63*Math.cos(theta)
+     aim.z=origin.z+Math.cos(theta)*9-lookX*Math.sin(origin.a)-turn*.63*Math.sin(theta)
    }
    // Aim through the runner while crossing the threshold, then look down the aisle.
-   const tx=tunnel?metroX(z,u*.52)+(metroX(z)-metroX(camZ))*9/dist:aim.x
+   const tx=tunnel?g.pathX(z,u*.52)+(g.pathX(z)-g.pathX(camZ))*9/dist:aim.x
    const ty=eye+5.7*incline+g.y*(g.flying?.85:.18)+.93-2.7*swing+.08*lift
    camera.lookAt(tx,ty+.088*lift+.498*close-.066*under,-aim.z+lift*9)
    if(settings.motion){
@@ -154,8 +156,8 @@ export async function view(canvas:HTMLCanvasElement){
    look(g.time,pan*.45-turn*.55-preview*.22-(g.lane*1.94-u)*.24,.32+.65*smooth(s,0,350),dt,motion)
    stance.apply(r,turn,g.time)
    board.draw(r)
-   const runnerPos=at(z,metroX(s,u+wall*.46))
-   const boardingYaw=Math.atan((metroX(s+1,u)-metroX(s-1,u))*.5)
+   const runnerPos=at(z,g.pathX(s,u+wall*.46))
+   const boardingYaw=Math.atan((g.pathX(s+1,u)-g.pathX(s-1,u))*.5)
    const angle=r.on?r.yaw:.38*r.steer*r.weight,bank=r.on?r.roll:-.094*r.steer*r.support
    hero.root.position.set(runnerPos.x,y+g.y+.016+.12*r.weight+r.deckLift,-runnerPos.z)
    hero.root.rotation.set(r.on?r.pitch-.46*r.pop:r.after>=0?r.pitch*r.weight:-.23*incline,-origin.a-.32*pan-angle-boardingYaw,

@@ -1,4 +1,4 @@
-import {junctionPose,obstacleX,smooth,type Hazard} from './course'
+import {cycleTravel,junctionPose,obstacleX,smooth,type Hazard} from './course'
 
 // One clock in travelled metres, including during a replay or a slow frame.
 // A convoy stops in sequence. The approach is linear until the brake zone.
@@ -46,9 +46,9 @@ export function riding(o:Hazard,s:number){
  const delta=s-o.s,bike=o.kind==='bike',side=o.lane
  const x=obstacleX(o,s)
  if(o.kind==='cycle'){
-   const travel=.31*delta
+   const travel=cycleTravel(delta)
    const slope=.03672*Math.cos(delta*.102)
-   return {x,z:o.s+travel,yaw:Math.atan2(slope,.31),travel,pedal:travel*1.46,stopped:0,
+   return {x,z:o.s+travel,yaw:Math.atan2(slope,.16+.21*(1-smooth(delta,-22,-4))),travel,pedal:travel*1.46,stopped:0,
      lean:-.073*Math.sin(delta*.102),look:.58*smooth(delta,-16,-7)*(1-smooth(delta,-4,4))}
  }
  if(o.express){

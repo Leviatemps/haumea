@@ -1,7 +1,7 @@
-import {station,stationEnd,stationName,railLabels,onboard,doors,type Rail} from './metroPath'
+import {station,stationEnd,stationName,railLabels,metroX,onboard,doors,type Rail} from './metroPath'
 import {surface} from './skateSurface'
 import {bund,river,duration} from './transfer'
-import {entry,liftHeight,bridgeY,cruise,pace,bends,crossings,crossingX,turnSpeed} from './avenue'
+import {garageStation,entry,liftHeight,bridgeY,cruise,pace,bends,crossings,crossingX,turnSpeed} from './avenue'
 // s measures travelled metres, including the vertical part inside the lift.
 // z is horizontal distance down the avenue, independent of lift progress.
 export {entry}
@@ -15,12 +15,12 @@ export const along=(s:number)=>s-clamp(s-entry,0,height)+(s>bund?river:0)
 export const floor=(s:number)=>s<entry?bridgeY(s):clamp(s-entry,0,height)
 export type Move='left'|'right'|'up'|'down'
 export type Kind='platform'|'solar'|'gantry'|'cycle'|'planter'|'hoist'|'cargo'|'crowd'|'group'|'car'|'trench'|'taxi'|'bike'|'cart'|'work'|'scooter'|'beam'|'fan'|'gap'|'duct'|'crane'
-export type Scene='terrace'|'sofa'|'freight'|'door'|'lorry'|'ladder'|'shutter'|'falling'|'cycle'|'trolley'|'metro'|'bus'|'split'|'jog'|'crossing'
-export type Hazard={s:number,kind:Kind,lane:number,width:number,scene?:Scene,rail?:Rail,delay?:number,turn?:boolean,express?:boolean}
-const warnings:Record<Scene,string>={terrace:'Terrasse',sofa:'Canapé',freight:'Colis',door:'Portière',lorry:'Camion',ladder:'Échelle',shutter:'Rideau',
+export type Scene='garage'|'tailgate'|'terrace'|'sofa'|'freight'|'door'|'lorry'|'ladder'|'shutter'|'falling'|'cycle'|'trolley'|'metro'|'bus'|'split'|'jog'|'crossing'
+export type Hazard={s:number,kind:Kind,lane:number,width:number,scene?:Scene,rail?:Rail,delay?:number,turn?:boolean,express?:boolean,alternate?:boolean}
+const warnings:Record<Scene,string>={garage:'Sortie de garage',tailgate:'Hayon',terrace:'Terrasse',sofa:'Canapé',freight:'Colis',door:'Portière',lorry:'Camion',ladder:'Échelle',shutter:'Rideau',
  falling:'Barrière',cycle:'Cycliste',trolley:'Chariot',metro:'Sortie du métro',bus:'Arrêt de bus',
  split:'Foule',jog:'Joggeur',crossing:'Traversée'}
-export const label=(o:Hazard)=>o.turn?'Taxi en virage':o.express?'Livreur':o.s===410?'Touristes':o.rail?railLabels[o.rail]:o.scene?warnings[o.scene]:names[o.kind]
+export const label=(o:Hazard)=>o.turn?'Taxi en virage':o.express?'Livreur':o.s===410&&!o.alternate?'Touristes':o.rail?railLabels[o.rail]:o.scene?warnings[o.scene]:names[o.kind]
 export const spans=[
  {start:exit+176,end:exit+216,side:1,lead:30,grace:.16},
  {start:exit+401,end:exit+446,side:-1,lead:21,grace:.08}
@@ -55,7 +55,8 @@ export function route(seed:number){
  add(208,'work',layout&1?-1:0,3.4,'terrace')
  add(223,'crowd',layout&1?0:side,3.4,layout&1?'split':'metro')
  add(247,'crowd',layout&1?side:0,3.4,layout&1?'metro':'split')
- if(layout&1)add(296,'group',0,1.04)
+ if(layout&1&&seed>=8)add(garageStation,'car',mirror,1.12,'garage')
+ else if(layout&1)add(296,'group',0,1.04)
  else add(297,'cycle',0,.78,'cycle')
  add(275,'duct')
  add(346,'beam',0,3.4,layout===0?'sofa':layout===1?'ladder':'shutter')
@@ -71,7 +72,8 @@ export function route(seed:number){
  add(575,'car',layout&1?-1:0,1.43,layout&1?'door':'lorry')
  if(layout&1)add(625,'cycle',0,.78,'cycle')
  else add(625,'scooter',1,.8)
- if(layout===2)add(647,'gantry',-1)
+ if(layout&1&&seed>=8)add(647,'beam',0,3.4,'tailgate')
+ else if(layout===2)add(647,'gantry',-1)
  else add(647,layout&1?'beam':'trench',0,3.4,layout&1?'shutter':'falling')
  add(690,'cart',0,1.09,'trolley')
  // Clear both doorways for the full steering transition, including the camera.
@@ -134,6 +136,10 @@ export function winchX(o:Hazard,s:number){
 // A reversing car finishes braking before the player reaches the bumper.
 export function reversing(o:Hazard,s:number,seed:number){
  const side=o.lane||((seed&1)?-1:1)
+ if(o.scene==='garage'){
+   const roll=1-smooth(s,o.s-48+seed%5,o.s-10)
+   return {x:3.72+8.2*roll,z:0,yaw:Math.PI/2,side:1,braking:s>o.s-17}
+ }
  if(o.scene==='door'){
    const pullIn=1-smooth(s,o.s-52+(o.delay??0)*2,o.s-28)
    return {x:side*(3.48-.51*pullIn),z:-5.2*pullIn,yaw:side*.097*pullIn,side,braking:s>o.s-42}
@@ -218,6 +224,7 @@ export function obstacleX(o:Hazard,s:number,seed=0){
  if(o.turn||o.express)return junctionPose(o,s).x
  if(o.kind==='taxi'||o.kind==='bike')return crossingX(o.kind,o.lane,s-o.s)
  if(o.kind==='hoist')return winchX(o,s)
+ if(o.scene==='garage')return lane
  if(o.scene==='door')return doorPose(o,s).x
  if(o.scene==='trolley')return cartX(o,s,seed)
  if(o.kind==='cycle')return .36*Math.sin((s-o.s)*.102)
@@ -272,7 +279,7 @@ export function walker(o:Hazard,s:number,i:number){
    }
    if(o.scene==='metro'||o.scene==='bus'){
      // Stagger the exit from the kerb. The farthest person leaves first.
-     const curb=-o.lane||1,late=curb*occupied===1?6:0
+     const curb=o.scene==='bus'?-1:-o.lane||1,late=curb*occupied===1?6:0
      const delay=o.scene==='bus'?i*5:(i%2)*3
      const u=smooth(s,o.s-47+late+delay,o.s-10+late*.5+delay*.35)
      const source=curb*(o.scene==='bus'?2.93:3.88)+side*.24
@@ -346,6 +353,11 @@ export function cleaning(o:Hazard,s:number){
  return {z,worker:z+.86,step,walk:4*t*(1-t)}
 
 }
+export function cycleTravel(delta:number){
+ // Integrate the deceleration over the last few metres.
+ const t=clamp((-delta-4)/18)
+ return .16*delta-.21*(18*t*t*t*(1-.5*t)+Math.max(0,-delta-22))
+}
 // The rendering and collision tests share the same passenger positions.
 export function touches(o:Hazard,s:number,x:number,seed:number,y=0,slide=0){
  if(o.kind==='platform'){
@@ -391,7 +403,7 @@ export function touches(o:Hazard,s:number,x:number,seed:number,y=0,slide=0){
    const sin=Math.sin(d.angle),cos=Math.cos(d.angle)
    return Math.abs(dx*sin+dz*cos)<.82&&Math.abs(dx*cos-dz*sin)<.32
  }
- if(o.kind==='cycle')return Math.abs(x-obstacleX(o,s))<o.width&&Math.abs(s-o.s)*.69<1.04
+ if(o.kind==='cycle')return Math.abs(x-obstacleX(o,s))<o.width&&Math.abs(s-o.s-cycleTravel(s-o.s))<1.04
  if(o.kind==='car'){
    const car=reversing(o,s,seed),dz=s-o.s-car.z,dx=x-car.x
    const c=Math.cos(car.yaw),r=Math.sin(car.yaw)
@@ -438,13 +450,89 @@ export const skateJump=503,skateLength=150
 export const liftDuration=7.6
 // Wait for the shoulders and feet to clear the door before re-enabling jumps.
 export const insideGate=(s:number)=>s>=entry-15&&s<exit+3.8
+// The branches share an odometer. Each alternative occupies the same
+// event slots so a choice cannot skip a hit or rewind the pickup cursor.
+export const forks=[
+ {start:369,end:375,merge:450,side:-1,left:'Rue',right:'Galerie',reward:[150,100]},
+ {start:804,end:820,merge:984,side:1,left:'Quai',right:'Rame',reward:[100,200]},
+ {start:bund+150,end:bund+158,merge:bund+256,side:-1,left:'Technique',right:'Jardin',reward:[250,150]}
+]
+export const forkAt=(s:number)=>forks.find(f=>s>=f.start&&s<f.merge)
+export function branchX(s:number,x:number,alternate:boolean){
+ const f=forkAt(s)
+ if(!f)return metroX(s,x)
+ if(f===forks[1])return alternate?x:metroX(s,x)
+ const mix=smooth(s,f.end,f.end+9)*(1-smooth(s,f.merge-13,f.merge))
+ return (alternate?1:-1)*mix*2.15+x*(1-.41*mix)
+}
+function alternate(o:Hazard):Hazard|undefined{
+ const f=forkAt(o.s)
+ if(!f||o.s<f.end)return
+ const make=(kind:Kind,rail?:Rail,lane=0,width=3.4):Hazard=>({s:o.s,kind,rail,lane,width,alternate:true})
+ if(f===forks[0])return o.s===388?make('duct'):o.s===410?make('beam'):make('work',undefined,0,1.08)
+ if(f===forks[1]){
+   if(o.rail==='bag')return make('duct','cases')
+   if(o.rail==='cases')return make('work','bag',0,1.1)
+   if(o.s<895)return make('work','gate',0,1.12)
+   if(o.s<920)return make('beam','shutter')
+   return make('duct','cases')
+ }
+ if(o.s===bund+171)return make('planter',undefined,0,1.15)
+ if(o.s===bund+193)return make('duct')
+ if(o.s===bund+214)return make('planter',undefined,-1,1.15)
+ return make('beam')
+}
+
 export class Run{
+ readonly choices=[0,0,0]
+ readonly branches:Hazard[]=[]
+ readonly alternatives=new Map<Hazard,Hazard>()
+ private clean=true
+ routeBonus=0
+ bump?:{hazard:Hazard,index:number,side:number,s:number,female?:boolean}
+ conversation?:{meeting:number,x:number,s:number}
+ private contact(o:Hazard,s:number){
+   if(this.invulnerable>0)return
+   const onTrain=o.rail==='traveler'
+   const passenger=o.scene==='door'
+   if(!onTrain&&!passenger&&o.kind!=='crowd'&&o.kind!=='group')return
+   const n=passenger?1:onTrain?2:partySize(o,this.seed)
+   for(let index=0;index<n;index++){
+     const a=passenger?alight(o,s):onTrain?traveler(o,s,index):walker(o,s,index)
+     const dx=a.x-this.x
+     if(onTrain?Math.abs(dx)<1.17&&Math.abs(a.z-s)<.53:Math.hypot(dx,a.z-s)<(passenger?.54:.569)){
+       this.bump={hazard:o,index,s,side:clamp(dx*1.12,-.72,.72)}
+       return
+     }
+   }
+ }
+ get deciding(){const f=forkAt(this.distance);return f&&this.distance<f.end?f:undefined}
+ get onQuay(){return this.choices[1]===-1&&forkAt(this.distance)===forks[1]}
+ isAlternate(s:number){
+   const f=forkAt(s)
+   return !!f&&this.choices[forks.indexOf(f)]===-f.side
+ }
+ pathX(s:number,x=0){return branchX(s,x,this.isAlternate(s))}
+ get branchName(){
+   const f=forkAt(this.distance)
+   if(!f)return ''
+   const side=this.choices[forks.indexOf(f)]
+   if(!side&&this.deciding)return 'Choisis ta voie'
+   return (side||f.side)<0?f.left:f.right
+ }
+ get choiceHint(){
+   const f=this.deciding
+   if(!f)return ''
+   const side=this.choices[forks.indexOf(f)]
+   return side?this.branchName+'  ·  +'+f.reward[side<0?0:1]+' sans choc':'← '+f.left+'    '+f.right+' →'
+ }
+
  distance=0;time=0;lane=0;x=0;y=0;vy=0;slide=0;jumps=0;air=0
  sideLoad=0;impact=0;recovery=0
  hearts=3;coins=0;bonus=0;invulnerable=0;hit='';wall=0;lift=0
  attached=false;holding=false;released=false;missed=false;feedback='';notice=0
  readonly obstacles:Hazard[]
- readonly tokens:{s:number,x:number,y:number,taken:boolean}[]=[]
+ readonly tokens:{s:number,x:number,y:number,taken:boolean,alt?:{x:number,y:number}}[]=[]
  // A successful clearance arms the pickup. Count only distance after
  // touchdown, including any subsequent ollies in the same section.
  boardPending=false
@@ -536,22 +624,30 @@ export class Run{
    while(this.next&&this.next.s<from)this.cursor++
    for(const [i,o] of this.obstacles.entries()){
      if(o.kind==='crane')continue
+     const alt=alternate(o)
+     if(alt){this.alternatives.set(o,alt);this.branches.push(alt)}
      const x=lane*(dodge(o)?safeLane(o,seed):o.lane)
      const prev=this.obstacles[i-1]
      // Lead the eye into the open doors before the next lane cue.
      for(const door of doors)if(prev&&prev.s<door&&o.s>door){
        for(let dz=-9;dz<=6;dz+=3)this.tokens.push({s:door+dz,x:0,y:.9,taken:false})
      }
-     const length=prev?Math.min(16,o.s-prev.s-approach(prev)-.8):16
+     const fork=forkAt(o.s)
+     const runUp=fork&&fork!==forks[1]&&o.s<fork.end+16?o.s-fork.end-4:16
+     const length=prev?Math.min(runUp,o.s-prev.s-approach(prev)-.8):16
      for(let j=0;j<5;j++){
        const s=o.s-length+j*(length-3.6)/4
        if(spans.some(g=>s<g.end+10&&s>g.start-g.lead-2))continue
        const high=(low(o)||o.kind==='gap')&&j>=3
-       this.tokens.push({s,x,y:high?(j===4?2.08:1.55):.9,taken:false})
+       const point=alt?{x:lane*(dodge(alt)?safeLane(alt,seed):alt.lane),y:low(alt)&&j>=3?(j===4?2.08:1.55):.9}:undefined
+       this.tokens.push({s,x,y:high?(j===4?2.08:1.55):.9,taken:false,alt:point})
      }
    }
  }
- get next():Hazard|undefined{return this.obstacles[this.cursor]}
+ get next():Hazard|undefined{
+   const o=this.obstacles[this.cursor]
+   return o&&this.isAlternate(o.s)?this.alternatives.get(o)??o:o
+ }
  get done(){return this.distance>=finish||this.hearts<=0}
  get elevator(){return this.distance>=entry&&this.distance<exit}
  get span(){return spans.find(a=>this.distance>=a.start-a.lead&&this.distance<a.end)}
@@ -564,10 +660,14 @@ export class Run{
    }
    const ramp=this.distance>=bund?.36+.64*smooth(this.distance,bund,bund+11):1-.78*smooth(this.distance,bund-6,bund)
    const coast=this.skating?1+(this.boardPace-1)*(1-smooth(this.boardMetres,skateLength-6,skateLength)):1
-   return coast*ramp*cruise(this.distance)*turnSpeed(this.distance)*(1-.66*smooth(this.distance,entry-9,entry)*(this.distance<entry?1:0))*
+   let choicePace=1
+   for(const f of forks)if(this.distance>=f.start-3&&this.distance<f.end+9){
+     choicePace-=(f===forks[1]?.34:.68)*smooth(this.distance,f.start-3,f.start+1)*(1-smooth(this.distance,f.end,f.end+9))
+   }
+   return choicePace*coast*ramp*cruise(this.distance)*turnSpeed(this.distance)*(1-.66*smooth(this.distance,entry-9,entry)*(this.distance<entry?1:0))*
     (this.distance>=exit?.42+.58*smooth(this.distance,exit,exit+8):1)
  }
- get score(){return Math.floor(this.distance)*5+this.coins*25+this.bonus}
+ get score(){return Math.floor(this.distance)*5+this.coins*25+this.bonus+this.routeBonus}
  get window(){
    const g=this.span
    return g?(this.distance-g.start)/(g.end-g.start):0
@@ -577,7 +677,10 @@ export class Run{
  get promptNow(){
    const o=this.next
    if(!o||this.elevator||this.span)return false
-   const dt=(o.s-this.distance)/this.speed
+   // The first obstacle follows a short acceleration out of a fork.
+   // Estimate travel time with the speed ahead, not the slowest instant.
+   const f=forkAt(this.distance)
+   const dt=(o.s-this.distance)/(f&&this.distance<f.end+9?cruise(this.distance):this.speed)
    switch(o.kind){
      case 'gap':return this.jumps===0?dt<.37:o.s===shortGaps[1].start&&this.jumps===1&&this.air>.24
      case 'trench':return dt<.51&&!this.jumps
@@ -587,7 +690,7 @@ export class Run{
    }
  }
  get cue(){
-   if(this.airborne)return ''
+   if(this.airborne||this.deciding)return ''
    if(this.distance>bund-15&&this.distance<bund)return 'Embarquement'
    const g=this.span
    if(g){
@@ -644,6 +747,11 @@ export class Run{
  }
  move(key:Move,held=false){
    if(this.done||this.airborne||this.distance>=bund-17&&this.distance<bund||this.elevator||this.flying||insideGate(this.distance))return
+   const f=this.deciding
+   if(f&&(key==='left'||key==='right')){
+     this.choices[forks.indexOf(f)]=key==='left'?-1:1
+     return
+   }
    if(key==='down'){
      this.releaseJump()
      if(this.y>.01)this.vy=-14
@@ -680,7 +788,7 @@ export class Run{
  }
  private damage(what:string){
    if(this.invulnerable>0)return
-   this.hearts--;this.hit=what;this.invulnerable=1.28
+   this.clean=false;this.hearts--;this.hit=what;this.invulnerable=1.28
  }
  private miss(){
    this.missed=true;this.attached=false
@@ -716,6 +824,14 @@ export class Run{
      this.lane=this.x=this.y=this.vy=this.slide=this.jumps=this.air=this.wall=0
      this.holding=false
      return
+   }
+   const f=forkAt(prev)
+   if(f){
+     if(prev<f.end){this.lane=0;this.clean=true}
+     const choice=this.choices[forks.indexOf(f)]
+     if(s>=f.merge&&choice&&this.clean){
+       this.routeBonus+=f.reward[choice<0?0:1]
+     }
    }
    if(insideGate(s)||s>=bund-17&&s<bund)this.lane=0
    if(s>=entry&&s<exit){
@@ -774,7 +890,7 @@ export class Run{
        }
        this.air+=dt;this.vy-=dt*23;this.y+=this.vy*dt
        // Reserve headroom under the carriage gangways during a double jump.
-       if(this.y>1.47&&onboard(s)>.42){
+       if(this.y>1.47&&!this.onQuay&&onboard(s)>.42){
          this.y=1.47;this.vy=Math.min(0,this.vy)
        }
        if(this.y<=0){
@@ -814,7 +930,7 @@ export class Run{
            this.boardPending=clear
            this.boardMissed=!clear
          }
-         if(hit)this.damage(label(n))
+         if(hit){this.contact(n,s);this.damage(label(n))}
          const tail=n.kind==='group'?1.5:approach(n)
          if(hit||s>=n.s+tail)this.cursor++
        }
@@ -823,7 +939,9 @@ export class Run{
    if(!this.boardRelease&&s>skateJump-32&&(this.boardStart!==null||s<skateJump+25))this.trackBoard(dt)
    for(const t of this.tokens){
      if(t.s>s+.75)break
-     if(!t.taken&&Math.abs(t.s-s)<.74&&Math.abs(t.x-this.x)<.95&&Math.abs(t.y-this.y-.9)<1.17){
+     if(t.taken||Math.abs(t.s-s)>=.74)continue
+     const point=t.alt&&this.isAlternate(t.s)?t.alt:t
+     if(Math.abs(point.x-this.x)<.95&&Math.abs(point.y-this.y-.9)<1.17){
        t.taken=true;this.coins++
      }
    }

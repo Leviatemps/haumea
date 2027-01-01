@@ -5,7 +5,7 @@ import {crossings} from './avenue'
 // Gain envelopes are evaluated at the runner rather than on a repeating
 // timer. A nearby intersection opens the soundstage. Glass damps it.
 export function acoustics(g:Run){
- const s=g.distance,tunnel=underground(s),car=onboard(s)
+ const s=g.distance,tunnel=underground(s),car=g.onQuay?0:onboard(s)
  let road=0,pan=0
  for(const c of crossings){
    const d=c.s-s
@@ -25,7 +25,8 @@ export function acoustics(g:Run){
  const motion=machine?smooth(d,16,24)*(1-smooth(d,45,54)):0
  const wheels=n?.rail==='cart'?smooth(d,11,22)*(1-smooth(d,38,51)):0
  const mechanism=motion*.19+wheels*.095
+ const motor=n?.scene==='tailgate'||n?.scene==='garage'?smooth(d,1,10)*(1-smooth(d,25,48))*.16:0
  const direction=n?clamp((n.kind==='platform'?-n.lane:n.lane)*.54-g.x*.24,-.8,.8):0
- return {ambient,pan,square,tunnel,car,mechanism,direction,
+ return {ambient,pan,square,tunnel,car,mechanism,motor,direction,
    cable:g.attached?.49:g.elevator?.15:.12*tunnel+.13*car}
 }

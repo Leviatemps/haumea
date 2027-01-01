@@ -6,12 +6,12 @@ import {office,garage,inShop,servesCoffee,meal,serving,visits,units,passage,fron
 import {doors,metroX} from './metroPath'
 import {cruise as routePace,entry,at,streets,crossings,corners,pedestrianGreen,walkSignal} from './avenue'
 import {random} from './materials'
-import {cleaning,lane,unload,traveler,alight,ladder,smooth,walker,partySize,type Hazard} from './course'
+import {branchX,cleaning,lane,unload,traveler,alight,ladder,smooth,walker,partySize,type Hazard} from './course'
 import {wardrobe} from './wardrobe'
 
 const skin=[0xc9916c,0xe0b28a,0xd19a73,0x9e664e,0xe7be9e,0xba8363]
 type Role='porter'|'jogger'|'phone'|'chat'|'stroll'|'pair'|'cross'|'coffee'|'shop'
-export type Activity='walk'|'child'|'parent'|'elder'|'escort'|'commuter'|'photo'|'taxi'|'glasses'|'hair'|'diner'|'waiter'|'cook'|'salon'|'counter'
+export type Activity='couple'|'map'|'walk'|'child'|'parent'|'elder'|'escort'|'commuter'|'photo'|'taxi'|'glasses'|'hair'|'diner'|'waiter'|'cook'|'salon'|'counter'
 type Encounter={hazard:Hazard,index:number}
 export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false){
  const r=random(seed*985+9453)
@@ -56,7 +56,7 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
    const layer=motion(),collar=motion(),fabric=motion(),part=motion()
    const unit=Math.abs(x)>6.7?units.find(u=>u.side===Math.sign(x)&&Math.abs(s-u.s)<=u.plot*.5):undefined
    const silhouette=age*.32+frame*.17+stature*.09
-   return {job:undefined as 'cleaner'|'visitor'|'colleague'|'handler'|'chase'|'office'|undefined,exchange:undefined as Exchange|undefined,silhouette,unit,journey:undefined as Journey|undefined,activity:'walk' as Activity,seat:0,serveSide:0,s,x,role,visit,staff,tile,gait,layer,collar,fabric,part,service:0,patio:undefined as Patio|undefined,meeting:s,heading,speed,phase,partner,encounter:undefined as Encounter|undefined,female,older,scale,hair,...outfit,build,width,bulk,weight,drift,focus,blinkRate,earphones,watch,earCall,
+   return {voicePair:false,job:undefined as 'cleaner'|'visitor'|'colleague'|'handler'|'chase'|'office'|undefined,exchange:undefined as Exchange|undefined,silhouette,unit,journey:undefined as Journey|undefined,activity:'walk' as Activity,seat:0,serveSide:0,s,x,role,visit,staff,tile,gait,layer,collar,fabric,part,service:0,patio:undefined as Patio|undefined,meeting:s,heading,speed,phase,partner,encounter:undefined as Encounter|undefined,female,older,scale,hair,...outfit,build,width,bulk,weight,drift,focus,blinkRate,earphones,watch,earCall,
      length:(older?1.09:1.26)*scale*outfit.stride*(1-load*.25),offset:r()*8,style:r(),skin:pick(skin),
      hairColor:older?pick([0x645d56,0x999891,0x383430]):pick([0x1f1b1b,0x17181c,0x352421,0x432d24])}
  }
@@ -83,7 +83,7 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
        guest(1.23,1.76,'stroll',Math.PI,0,1.04+r()*.21)
      }
    }
-   return people
+   return markPairs(people)
  }
  for(const [from,to] of streets)for(const side of [-1,1]){
    const end=Math.min(to-2,entry-15)
@@ -292,6 +292,16 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
    if(p.encounter||p.visit||p.staff||p.service||!p.speed)continue
    if(p.role==='pair'&&p.partner===1){
      const other=people[i+1],family=pairs++%5
+     if(family===1){
+       p.activity=other.activity='couple'
+       other.s=p.s
+       other.x=p.x+Math.sign(p.x)*.79
+       other.drift=p.drift
+       p.speed=other.speed=Math.min(1.16,p.speed)
+     }else if(family===3){
+       p.activity='map'
+       p.speed=other.speed=.71
+     }
      if(family===0||family===2){
        const child=family===0
        p.activity=child?'parent':'escort'
@@ -394,19 +404,32 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
  }
  // Keep background pedestrians off the bus bay, the metro stairwell and
  // parked vehicles. The playable passengers have their own paths.
- return people.filter(a=>a.encounter||a.visit||a.staff||a.service||a.seat||Math.abs(a.x)>6.7||
+ return markPairs(people.filter(a=>a.encounter||a.visit||a.staff||a.service||a.seat||Math.abs(a.x)>6.7||
    !events.some(o=>{
      // A pair shares one reservation. Filtering each shoulder separately
      // could leave a parent alone on the edge of a bus bay.
      const side=Math.sign(a.x),s=a.role==='pair'||a.role==='chat'?a.meeting:a.s
      if(o.kind==='gantry'&&Math.abs(a.x)<4&&Math.abs(s-o.s)<5)return true
+     if(o.scene==='tailgate'&&side>0&&Math.abs(s-o.s)<5)return true
      if(o.scene==='trolley'&&side===(seed%2?-1:1)&&Math.abs(s-o.s)<9)return true
      if(o.scene==='terrace'&&Math.abs(a.x)<4&&Math.abs(s-o.s)<6)return true
      if(o.kind==='scooter'&&side===o.lane&&Math.abs(s-o.s-10)<11)return true
-     if(o.scene==='bus')return side===-o.lane&&Math.abs(s-o.s-1)<10
+     if(o.scene==='bus')return side===-1&&Math.abs(s-o.s-1)<10
      if(o.scene==='metro')return side===(-o.lane||1)&&Math.abs(s-o.s-2)<7.5
      return o.scene==='door'&&side===o.lane&&Math.abs(a.x)<4.95&&Math.abs(s-o.s)<6
-   }))
+   })))
+}
+// Avoid disembodied exchanges. Only link actual adult conversational
+// partners with the two recorded timbres, after filtering bus bays.
+function markPairs<T extends {meeting:number,partner:number,role:Role,female:boolean,activity:Activity,voicePair:boolean}>(people:T[]){
+ for(let i=1;i<people.length;i++){
+   const a=people[i-1],b=people[i]
+   if(a.meeting===b.meeting&&a.partner*b.partner<0&&a.female!==b.female&&
+     a.activity!=='child'&&b.activity!=='child'&&(a.role==='pair'||a.role==='chat')){
+     a.voicePair=true
+   }
+ }
+ return people
 }
 export type Resident=ReturnType<typeof residents>[number]
 
@@ -508,7 +531,7 @@ export function location(p:Resident,s:number,seed=0){
      const face=hazard.s===410?Math.PI+(index<2?-.37:.37):Math.PI
      const yaw=face+Math.atan2(Math.sin(heading-face),Math.cos(heading-face))*smooth(moving,.02,.84)
      walk=smooth(moving,0,.51)
-     const q=at(z,x),gaze=dialogue((s-p.meeting)/pace,p.phase)
+     const q=at(z,branchX(z,x,false)),gaze=dialogue((s-p.meeting)/pace,p.phase)
      return {x:q.x,z:q.z,yaw:q.a+yaw,walk,metres,cycle:metres/p.length+p.offset,
        talking:p.role==='pair'&&p.partner*gaze>.13,gaze,elapsed,side:x,station:z}
    }
@@ -535,12 +558,16 @@ export function location(p:Resident,s:number,seed=0){
    // Speed up after the glance at the watch. Integrating the change
    // of speed keeps the foot cycle tied to the travelled distance.
    const late=p.activity==='commuter'?.59*.79*eased((t+1.43)/.79):0
-   const target=late+p.speed*(family?(t>=-1.94&&t<=-.72?-.415:t+1.83-delay):t+tempo*(Math.sin(p.phase+t)-Math.sin(p.phase)))
+   // Walk more slowly while listening on a call, then regain pace.
+   const listening=p.earCall?.34+.18*p.focus:0
+   const hold=listening*.76*(eased((t+2.35)/.76)-eased((t+.72)/.76))
+   const target=late-p.speed*hold+p.speed*(family?(t>=-1.94&&t<=-.72?-.415:t+1.83-delay):t+tempo*(Math.sin(p.phase+t)-Math.sin(p.phase)))
    // Walkers slow to a halt before the kerb.
    const stop=target<0?margin:limit
    const d=Math.abs(target),range=Math.min(1.8,stop*.46)
    const blend=Math.max(0,Math.min(1,(d-stop+range)/(2*range)))
    walk=1-blend
+   if(listening)walk*=1-listening*(smooth(t,-2.35,-1.59)-smooth(t,-.72,.04))
    if(family)walk*=1-smooth(t,-2.55,-1.94)+smooth(t,-.72,-.11)
    metres=Math.sign(target)*(d>=stop+range?stop:d-range*blend*blend)
    z+=metres*dir

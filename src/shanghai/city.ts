@@ -1,4 +1,4 @@
-import {station,metroX} from './metroPath'
+import {station} from './metroPath'
 import {metro} from './metro'
 import {settings} from '../config'
 import {weathering} from './weathering'
@@ -184,12 +184,12 @@ export async function district(scene:T.Scene,leaves:T.Material,liveShadows:boole
    for(const [i,b] of blocks){
      b.root.visible=visibleBlock(i,z)
    }
-   subway(s)
+   subway(s,g.onQuay)
    lift(g)
    mist.value=1-T.MathUtils.smoothstep(Math.max(0,s-entry),2,52)
    sky.position.copy(camera.position)
    sky.position.y+=1.517*(57-Math.min(s-entry>0?(s-entry)*.24:0,16))
-   const q=at(z,metroX(s,g.x))
+   const q=at(z,g.pathX(s,g.x))
    const slope=s<entry?floor(s+.5)-floor(s-.5):0
    shadow.position.set(q.x,.03+floor(s),-q.z)
    shadow.rotation.set(-Math.PI/2+Math.atan(slope),-q.a,0,'YXZ')

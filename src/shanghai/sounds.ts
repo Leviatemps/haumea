@@ -1,3 +1,4 @@
+import {StreetVoices} from './voices'
 import {platformCueIndex,platformCues} from './lineTwo'
 import {acoustics} from './acoustics'
 import {SkateAudio} from './skateAudio'
@@ -29,10 +30,19 @@ export class ShanghaiSounds{
  private tether=false
  private hearts=3
  private lastDistance=0
+ private voices=new StreetVoices()
+ private tail?:number
+ finish(g:Run){
+   // Let the last pedestrian finish speaking even on the third impact.
+   if(!this.ctx||!g.bump||g.distance-g.bump.s>2||settings.muted)return this.enable(false)
+   for(const gain of this.beds.values())gain.gain.setTargetAtTime(0,this.ctx.currentTime,.075)
+   this.tail=window.setTimeout(()=>this.enable(false),2020)
+ }
  private run?:Run
  private railSources=new Set<AudioBufferSourceNode>()
  constructor(private ctx?:AudioContext){}
  enable(play:boolean){
+   window.clearTimeout(this.tail)
    if(!play||settings.muted){
      if(this.ctx)void this.ctx.suspend().catch(()=>{})
      return
@@ -45,11 +55,11 @@ export class ShanghaiSounds{
    this.out.gain.value=settings.sfx/100
    if(this.loaded)return
    this.loaded=true
-   for(const name of ['piazza','courier','mura','cable','rotor','arrival','brakes','doors','avenue']){
+   for(const name of ['passants','courier','mura','cable','rotor','arrival','brakes','doors','avenue']){
      const station=platformCues.some(c=>c.clip===name)
-     fetch(name==='rotor'||name==='avenue'||station?'./assets/shanghai/'+name+'.mp3':'./assets/audio/firenze/'+name+'.mp3').then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b)).then(buffer=>{
+     fetch(name==='passants'||name==='rotor'||name==='avenue'||station?'./assets/shanghai/'+name+'.mp3':'./assets/audio/firenze/'+name+'.mp3').then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b)).then(buffer=>{
        this.sounds.set(name,buffer)
-       if(name==='courier'||station)return
+       if(name==='passants'||name==='courier'||station)return
        const src=ctx.createBufferSource(),g=ctx.createGain()
        src.buffer=buffer;g.gain.value=0;src.loop=true
        if(name==='avenue'){
@@ -74,6 +84,8 @@ export class ShanghaiSounds{
    if(g!==this.run||g.distance<this.lastDistance){
      for(const source of this.railSources)source.stop()
      this.railSources.clear()
+     this.voices.reset(ctx)
+     this.hearts=g.hearts
      this.run=g
      this.lastDistance=g.distance
    }
@@ -103,6 +115,7 @@ export class ShanghaiSounds{
  update(g:Run,phase:number){
    if(!this.ctx||!this.out||settings.muted)return
    this.platform(g)
+   this.voices.update(g,this.ctx,this.out,this.sounds.get('passants'))
    const now=this.ctx.currentTime
    if(!this.skate&&(g.skating||g.distance>=skateJump-22&&g.distance<skateJump))this.skate=new SkateAudio(this.ctx,this.out)
    this.skate?.update(g)
@@ -113,9 +126,8 @@ export class ShanghaiSounds{
    const mix=acoustics(g),{tunnel}=mix
    this.beds.get('avenue')?.gain.setTargetAtTime(mix.ambient,now,.14)
    this.roadPan?.pan.setTargetAtTime(mix.pan,now,.089)
-   this.beds.get('gear')?.gain.setTargetAtTime(mix.mechanism,now,.12)
-   this.gearPan?.pan.setTargetAtTime(mix.direction,now,.073)
-   this.beds.get('piazza')?.gain.setTargetAtTime(mix.square,now,.21)
+   this.beds.get('gear')?.gain.setTargetAtTime(mix.mechanism+mix.motor,now,.12)
+   this.gearPan?.pan.setTargetAtTime(mix.motor?.52:mix.direction,now,.073)
    this.beds.get('mura')?.gain.setTargetAtTime(.13*(1-tunnel)+smooth(g.distance,exit-30,exit)*.35+(g.flying?.36:0),now,.21)
    this.beds.get('cable')?.gain.setTargetAtTime(mix.cable,now,.08)
    if(this.lift&&!g.elevator)this.tone(760,745,.63,.1)

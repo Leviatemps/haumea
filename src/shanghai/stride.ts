@@ -9,7 +9,7 @@ export function stride(g:Run,turn:number){
  const clearance=enabled&&n?1-smooth(n.s-g.distance,4,19):0
  const opening=n&&(n.kind==='solar'||n.kind==='platform'||n.rail==='traveler')?n.lane:0
  const look=clearance*(opening-g.x/lane)
- const narrow=onboard(g.distance)
+ const narrow=g.onQuay?0:onboard(g.distance)
  const side=enabled?clamp(g.sideLoad-.19*turn,-1,1):0
  const crowd=enabled&&n&&(n.kind==='crowd'||n.rail==='traveler'||n.kind==='group')
  const twist=crowd?(n.lane||Math.sign(g.x)||1)*clearance:0

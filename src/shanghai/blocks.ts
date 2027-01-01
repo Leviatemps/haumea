@@ -189,7 +189,7 @@ export function cityBlocks(block:Block,fronts:T.Texture,tree:T.Texture,tower:T.M
    // Reserve kerb space on either mirrored route, preserving the random
    // stream for the rest of the block and the café tables behind the kerb.
    const s=unit.s+z
-   const reserved=s>70&&s<116||s>470&&s<511||s>258&&s<291||s>139&&s<174||s>399&&s<427||s>612&&s<659||s>677&&s<701||[176,575].some(v=>Math.abs(s-v)<4.2)||
+   const reserved=s>70&&s<116||s>470&&s<511||s>258&&s<291||s>139&&s<174||s>376&&s<442||s>612&&s<659||s>677&&s<701||[176,575].some(v=>Math.abs(s-v)<4.2)||
      [223,247].some(v=>Math.abs(s-v-2.5)<3.5)||Math.abs(s-432)<6.6
    const x=k*(4.42+r()*.21)
    const kind=r()

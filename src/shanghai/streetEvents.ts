@@ -75,7 +75,7 @@ export function deliveryTruck(p:Parts,brake:boolean,flash:boolean,unloading=fals
 }
 
 export function platform(p:Parts,o:Hazard,s:number){
- const k=-o.lane||1
+ const k=o.scene==='bus'?-1:-o.lane||1
  if(o.scene==='metro'){
    const q=at(o.s+1,4.83*k)
    p.frame(q.x,q.z,q.a)
@@ -88,7 +88,7 @@ export function platform(p:Parts,o:Hazard,s:number){
    p.put(cube,glazing,0x489e99,0,2.76,1.51,2.79,.069,3.29)
    p.put(flat,metro,0xffffff,0,2.555,-.27,2.91,.73,1)
  }else{
-   const q=at(o.s+1,4.58*k)
+   const q=at(o.s+1,5.63*k)
    p.frame(q.x,q.z,q.a)
    p.put(flat,line,0xffffff,0,2.331,-5.063,1.89,.478,1)
    for(const j of [-1,1]){

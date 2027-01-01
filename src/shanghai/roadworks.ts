@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {lane,scaffold,type Hazard} from './course'
+import {smooth,lane,scaffold,type Hazard} from './course'
 import {paint,random} from './materials'
 import {cube,flat,glow,matte,Parts} from './geometry'
 
@@ -124,9 +124,10 @@ export function streetWorks(){
    for(const k of [-1,1])for(const j of [-1,1])
      p.put(cube,glow,0xfff0cc,k*1.81+j*.173,1.785,-1.101,.471,.078,.035,0,0,j*.663)
  }
- function gantry(p:Parts,shade:T.Material,o:Hazard,seed:number,t:number){
+ function gantry(p:Parts,shade:T.Material,o:Hazard,seed:number,t:number,s:number){
    const {high,low}=scaffold(o,seed)
-   const lintel=high*lane,pallet=low*lane
+   const moving=o.s>500?1-smooth(s,o.s-43,o.s-22):0
+   const lintel=high*lane,pallet=low*lane+(o.lane-low)*lane*moving
    p.put(flat,shade,white,0,.026,0,7.9,3.8,1,-Math.PI/2)
    // Coupled tubes define three bays. Keep their dividing lines free
    // of uprights so even a late sidestep doesn't pass through a pole.

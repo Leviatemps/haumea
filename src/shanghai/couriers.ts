@@ -98,6 +98,7 @@ export function couriers(p:Parts,shade:T.Material,g:Run,kit:RiderKit){
    const coat=bike?0x187577:filtering?0xc52c31:passing?0x227ab4:0xf0a11b,helmet=bike?0xeacea2:passing?0xf9f6ec:0xffb523
    const paint=bike?0xe6a022:colors[(g.seed*3)%colors.length]
    frame(p,bike,v.travel,paint,true,close)
+   if(o.kind==='cycle'&&d<22&&d>4)p.put(cube,glow,0xff2914,0,.785,-.943,.174,.075,.038)
    const cargo=bike?-.638:-.761,base=bike?.774:.779
    p.box(tire,0,base-.023,cargo,.509,.043,.547)
    for(const k of [-1,1])tube(p,tire,bike?.33:.396,-.55,base,cargo-.104,.026,.119*k)
