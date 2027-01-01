@@ -1,4 +1,4 @@
-import {streets} from './avenue'
+import {pace as routePace,entry,streets} from './avenue'
 import {random} from './materials'
 import {ease} from './transfer'
 
@@ -18,13 +18,19 @@ export const units=streets.flatMap(([from,to],street)=>{
  })).flat()
 })
 export type Unit=typeof units[number]
+// Distribute take-away exchanges among the cafés instead of repeating
+// one handoff in every shop along the extended boulevard.
+const cafes=units.filter(u=>u.kind===1&&u.s>0)
+export function servesCoffee(shop:Unit,seed:number){
+ return shop.kind===1&&shop.s>0&&(cafes.indexOf(shop)+seed)%6===0
+}
 export function visits(seed:number){
  const r=random(461+seed*97873)
  const courier=seed%2===0?301:207
  let last=-20
  const visits=units.flatMap(shop=>{
    const {s,offset}=shop
-   if(s<24||s>401||s-last<13||r()<.32)return []
+   if(s<24||s>entry-15||s-last<13||r()<.32)return []
    last=s
    const exiting=r()<.53,at=s+offset-24-r()*6,pace=1.26+r()*.34
    const delivery=r()<.15&&[0,1,3].includes(shop.kind)||shop.id===courier
@@ -42,7 +48,7 @@ export function visits(seed:number){
 export type Visit=ReturnType<typeof visits>[number]
 export function passage(visit:Visit,s:number){
  const {shop,at,pace,exiting}=visit
- const clock=(s-at)/(1.2*(10.4+.0056*shop.s))
+ const clock=(s-at)/routePace(shop.s)
  const dir=exiting?-1:1
  // A courier pauses by the collection shelf, then accelerates to the door.
  const depth=visit.delivery?collection(clock,pace).depth:clock*pace*dir

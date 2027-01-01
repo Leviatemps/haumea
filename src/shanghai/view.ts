@@ -1,9 +1,12 @@
+import {exposure} from './lightscape'
 import {sunSlope} from './daylight'
 import {foliage} from './roofs'
 import {airlift} from './airlift'
 import {bund,river} from './transfer'
 import * as T from 'three'
 import {settings,touch,quality} from '../config'
+import {shadowMaterial} from './geometry'
+import {gaps} from './course'
 import {district} from './city'
 import {street} from './street'
 import {runner} from './runner'
@@ -17,12 +20,13 @@ export async function view(canvas:HTMLCanvasElement){
  scene.background=new T.Color(0x95c1dd)
  const haze=scene.fog=new T.FogExp2(0xffeed9,.0107)
  const streetMist=new T.Color(0xffeed9),skyMist=new T.Color(0xb9cdd7)
+ const coolMist=new T.Color(0xdbe4ec)
  const sun=new T.DirectionalLight(0xffe6c6,2.45)
  const ambient=new T.HemisphereLight(0xe0efff,0xffdbbd,1.83)
  scene.add(sun,sun.target,ambient)
  if(settings.shadows){
-   render.shadowMap.enabled=true;render.shadowMap.type=T.PCFSoftShadowMap
-   sun.castShadow=true;sun.shadow.mapSize.setScalar(touch?512:1024)
+   render.shadowMap.enabled=true;render.shadowMap.type=T.PCFShadowMap
+   sun.castShadow=true;sun.shadow.radius=touch?1.32:2.16;sun.shadow.intensity=.84;sun.shadow.mapSize.setScalar(touch?512:1024)
    Object.assign(sun.shadow.camera,{left:-22,right:22,top:22,bottom:-22,near:.5,far:110})
    sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.027;sun.shadow.bias=-.0002
  }
@@ -33,6 +37,10 @@ export async function view(canvas:HTMLCanvasElement){
  const life=street(scene,body,atlas,walkCycle,leaves)
  const cable=new T.Mesh(new T.CylinderGeometry(.019,.019,1,7),new T.MeshBasicMaterial({color:0xfff0cf}))
  scene.add(cable)
+ const contact=new T.InstancedMesh(new T.PlaneGeometry(),shadowMaterial(),hero.feet.length)
+ const stamp=new T.Object3D()
+ contact.frustumCulled=false
+ scene.add(contact)
  const hand=new T.Vector3(),target=new T.Vector3(),axis=new T.Vector3(0,1,0)
  let ratio=1
  const resize=()=>{
@@ -47,11 +55,11 @@ export async function view(canvas:HTMLCanvasElement){
  let wall=0,frames=0,budget=0
  function draw(g:Run,dt:number){
    const s=g.distance,z=g.trackZ+(g.airborne&&g.transfer>9?river:0),u=g.x,y=floor(s),origin=at(z)
-   const high=smooth(y,3,56)
-   sun.intensity=2.45+.26*high
-   ambient.intensity=1.83-.13*high
-   haze.density=.0107-.0027*high
-   haze.color.lerpColors(streetMist,skyMist,high)
+   const light=exposure(s)
+   sun.intensity=light.sun
+   ambient.intensity=light.fill
+   haze.density=light.density
+   haze.color.lerpColors(streetMist,skyMist,light.roof).lerp(coolMist,.69*light.shade)
    const portrait=camera.aspect<.87
    const lift=smooth(s,entry-12,entry)*(1-smooth(s,exit,exit+13))
    const panorama=smooth(g.lift,.22,3.24)*(1-smooth(g.lift,4.25,liftDuration-.64))
@@ -69,7 +77,7 @@ export async function view(canvas:HTMLCanvasElement){
    const theta=origin.a+turn*(portrait?.058:.105)
    const cam=at(camZ,u*follow+offset)
    // Follow the tangent instead of the chord: no portrait edge clipping in a 90° turn.
-   if(z<400){
+   if(z<entry-16){
      const x=u*follow
      cam.x=origin.x+x*Math.cos(origin.a)-Math.sin(theta)*dist
      cam.z=origin.z-x*Math.sin(origin.a)-Math.cos(theta)*dist
@@ -91,7 +99,7 @@ export async function view(canvas:HTMLCanvasElement){
    }
    camera.position.y-=(1.324+g.y*.33)*under
    const aim=at(aimZ,u*.45-offset*1.36)
-   if(z<400){
+   if(z<entry-16){
      aim.x=origin.x+Math.sin(theta)*9+u*.45*Math.cos(origin.a)+turn*.63*Math.cos(theta)
      aim.z=origin.z+Math.cos(theta)*9-u*.45*Math.sin(origin.a)-turn*.63*Math.sin(theta)
    }
@@ -100,7 +108,7 @@ export async function view(canvas:HTMLCanvasElement){
    camera.lookAt(tx,ty+.088*lift+.449*close-.066*under,-aim.z+lift*9)
    if(settings.motion)camera.rotateZ(.072*turn-.038*u-.094*swing*(span?.side??0))
    sun.position.set(origin.x+30*sunSlope.x,y+30,-origin.z-4-30*sunSlope.z);sun.target.position.set(origin.x,y,-origin.z-4)
-   wind.value.set(settings.motion?smooth(s,978,997)*(1-smooth(s,1000,1013)):0,g.time)
+   wind.value.set(settings.motion?smooth(s,bund-22,bund-3)*(1-smooth(s,bund,bund+13)):0,g.time)
    const pose=g.airborne?(g.transfer<1.53||g.transfer>16.45?'run':'walk'):g.elevator?'idle':g.flying?'zip':g.wall?'run':g.y?'jump':g.slide?'slide':g.invulnerable>1.09?'hit':'run'
    wall=T.MathUtils.damp(wall,g.wall,11,dt)
    resetHead()
@@ -121,7 +129,19 @@ export async function view(canvas:HTMLCanvasElement){
    flight(g,hero.root,camera,haze)
    if(g.transfer>16.9){
      // Stay below the rotor disc until the chase camera clears the nose.
-     camera.position.y-=.53*smooth(g.transfer,16.9,17.89)*(1-smooth(s,1000,1007))
+     camera.position.y-=.53*smooth(g.transfer,16.9,17.89)*(1-smooth(s,bund,bund+7))
+   }
+   contact.visible=!g.airborne&&g.y<.34&&!gaps.some(a=>s>=a.start&&s<a.end)
+   if(contact.visible){
+     hero.feet.forEach((foot,i)=>{
+       foot.getWorldPosition(stamp.position)
+       const pressure=1-smooth(stamp.position.y-y,.098,.39)
+       stamp.position.y=y+.036
+       stamp.rotation.set(-Math.PI/2,-origin.a,0,'YXZ')
+       stamp.scale.set(.32*pressure,.54*pressure,1)
+       stamp.updateMatrix();contact.setMatrixAt(i,stamp.matrix)
+     })
+     contact.instanceMatrix.needsUpdate=true
    }
    city(g,camera);life(g,camera)
    render.render(scene,camera)

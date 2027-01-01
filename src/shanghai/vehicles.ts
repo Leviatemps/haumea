@@ -66,13 +66,16 @@ export function reflections(street:T.Texture){
      shader.fragmentShader='varying vec3 vPanel; uniform sampler2D street;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
        vec3 ray=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
        vec2 st=vec2(atan(ray.x,ray.z)*.15915+.5,clamp(.32+ray.y*.91,.018,.98));
-       vec3 reflection=texture2D(street,st,.46).rgb;
+       // A broad clear-coat lobe over the paint, sharper on window glass.
+       vec3 reflection=texture2D(street,st,${glass?'.12':'1.38'}).rgb;
+       float horizon=smoothstep(-.26,.09,ray.y);
+       reflection=mix(vec3(.135,.119,.1),reflection,horizon);
        vec3 sky=mix(vec3(.91,.83,.68),vec3(.19,.39,.64),smoothstep(.29,.93,ray.y));
        reflection=mix(reflection,sky,smoothstep(.35,.52,ray.y));
        float rim=pow(max(0.,1.-abs(dot(normal,normalize(vViewPosition)))),3.);
        ${glass?`
          float shade=smoothstep(.9,1.48,vPanel.y);
-         outgoingLight=outgoingLight*.46+reflection*(.11+.18*shade+.39*rim);
+         outgoingLight=mix(outgoingLight*.54,reflection,.19+.21*shade+.47*rim);
          // Heated rear window: attenuate the fine wires before they alias.
          if(vPanel.z>1.13 && vPanel.y>.967){
            float y=vPanel.y*18.;
@@ -82,7 +85,9 @@ export function reflections(street:T.Texture){
        `:`
          float shoulder=smoothstep(.36,.86,vPanel.y);
          outgoingLight*=.69+.28*shoulder;
-         outgoingLight+=reflection*(.036+.059*shoulder+.34*rim);
+         float coat=.051+.087*shoulder+.46*rim;
+         outgoingLight=mix(outgoingLight,reflection,coat);
+         outgoingLight+=vec3(.096,.085,.068)*smoothstep(.69,.82,vPanel.y)*(1.-smoothstep(.82,.89,vPanel.y))*horizon;
        `}
        #include <opaque_fragment>
      `)

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {paint,random} from './materials'
-import {at} from './avenue'
+import {at,entry} from './avenue'
 import {flat,Parts,shadowMaterial} from './geometry'
 import {settings} from '../config'
 import {frontage,skitter,type Leaf} from './patina'
@@ -144,7 +144,7 @@ export function weathering(scene:T.Scene,fronts:T.Texture){
  }
  function update(s:number,time:number){
    p.reset()
-   if(s<420){
+   if(s<entry+4){
      for(const d of decals){
        if(d.s<s-11||d.s>s+53)continue
        const q=at(d.s,d.x)

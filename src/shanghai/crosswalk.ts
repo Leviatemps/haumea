@@ -6,11 +6,13 @@ import {paint,random} from './materials'
 const repairs=[
  [[-3.1,-3.6,2.4,1.3],[2.65,2.3,.76,3.8]],
  [[1.7,-2.8,4.7,1.76],[-1.95,1.2,1.45,2.1],[-3.1,4.4,3.34,.83]],
- [[-3.83,1.6,1.75,2.84]]
+ [[-3.83,1.6,1.75,2.84]],
+ [[2.7,.56,2,2.6],[-1.85,-3.3,1.76,1.3]],
+ [[-.91,2.8,4.52,.88],[3.1,-2.61,1.6,3.8]]
 ]
 export function crossingPaint(asphalt:Texture,index:number){
  const r=random(31973+index*61819)
- const width=[7.6,6.94,8.14][index],wear=[.66,1,.43][index]
+ const width=[7.6,6.94,8.14,7.26,7.83][index],wear=[.66,1,.43,.84,.59][index]
  const scale=48
  return paint(16*scale,12*scale,p=>{
    for(let j=0;j<2;j++)for(let i=0;i<2;i++)

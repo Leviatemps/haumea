@@ -104,7 +104,7 @@ export function airlift(scene:T.Scene){
  return (g:Run,hero:T.Object3D,camera:T.PerspectiveCamera,haze:T.FogExp2)=>{
    const t=g.transfer,s=g.distance
    hero.visible=true
-   hull.visible=shadow.visible=s>=875&&s<bund+23
+   hull.visible=shadow.visible=s>=bund-125&&s<bund+23
    dust.visible=false
    haze.density-=.0042*(ease(s,bund-94,bund-23)-ease(s,bund+3,bund+80))
    if(!hull.visible)return
@@ -116,7 +116,7 @@ export function airlift(scene:T.Scene){
    door.position.z=f.door*1.55
    shadow.position.set(1.63,height+.073,-z)
    shade.opacity=.87*(1-ease(f.altitude,0,10))
-   const breeze=(1-ease(f.altitude,0,9))*ease(s,974,990)*(1-ease(s,bund+3,bund+16))
+   const breeze=(1-ease(f.altitude,0,9))*ease(s,bund-26,bund-10)*(1-ease(s,bund+3,bund+16))
    if(breeze>0&&settings.motion){
      dust.visible=true
      for(let i=0;i<dust.count;i++){

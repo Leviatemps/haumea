@@ -1,15 +1,26 @@
 // Plan coordinates use positive z for progress, converted to -Z at render time.
 // Each bend totals exactly a quarter turn, with short easements at either end.
+export const entry=716
+// Stretch the last approach to the lift without speeding up the roof jumps.
+// The first streets keep their pace and the roof keeps its old take-off windows.
+export function pace(s:number){
+ const progress=s<=396?s:s<entry?396+20*(s-396)/(entry-396):416+s-entry
+ return 1.2*(10.4+.0056*progress)
+}
 export const bends=[
  {s:128,side:1,label:'Rue des lanternes'},
- {s:322,side:-1,label:'Avenue du Bund'}
+ {s:322,side:-1,label:'Rue des enseignes'},
+ {s:456,side:-1,label:'Galeries de Fuzhou'},
+ {s:600,side:1,label:'Avenue du Bund'}
 ]
 export const crossings=[
  {s:64,side:1,kind:'taxi'},
  {s:198,side:-1,kind:'bike'},
- {s:366,side:-1,kind:'taxi'}
+ {s:366,side:-1,kind:'taxi'},
+ {s:523,side:1,kind:'bike'},
+ {s:669,side:1,kind:'taxi'}
 ] as const
-const half=11,ease=4,step=8,end=350
+const half=11,ease=4,step=8,end=630
 const xs=new Float64Array(end*step+1),zs=new Float64Array(xs.length)
 export function heading(s:number){
  let a=0
@@ -43,7 +54,7 @@ export const corners=bends.map(b=>{
  return {...b,start,stop,radius,x:p.x+Math.sin(p.a)*radius,z:p.z+Math.cos(p.a)*radius,a:p.a}
 })
 // Straight stretches between plazas and crossings.
-export const streets=[[-18,58],[70,117],[139,192],[204,311],[333,360],[372,413]] as const
+export const streets=[[-18,58],[70,117],[139,192],[204,311],[333,360],[372,445],[467,517],[529,589],[611,663],[675,entry-3]] as const
 // Assign the pavement to its own 52 m render cell, even on long boulevards.
 export const cellSize=52
 export function slabs(from:number,to:number){

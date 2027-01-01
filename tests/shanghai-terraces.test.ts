@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {along,height,spans} from '../src/shanghai/course'
+import {entry,along,height,spans} from '../src/shanghai/course'
 import {bund,river} from '../src/shanghai/transfer'
 import {patios,patioAt} from '../src/shanghai/terraces'
 import {residents,location} from '../src/shanghai/residents'
@@ -10,7 +10,7 @@ import {Parts} from '../src/shanghai/geometry'
 test('Shanghai · chaque terrasse rejoint sa tour hors des voies et des grues',()=>{
  assert.equal(patios.length,9)
  for(const a of patios){
-   const start=a.s<bund?438:along(bund)+river+4
+   const start=a.s<bund?entry+22:along(bund)+river+4
    assert.equal((a.z-start)%(a.s<bund?22:24),0)
    assert.equal(patioAt(a.z,a.side),a)
    assert.ok(a.edge>5.3)

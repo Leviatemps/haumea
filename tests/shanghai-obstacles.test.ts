@@ -79,7 +79,7 @@ test('Shanghai · suivre les indications visibles suffit sur les huit variantes 
    const g=new Run(seed)
    layouts.add(JSON.stringify(g.obstacles.filter(o=>o.s<entry)))
    let cue='',delay=0
-   for(let frame=0;frame<fps*50&&!g.elevator&&!g.done;frame++){
+   for(let frame=0;frame<fps*60&&!g.elevator&&!g.done;frame++){
      if(cue!==g.guidance){cue=g.guidance;delay=0}
      if(delay>=.20){
        if(cue==='↑  Saute !')g.move('up')

@@ -6,7 +6,7 @@ import {bund,river} from './transfer'
 // Ratios of horizontal travel per metre above the receiving plane, in plan coordinates.
 export const sunSlope={x:.56,z:.39}
 export const receivers={
- street:{x:-224,z:160,y:0,scale:4,left:0,top:0,width:1024,depth:1056},
+ street:{x:-91,z:278,y:0,scale:4,left:0,top:0,width:1024,depth:1800},
  roof:{x:-16,z:entry,y:height,scale:3.75,left:1024,top:0,width:120,depth:2000},
  bridge:{x:-16,z:along(bund)+river,y:height,scale:3.75,left:1144,top:0,width:120,depth:1230}
 }
@@ -85,6 +85,11 @@ export function bakeDaylight(scene:T.Scene){
      c.beginPath()
      for(const p of outline)c.lineTo(p.x-area.x,p.z-area.z)
      c.closePath()
+     // Soft penumbra grows with the height of the occluder. Bake once.
+     if(top>4&&radius>.65){
+       c.shadowColor='rgba(255,255,255,.44)'
+       c.shadowBlur=Math.min(8,top*.21)
+     }
      c.fillStyle=top>28?'#939393':top>8?'#d2d2d2':'#e5e5e5'
      c.fill()
      c.restore()
@@ -115,7 +120,7 @@ export function bakeDaylight(scene:T.Scene){
        shader.fragmentShader.replace('#include <lights_fragment_end>',`
          #include <lights_fragment_end>
          vec2 uvShade=vPlan*shadeUV.xy+shadeUV.zw;
-         float mask=texture2D(streetShade,uvShade,0.42).r;
+         float mask=texture2D(streetShade,uvShade,0.82).r*.86;
          ${key==='street'?'mask*=step(0.,uvShade.x)*step(uvShade.x,.8);':''}
          reflectedLight.directDiffuse*=1.-mask;
          reflectedLight.directSpecular*=1.-mask;

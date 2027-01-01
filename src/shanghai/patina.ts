@@ -11,7 +11,8 @@ export function frontage(u:Unit){
 
 // Keep parked cycles on the fixed pane opposite the entrance. Leave space
 // for the stall, the service hatch, window shoppers and scooter deliveries.
-const racks=new Map([[7,1],[12,2],[103,1],[201,1],[204,2],[300,1],[305,1],[308,2],[317,1],[402,1],[501,2]])
+const racks=new Map([[7,1],[12,2],[103,1],[201,1],[204,2],[300,1],[305,1],[308,2],[317,1],[402,1],[501,2],
+ [510,1],[601,1],[608,2],[703,1],[708,2],[801,1],[806,1],[901,1]])
 export const bicycles=units.flatMap(u=>{
  const n=racks.get(u.id)
  if(!n||table(u)||u.kind<=2)return []

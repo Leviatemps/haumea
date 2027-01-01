@@ -54,6 +54,7 @@ export async function runner(){
      }
      geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
      if(id===1){
+       m.roughness=.65
        // Diagonal reflective seam follows the skinned ripstop jacket.
        geo.setAttribute('seam',new T.Float32BufferAttribute(Array.from({length:pos.count},(_,i)=>
          pos.getY(i)-1.354+.27*pos.getX(i)),1))
@@ -79,6 +80,11 @@ export async function runner(){
            float warp=654.*(weave.x+weave.z)+243.*weave.y;
            diffuseColor.rgb*=1.+.065*sin(warp)*(1.-smoothstep(1.,4.,fwidth(warp)));
            if(weave.z<-.06&&trim<.011&&zip<.145&&mod(weave.x,.014)<.007)diffuseColor.rgb*=1.38;
+         `)
+         shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+           float grazing=1.-abs(dot(normal,normalize(vViewPosition)));
+           outgoingLight+=vec3(.039,.074,.09)*grazing*grazing*smoothstep(1.,1.4,weave.y);
+           #include <opaque_fragment>
          `)
        }
      }

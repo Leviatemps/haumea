@@ -4,7 +4,7 @@ import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {flat,matte,glow,Parts,quad} from './geometry'
 import {paint,random} from './materials'
-import {crossingPhase} from './avenue'
+import {crossings as junctions,crossingPhase} from './avenue'
 
 const shell=new RoundedBoxGeometry(1,1,1,1,.092)
 const lens=new T.CircleGeometry(.5,20)
@@ -16,12 +16,12 @@ const centre=new T.PlaneGeometry(1,1,8,6)
 const road=new T.PlaneGeometry(1,1,33,6)
 const uv=road.attributes.uv
 for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*8.25,uv.getY(i)*1.5)
-const drawings=Array.from({length:8},(_,i)=>quad((i+.009)/8,(i+.991)/8))
+const drawings=Array.from({length:10},(_,i)=>quad((i+.009)/10,(i+.991)/10))
 function inks(){
- return new T.MeshBasicMaterial({map:paint(2048,256,p=>{
-   for(let i=0;i<8;i++){
+ return new T.MeshBasicMaterial({map:paint(2560,256,p=>{
+   for(let i=0;i<10;i++){
      p.save();p.translate(i*256,0)
-     p.fillStyle=['#12191d','#111a1b','#25547e','#494d51','#075790','#137969','#065798','#e0ae53'][i];p.fillRect(0,0,256,256)
+     p.fillStyle=['#12191d','#111a1b','#25547e','#494d51','#075790','#137969','#065798','#e0ae53','#116460','#0f7093'][i];p.fillRect(0,0,256,256)
      p.textAlign='center'
      p.fillStyle=p.strokeStyle='#fff9e6';p.lineWidth=7
      if(i<2){
@@ -40,10 +40,11 @@ function inks(){
        p.font='bold 106px sans-serif';p.fillText(i===2?'♻':'▥',128,118)
        p.font='bold 43px sans-serif';p.fillText(i===2?'可回收物':'干垃圾',128,181)
        p.font='bold 25px Arial';p.fillText(i===2?'RECYCLABLE':'RESIDUAL',128,219)
-     }else if(i<7){
+     }else if(i!==7){
+       const road=i<7?i-4:i-5
        p.strokeRect(4,5,248,246)
-       p.font='bold 104px sans-serif';p.fillText(['河南中路','九江路','四川中路'][i-4],128,133,227)
-       p.font='bold 42px Arial';p.fillText(['HENAN RD (M)','JIUJIANG RD','SICHUAN RD (M)'][i-4],128,212,226)
+       p.font='bold 104px sans-serif';p.fillText(['河南中路','九江路','四川中路','福州路','广东路'][road],128,133,227)
+       p.font='bold 42px Arial';p.fillText(['HENAN RD (M)','JIUJIANG RD','SICHUAN RD (M)','FUZHOU RD','GUANGDONG RD'][road],128,212,226)
      }else{
        for(let j=0;j<8;j++)for(let k=0;k<8;k++){
          p.fillStyle='#956828';p.beginPath();p.arc(j*32+16,k*32+18,10,0,7);p.fill()
@@ -72,7 +73,7 @@ export function streetscape(){
    }
  })
  const surface=sunlit(new T.MeshPhongMaterial({map:asphalt,bumpMap:asphalt,bumpScale:.085,shininess:12,specular:0x33373d}),'street')
- const crossings=[0,1,2].map(i=>sunlit(new T.MeshPhongMaterial({
+ const crossings=junctions.map((_,i)=>sunlit(new T.MeshPhongMaterial({
    map:crossingPaint(asphalt,i),shininess:12,specular:0x33373d
  }),'street'))
  return (p:Parts,index:number)=>{
@@ -103,7 +104,7 @@ export function streetscape(){
          }
        }else{
          p.put(shell,matte,steel,x,3.61,z,2.215,.726,.124)
-         p.put(drawings[4+index],labels,0xffffff,x,3.61,z-.067,2.17,.681,1)
+         p.put(drawings[index<3?4+index:5+index],labels,0xffffff,x,3.61,z-.067,2.17,.681,1)
        }
        for(let t=0;t<6;t++)p.put(drawings[7],labels,0xcabf9c,k*(t+.5)*.57,.013,j*6.39,.566,.568,1,-Math.PI/2)
        for(let t=0;t<7;t++)p.box(0xb4aca0,k*(4.97+t*1.2),.052,j*6.105,1.185,.104,.21)

@@ -1,10 +1,11 @@
+import {pace} from '../src/shanghai/avenue'
 import {aircraft,bund,duration,river} from '../src/shanghai/transfer'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Run,along,entry,exit,finish,floor,height,liftDuration,obstacleX,ramps,spans} from '../src/shanghai/course'
 
 test('Shanghai · arrêt dans la cabine, 64 m verticaux et ouverture avant le départ',()=>{
- const g=new Run(0,406)
+ const g=new Run(0,entry-10)
  while(!g.elevator)g.update(.03)
  assert.equal(g.distance,entry)
  assert.equal(g.speed,0)
@@ -19,7 +20,7 @@ test('Shanghai · arrêt dans la cabine, 64 m verticaux et ouverture avant le d�
  g.update(.21)
  assert.ok(g.distance>=exit&&g.distance<exit+.3)
  assert.equal(floor(g.distance),height)
- assert.equal(along(bund)+height,1000)
+ assert.equal(along(bund)+height,bund)
 })
 
 test('Shanghai · deux sauts maximum et glissade au sol',()=>{
@@ -70,11 +71,11 @@ test('Shanghai · lâcher précis, tardif, prématuré, assisté et absence de f
 })
 
 test('Shanghai · une chute dans un intervalle ne coûte qu’un seul cœur',()=>{
- const g=new Run(0,784)
+ const g=new Run(0,exit+304)
  g.update(.9)
  assert.equal(g.hearts,2)
  assert.equal(g.hit,'Vide')
- assert.ok(g.next!.s>794)
+ assert.ok(g.next!.s>exit+314)
 })
 
 test('Shanghai · la course s’arrête au troisième choc, jamais après',()=>{
@@ -88,11 +89,11 @@ test('Shanghai · la course s’arrête au troisième choc, jamais après',()=>{
  assert.equal(g.holding,false)
 })
 
-test('Shanghai · 1,3 km et trois cœurs en suivant les signaux sur les deux tracés à 15, 30, 60 et 120 Hz',()=>{
+test('Shanghai · 1,6 km et trois cœurs en suivant les signaux sur les deux tracés à 15, 30, 60 et 120 Hz',()=>{
  for(const seed of [0,1])for(const fps of [15,30,60,120]){
    const g=new Run(seed)
    let cue='',delay=0
-   for(let frame=0;!g.done&&frame<fps*135;frame++){
+   for(let frame=0;!g.done&&frame<fps*155;frame++){
      const n=g.next
      if(cue!==g.cue){cue=g.cue;delay=0}
      if(delay>=.15){
@@ -116,17 +117,17 @@ test('Shanghai · 1,3 km et trois cœurs en suivant les signaux sur les deux tra
 })
 
 test('Shanghai · vitesse de course majorée de 20 % en rue et sur les toits',()=>{
- for(const s of [0,64,200,395,500,611,817,994]){
-   assert.ok(Math.abs(new Run(0,s).speed/(10.4+.0056*s)-1.2)<1e-8)
+ for(const s of [0,64,200,395,exit+20,exit+131,exit+337,bund-6]){
+   assert.ok(Math.abs(new Run(0,s).speed/(10.4+.0056*(s<entry?s:s-entry+416))-1.2)<1e-8)
  }
- for(const s of [128,322]){
-   assert.ok(Math.abs(new Run(0,s).speed/(10.4+.0056*s)-1.2*.77)<1e-8)
+ for(const s of [128,322,456,600]){
+   assert.ok(Math.abs(new Run(0,s).speed/pace(s)-.77)<1e-8)
  }
 })
 
 test('Shanghai · la cabine ne bouge que portes fermées, les épaules dégagent le seuil avant les écarts',()=>{
  for(const fps of [15,30,60,120]){
-   const g=new Run(0,397)
+   const g=new Run(0,entry-19)
    g.move('right')
    while(!g.elevator)g.update(1/fps)
    assert.equal(g.x,0)
@@ -145,9 +146,9 @@ test('Shanghai · la cabine ne bouge que portes fermées, les épaules dégagent
  }
 })
 
-test('Shanghai · vol au kilomètre, portes fermées en altitude et reprise sur la même piste après saut de la scène',()=>{
+test('Shanghai · vol au Bund, portes fermées en altitude et reprise sur la même piste après saut de la scène',()=>{
  for(const skip of [false,true]){
-   const g=new Run(0,990)
+   const g=new Run(0,bund-10)
    g.hearts=2;g.coins=12;g.bonus=250
    g.update(1.6)
    assert.ok(g.airborne&&!g.done)

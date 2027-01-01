@@ -1,3 +1,4 @@
+import {settings} from '../config'
 import {weathering} from './weathering'
 import {bakeDaylight,sunlit} from './daylight'
 import {highrise,terrace} from './architecture'
@@ -8,7 +9,7 @@ import {bund,river,aircraft} from './transfer'
 import {reflections} from './vehicles'
 import {elevator} from './lift'
 import * as T from 'three'
-import {along,entry,exit,floor,height,garden,gaps,ramps,spans,type Run} from './course'
+import {along,entry,exit,smooth,floor,height,garden,gaps,ramps,spans,type Run} from './course'
 import {curtainWall} from './facades'
 import {roofSlabs,random} from './materials'
 import {Parts,cube,flat,glow,shadowMaterial} from './geometry'
@@ -60,7 +61,8 @@ export async function district(scene:T.Scene,leaves:T.Material,liveShadows:boole
    return b.parts.frame()
  }
  const wear=weathering(scene,fronts)
- cityBlocks(block,fronts,tree,tower,heritage,wear)
+ const breeze={value:0}
+ cityBlocks(block,fronts,tree,tower,heritage,wear,breeze)
  const r=random(7701)
  for(const {start,end,side} of ramps){
    const y=start<entry?0:height,s=along((start+end)/2),q=at(s),p=block(s).frame(q.x,q.z,q.a),z=0
@@ -73,7 +75,7 @@ export async function district(scene:T.Scene,leaves:T.Material,liveShadows:boole
  const canopy=new T.MeshBasicMaterial({map:tree,alphaTest:.47,side:T.DoubleSide})
  function skyscraper(x:number,z:number,w:number,d:number,h:number,s=z){
    const b=block(s),side=Math.sign(x)
-   const near=z>=438&&Math.abs(x)<40
+   const near=z>=entry+22&&Math.abs(x)<40
    const patio=near?patioAt(z,side):undefined
    if(patio){
      x=side*(patio.edge+6.21+w/2)
@@ -83,22 +85,22 @@ export async function district(scene:T.Scene,leaves:T.Material,liveShadows:boole
    const style=Math.floor(r()*4)
    highrise(b,tower,x,z,w,d,h,[0xcbe5f6,0xffe6c6,0xbce9e7,0xaecae1][style],style,near)
  }
- for(const k of [-1,1])for(let z=438;z<945;z+=22){
+ for(const k of [-1,1])for(let z=entry+22;z<along(bund)+9;z+=22){
    if(Math.abs(z-entry)<18)continue
-   const open=z>entry&&((z>468&&z<590&&k<0)||(z>636&&z<782&&k>0)||z>850)
+   const open=z>entry&&((z>entry+52&&z<entry+174&&k<0)||(z>entry+220&&z<entry+366&&k>0)||z>entry+434)
    skyscraper(k*(21+r()*16),z,12+r()*13,15+r()*6,z<entry?20+31*r():open?28+31*r():29+90*r())
    if(z>entry)skyscraper(k*(57+r()*18),z+8,19+r()*11,25,open?28+r()*43:32+r()*104)
  }
  // Infill behind the shopping streets. Leave all crossing sightlines open.
- for(let s=0;s<400;s+=21){
+ for(let s=0;s<entry-16;s+=21){
    for(const k of [-1,1]){
      const b=at(s,k*(31+r()*6))
      if(corners.some(c=>Math.abs(b.z-c.z)<11||Math.abs(b.x-c.x)<11)||
-        crossings.some(c=>Math.abs(c.s===198?b.x-at(c.s).x:b.z-at(c.s).z)<16))continue
+        crossings.some(c=>Math.abs(c.kind==='bike'?b.x-at(c.s).x:b.z-at(c.s).z)<16))continue
      skyscraper(b.x,b.z,14+r()*7,16+r()*4,34+r()*37,s)
    }
  }
- for(let z=entry+24;z<968;z+=36){
+ for(let z=entry+24;z<along(bund)+32;z+=36){
    const p=block(z)
    p.box(0x454954,0,-.27,z,190,.25,36.2)
    for(let k=-10;k<=10;k++)p.box(0xffeed3,k*8,-.13,z,.16,.05,12)
@@ -169,6 +171,7 @@ export async function district(scene:T.Scene,leaves:T.Material,liveShadows:boole
  shadow.rotation.x=-Math.PI/2;scene.add(shadow)
  return (g:Run,camera:T.Camera)=>{
    const s=g.distance,z=g.trackZ+(g.airborne?aircraft(g.transfer).progress*river:0)
+   breeze.value=settings.motion&&settings.fx?g.time*.84:0
    wear.update(s,g.time)
    waterfront(g)
    riverMist.value=T.MathUtils.smoothstep(z,along(bund)-112,along(bund)-28)*(1-T.MathUtils.smoothstep(z,along(bund)+river,along(bund)+river+84))
@@ -182,8 +185,9 @@ export async function district(scene:T.Scene,leaves:T.Material,liveShadows:boole
    const q=at(z,g.x)
    shadow.position.set(q.x,.03+floor(s),-q.z)
    shadow.rotation.set(-Math.PI/2,-q.a,0,'YXZ')
-   shadow.scale.set(1.17,1.65,1)
+   const rise=smooth(g.y,0,1.7)
+   shade.opacity=.64-.44*rise
+   shadow.scale.set(1.07+.45*rise,1.49+.51*rise,1)
    shadow.visible=!g.airborne&&!gaps.some(a=>s>=a.start&&s<a.end)
-   shade.opacity=.72-.22*Math.min(1,Math.max(0,g.y))
  }
 }

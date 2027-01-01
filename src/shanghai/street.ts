@@ -49,7 +49,7 @@ export function street(scene:T.Scene,body:Anatomy,atlas:Cast,walkCycle:WalkCycle
      if(o.s>entry&&o.s<bund){equipment(p,shade,o,g);continue}
      const x=obstacleX(o,s),z=0,y=floor(o.s)
      if(o.kind==='trench'){works.repair(p,shade,o.s,t);continue}
-     if(o.kind==='beam'&&o.s<entry){works.passage(p,shade,o.s===223);continue}
+     if(o.kind==='beam'&&o.s<entry){works.passage(p,shade,o.s===223||o.s===546);continue}
      if(o.kind==='cart'){
        p.put(flat,shade,0xffffff,x,y+.026,z,2.52,1.88,1,-Math.PI/2)
        p.box(dark,x,y+.26,z,1.67,.1,.91)

@@ -1,20 +1,21 @@
 import * as T from 'three'
 import {Parts,cube,flat,glow,quad} from './geometry'
-import {at} from './avenue'
+import {at,entry} from './avenue'
 import {paint,random} from './materials'
-import {meal,units,front,signs,passage,visits,type Unit} from './shops'
+import {servesCoffee,meal,units,front,signs,passage,visits,type Unit} from './shops'
 import type {Run} from './course'
 import {touch} from '../config'
 
 const trim=0x342c28,brass=0xb88e54,cream=0xffedc4
-const brand=[0x903629,0x184339,0x312431,0x14759a,0x5d633e,0x137964,0x293848]
+const brand=[0x903629,0x184339,0x312431,0x14759a,0x5d633e,0x137964,0x293848,0x743c26,0x254437]
 const glazing=new T.MeshPhongMaterial({transparent:true,opacity:.155,depthWrite:false,shininess:85,specular:0xffffff})
-const tags=signs.map((_,i)=>quad((i+.005)/7,(i+.995)/7))
+const boards=[...signs,['书店','BOOKS'],['古籍书店','RARE BOOKS']]
+const tags=boards.map((_,i)=>quad((i+.005)/boards.length,(i+.995)/boards.length))
 const plume=new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.13,depthWrite:false})
 export function interiors(fronts:T.Texture){
- const printed=new T.MeshBasicMaterial({map:paint(3584,128,c=>{
-   for(const [i,[name,en]] of signs.entries()){
-     c.save();c.translate(i*512,0)
+ const printed=new T.MeshBasicMaterial({map:paint(boards.length*448,128,c=>{
+   for(const [i,[name,en]] of boards.entries()){
+     c.save();c.translate(i*448,0);c.scale(448/512,1)
      c.fillStyle='#'+brand[i].toString(16).padStart(6,'0');c.fillRect(0,0,512,128)
      c.strokeStyle='#e4c187';c.lineWidth=3;c.strokeRect(6,6,500,116)
      c.fillStyle='#fff4cb';c.textAlign='center'
@@ -30,8 +31,11 @@ export function interiors(fronts:T.Texture){
    shader.fragmentShader='uniform sampler2D street;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
      vec3 reflectDir=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
      vec2 st=vec2(atan(reflectDir.z,reflectDir.x)*.52,.24+reflectDir.y*.61);
-     outgoingLight=mix(outgoingLight,texture2D(street,vec2(fract(st.x),clamp(st.y,.02,.98))).rgb,.86);
-     diffuseColor.a+=.116*pow(1.-abs(dot(normal,normalize(vViewPosition))),2.);
+     float edge=1.-abs(dot(normal,normalize(vViewPosition)));
+     vec3 facade=texture2D(street,vec2(fract(st.x),clamp(st.y,.02,.98)),.6).rgb;
+     vec3 sky=mix(vec3(.86,.78,.63),vec3(.32,.54,.79),smoothstep(.22,.75,reflectDir.y));
+     outgoingLight=mix(outgoingLight,mix(facade,sky,smoothstep(.22,.53,reflectDir.y)),.91);
+     diffuseColor.a+=.33*edge*edge;
      #include <opaque_fragment>
    `)
  }
@@ -80,7 +84,8 @@ export function interiors(fronts:T.Texture){
    }
    p.box(trim,x,2.976,z,.24,.658,1.93)
    p.box(trim,x,3.637,0,.66,.68,w-.33)
-   p.put(tags[kind],printed,0xffffff,x-.345*k,3.64,0,3.64,.651,1,0,a)
+   const books=shop.s>529&&shop.s<589&&kind===3
+   p.put(tags[books?k<0?7:8:kind],printed,0xffffff,x-.345*k,3.64,0,3.64,.651,1,0,a)
    p.put(cube,glow,0xffcf8f,x-.154*k,3.285,0,.047,.049,w-.46)
    const d=-z*.79
    // A narrow service bay at the rear of the premises, outside the aisle.
@@ -102,6 +107,20 @@ export function interiors(fronts:T.Texture){
    if(kind!==6){
      p.box(wood,x+(kind===1?1.18:.96)*k,.408,d,kind===1?.59:1.01,.807,2.86)
      p.box(cream,x+(kind===1?1.18:.96)*k,.841,d,kind===1?.68:1.12,.071,2.965)
+   }
+   if(books){
+     const rng=random(shop.id*97)
+     const spines=[0x90352a,0x2d3f51,0xc3a162,0x566744,0xc8bc99,0x97592f]
+     for(let j=0;j<4;j++){
+       const y=.89+j*.39
+       p.box(wood,x+k*.89,y,d,.39,.045,2.77)
+       for(let n=0;n<19;n++){
+         const height=.18+rng()*.16,t=d-1.22+n*.136
+         if(rng()<.08)continue
+         p.box(spines[Math.floor(rng()*6)],x+k*.89,y+.02+height/2,t,.29,height,.126)
+         p.box(cream,x+k*.74,y+.081,t,.016,.018,.112)
+       }
+     }
    }
    if(kind===0){
      p.box(trim,x+1.204*k,.894,d,.468,.047,.641)
@@ -148,7 +167,7 @@ export function interiors(fronts:T.Texture){
 export function activity(){
  let seed=-1,customers:ReturnType<typeof visits>=[]
  return (p:Parts,g:Run)=>{
-   if(g.distance>417)return
+   if(g.distance>entry+1)return
    if(g.seed!==seed){seed=g.seed;customers=visits(seed)}
    for(const shop of units){
      const {s,side:k,offset:z,kind}=shop,dist=s-g.distance
@@ -170,7 +189,7 @@ export function activity(){
      }
      if(dist>(touch?35:38))continue
      const d=-z*.79,dir=-Math.sign(z)
-     if(kind===1&&(shop.id+seed)%3!==0){
+     if(kind===1&&!servesCoffee(shop,seed)){
        p.rod(brass,k*(front+.359),.351,d+.91,.082,.702,.082)
        p.rod(trim,k*(front+.359),.712,d+.91,.46,.092,.464)
      }

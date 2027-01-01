@@ -1,6 +1,7 @@
+import {entry} from './avenue'
 // The distance counter records running only. The flight crosses the river
 // without charging the player any metres, points or health.
-export const bund=1000,river=420,duration=18
+export const bund=entry+584,river=420,duration=18
 export function ease(t:number,from:number,to:number){
  const u=Math.max(0,Math.min(1,(t-from)/(to-from)))
  return u*u*(3-2*u)

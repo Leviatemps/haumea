@@ -96,10 +96,16 @@ export function portrait(material:T.MeshStandardMaterial,atlas:Cast,expression?:
        if(xFace>.128&&xFace<=.263&&q.y<-.126&&q.y>-.202)diffuseColor.rgb=vec3(.009,.065,.09);
      `:''}
    `)
-   if(expression)shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
+   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+     float grazing=1.-abs(dot(normal,normalize(vViewPosition)));
+     outgoingLight+=vec3(.085,.036,.018)*grazing*grazing*blend;
+     #include <opaque_fragment>
+   `)
+   shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
      #include <roughnessmap_fragment>
      float shine=smoothstep(.028,.064,q.y)+smoothstep(.043,.079,xFace);
-     roughnessFactor=mix(roughnessFactor,.32,blend*min(1.,shine)*identity.x);
+     float nose=1.-smoothstep(.008,.028,abs(q.x)+abs(q.y+.022)*.45);
+     roughnessFactor=mix(roughnessFactor,.46,blend*min(1.,.51*shine+nose));
    `)
  }
 }

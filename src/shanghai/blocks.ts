@@ -5,7 +5,7 @@ import {interiors} from './storefront'
 import {units,table,type Unit} from './shops'
 import {sortingBin,streetscape} from './urban'
 import * as T from 'three'
-import {at,corners,crossings,streets,slabs} from './avenue'
+import {entry,at,corners,crossings,streets,slabs} from './avenue'
 import {paint,pavement,random,signs} from './materials'
 import {Parts,cube,flat,glow,matte,quad,shadowMaterial} from './geometry'
 
@@ -27,13 +27,27 @@ function lettering(){
    })
  })
 }
-export function cityBlocks(block:Block,fronts:T.Texture,tree:T.Texture,tower:T.Material,heritage:T.Texture,wear:ReturnType<typeof weathering>){
+export function cityBlocks(block:Block,fronts:T.Texture,tree:T.Texture,tower:T.Material,heritage:T.Texture,wear:ReturnType<typeof weathering>,breeze:{value:number}){
  const buildShop=interiors(fronts)
  const traditional=new T.MeshBasicMaterial({map:heritage})
  const junction=streetscape()
  const buildings=new T.MeshBasicMaterial({map:fronts})
  const trees=new T.MeshBasicMaterial({map:tree,alphaTest:.47,side:T.DoubleSide})
- const treeShade=new T.MeshBasicMaterial({map:tree,transparent:true,opacity:.38,depthWrite:false,side:T.DoubleSide})
+ // Soften the projected canopy independently of the visible, crisp leaves.
+ const canopy=paint(256,256,c=>{
+   c.filter='blur(1.32px)'
+   c.drawImage(tree.image,0,0,256,256)
+ })
+ const treeShade=new T.MeshBasicMaterial({map:canopy,transparent:true,opacity:.32,depthWrite:false,side:T.DoubleSide})
+ treeShade.onBeforeCompile=shader=>{
+   shader.uniforms.breeze=breeze
+   shader.fragmentShader='uniform float breeze;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+     vec2 st=vMapUv;
+     st.x+=.0045*sin(st.y*13.+breeze)*sin(3.14159*st.x);
+     st.y+=.003*sin(st.x*21.-breeze*.67)*sin(3.14159*st.y);
+     diffuseColor.a*=texture2D(map,st).a;
+   `)
+ }
  const banners=new T.MeshBasicMaterial({map:signs()})
  const faces=Array.from({length:4},(_,i)=>quad(i/4+.003,(i+1)/4-.003))
  const plates=Array.from({length:8},(_,i)=>quad(i/8+.001,(i+1)/8-.001))
@@ -225,14 +239,14 @@ export function cityBlocks(block:Block,fronts:T.Texture,tree:T.Texture,tower:T.M
    }
    for(let j=0;j<n;j++){
      const s=from+(j+.5)*w,q=at(s),b=block(s).frame(q.x,q.z,q.a)
-     const food=s>143&&s<305
+     const food=s>143&&s<305||s>467&&s<589
      for(const k of [-1,1]){
        const lot=j+(k===1?1:0)
-       const local=s>311?(lot%4===1?-1:2+lot%2):food?(lot%5<3?lot%2:-1):lot%4===1?3:-1
+       const local=s>311&&!food?(lot%4===1?-1:2+lot%2):food?(lot%5<3?lot%2:-1):lot%4===1?3:-1
        const unit=units.find(u=>u.s===s&&u.side===k)!
        storefront(b,k,w,0,8.85,food,false,local,unit)
        const bin=(j*3+Math.round(from)+(k>0?2:0))%7===0||j===n-1&&k===-1
-       if(s<403)furniture(b,k,-Math.sign(unit.offset)*(.72+r()*.62),food,bin,unit)
+       if(s<entry-13)furniture(b,k,-Math.sign(unit.offset)*(.72+r()*.62),food,bin,unit)
      }
    }
  }
@@ -294,19 +308,19 @@ export function cityBlocks(block:Block,fronts:T.Texture,tree:T.Texture,tower:T.M
    }
  }
  // Last few metres give the cabin a grounded threshold.
- const p=block(410).frame()
- for(const k of [-1,1])floor(p,6,6,k*6.45,416)
+ const p=block(entry-6).frame(0,entry)
+ for(const k of [-1,1])floor(p,6,6,k*6.45,0)
  // A solid jamb hides the joint between the lobby and the glass shaft.
  for(const k of [-1,1]){
-   p.box(iron,k*3.464,2.05,412.98,.22,4.1,.26)
-   p.put(cube,glow,warm,k*3.361,2.04,412.838,.046,4.02,.033)
-   for(let i=0;i<5;i++)p.box(iron,k*(3.74+i*1.2),2.24,412.92,.066,4.5,.093)
-   p.box(iron,k*6.22,.13,412.91,5.27,.26,.18)
+   p.box(iron,k*3.464,2.05,-3.02,.22,4.1,.26)
+   p.put(cube,glow,warm,k*3.361,2.04,-3.162,.046,4.02,.033)
+   for(let i=0;i<5;i++)p.box(iron,k*(3.74+i*1.2),2.24,-3.08,.066,4.5,.093)
+   p.box(iron,k*6.22,.13,-3.09,5.27,.26,.18)
  }
- p.box(iron,0,4.42,412.92,7.22,.69,.43)
- p.put(panels[11],boards,0xffffff,0,4.45,412.69,2.18,.74,1)
+ p.box(iron,0,4.42,-3.08,7.22,.69,.43)
+ p.put(panels[11],boards,0xffffff,0,4.45,-3.31,2.18,.74,1)
  for(const k of [-1,1]){
-   p.box(iron,k*6.22,2.24,413.24,5.26,4.48,.51)
-   p.put(flat,tower,0xc0dfec,k*6.22,2.29,412.96,5.12,4.28,1)
+   p.box(iron,k*6.22,2.24,-2.76,5.26,4.48,.51)
+   p.put(flat,tower,0xc0dfec,k*6.22,2.29,-3.04,5.12,4.28,1)
  }
 }

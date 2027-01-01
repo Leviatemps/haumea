@@ -1,3 +1,4 @@
+import {reflections} from './mirrors'
 import {gesture} from './errands'
 import {couriers} from './couriers'
 import type {WalkCycle} from './walk'
@@ -13,8 +14,8 @@ import {Parts,cube,flat,matte} from './geometry'
 import {location,residents,type Resident} from './residents'
 import {front,collection} from './shops'
 import {travelPack,threadMap} from './tailor'
-import {at} from './avenue'
-import {exit,type Run} from './course'
+import {at,pace} from './avenue'
+import {entry,exit,type Run} from './course'
 import {bund} from './transfer'
 import {touch} from '../config'
 
@@ -128,6 +129,8 @@ cloth.onBeforeCompile=shader=>{
      float pocket=abs(max(abs(x-.095)-.047,abs(y-1.232)-.051));
      fabric*=1.-.39*front*(1.-smoothstep(.001,.002+aa,pocket))*crisp*step(.54,dye);
    }
+   // Attenuate highlights along seams and let sun catch the tops of folds.
+   fabric*=1.+crisp*(.049*flute+.12*smoothstep(1.27,1.48,y)*smoothstep(.07,.17,x));
    diffuseColor.rgb=fabric;
  }`)
 }
@@ -165,7 +168,16 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
  distantHead.computeVertexNormals()
  const face=new T.MeshStandardMaterial({roughness:.72,vertexColors:true})
  portrait(face,atlas)
+ const mirror=reflections()
  const hair=hairFibre()
+ hair.roughness=.49
+ hair.onBeforeCompile=shader=>{
+   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+     float sheen=1.-abs(dot(normal,normalize(vViewPosition)));
+     outgoingLight+=vec3(.039,.032,.026)*sheen*sheen*texture2D(map,vMapUv).g;
+     #include <opaque_fragment>
+   `)
+ }
  const ids=new T.InstancedBufferAttribute(new Float32Array(4*128),4).setUsage(T.DynamicDrawUsage)
  const looks=new T.InstancedBufferAttribute(new Float32Array(2*128),2).setUsage(T.DynamicDrawUsage)
  body.head.setAttribute('portraitId',ids)
@@ -177,7 +189,7 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
  let seed=-1,population:Resident[]=[],guests:Resident[]=[]
  return (p:Parts,shade:T.Material,g:Run,camera:T.PerspectiveCamera)=>{
    const upstairs=g.distance>=exit
-   if((g.distance>417&&!upstairs)||g.airborne)return
+   if((g.distance>entry+1&&!upstairs)||g.airborne)return
    camera.updateMatrixWorld()
    clip.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
    if(seed!==g.seed){
@@ -200,13 +212,15 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
      const sample=walkCycle(v.cycle)
      const posture=carriage(a,v,g.time,sample)
      const move=gesture(a,v.elapsed,g.time)
-     const parcel=a.visit?.delivery?collection((g.distance-a.visit.at)/(1.2*(10.4+.0056*a.visit.shop.s)),a.visit.pace):undefined
+     const parcel=a.visit?.delivery?collection((g.distance-a.visit.at)/pace(a.visit.shop.s),a.visit.pace):undefined
      const {sway,roll}=posture
      const lean=posture.lean+(move.serve?.reach??0)*.188
      const bob=posture.bob+(seated?(a.seat+.094)/size-.957:0)
      const hip=.957-.029*walk+bob,shoulder=1.376+bob,head=1.608+bob-(a.older?.012:0)
      const coat=a.top,skin=a.skin,yaw=v.yaw
      const uniform=parcel||move.serve||a.activity==='cook'
+     if(!upstairs&&!seated&&distance<22&&distance>0&&Math.abs(v.side)>3.4)
+       mirror(p,camera,v.station,v.side,size,bob,coat)
      const person=(geo:T.BufferGeometry,c:number,x:number,y:number,z:number,w:number,h:number,l:number,rx=0,ry=0,rz=0)=>{
        p.put(geo,geo.hasAttribute('color')?cloth:matte,c,x*size,y*size,z*size,w*size,h*size,l*size,rx,ry,rz)
      }
@@ -360,6 +374,10 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
        const f=stepPose(v.cycle,a.length/size,walk,k,a.gait)
        const x=k*a.gait.stance*a.width,lift=f.lift
        const y=seated?Math.max(.093,(a.seat-.381)/size):.093+lift,z=seated?.379+.031*k:f.z
+       if(near&&!seated&&lift<.19){
+         const weight=1-lift/.19
+         p.put(flat,shade,0xffffff,x*size,.027,(z+.052)*size,.255*weight*size,.422*weight*size,1,-Math.PI/2,-f.out)
+       }
        const hipZ=k*posture.pelvis*.092
        const leg=seated?{y:hip-.023,z:.433}:knee(hip,y,z-hipZ)
        rig.draw(p,size,true,a.bulk*(a.skirt?.8:.88+.108*a.fabric),uniform?0x2a3643:a.skirt&&!seated?skin:a.base,skin,!uniform&&(a.shorts||a.skirt&&!seated)?.45:2,

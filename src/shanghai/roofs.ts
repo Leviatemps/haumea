@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {garden,height as h,obstacleX,type Hazard,type Run} from './course'
+import {exit,garden,height as h,obstacleX,type Hazard,type Run} from './course'
 import {Parts,cube,flat,glow,matte} from './geometry'
 import {paint,random} from './materials'
 
@@ -75,8 +75,8 @@ export function rooftops(tree:T.Texture,shade:T.Material,leaves:T.Material){
  function side(p:Parts,s:number,z:number,k:number){
    const x=k*4.04
    if(garden(s)){
-     if(s>589&&s<602)return
-     if(k<0?s===583||s===631:s===607){
+     if(s>exit+109&&s<exit+122)return
+     if(k<0?s===exit+103||s===exit+151:s===exit+127){
        for(const a of [-1,1])p.box(teal,x,h+.233,z+a*1.14,.55,.466,.125)
        for(let a=-2;a<=2;a++)p.box(0xb67542,x+.128*a,h+.49,z,.117,.088,2.77)
        for(let a=0;a<3;a++)p.box(0x9d5730,x+.29*k,h+.62+.12*a,z,.089,.111,2.77)
@@ -87,20 +87,20 @@ export function rooftops(tree:T.Texture,shade:T.Material,leaves:T.Material){
        p.put(flat,crown,0xf5edce,x,h+.68+size/2,z,size*.72,size,1,0,1.47)
        p.put(flat,shade,0xffffff,x-1.08,h+.025,z-1.9,5,7,1,-Math.PI/2)
      }
-   }else if(s<566){
+   }else if(s<exit+86){
      for(const a of [-1,1]){
        p.rod(a===1?0x85969d:0x41637b,x+.253*a,h+.41,z,.32,8,.32,Math.PI/2)
        for(const b of [-3,0,3])p.rod(zinc,x+.253*a,h+.41,z+b,.4,.11,.4,Math.PI/2)
      }
      for(const b of [-3,0,3])p.box(carbon,x,h+.137,z+b,1.1,.274,.25)
-     if(r()<.44&&!(k<0&&s>508&&s<525)){
+     if(r()<.44&&!(k<0&&s>exit+28&&s<exit+45)){
        const wide=r()>.5
        p.box(wide?zinc:0x81919b,x,h+1.2,z,1.11,1.42,wide?3.54:2.05)
        p.box(carbon,x,h+1.94,z,1.17,.085,wide?3.58:2.1)
        for(let q=0;q<11;q++)p.box(0x324a5b,x-k*.556,h+.75+q*.087,z,.05,.056,wide?3.18:1.75)
      }
-   }else if(s<794){
-     if(k===1&&s>726&&s<758)return
+   }else if(s<exit+314){
+     if(k===1&&s>exit+246&&s<exit+278)return
      p.put(flat,shade,0xffffff,x-.62,h+.023,z-.29,3.01,10,1,-Math.PI/2)
      for(const a of [-2.49,0,2.49]){
        p.box(carbon,x,h+.46,z+a,.12,.92,.14)
@@ -108,8 +108,8 @@ export function rooftops(tree:T.Texture,shade:T.Material,leaves:T.Material){
        p.put(panel,solar,0xffffff,x-.031*k,h+1.013,z+a,1.36,1,2.39,0,0,k*.53)
        p.box(carbon,x+.47*k,h+.6,z+a,.071,1.2,.071)
      }
-   }else if(s<881){
-     if(s<807||s>820){
+   }else if(s<exit+401){
+     if(s<exit+327||s>exit+340){
        for(let j=0;j<4;j++)p.box(j%2?ochre:0x965324,x,h+.095+.18*j,z,.94,.17,4.52)
        for(const j of [-1,1])p.box(0x334857,x,h+.374,z+j*1.49,.96,.75,.084)
      }
@@ -117,12 +117,12 @@ export function rooftops(tree:T.Texture,shade:T.Material,leaves:T.Material){
        p.rod(brass,x+.37*k,h+1.58,z+a,.104,3.16,.104)
        p.rod(ochre,x+.37*k,h+1.69,z+a+2,.067,4.84,.067,k*.97)
      }
-     if(s+12>881)p.rod(brass,x+.37*k,h+1.58,z+4,.104,3.16,.104)
+     if(s+12>exit+401)p.rod(brass,x+.37*k,h+1.58,z+4,.104,3.16,.104)
      for(const y of [.35,1.51,3.08])p.rod(brass,x+.37*k,h+y,z,.09,8,.09,Math.PI/2)
    }else{
      for(let j=-3;j<=3;j+=2)p.put(cube,glow,0x68ffdc,x,h+.038,z+j,.16,.075,.36)
      p.box(ivory,k*3.13,h+.017,z,.19,.021,3.81)
-     if(k===-1&&s<952){
+     if(k===-1&&s<exit+472){
        p.rod(zinc,x,h+1.56,z,.066,3.12,.066)
        p.put(cube,glow,0xff512d,x,h+3.16,z,.117,.16,.117)
      }
@@ -161,7 +161,7 @@ export function roofEquipment(leaves:T.Material){
        p.put(cube,glow,ivory,k*2.27+a*.22,h+1.727,-.12,.582,.105,.05,0,0,a*.632)
      if(gazebo)for(let j=-3;j<=3;j++)p.put(flat,leaves,0xedfcb7,j,h+3.23,-.145,1.32,.82,1)
    }else if(o.kind==='duct'){
-     const conduit=s<800
+     const conduit=s<exit+320
      for(const k of [-1,1]){
        p.box(carbon,k*3.15,h+.426,0,.35,.852,.75)
        p.put(cube,glow,brass,k*3.15,h+.88,0,.29,.09,.69)

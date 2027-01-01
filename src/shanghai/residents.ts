@@ -1,7 +1,7 @@
 import {dialogue} from './acting'
 import {patios,type Patio} from './terraces'
-import {meal,serving,visits,units,passage,front,type Visit} from './shops'
-import {at,streets,crossings,corners,pedestrianGreen} from './avenue'
+import {servesCoffee,meal,serving,visits,units,passage,front,type Visit} from './shops'
+import {pace as routePace,entry,at,streets,crossings,corners,pedestrianGreen} from './avenue'
 import {random} from './materials'
 import {smooth,walker,partySize,type Hazard} from './course'
 import {wardrobe} from './wardrobe'
@@ -80,7 +80,7 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
    return people
  }
  for(const [from,to] of streets)for(const side of [-1,1]){
-   const end=Math.min(to-2,401)
+   const end=Math.min(to-2,entry-15)
    let s=Math.max(from+3,1)+r()*3
    while(s<end){
      const phase=r()*6.28,kind=r(),dir=r()<.5?0:Math.PI
@@ -105,7 +105,7 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
  }
  // A few walkers near the runner, between the planters and the inlaid stripe.
  // Keep away from overhead gates, the wall run and the pedestrian signals.
- for(const s of [11,43,82,111,163,185,235,291,356,382,397]){
+ for(const s of [11,43,82,111,163,185,235,291,356,382,397,420,477,493,563,582,636,680,698]){
    const k=r()<.5?1:-1
    const role=r()
    people.push(person(s+r()*1.8,k*3.24,role<.3?'phone':role<.64?'coffee':'stroll',Math.PI,.86+r()*.4,r()*6.28,0))
@@ -143,7 +143,7 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
      worker.shorts=false
    }
    people.push(worker)
-   if(shop.kind===1&&shop.s>0&&(shop.id+seed)%3===0)baristas.push(worker)
+   if(servesCoffee(shop,seed))baristas.push(worker)
    if(shop.kind===2&&(shop.id+seed)%3===1){
      const u=shop.s-shop.offset*.79,phase=r()*6.28
      for(const side of [-1,1])people.push(person(u+.412*side,shop.side*7.68,'shop',
@@ -243,7 +243,7 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
        people.push(server)
      }
    }
-   if((shop.kind===6||shop.kind===1)&&(shop.id+seed)%3!==0){
+   if((shop.kind===6&&(shop.id+seed)%3!==0)||(shop.kind===1&&!servesCoffee(shop,seed))){
      const salon=shop.kind===6
      const guest=person(shop.s-shop.offset*.79+(salon?0:.91),k*(front+(salon?1.09:.359)),
        'shop',k*Math.PI/2,0,phase,0)
@@ -275,7 +275,7 @@ export function location(p:Resident,s:number,seed=0){
  const delta=s-p.s
  // The street clock is based on route progress. Replays, pausing and seeking
  // all restore the same gathering without accumulating off-screen drift.
- const pace=1.2*(10.4+.0056*p.meeting)
+ const pace=routePace(p.meeting)
  const elapsed=delta/pace
  const dir=Math.cos(p.heading)
  let x=p.x

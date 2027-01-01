@@ -131,7 +131,7 @@ export function riverside(scene:T.Scene,tower:T.Material,skyline:T.Texture,canop
  p.box(navy,0,height+5.33,along(finish),8.43,.57,.45)
  for(let i=-6;i<=6;i++)p.box(i%2?ivory:navy,i*.55,height+.024,along(finish),.55,.032,.57)
  return (g:Run)=>{
-   root.visible=g.distance>807
+   root.visible=g.distance>bund-193
    if(!root.visible)return
    clock.value=g.time
    moving.reset()

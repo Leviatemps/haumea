@@ -1,7 +1,7 @@
 import {bund} from './transfer'
 import {Footfalls} from '../firenze/footfalls'
 import {settings} from '../config'
-import {garden,smooth,type Run} from './course'
+import {entry,exit,garden,smooth,type Run} from './course'
 
 // Reuse the project's field recordings. All clips follow the effects slider.
 export class ShanghaiSounds{
@@ -64,8 +64,8 @@ export class ShanghaiSounds{
    const level=smooth(g.distance,bund-55,bund-4)*(1-smooth(g.distance,bund+2,bund+59))
    this.beds.get('rotor')?.gain.setTargetAtTime(level*(.46+.14*power),now,.132)
    this.rotor?.playbackRate.setTargetAtTime(.924+.107*power,now,.22)
-   this.beds.get('piazza')?.gain.setTargetAtTime(.46*(1-smooth(g.distance,396,432)),now,.21)
-   this.beds.get('mura')?.gain.setTargetAtTime(.13+smooth(g.distance,450,480)*.35+(g.flying?.36:0),now,.21)
+   this.beds.get('piazza')?.gain.setTargetAtTime(.46*(1-smooth(g.distance,entry-20,entry+16)),now,.21)
+   this.beds.get('mura')?.gain.setTargetAtTime(.13+smooth(g.distance,exit-30,exit)*.35+(g.flying?.36:0),now,.21)
    this.beds.get('cable')?.gain.setTargetAtTime(g.attached?.49:g.elevator?.15:0,now,.08)
    if(this.lift&&!g.elevator)this.tone(760,745,.63,.1)
    if(!this.tether&&g.attached)this.tone(460,84,.18,.12)

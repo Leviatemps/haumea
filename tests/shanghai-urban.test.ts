@@ -5,8 +5,8 @@ import {at,cellSize,corners,crossings,crossingPhase,heading,slabs,streets,turnSp
 import {entry,lane,obstacleX,Run,route} from '../src/shanghai/course'
 import {location,residents} from '../src/shanghai/residents'
 
-test('Shanghai · deux quarts de tour continus, sans obstacle pendant le braquage',()=>{
- assert.deepEqual(corners.map(c=>c.side),[1,-1])
+test('Shanghai · quatre quarts de tour continus, sans obstacle pendant le braquage',()=>{
+ assert.deepEqual(corners.map(c=>c.side),[1,-1,-1,1])
  for(const c of corners){
    assert.ok(Math.abs((heading(c.stop)-heading(c.start))*c.side-Math.PI/2)<1e-8)
    assert.ok(turnSpeed(c.s)<.85&&turnSpeed(c.s-20)===1&&turnSpeed(c.s+20)===1)
