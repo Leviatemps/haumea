@@ -1,7 +1,8 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {at} from './avenue'
-import {lane,skateJump,skateLength,smooth,type Run} from './course'
+import {smooth} from './course'
+import type {Ride} from './skateMotion'
 import {flat,shadowMaterial} from './geometry'
 
 // Laminated maple, kick tails and recessed truck bolts. Merge the static
@@ -59,53 +60,13 @@ function board(){
  return {root,spin}
 }
 
-// Blend the pose in on descent. A second jump postpones the meeting point.
-export function ride(g:Run){
- const m=g.boardMetres
- const preview=g.next?.s===skateJump&&g.distance>skateJump-25
- const after=m-skateLength
- const missed=g.boardMissX!==null&&g.distance<skateJump+14
- const visible=missed||preview||g.boardPending||m>=0&&after<14
- const on=g.skating,air=on?smooth(g.y,0,.62):0
- const mount=g.boardPending?smooth(g.distance-skateJump,0,1.8)*smooth(-g.vy,0,3.8):0
- const weight=on?1:g.boardPending?mount:m<0?0:1-smooth(after,0,3.6)
- const steer=T.MathUtils.clamp((lane*g.lane-g.x)*.42,-.75,.75)
- const slide=on?smooth(.83-g.slide,0,.16)*smooth(g.slide,0,.13):0
- const flex=on?smooth(m,0,.92)*(1-smooth(m,.92,4.6)):0
- return {visible,on,after,weight,steer,slide,air,flex}
-}
-
 export function skateboard(scene:T.Scene){
  const {root:deck,spin}=board(),shadow=new T.Mesh(flat,shadowMaterial())
  scene.add(deck,shadow)
- return (g:Run,r:ReturnType<typeof ride>,turn:number)=>{
+ return (r:Ride)=>{
    deck.visible=shadow.visible=r.visible
    if(!r.visible)return
-   const {on,after,steer}=r
-   const exiting=after>=0
-   let s=g.distance,x=g.x,y=0,yaw=0,pitch=0,roll=0
-   if(on){
-     y=g.y
-     yaw=steer*.38
-     pitch=.22*r.air*Math.tanh(g.vy*.31)
-     roll=-.094*(turn+steer)
-   }else if(exiting){
-     // Coast to a stop on the near side of the crossing as the runner
-     // steps away. The camera overtakes the board before it leaves view.
-     const k=g.boardExitX<0?-1:1
-     s+=Math.min(after,6)*(1-Math.min(after,6)/12)-after
-     x=g.boardExitX+k*.88*smooth(after,0,5)
-     yaw=k*.41*smooth(after,0,3)
-     y=g.y*(1-smooth(after,0,3))
-   }else{
-     // The deck starts rolling beneath the jumper. If they miss, it
-     // remains on the pavement, visible until the camera has passed it.
-     if(g.boardPending)s+=.96*(1-smooth(s-skateJump,0,1.7))
-     else{
-       s=skateJump+.96
-       x=g.boardMissX??g.x
-     }
-   }
+   const {s,x,y,yaw,pitch,roll}=r
    spin(s/.048)
    const q=at(s,x)
    deck.position.set(q.x,y+.006,-q.z)

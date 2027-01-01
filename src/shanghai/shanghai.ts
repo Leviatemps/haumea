@@ -1,5 +1,5 @@
 import {bund,duration} from './transfer'
-import {Run,district,entry,exit,finish,spans,skateJump,skateLength} from './course'
+import {Run,district,entry,exit,finish,spans,skateJump} from './course'
 import {view} from './view'
 import {ShanghaiSounds} from './sounds'
 import {icon,circle} from '../ui/art'
@@ -52,7 +52,7 @@ export async function start(play=false,context?:AudioContext){
    const label=start?'上海　/　2026':help?'Shanghai　/　2026':pause?'Shanghai　/　'+num(g.distance)+' m':won?'Lujiazui · Pudong':g.hit
    const title=start?'Shanghai':help?'Commandes':pause?'Pause':won?'Arrivée':'Fin de course'
    let actions=''
-   if(start)actions=button('restart',skate?'Essayer le skate':extension?'Explorer les rues':roofs?'Sur les toits':portrait?'Prendre l’ascenseur':helicopter?'Vers l’héliport':practice?'Essayer le filin':'Courir',true)+button('help','Commandes')
+   if(start)actions=button('restart',skate?'Essayer le skate':extension?'Explorer les rues':roofs?'Sur les toits':portrait?'Prendre l’ascenseur':helicopter?'Vers l’héliport':practice?'Essayer le filin':'Courir',true)+(!practice?button('skate','Essayer le skate'):button('all','Parcours complet'))+button('help','Commandes')
    if(pause)actions=button('resume','Reprendre',true)+button('restart','Recommencer')+button('help','Commandes')
    if(help)actions=button('back','Retour',true)
    if(mode==='end')actions=button('restart','Rejouer',true)+(practice?button('all','Parcours complet'):button('training','Essayer le filin'))
@@ -79,11 +79,12 @@ export async function start(play=false,context?:AudioContext){
      case 'skip':
        if(mode==='run'&&g.airborne&&seen){g.skipFlight();advance(0)}
        break
-     case 'all':case 'training':{
+     case 'all':case 'training':case 'skate':{
        skate=extension=roofs=portrait=helicopter=false
-       practice=id==='training'
+       skate=id==='skate'
+       practice=skate||id==='training'
        const url=new URL(location.href)
-       if(practice)url.searchParams.set('essai','filin')
+       if(practice)url.searchParams.set('essai',skate?'skate':'filin')
        else url.searchParams.delete('essai')
        history.replaceState(null,'',url)
        command('restart')
@@ -113,15 +114,17 @@ export async function start(play=false,context?:AudioContext){
  function hud(){
    updateRace({distance:g.distance,speed:g.speed,hearts:g.hearts,score:g.score,coins:g.coins,seals:0},16)
    const approaching=g.next?.s===skateJump&&g.distance>=skateJump-20
-   const skateLabel=g.skating||approaching||g.boardPending
+   const skateLabel=g.skating?'Skate · '+g.boardRemaining+' m':
+     g.boardPending?'Réception sur le skate':approaching?'Skate après le saut':
+     g.boardMissed&&g.distance<skateJump+19?'Skate manqué · À pied':''
    const location=g.airborne?(g.transfer<3?'Embarquement':g.transfer<14?'Huangpu  ·  黄浦江':'Lujiazui  ·  陆家嘴'):
      g.distance===bund?'Lujiazui':district(g.distance)
-   bindStats('sh-location',skateLabel?'Skate · '+(g.skating?g.boardRemaining:skateLength)+' m':location)
+   bindStats('sh-location',skateLabel||location)
    el('sh-skip').hidden=!(seen&&g.airborne)
    el('sh-location').hidden=g.elevator
    ui.querySelector<HTMLElement>('.pace')!.style.visibility=g.airborne?'hidden':''
    el('sh-bar').style.transform='scaleX('+g.distance/finish+')'
-   const hint=g.guidance
+   const hint=approaching&&g.promptNow?'↑  Saute sur le skate !':g.guidance
    const duck=g.skating&&g.next?.kind==='beam'&&hint.startsWith('↓')
    bindStats('sh-cue',duck?(g.promptNow?'↓  Baisse-toi !':'↓  Baisse-toi'):
      hint==='Accroche'?hold+' · Filin':hint==='Relâche'?'Relâche !':hint)

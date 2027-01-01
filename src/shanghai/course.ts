@@ -169,8 +169,45 @@ export class Run{
  // touchdown, including any subsequent ollies in the same section.
  boardPending=false
  boardStart:number|null=null
- boardMissX:number|null=null
- boardExitX=0
+ boardMissed=false
+ boardMount=0
+ boardTarget=skateJump+3.8
+ boardX=0
+ boardTurn=0
+ boardExit=0
+ boardRelease?:{x:number,y:number,vy:number,turn:number}
+ // Update the intercept at physics rate. A second impulse changes the
+ // landing zone gradually, without pulling the board back under a miss.
+ private trackBoard(dt:number){
+   const m=this.boardMetres
+   if(m>skateLength-4.8){
+     // If the player jumps or ducks during the last stride, fold the
+     // free leg back gradually rather than switching stances in one frame.
+     const target=this.jumps||this.slide?0:smooth(m-skateLength,-4.8,0)
+     this.boardExit+=clamp(target-this.boardExit,-dt*7,dt*7)
+   }
+   if(m>=skateLength){
+     this.boardRelease??={x:this.x,y:this.y,vy:this.vy,turn:this.boardTurn}
+     return
+   }
+   this.boardTurn+=((lane*this.lane-this.x)*.42-this.boardTurn)*(1-Math.exp(-dt*12))
+   if(m>=0)return
+   if(!this.boardPending&&this.next?.s!==skateJump){
+     this.boardMount=Math.max(0,this.boardMount-dt*7)
+     return
+   }
+   if(this.jumps){
+     const phase=smooth(this.distance-skateJump,-6,1.3)
+     this.boardMount=Math.min(phase,this.boardMount+dt*4.8)
+   }else this.boardMount=Math.max(0,this.boardMount-dt*7)
+   const gravity=23
+   const remaining=(this.vy+Math.sqrt(this.vy*this.vy+2*gravity*this.y))/gravity
+   const target=this.distance+this.speed*remaining
+   const landing=this.boardPending||this.jumps&&target>skateJump+1
+   const follow=landing?Math.max(7,3/Math.max(.01,remaining)):6
+   this.boardX+=(this.x-this.boardX)*(1-Math.exp(-dt*follow))
+   if(landing)this.boardTarget+=(target-this.boardTarget)*(1-Math.exp(-dt*follow))
+ }
  get boardMetres(){return this.boardStart===null?-1:this.distance-this.boardStart}
  get skating(){return this.boardMetres>=0&&this.boardMetres<skateLength}
  get boardRemaining(){return this.skating?Math.ceil(skateLength-this.boardMetres):0}
@@ -403,7 +440,7 @@ export class Run{
          const hit=!clear&&touches(n,s,this.x,this.seed)
          if(n.s===skateJump){
            this.boardPending=clear
-           if(!clear)this.boardMissX=this.x
+           this.boardMissed=!clear
          }
          if(hit)this.damage(names[n.kind])
          const tail=n.kind==='group'?1.5:approach(n)
@@ -411,7 +448,7 @@ export class Run{
        }
      }
    }
-   if(this.skating)this.boardExitX=this.x
+   if(!this.boardRelease&&s>skateJump-32&&(this.boardStart!==null||s<skateJump+25))this.trackBoard(dt)
    for(const t of this.tokens){
      if(t.s>s+.75)break
      if(!t.taken&&Math.abs(t.s-s)<.74&&Math.abs(t.x-this.x)<.95&&Math.abs(t.y-this.y-.9)<1.17){

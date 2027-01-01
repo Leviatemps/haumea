@@ -1,4 +1,5 @@
-import {skateboard,ride} from './skate'
+import {skateboard} from './skate'
+import {ride} from './skateMotion'
 import {skatePose} from './skatePose'
 import {exposure} from './lightscape'
 import {sunSlope} from './daylight'
@@ -112,20 +113,20 @@ export async function view(canvas:HTMLCanvasElement){
    camera.lookAt(tx,ty+.088*lift+.449*close-.066*under,-aim.z+lift*9)
    if(settings.motion)camera.rotateZ(.072*turn-.038*u-.094*swing*(span?.side??0))
    sun.position.set(origin.x+30*sunSlope.x,y+30,-origin.z-4-30*sunSlope.z);sun.target.position.set(origin.x,y,-origin.z-4)
-   wind.value.set(settings.motion?smooth(s,bund-22,bund-3)*(1-smooth(s,bund,bund+13)):0,g.time)
+   wind.value.set(settings.motion?Math.max(.43*r.speed*r.weight,smooth(s,bund-22,bund-3)*(1-smooth(s,bund,bund+13))):0,g.time)
    const pose=g.airborne?(g.transfer<1.53||g.transfer>16.45?'run':'walk'):g.elevator?'idle':g.flying?'zip':g.wall?'run':g.y?'jump':g.slide?'slide':g.invulnerable>1.09?'hit':'run'
    wall=T.MathUtils.damp(wall,g.wall,11,dt)
    stance.reset()
    resetHead()
-   hero.update(dt,r.on?'idle':pose,g.speed,(g.lane*1.94-u)*.58,g.slide?.83-g.slide:g.air,0,0,g.slide,false,g.jumps===2,Math.abs(wall),r.weight*(.67+.26*r.air-.48*r.slide))
+   hero.update(dt,r.on?'idle':pose,g.speed,(g.lane*1.94-u)*.58,g.slide?.83-g.slide:g.air,0,0,g.slide,false,g.jumps===2,Math.abs(wall))
    look(g.time,pan*.45-turn*.66-(g.lane*1.94-u)*.24,.32+.65*smooth(s,0,350),dt)
    stance.apply(r,turn,g.time)
-   drawBoard(g,r,turn)
-   const stepOff=r.after>0&&r.after<3.6?.12*Math.sin(Math.PI*r.after/3.6):0
+   drawBoard(r)
    const runnerPos=at(z,u+wall*.46)
-   hero.root.position.set(runnerPos.x,y+g.y+.016+.12*r.weight+stepOff,-runnerPos.z)
-   hero.root.rotation.set(.22*r.air*Math.tanh(g.vy*.31),-origin.a-.32*pan-.38*r.steer*r.weight,
-     .51*wall-(.22-.126*r.weight)*turn-.094*r.steer*r.weight,'YXZ')
+   const angle=r.on?r.yaw:.38*r.steer*r.weight,bank=r.on?r.roll:-.094*r.steer*r.support
+   hero.root.position.set(runnerPos.x,y+g.y+.016+.12*r.weight,-runnerPos.z)
+   hero.root.rotation.set(r.on?r.pitch:r.after>=0?r.pitch*r.weight:0,-origin.a-.32*pan-angle,
+     .51*wall-.22*turn*(1-r.weight)+bank,'YXZ')
    cable.visible=!!(span&&g.attached)
    if(span&&g.attached){
      hero.grip(1)
@@ -140,7 +141,7 @@ export async function view(canvas:HTMLCanvasElement){
      // Stay below the rotor disc until the chase camera clears the nose.
      camera.position.y-=.53*smooth(g.transfer,16.9,17.89)*(1-smooth(s,bund,bund+7))
    }
-   contact.visible=r.weight<.15&&!g.airborne&&g.y<.34&&!gaps.some(a=>s>=a.start&&s<a.end)
+   contact.visible=r.support<.15&&!g.airborne&&g.y<.34&&!gaps.some(a=>s>=a.start&&s<a.end)
    if(contact.visible){
      hero.feet.forEach((foot,i)=>{
        foot.getWorldPosition(stamp.position)

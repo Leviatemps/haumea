@@ -1,5 +1,5 @@
 import * as T from 'three'
-import type {ride} from './skate'
+import type {Ride} from './skateMotion'
 
 // Overlay a sideways stance on the shared runner animation. The mixer must
 // see its own transforms again on the next frame, including after a restart.
@@ -12,7 +12,8 @@ export function skatePose(root:T.Group){
    const thigh=bone('thigh_'+side),calf=bone('calf_'+side),foot=bone('foot_'+side)
    return {thigh,calf,foot,upper:calf.position.length(),lower:foot.position.length()}
  })
- const saved=[model,pelvis,spine,back,chest,neck,head,...legs.flatMap(l=>[l.thigh,l.calf,l.foot])]
+ const arms=['l','r'].map(side=>[bone('upperarm_'+side),bone('lowerarm_'+side),bone('hand_'+side)])
+ const saved=[...arms.flat(),model,pelvis,spine,back,chest,neck,head,...legs.flatMap(l=>[l.thigh,l.calf,l.foot])]
    .map(node=>({node,p:node.position.clone(),q:node.quaternion.clone()}))
  let dirty=false
  function reset(){
@@ -35,36 +36,73 @@ export function skatePose(root:T.Group){
    q.setFromUnitVectors(from,to).multiply(parent)
    node.quaternion.premultiply(q.premultiply(parent.invert()))
  }
- function apply(r:ReturnType<typeof ride>,turn:number,t:number){
-   if(!r.weight)return
+ const tip=new T.Vector3()
+ function apply(r:Ride,turn:number,t:number){
+   if(!r.weight&&!r.focus)return
    for(const {node,p,q} of saved){p.copy(node.position);q.copy(node.quaternion)}
    dirty=true
-   // Solve in deck coordinates. The view places the root in the street
-   // after this pass, with exactly the same bank and pitch as the trucks.
+   if(r.focus){
+     // Lean in and look down without shifting the planted shoe.
+     spine.rotateX(.13*r.prepare)
+     back.rotateX(.08*r.prepare)
+     head.rotateX(.16*r.focus)
+     if(!r.weight)return
+   }
    root.position.setScalar(0);root.quaternion.identity();model.quaternion.identity()
-   const lean=turn*.16+r.steer*.24,duck=r.slide
-   const load=.115*r.flex+.094*r.air+.34*duck+.016*Math.sin(5.2*t)
-   pelvis.position.copy(pelvis.parent!.worldToLocal(base.set(-.04-.08*lean,.802-load,-.014)))
-   orient(pelvis,1.14,.18+.18*duck)
-   orient(spine,1.03,.22+.62*duck,lean)
-   orient(back,.84,.21+.75*duck,lean)
-   orient(chest,.59,.22+.85*duck+.08*r.air,lean)
-   orient(neck,.32,.12+.53*duck,lean*.57)
-   orient(head,.05-lean,.075+.24*duck)
-   // Two-link inverse kinematics keeps both soles on the grip tape while
-   // knees absorb the landing, lower under a beam or tuck during an ollie.
+   const {step,leave,after,air,flex,slide:duck}=r
+   const balance=(.017*r.sway+.047*r.settle)*(1-leave)
+   const lean=turn*.19+r.steer*.27+balance
+   const load=.137*flex+.096*air+.35*duck+.013*r.sway+.016*(1-r.speed)
+   const shift=.033*r.sway+.047*flex+.049*leave
+   // The front foot (right) bears the landing first. Shift the mass back
+   // between the trucks, then over the free leg as it reaches the ground.
+   const height=.796-load+.048*leave-.119*step
+   pelvis.position.copy(pelvis.parent!.worldToLocal(base.set(-.04-.13*lean+.138*step,height,shift)))
+   orient(pelvis,1.14-.92*leave+.038*r.sway,.18+.18*duck+.08*flex)
+   orient(spine,1.03-.9*leave,.22+.62*duck+.16*flex,lean)
+   orient(back,.84-.79*leave,.21+.75*duck+.14*flex,lean)
+   orient(chest,.59-.62*leave+.042*r.sway,.22+.85*duck+.08*air+.12*flex,lean)
+   orient(neck,.32-.32*leave-.13*r.gaze,.12+.53*duck,lean*.57)
+   orient(head,.05-lean-.28*r.gaze,.075+.24*duck+.14*r.focus+.06*flex,lean*.26)
+   // Independent shoulder and elbow targets keep the hands clear of the knees.
+   for(let i=0;i<2;i++){
+     const [arm,elbow,hand]=arms[i],side=i===0?1:-1
+     const drift=.085*Math.sin(t*(i?3.7:2.9)+i)+.06*Math.sin(t*5.2+side)
+     const spread=.58+.24*air+.15*flex-.31*duck-.37*leave
+     const lift=side*lean+drift+.19*air+.15*flex
+     arm.getWorldPosition(tip)
+     tip.x+=side*spread;tip.y+=-.66+lift;tip.z+=-side*.34-.15
+     aim(arm,elbow,tip)
+     elbow.getWorldPosition(tip)
+     tip.x+=side*(spread+.1);tip.y+=-.19+lift+.12*Math.cos(2.6*t+side)
+     tip.z+=.35-side*.33+.23*duck
+     aim(elbow,hand,tip)
+     hand.rotateX(.16*side+.09*drift)
+   }
+   // Solve in the board's frame so both soles remain on the grip tape
+   // during banking. Release the rear ankle before unpinning the front.
    for(const [i,{thigh,calf,foot,upper,lower}] of legs.entries()){
-     const side=i===0?1:-1,yaw=i===0?1.54:.93
+     const rear=i===0,side=rear?1:-1
+     const yaw=rear?1.54-1.47*step:.93-.48*leave
      thigh.getWorldPosition(hip)
      ankle.set(-.057,.092,-side*.247-.03)
+     if(rear){
+       const plant=Math.max(0,Math.min(.68,after))
+       ankle.x+=.34*step
+       ankle.z+=.57*step-plant
+       ankle.y+=r.rearLift+.158*Math.sin(Math.PI*step)-.12*step+.19*plant
+     }else{
+       ankle.x+=.024*leave
+       ankle.y+=.076*(1-r.descent)*(r.m<0?1:0)+.17*step*Math.max(0,Math.min(1,after))
+     }
      axis.subVectors(ankle,hip)
      const d=axis.length(),along=(upper*upper-lower*lower+d*d)/(2*d)
      axis.normalize()
-     knee.set(1,0,-side*.62).projectOnPlane(axis).setLength(Math.sqrt(Math.max(0,upper*upper-along*along)))
+     knee.set(1-.9*leave,0,-side*.62+1.39*leave).projectOnPlane(axis).setLength(Math.sqrt(Math.max(0,upper*upper-along*along)))
      knee.add(hip).addScaledVector(axis,along)
      orient(thigh,yaw,Math.PI);aim(thigh,calf,knee)
      orient(calf,yaw,Math.PI);aim(calf,foot,ankle)
-     orient(foot,yaw,2.03)
+     orient(foot,yaw,2.03+(rear?.38*r.rearLift+.19*Math.sin(Math.PI*step):0))
    }
    model.rotation.set(0,Math.PI,0)
    if(r.weight<1)for(const {node,p,q} of saved){

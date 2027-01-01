@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Run,lane,skateJump,skateLength} from '../src/shanghai/course'
+import {ride} from '../src/shanghai/skateMotion'
 
 test('Shanghai · le skate commence au premier contact au sol, même en double saut',()=>{
  for(const twice of [false,true])for(const side of [-1,0,1]){
@@ -58,4 +59,60 @@ test('Shanghai · un chantier manqué ou un autre chantier ne donne pas de planc
  other.move('up');other.update(.8)
  assert.equal(other.hearts,3)
  assert.equal(other.boardStart,null)
+})
+
+test('Shanghai · impulsion, pied avant, compression et retour en équilibre',()=>{
+ for(const fps of [15,30,60,120])for(const twice of [false,true]){
+   const g=new Run(0,skateJump-6)
+   assert.ok(ride(g).prepare>.8)
+   g.move('up')
+   g.update(.35)
+   assert.ok(ride(g).weight>0&&ride(g).weight<1)
+   g.update(.09)
+   if(twice)g.move('up')
+   while(!g.skating&&g.distance<523)g.update(1/fps)
+   const landing=ride(g)
+   assert.ok(landing.on&&landing.visible&&landing.rearLift>0)
+   assert.equal(landing.s,g.distance)
+   assert.equal(landing.x,g.x)
+   g.update(.108)
+   assert.equal(ride(g).rearLift,0)
+   assert.ok(ride(g).flex>.8)
+   g.update(.4)
+   assert.equal(ride(g).flex,0)
+   assert.deepEqual(ride(g),ride(g))
+ }
+})
+
+test('Shanghai · reprise sur huit mètres et trajectoire libre de la planche',()=>{
+ for(const key of ['up','down','right'] as const){
+   const g=new Run(0,651)
+   g.boardStart=508
+   g.update(.34)
+   assert.ok(ride(g).leave>0&&ride(g).step>0)
+   if(key!=='right')g.move(key)
+   while(!g.boardRelease&&g.distance<659)g.update(1/120)
+   assert.equal(g.skating,false)
+   assert.ok(ride(g).visible)
+   if(key==='right')assert.ok(ride(g).step>.99)
+   const exitX=g.boardRelease!.x
+   g.move('left');g.update(.26)
+   assert.equal(ride(g).weight,0)
+   assert.ok(ride(g).x>exitX&&g.x<exitX)
+   assert.ok(ride(g).s<g.distance&&ride(g).s>658)
+   g.update(1.1)
+   assert.equal(ride(g).visible,false)
+   assert.equal(ride(g).weight,0)
+ }
+})
+
+test('Shanghai · le skate manqué reste visible puis le redémarrage remet les appuis à zéro',()=>{
+ const g=new Run(0,skateJump-5)
+ g.update(.5)
+ assert.ok(g.boardMissed&&ride(g).visible&&!g.skating)
+ g.update(1)
+ assert.equal(ride(g).visible,false)
+ const restart=new Run(0,483)
+ assert.ok(!restart.boardMissed&&ride(restart).visible)
+ assert.equal(ride(restart).weight,0)
 })
