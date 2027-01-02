@@ -30,7 +30,8 @@ export async function district(scene:T.Scene,leaves:T.Material,liveShadows:boole
    const t=await loader.loadAsync('./assets/shanghai/'+name+'.webp')
    t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t
  }))
- reflections(fronts)
+ const sunset={value:new T.Vector2()}
+ reflections(fronts,sunset)
  // Cylindrical horizon follows the camera. Mid-distance towers are real
  // volumes so that near roofs and streets exhibit full parallax.
  const horizon=new T.CylinderGeometry(478,478,534,96,1,true)
@@ -39,7 +40,6 @@ export async function district(scene:T.Scene,leaves:T.Material,liveShadows:boole
  skyline.wrapS=T.MirroredRepeatWrapping
  // Fade the distant panorama into the same air as the end of each street.
  // Above the lift the river and the lower skyline become visible again.
- const sunset={value:new T.Vector2()}
  const mist={value:1},riverMist={value:0}
  const panorama=new T.MeshBasicMaterial({map:skyline,side:T.BackSide,fog:false})
  panorama.onBeforeCompile=shader=>{

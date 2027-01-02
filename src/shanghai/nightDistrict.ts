@@ -1,3 +1,5 @@
+import {embankment} from './embankment'
+import {boulevard} from './boulevard'
 import * as T from 'three'
 import {motorEvent,trafficPose} from './scooter'
 import {localObstacle} from './lilong'
@@ -158,6 +160,20 @@ function streetSurface(){
          vec2 joint=abs(fract(vec2(x,s)*1.61)-.5);
          float grout=smoothstep(.447,.496,max(joint.x,joint.y));
          colour=mix(colour,vec3(.196,.159,.112)*(.62+pool)*(1.-.44*grout-.34*scuff),kitchen);
+         if(s>4504.){
+           float tube=smoothstep(4648.,4654.,s)*(1.-smoothstep(4755.,4762.,s));
+           float tyre=abs(abs(mod(x+1.07,2.14)-1.07)-.68);
+           float grit=texture2D(map,vec2(.88*x,s*.79)).r;
+           float tracks=(1.-smoothstep(.06,.27,tyre+grain*.16))*(1.-smoothstep(3.,3.7,edge));
+           vec3 tar=vec3(.082,.094,.127)*(.32+grit+pool*.6)*(1.-.39*tracks-.41*scuff);
+           float ripple=ray+grit*1.8;
+           float glint=pow(.5+.5*cos(ripple*.6283),5.);
+           vec3 city=mix(vec3(.067,.27,.32),vec3(.64,.21,.066),strip);
+           vec3 lamps=mix(city,vec3(.14,.28,.37),tube);
+           tar+=lamps*(.1+spill+.52*wet)*(.11+glint*.76+streak*.32)*smoothstep(.1,3.3,edge);
+           tar+=vec3(.17,.18,.2)*spill*.25;
+           colour=mix(colour,tar,smoothstep(4504.,4514.,s));
+         }
        }
        if(indoor>0.){
          vec2 cell=fract(vec2(x*.84,s*.81));
@@ -377,7 +393,7 @@ export function nightDistrict(block:(z:number)=>Parts,heritage:T.Texture,fronts:
  sign(club,0,0,7.56,-.56,6.62)
  // A wet boulevard opens out from the last courtyard. Short strips follow
  // the curve at the same stations as the route and the vehicle wheels.
- const avenue=random(632)
+ const avenue=random(632),district=boulevard(site,lightPool,shadow,tree)
  for(let s=4510;s<finish+40;s+=2){
    const p=cell(s)
    const tunnel=s>=4650&&s<4760
@@ -385,6 +401,14 @@ export function nightDistrict(block:(z:number)=>Parts,heritage:T.Texture,fronts:
      const quay=k>0&&s>=4890
      rail(p,s,k*5.87,.046,0x51485a,3.98,.11)
      rail(p,s,k*3.93,.105,0xcac1b1,.18,.21)
+     if(!tunnel){
+       rail(p,s,k*4.89,.106,0xc69b56,.29,.03)
+       if(s%14===0){
+         const grate=site(s,k*3.68)
+         grate.box(ink,0,.016,0,.26,.03,.82)
+         for(let j=-3;j<=3;j++)grate.box(0x737681,0,.034,j*.1,.24,.009,.038)
+       }
+     }
      if(s<4890){
        rail(p,s,k*3.48,.018,0xf5bd46,.09,.022)
        if(s%6===0)rail(p,s,k*.97,.013,0xffefcd,.091,.018)
@@ -392,8 +416,7 @@ export function nightDistrict(block:(z:number)=>Parts,heritage:T.Texture,fronts:
      if(s%10===0){
        const end=site(s,k*4.12)
        if(tunnel){
-         end.box(ink,0,3.11,0,.49,6.22,.84)
-         light(end,0xffba57,0,1.22,-.43,.39,.118,.043)
+         district.tunnel(site(s+5),s+5,k)
        }else{
          end.rod(ink,0,2.88,0,.108,5.75,.108)
          end.box(ink,-k*.68,5.72,0,1.47,.115,.141)
@@ -403,35 +426,30 @@ export function nightDistrict(block:(z:number)=>Parts,heritage:T.Texture,fronts:
        }
      }
      if(quay){
-       rail(p,s,6,.51,ink,.1,.98)
+       rail(p,s,6,.21,ink,.32,.44)
+       rail(p,s,6,.55,0x787580,.07,.054)
        rail(p,s,6,1.15,0xc4bdd2,.131,.105)
        rail(p,s,6,.81,0xffb875,.051,.056,true)
-       site(s,6).rod(ink,0,.62,0,.122,1.23,.122)
+       const post=site(s,6)
+       post.rod(ink,0,.62,0,.122,1.23,.122)
+       if(s%8===0){
+         light(post,peach,0,1.22,0,.17,.16,.17)
+         post.put(flat,lightPool,gold,0,1.22,-.11,1.64,1.64,1)
+       }
        continue
      }
      if(tunnel){
        rail(p,s,k*5.07,3.2,0x313044,.48,6.4)
-       for(const y of [.64,1.32,3.12,4.16])rail(p,s,k*4.79,y,0x767585,.12,.064)
-       rail(p,s,k*4.68,1.46,k>0?0xff4924:0x48ccf8,.061,.071,true)
-       rail(p,s,k*2.99,5.786,0xc0eaff,.27,.12,true)
+       rail(p,s,k*4.16,4.92,0x6a7883,1.41,1.48)
+       rail(p,s,k*1.65,5.65,0x586371,.26,.33)
+       rail(p,s,k*1.29,5.74,0x404c57,.21,.23)
+       rail(p,s,k*4.12,.51,0xefb36c,.071,.06)
      }else if(s%10===0){
        const b=site(s+5),height=12+avenue()*21,a=-k*Math.PI/2
-       const i=Math.floor(avenue()*8)
+       const i=district.nextShop()
        b.box(ink,k*12,height/2,0,8.94,height,12.9)
        b.put(wall[i%5],newer,0xabbad5,k*7.5,height/2,0,11.4,height,1,0,a)
-       for(const j of [-1,1]){
-         b.put(bays[(i+(j>0?1:0))%8],shop,0xffffff,k*7.24,1.86,j*2.46,4.74,3.57,1,0,a)
-         b.box(coal,k*7.13,1.89,j*4.87,.29,3.76,.18)
-       }
-       const tint=[0x72e7ec,0xff6435,0xf6b568,0xff5282][i%4]
-       b.box(ink,k*6.66,3.71,0,1.83,.21,10.32)
-       light(b,tint,k*5.71,3.66,0,.075,.081,9.97)
-       if(i!==3){
-         b.box(ink,k*6.46,5.296,1.23,2.34,.092,.11)
-         sign(b,i,k*5.977,4.76,1.115,2.29)
-       }
-       if(i<4)for(const yaw of [0,1.44])b.put(flat,tree,0x869989,k*5.37,3.55,-2.77,4.26,7.1,1,0,yaw)
-       else if(i===7)parked(site(s+3,k*5.78),shadow,i%5)
+       district.store(b,k,s,i)
      }
    }
    if(tunnel)rail(p,s,0,6.13,0x202634,11.6,.53)
@@ -445,16 +463,7 @@ export function nightDistrict(block:(z:number)=>Parts,heritage:T.Texture,fronts:
    for(const j of [-1,0,1])p.rod(j===1?0x37fc96:0x353435,.39+.44*j,5.64,-.136,.334,.061,.334,Math.PI/2)
    p.put(flat,lightPool,0x20ff82,.83,5.64,-.23,1.53,1.53,1)
  }
- // Violet ripples below the promenade and a lit skyline across the river.
- for(let s=4890;s<finish+50;s+=10){
-   const p=site(s+5)
-   p.put(flat,water,0xffffff,34,-.026,0,54,23,1,-Math.PI/2)
-   if(s%20===0){
-     const x=42+avenue()*9,h=14+avenue()*48
-     p.box(ink,x,h/2,0,13,h,16)
-     for(let j=2;j<h;j+=3.8)light(p,j%3<1?peach:0x85eefa,x-6.57,j,0,.07,.217,14.4)
-   }
- }
+ embankment(site,lightPool,tick)
  afterHours(site,light,sign,lightPool,shadow)
  return (t:number)=>{tick.value=t}
 }
@@ -477,9 +486,15 @@ export function nightObstacle(p:Parts,shade:T.Material,o:Hazard,s:number,t:numbe
      }else{
        p.put(flat,shade,0xffffff,0,.021,0,2.38,5.63,1,-Math.PI/2)
        const taxi=o.evening==='convoy'
+       const braking=d> -19+k*4&&d<2+k,indicator=v.yaw&&Math.sin(t*8+k)>0?-k:0
        automobile(p,taxi?k>0?0x328c84:0xebb535:o.evening==='merge'?k?0x9b2b26:0xedece4:0x46525b,taxi,v.travel,
-         {braking:d> -19,indicator:v.yaw&&Math.sin(t*9)>0?-k:0,steering:v.yaw})
-       p.put(flat,lightPool,0xf63828,0,.033,-2.62,2.17,3.49,1,-Math.PI/2)
+         {braking,indicator,steering:v.yaw})
+       for(const side of [-1,1]){
+         const lamp=indicator===side?0xffab29:braking?0xff3021:0x921b18
+         p.put(flat,lightPool,lamp,side*.7,.041,-2.87,.94,braking?4.6:2.7,1,-Math.PI/2)
+         p.put(flat,lightPool,lamp,side*.69,.69,-2.37,1.04,.45,1)
+         p.put(flat,lightPool,0x829baa,side*.72,.036,4.21,2.22,5.4,1,-Math.PI/2)
+       }
      }
    }
    return

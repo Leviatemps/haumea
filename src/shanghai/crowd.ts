@@ -244,7 +244,7 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
        (!g.conversation||a.meeting<g.conversation.meeting)&&(!a.encounter||!g.isAlternate(a.s))){
        g.conversation={meeting:a.meeting,x:v.side-runnerX,s:g.distance}
      }
-     const y=a.s>=3160?(a.s<3450&&Math.abs(v.side)>3.8?.102:0):a.patio?.y??metroY(a.s)
+     const y=a.s>=3160?((a.s<3450||a.s>=4510)&&Math.abs(v.side)>3.8?.102:0):a.patio?.y??metroY(a.s)
      bounds.center.set(v.x,y+.92,-v.z)
      if(!clip.intersectsSphere(bounds))continue
      const near=distance<(a.journey?(touch&&a.seat?5.4:touch?7:10):a.s>=3450&&touch?7:upstairs?11:touch?12:15)

@@ -221,6 +221,16 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
        walker.meeting=s;people.push(walker)
      }
    }
+   // Keep the sheltered shop entrances and the river rail free of through traffic.
+   for(const [s,k] of [[4524,1],[4544,-1],[4594,1],[4634,-1],[4774,1],[4814,-1],[4844,1],[4884,-1],[4914,-1],[4964,-1]]){
+     const phase=r()*6.28
+     if(r()<.6){
+       const partner=person(s+1.23,k*6.23,'chat',Math.PI+k*.25,0,phase,-1)
+       partner.meeting=s
+       people.push(person(s,k*5.87,'chat',k*.31,0,phase,1),partner)
+     }else people.push(person(s,k*6.17,r()<.5?'phone':'shop',k*1.48,0,phase,0))
+   }
+   for(const s of [4908,4931,4966,4987])people.push(person(s,5.58,r()<.46?'coffee':'phone',1.22+r()*.68,0,r()*6.28,0))
    return markPairs(people)
  }
  for(const [from,to] of streets)for(const side of [-1,1]){

@@ -1,4 +1,5 @@
 import {neighbourhood} from './lilong'
+import {motorEvent} from './scooter'
 import {nightObstacle} from './nightDistrict'
 import {freight} from './pudong'
 import {arcades} from './arcades'
@@ -51,7 +52,7 @@ export function street(scene:T.Scene,body:Anatomy,atlas:Cast,walkCycle:WalkCycle
    }
    passages(s)
    for(const branch of [g.obstacles,g.branches])for(const o of branch){
-     if((o.s>bund)!==(s>=bund)||o.s<s-7||o.s>s+93||o.kind==='crane'||o.kind==='gap')continue
+     if((o.s>bund)!==(s>=bund)||o.s<s-(motorEvent(o)?16:7)||o.s>s+93||o.kind==='crane'||o.kind==='gap')continue
      if(o.evening){nightObstacle(p,shade,o,s,t);continue}
      if(o.rail){
        if(o.rail!=='traveler')railObstacle(p,o,o.rail,s)

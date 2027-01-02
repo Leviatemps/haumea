@@ -32,6 +32,7 @@ export async function view(canvas:HTMLCanvasElement){
  const tunnelMist=new T.Color(0x7796ac)
  const coolMist=new T.Color(0xdbe4ec)
  const amber=new T.Color(0xff9358),violet=new T.Color(0xff80a8),nightSky=new T.Color(0x9cbafa)
+ const underpassMist=new T.Color(0x243546),harbourMist=new T.Color(0x322c52)
  const warmMist=new T.Color(0xec967c),nightMist=new T.Color(0x291e48)
  const sun=new T.DirectionalLight(0xffe6c6,2.45)
  const ambient=new T.HemisphereLight(0xe0efff,0xffdbbd,1.83)
@@ -104,6 +105,15 @@ export async function view(canvas:HTMLCanvasElement){
      sun.intensity*=1-.31*glow
      haze.color.lerp(warmMist,glow).lerp(nightMist,night)
      haze.density+=.005*glow+.008*night
+     if(s>4620){
+       const passage=smooth(s,4646,4659)*(1-smooth(s,4751,4764)),bank=smooth(s,4860,4922)
+       haze.color.lerp(underpassMist,passage).lerp(harbourMist,bank)
+       haze.density+=.003*passage-.0105*bank
+       ambient.groundColor.lerp(groundTube,passage)
+       ambient.color.lerp(fillTube,passage)
+       ambient.intensity+=passage*.82
+       sun.color.lerp(sunTube,passage)
+     }
    }
    const portrait=camera.aspect<.87
    const lift=smooth(s,entry-12,entry)*(1-smooth(s,exit,exit+13))

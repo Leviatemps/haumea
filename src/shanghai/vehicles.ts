@@ -56,14 +56,15 @@ export const glazing=new T.MeshPhongMaterial({shininess:128,specular:0x8795a7})
 lacquer.userData.bodywork=glazing.userData.bodywork=true
 let wheelMat:T.MeshBasicMaterial,sign:T.MeshBasicMaterial
 const plates:T.MeshBasicMaterial[]=[]
-export function reflections(street:T.Texture){
+export function reflections(street:T.Texture,sunset:{value:T.Vector2}){
  for(const mat of [lacquer,glazing]){
    const glass=mat===glazing
    mat.customProgramCacheKey=()=>glass?'sh-car-glass':'sh-car-body'
    mat.onBeforeCompile=shader=>{
      shader.uniforms.street={value:street}
+     shader.uniforms.carNight=sunset
      shader.vertexShader='varying vec3 vPanel;\n'+shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvPanel=position;')
-     shader.fragmentShader='varying vec3 vPanel; uniform sampler2D street;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+     shader.fragmentShader='varying vec3 vPanel; uniform sampler2D street; uniform vec2 carNight;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
        vec3 ray=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
        vec2 st=vec2(atan(ray.x,ray.z)*.15915+.5,clamp(.32+ray.y*.91,.018,.98));
        // A broad clear-coat lobe over the paint, sharper on window glass.
@@ -72,6 +73,15 @@ export function reflections(street:T.Texture){
        reflection=mix(vec3(.135,.119,.1),reflection,horizon);
        vec3 sky=mix(vec3(.91,.83,.68),vec3(.19,.39,.64),smoothstep(.29,.93,ray.y));
        reflection=mix(reflection,sky,smoothstep(.35,.52,ray.y));
+       if(carNight.y>0.){
+         // Replace the daytime sky in the clear coat. The narrow highlights
+         // move across the glass with the reflected direction of the lamps.
+         float canopy=smoothstep(.15,.64,ray.y);
+         float highlight=pow(max(0.,1.-abs(abs(ray.x)-.56)),32.);
+         vec3 nocturne=reflection*vec3(.11,.14,.24);
+         nocturne+=mix(vec3(.82,.34,.11),vec3(.24,.57,.84),step(.0,ray.x))*highlight*canopy;
+         reflection=mix(reflection,nocturne,carNight.y);
+       }
        float rim=pow(max(0.,1.-abs(dot(normal,normalize(vViewPosition)))),3.);
        ${glass?`
          float shade=smoothstep(.9,1.48,vPanel.y);

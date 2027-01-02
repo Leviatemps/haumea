@@ -55,3 +55,19 @@ test('Shanghai · les huit passages du scooter ont chacun une voie libre sur les
    }
  }
 })
+test('Shanghai · rétroviseurs séparés, voie annoncée libre pendant toute la manœuvre',()=>{
+ for(let seed=0;seed<32;seed++){
+   for(const o of new Run(seed,4475).obstacles.filter(motorEvent)){
+     const occupied=[-1,0,1].filter(k=>k!==o.lane)
+     for(let d=-48;d<=16;d+=.5){
+       const s=o.s+d
+       assert.equal(trafficContact(o,s,1.94*o.lane),false)
+       const [a,b]=occupied.map(k=>trafficPose(o,s,k))
+       if(!a.cones&&!b.cones){
+         assert.ok(Math.abs(a.x-b.x)>2.28)
+         assert.ok(a.z!==b.z)
+       }
+     }
+   }
+ }
+})

@@ -39,8 +39,11 @@ export function trafficPose(o:Hazard,s:number,k:number){
  const cones=o.evening==='works'||o.evening==='chicane'&&k!==0
  const speed=cones?0:o.evening==='convoy'?.37:o.evening==='merge'?.24:.12
  const shift=o.evening==='merge'&&k!==0?k*(1-ease(d,-48,-15)):0
- const z=o.s+d*speed
- return {x:k*1.94+shift*1.35,z,yaw:-shift*.126,cones,travel:d*speed}
+ // Leave clearance between mirrors. A following vehicle trails the lead
+ // car slightly, with both bodies inside the same avoidance window.
+ const stagger=cones?0:o.evening==='convoy'?k*.96:k===0?0:1.13
+ const z=o.s+d*speed+stagger
+ return {x:cones?k*1.94:k*2.35+shift*.52,z,yaw:-shift*.054,cones,travel:d*speed}
 }
 export function trafficContact(o:Hazard,s:number,x:number){
  for(let k=-1;k<=1;k++){
