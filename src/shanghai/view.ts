@@ -5,6 +5,7 @@ import {playerScooter} from './couriers'
 import {Parts,flat} from './geometry'
 import {skateboard} from './skate'
 import {stride} from './stride'
+import {swingMotion} from './swing'
 import {ride} from './skateMotion'
 import {skatePose} from './skatePose'
 import {exposure} from './lightscape'
@@ -44,7 +45,7 @@ export async function view(canvas:HTMLCanvasElement){
    sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.027;sun.shadow.bias=-.0002
  }
  const leaves=foliage()
- const [city,{hero,wind,wrist,body,atlas,walkCycle,look,resetHead}]=await Promise.all([district(scene,leaves,settings.shadows),runner()])
+ const [city,{hero,wind,wrists,body,atlas,walkCycle,look,resetHead}]=await Promise.all([district(scene,leaves,settings.shadows),runner()])
  scene.add(hero.root)
  const scooter=new T.Group(),bike=new Parts(scooter,true),tireShade=shadowMaterial(),lights=new Parts(scene,true)
  const lamp=new T.MeshBasicMaterial({map:tireShade.map,transparent:true,opacity:.31,blending:T.AdditiveBlending,depthWrite:false})
@@ -55,13 +56,13 @@ export async function view(canvas:HTMLCanvasElement){
  else render.compile(board.axle,camera,scene)
  const flight=airlift(scene,city.skyline)
  const life=street(scene,body,atlas,walkCycle,leaves)
- const cable=new T.Mesh(new T.CylinderGeometry(.019,.019,1,7),new T.MeshBasicMaterial({color:0xfff0cf}))
+ const cable=new T.Mesh(new T.CylinderGeometry(.011,.016,1,7),new T.MeshBasicMaterial({color:0xe6fcff}))
  scene.add(cable)
  const contact=new T.InstancedMesh(new T.PlaneGeometry(),shadowMaterial(),hero.feet.length)
  const stamp=new T.Object3D()
  contact.frustumCulled=false
  scene.add(contact)
- const hand=new T.Vector3(),target=new T.Vector3(),axis=new T.Vector3(0,1,0)
+ const line=new T.Vector3(),hand=new T.Vector3(),target=new T.Vector3(),axis=new T.Vector3(0,1,0)
  const sunDay=sun.color.clone(),sunTube=new T.Color(0xe4f6ff)
  const fillDay=ambient.color.clone(),fillTube=new T.Color(0xe6faff)
  const groundDay=ambient.groundColor.clone(),groundTube=new T.Color(0xc3cfd5)
@@ -118,20 +119,20 @@ export async function view(canvas:HTMLCanvasElement){
    const portrait=camera.aspect<.87
    const lift=smooth(s,entry-12,entry)*(1-smooth(s,exit,exit+13))
    const panorama=smooth(g.lift,.22,3.24)*(1-smooth(g.lift,4.25,liftDuration-.64))
-   const span=g.span
-   const swing=span?smooth(g.window,-.38,.22)*(1-smooth(g.window,.66,1)):0
+   const leap=swingMotion(g),span=leap?.span
+   const swing=leap?.camera??0
    const aimZ=z+9
    // Keep the lens inside the narrow arch, including after a missed dodge.
    const arch=smooth(s,4286,4294)*(1-smooth(s,4301,4309))
    const follow=(portrait?.76:.39)*(1-.69*arch)
    const glide=settings.motion?r.camera:0
-   const dist=(portrait?4.18:4.73)+seated*.66+swing*2.35+glide*(.16+.24*r.air)
-   const offset=swing*(span?.side??0)*(portrait?1.84:3.88)*(settings.motion?1:0)
+   const dist=(portrait?4.18:4.73)+seated*.66-swing*(portrait?.42:.92)+glide*(.16+.24*r.air)
+   const offset=swing*(span?.side??0)*(portrait?1.86:3.14)*(settings.motion?1:0)
    const camZ=z-dist
    const pan=panorama*(settings.motion?1:.42)
    const a=pan*2.76,close=pan*pan
    // Anticipate the exit without cutting across the inside pavement.
-   const bend=z>skyStart-10&&z<skyEnd+10||z>=eastStart&&!span
+   const bend=z>skyStart-10&&z<skyEnd+10||z>=eastStart&&swing===0
    const approachYaw=(station:number)=>Math.atan((g.pathX(station+1,u)-g.pathX(station-1,u))*.5)
    const change=tunnel?0:approachYaw(s+4)-approachYaw(s-4)
    const turn=at(z+5).a-at(z-5).a
@@ -153,7 +154,7 @@ export async function view(canvas:HTMLCanvasElement){
    if(tunnel)cam.x=g.pathX(camZ,u*follow)
    // Orbit around the chest, with the entire camera path inside the closed car.
    const radius=T.MathUtils.lerp(portrait?2.36:2.68,portrait?.64:.655,close)
-   camera.position.set(cam.x+lift*radius*Math.sin(a),eye+.233*seated-(s>3000?dist:2.28)*incline+g.y*(g.flying?.62:.33)+2.45+1.55*swing-1.19*lift+.36*close,
+   camera.position.set(cam.x+lift*radius*Math.sin(a),eye+.233*seated-(s>3000?dist:2.28)*incline+g.y*(.33+.55*swing)+2.45+.28*swing-1.19*lift+.36*close,
      -cam.z+lift*(radius*Math.cos(a)-dist))
    // Follow a slide below the awning until the camera itself clears
    // the rear supports. The canopy stays in place for the whole crossing.
@@ -166,14 +167,14 @@ export async function view(canvas:HTMLCanvasElement){
      under=Math.max(under,smooth(delta,settings.motion?-7:-15,1)*(1-smooth(delta,5,settings.motion?12:19)))
    }
    camera.position.y-=(1.324+g.y*.33)*under+.30*glide*(1-under)
-   const aim=at(aimZ,lookX-offset*1.36)
+   const aim=at(aimZ,lookX-offset*9/dist)
    if(z<entry-16||bend){
      aim.x=origin.x+Math.sin(theta)*9+lookX*Math.cos(origin.a)+turn*.63*Math.cos(theta)
      aim.z=origin.z+Math.cos(theta)*9-lookX*Math.sin(origin.a)-turn*.63*Math.sin(theta)
    }
    // Aim through the runner while crossing the threshold, then look down the aisle.
    const tx=tunnel?g.pathX(z,u*.52)+(g.pathX(z)-g.pathX(camZ))*9/dist:aim.x
-   const ty=eye+(s>3000?8.2:5.7)*incline+g.y*(g.flying?.85:.18)+.93-2.7*swing+.08*lift
+   const ty=eye+(s>3000?8.2:5.7)*incline+g.y*(.18+.69*swing)+.93-1.6*swing+.08*lift
    camera.lookAt(tx,ty+.088*lift+.498*close-.066*under,-aim.z+lift*9)
    if(settings.motion){
      if(s>3995&&s<4200){
@@ -216,6 +217,14 @@ export async function view(canvas:HTMLCanvasElement){
    board.draw(r)
    const runnerPos=at(z,g.pathX(s,u+wall*.46))
    const boardingYaw=approachYaw(s)
+   if(leap&&span){
+     const hook=at(along(span.start+.51*(span.end-span.start)))
+     target.set(hook.x,height+anchorRise(span)+1.85,-hook.z)
+     const dx=hook.x-runnerPos.x,dz=hook.z-runnerPos.z
+     line.set(-dx*Math.cos(origin.a)+dz*Math.sin(origin.a),target.y-y-g.y-1.55,
+       dx*Math.sin(origin.a)+dz*Math.cos(origin.a)).normalize()
+     stance.swing(leap,line)
+   }
    const angle=r.on?r.yaw:.38*r.steer*r.weight,bank=r.on?r.roll:-.094*r.steer*r.support
    hero.root.position.set(runnerPos.x,y+rise+g.y+.016+.12*r.weight+r.deckLift,-runnerPos.z)
    hero.root.rotation.set(r.on?r.pitch-.46*r.pop:r.after>=0?r.pitch*r.weight:-.23*incline,-origin.a-.32*pan-angle-boardingYaw,
@@ -224,12 +233,11 @@ export async function view(canvas:HTMLCanvasElement){
      const m=motor
      hero.root.rotation.set(0,-origin.a-m.yaw,-m.lean,'YXZ')
    }
-   cable.visible=!!(span&&g.attached)
-   if(span&&g.attached){
-     hero.grip(1)
-     wrist.getWorldPosition(hand)
-     const hook=at(along(span.start+.51*(span.end-span.start)))
-     target.set(hook.x,height+anchorRise(span)+1.85,-hook.z)
+   cable.visible=!!leap&&leap.cast>0&&leap.retract<1
+   if(leap&&cable.visible){
+     wrists[leap.side>0?1:0].getWorldPosition(hand)
+     target.lerp(hand,1-leap.cast)
+     hand.lerp(target,leap.retract)
      cable.position.copy(hand).lerp(target,.5)
      cable.scale.y=target.distanceTo(hand)
      cable.quaternion.setFromUnitVectors(axis,target.sub(hand).normalize())

@@ -201,5 +201,5 @@ export async function runner(){
    const blink=T.MathUtils.smoothstep(Math.cos(1.65*t+.46*Math.sin(1.17*t)-2),.988,1)
    expression.set(effort,blink,effort*(.47+.31*Math.sin(t*4.7)),gaze)
  }
- return {hero,wind,body,atlas,walkCycle,look,resetHead,wrist:scene.getObjectByName('hand_r')!}
+ return {hero,wind,body,atlas,walkCycle,look,resetHead,wrists:[scene.getObjectByName('hand_l')!,scene.getObjectByName('hand_r')!]}
 }

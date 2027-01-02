@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {ease,type passenger} from './transfer'
+import type {Swing} from './swing'
 import type {Ride} from './skateMotion'
 
 // Overlay a sideways stance on the shared runner animation. The mixer must
@@ -235,5 +236,84 @@ export function skatePose(root:T.Group){
      node.position.lerp(p,1-weight);node.quaternion.slerp(q,1-weight)
    }
  }
- return {reset,apply,board,drive}
+ // Alternate lead arm with the side of the crane. Keep +Z forward until
+ // the solve is complete so the same motion works around turns in Pudong.
+ const knuckles=['l','r'].map(s=>bone('middle_01_'+s))
+ function swing(v:Swing,line:T.Vector3){
+   const {weight,plant,side,anticipation:load,push,tension,sweep,kick,gather,release,reach,flex,glide,vault}=v
+   if(!weight)return
+   for(const {node,p,q} of saved){p.copy(node.position);q.copy(node.quaternion)}
+   dirty=true
+   root.position.setScalar(0);root.quaternion.identity();model.quaternion.identity()
+   const dip=.13*load+.395*flex
+   const yaw=side*(.42*push+.31*tension-.67*gather-.24*glide-.36*reach)
+   const lean=.29+.42*load+.38*push-1.09*sweep*tension+.61*gather+.7*glide+.67*flex
+   const bank=side*(.34*tension-.46*gather+.19*glide-.31*flex)
+   pelvis.parent!.updateWorldMatrix(true,false)
+   inverse.copy(pelvis.parent!.matrixWorld).invert()
+   pelvis.position.set(-side*.045*flex,.932-dip-.085*gather,-.12*load-.125*flex).applyMatrix4(inverse)
+   orient(pelvis,-yaw*.48,lean*.41,-bank*.27)
+   orient(spine,yaw*.28,lean*.75,bank*.5)
+   orient(back,yaw*.7,lean*.92,bank*.83)
+   orient(chest,yaw,lean,bank)
+   orient(neck,yaw*.6,lean*.46-.23*push,bank*.54)
+   orient(head,yaw*.24,.09-.42*push-.14*tension+.14*kick+.16*flex,bank*.22)
+   for(let i=0;i<2;i++){
+     const sign=i===0?1:-1,grip=sign===-side
+     const {thigh,calf,foot,upper,lower}=legs[i]
+     // The off knee leads the jump. The trailing leg passes it as the
+     // hips swing through, then unfolds to carry the first landing step.
+     const trailing=1-push*.73
+     const lift=grip?-.63+.72*load+2.42*kick+1.35*gather+.12*glide+.26*vault:
+       .16+1.83*push+.63*load-.59*trailing*tension+.88*kick+1.97*gather+.68*glide
+     const bend=grip?.59+.58*load+.22*push-.21*kick+.79*gather+.46*glide:
+       .82+1.13*push+.98*kick+.63*load+1.37*gather+.99*glide
+     const spread=(grip?.09:.18)+.33*push+.11*kick+.43*gather+.28*glide
+     hip.copy(thigh.position).applyMatrix4(pelvis.matrixWorld)
+     const pin=grip?reach+plant:reach
+     const forward=grip?.164-.365*plant:-.37
+     ankle.set(sign*(.158+.116*flex),.097+(grip?.039*plant:.121-.069*flex),forward-.076*flex)
+     axis.subVectors(ankle,hip)
+     const d=axis.length(),along=(upper**2-lower**2+d*d)/(2*d)
+     axis.normalize()
+     knee.set(sign*(.32+.41*flex),0,1).projectOnPlane(axis).setLength(Math.sqrt(Math.max(0,upper**2-along**2)))
+     knee.add(hip).addScaledVector(axis,along)
+     tip.set(sign*spread,-Math.cos(lift),Math.sin(lift)).setLength(upper).add(hip).lerp(knee,pin)
+     orient(thigh,sign*.15,Math.PI);aim(thigh,calf,tip)
+     orient(calf,sign*.12,Math.PI)
+     tip.setFromMatrixPosition(calf.matrixWorld)
+     tip.add(base.set(sign*.04,-Math.cos(lift-bend),Math.sin(lift-bend)).setLength(lower)).lerp(ankle,pin)
+     aim(calf,foot,tip)
+     orient(foot,sign*(.09+.12*gather),2.03+(.65-.51*kick+.31*gather)*(1-pin)+.2*plant+(grip?0:.53)*reach)
+     // Keep the loaded shoulder high. The other arm counterbalances the
+     // legs, first sweeping back and then opening into the glide.
+     const [arm,elbow,hand]=arms[i]
+     arm.parent!.updateWorldMatrix(false,false)
+     orient(arm,0,0,-sign*Math.PI/2)
+     const hook=grip?(1-release)*(1-reach):0
+     const open=.56+.57*glide+.43*tension-.21*load
+     tip.setFromMatrixPosition(arm.matrixWorld)
+     axis.set(sign*open,-.33-.56*load-.58*gather+.54*glide-.34*kick,-.88+.28*sweep+.65*gather)
+     axis.lerp(base.set(sign*.34,-.88,grip?-.51:.49),reach)
+     axis.lerp(base.set(line.x+sign*.25,line.y-.83*load,line.z+.55*load),hook)
+     axis.x+=sign*1.35*hook*(1-hook)
+     aim(arm,elbow,tip.add(axis))
+     orient(elbow,0,0,-sign*Math.PI/2)
+     tip.setFromMatrixPosition(elbow.matrixWorld)
+     axis.set(sign*(open-.48*gather),-.13+.46*kick-.57*gather,.19+.53*push+.47*gather)
+     axis.lerp(base.set(sign*.19,grip?-.42:-.92,grip?.85:.22),reach)
+     axis.lerp(base.set(line.x-sign*.12,line.y-.39*load,line.z+.55*load),hook)
+     axis.x+=sign*1.47*hook*(1-hook)
+     aim(elbow,hand,tip.add(axis))
+     orient(hand,0,0,-sign*Math.PI/2)
+     tip.setFromMatrixPosition(hand.matrixWorld)
+     axis.lerp(line,hook)
+     aim(hand,knuckles[i],tip.add(axis))
+   }
+   model.rotation.set(0,Math.PI,0)
+   if(weight<1)for(const {node,p,q} of saved){
+     node.position.lerp(p,1-weight);node.quaternion.slerp(q,1-weight)
+   }
+ }
+ return {reset,apply,board,drive,swing}
 }

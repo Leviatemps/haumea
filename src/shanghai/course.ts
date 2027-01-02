@@ -31,6 +31,12 @@ export const spans=[
 ]
 // Taller towers keep the bottom of the longer Pudong swings clear.
 export const anchorRise=(span:typeof spans[number])=>span.start>bund?52:30
+// Vertical profile in metres, parameterised by distance for all four cranes.
+function swingHeight(u:number){
+ if(u<.11)return 1.2*(1-((u-.11)/.11)**2)
+ const rise=u<.51?4.9:5.25
+ return -3.7+rise*Math.sin((u-.51)*Math.PI/.8)**2
+}
 export const shortGaps=[{start:exit+86,end:exit+91},{start:exit+305,end:exit+319},{start:2352,end:2359},{start:2656,end:2672}]
 const doubleGap=(s:number)=>shortGaps.some(g=>s===g.start&&g.end-g.start>10)
 export const gaps=[...shortGaps,...spans].sort((a,b)=>a.start-b.start)
@@ -629,6 +635,10 @@ export class Run{
  sideLoad=0;impact=0;recovery=0
  hearts=3;coins=0;bonus=0;invulnerable=0;hit='';wall=0;lift=0
  attached=false;holding=false;released=false;missed=false;feedback='';notice=0
+ // Absolute stations keep the wrist, line and release animation in sync with input.
+ castAt=-Infinity;letGoAt=-Infinity
+ private edgeHeight=0
+ private edgeX=0
  readonly obstacles:Hazard[]
  readonly tokens:{s:number,x:number,y:number,taken:boolean,alt?:{x:number,y:number}}[]=[]
  // A successful clearance arms the pickup. Count only distance after
@@ -873,15 +883,13 @@ export class Run{
    this.holding=down
    const span=this.span
    if(!span||this.released||this.missed)return
-   if(down&&this.flying)this.attached=true
+   if(down&&this.flying&&!this.attached){this.attached=true;this.castAt=this.distance}
    if(!down&&this.attached){
+     this.letGoAt=this.distance
      this.attached=false
      if(this.window<.48)this.miss()
      else {
        this.released=true
-       // Choose a release speed that clears the far edge even on a late input.
-       const remaining=Math.max(.08,(span.end-this.distance)/this.speed)
-       this.vy=clamp(-this.y/remaining+3.5*remaining+1.3,0,14)
        if(this.window>=.55&&this.window<.94)this.bonus+=250
      }
    }
@@ -951,29 +959,37 @@ export class Run{
    if(this.y>0&&wall&&Math.abs(this.x)>1.65)this.wall=wall.side
    if(!wall||this.wall!==this.lane)this.wall=0
    if(g&&s>=g.start){
-     const u=clamp((s-g.start)/(g.end-g.start))
+     const length=g.end-g.start,u=clamp((s-g.start)/length)
+     if(prev<g.start||prev===g.start&&!this.attached&&!this.missed){
+       this.edgeHeight=this.y;this.edgeX=this.x
+       this.castAt=this.holding?g.start:-Infinity
+       this.letGoAt=-Infinity
+     }
      if(this.holding&&!this.released&&!this.missed)this.attached=true
      if(!this.attached&&!this.released&&!this.missed&&u>g.grace)this.miss()
      this.wall=this.slide=0
-     this.x*=1-smooth(u,0,.32)
+     this.x=this.edgeX*(1-smooth(u,0,.39))
      this.lane=0;this.jumps=1;this.air+=dt
-     if(this.attached){
-       // A circular swing under a fixed sheave, followed by a free ballistic arc.
-       const len=g.end-g.start,rise=anchorRise(g),r=Math.hypot(len*.51,rise)
-       const target=rise-Math.sqrt(r*r-((u-.51)*len)**2)
-       this.y+= (target-this.y)*Math.min(1,dt*22)
-       this.vy=0
-     }else if(this.released){
-       this.vy-=dt*7
-       this.y+=this.vy*dt
-       this.y=Math.max(this.y,-7*(1-smooth(u,.89,1)))
-     }else this.y+=(-4.5*Math.sin(Math.PI*u)**2-this.y)*Math.min(1,dt*22)
+     // The takeoff and pendulum meet at the apex. A late release uses
+     // the same short vault as assisted play, without an edge correction.
+     const release=this.released?Math.min(.84,(this.letGoAt-g.start)/length):.84
+     const before=this.y
+     if(u<release){
+       this.y=swingHeight(u)+this.edgeHeight*(1-smooth(u,0,.32))
+       this.vy=(this.y-before)/dt
+     }else{
+       const launch=swingHeight(release),remaining=1-release
+       const t=(u-release)/remaining
+       const impulse=11.2*(remaining/.45)**1.75
+       this.y=launch+(1.1-launch+impulse*(1-t))*t
+       this.vy=(1.1-launch+impulse*(1-2*t))*this.speed/(remaining*length)
+     }
      if(s>=g.end){
        if(!this.missed){
          this.feedback=this.released?'Traversée réussie':'Décrochage auto'
          this.notice=.68
        }
-       this.y=Math.max(0,this.y);this.vy=this.y>0?Math.min(3,this.vy):0
+       if(this.attached)this.letGoAt=g.end
        this.attached=this.released=this.missed=this.holding=false
        this.jumps=this.y>0?1:0
        this.cursor++
