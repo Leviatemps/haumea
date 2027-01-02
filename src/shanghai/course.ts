@@ -6,7 +6,7 @@ import {garageStation,entry,liftHeight,bridgeY,cruise,pace,bends,crossings,cross
 // s measures travelled metres, including the vertical part inside the lift.
 // z is horizontal distance down the avenue, independent of lift progress.
 export {entry}
-export const height=liftHeight,exit=entry+height,finish=4000,lane=1.94
+export const height=liftHeight,exit=entry+height,finish=4500,lane=1.94
 export const clamp=(n:number,a=0,b=1)=>Math.min(b,Math.max(a,n))
 export const smooth=(t:number,a:number,b:number)=>{
  const f=clamp((t-a)/(b-a))
@@ -350,6 +350,8 @@ export function walker(o:Hazard,s:number,i:number){
  return {x:o.lane*lane+offset+edge,z:o.s+stagger-step,step,side:0,speed:strolling?1.12:0}
 }
 export function approach(o:Hazard){
+ if(o.evening==='reverse'||o.evening==='van'||o.evening==='gate'||o.evening==='doorway')return 3.6
+ if(o.evening==='bikeLane'||o.evening==='parcel')return 1.3
  if(o.evening)return o.evening==='taxicab'?2.6:o.kind==='scooter'?.8:o.evening==='bins'?.74:party(o)?1.45:.43
  switch(o.kind){
    case 'platform':return .72
@@ -458,7 +460,7 @@ export function touches(o:Hazard,s:number,x:number,seed:number,y=0,slide=0){
 const low=(o:Hazard)=>o.kind==='trench'||o.kind==='cart'||o.kind==='duct'
 const dodge=(o:Hazard)=>o.kind==='platform'||o.kind==='solar'||o.kind==='gantry'||o.kind==='cycle'||o.kind==='planter'||o.kind==='hoist'||o.kind==='cargo'||o.kind==='group'||o.kind==='crowd'||o.kind==='car'||o.kind==='taxi'||o.kind==='bike'||
  o.kind==='scooter'||o.kind==='work'||o.kind==='fan'
-export const channel=(o:Hazard)=>o.evening==='exit'||o.evening==='scuffle'||o.evening==='taxicab'||!!o.turn||o.kind==='platform'||o.kind==='solar'||o.kind==='gantry'||o.kind==='crowd'||o.scene==='terrace'||o.rail==='traveler'
+export const channel=(o:Hazard)=>o.evening==='gate'||o.evening==='reverse'||o.evening==='van'||o.evening==='exit'||o.evening==='scuffle'||o.evening==='taxicab'||!!o.turn||o.kind==='platform'||o.kind==='solar'||o.kind==='gantry'||o.kind==='crowd'||o.scene==='terrace'||o.rail==='traveler'
 export function safeLane(o:Hazard,seed:number){
  if(o.turn)return -o.lane
  if(channel(o))return o.lane
@@ -488,6 +490,10 @@ export function district(s:number){
  if(s<spans[1].start)return 'Passerelle panoramique'
  if(s<spans[1].end)return 'Grue du port'
  if(s<=bund)return 'Héliport du Bund'
+ if(s>=4422)return 'Lilong · Cour des lanternes'
+ if(s>=4348)return 'Cuisine de quartier'
+ if(s>=4200)return 'Lilong · Shikumen'
+ if(s>=4000)return 'Garages du viaduc'
  if(s>=3910)return 'Sous le viaduc'
  if(s>=3780)return 'Marché de nuit'
  if(s>=3630)return 'Ruelle de service'
@@ -755,7 +761,7 @@ export class Run{
  get door(){return this.distance>=exit?1:smooth(this.lift,liftDuration-.91,liftDuration-.3)}
  get promptNow(){
    const o=this.next
-   if(!o||this.elevator||this.span)return false
+   if(!o||this.elevator||this.span||o.evening==='tire'&&this.lane!==0)return false
    const dt=(o.s-this.distance)/this.speed
    switch(o.kind){
      case 'gap':return this.jumps===0?dt<.37:doubleGap(o.s)&&this.jumps===1&&this.air>.24
@@ -785,6 +791,7 @@ export class Run{
    const wall=ramps.find(a=>this.distance>a.start-13&&this.distance<a.start+5)
    if(wall)return wall.side===1?'Mur à droite  ↗':'Mur à gauche  ↖'
    if(!n||n.s-this.distance>this.speed*(1.60-.25*smooth(this.distance,150,700))+approach(n))return ''
+   if(n.evening==='tire'&&this.lane!==0)return ''
    if(n.kind==='cart'&&Math.abs(this.x-obstacleX(n,n.s,this.seed))>n.width)return ''
    if(this.promptNow){
      if(n.kind==='beam')return '↓  Glisse !'
@@ -799,8 +806,8 @@ export class Run{
    if(channel(n))return n.s>=this.distance&&this.lane!==safeLane(n,this.seed)?'↔  Esquive':''
    if(dodge(n))return n.s>=this.distance&&Math.abs(this.x-obstacleX(n,n.s))<n.width?'↔  Esquive':''
    if(n.scene==='trolley')return '↔  Chariot ou saut'
-   if((n.scene||n.rail)&&low(n))return '↑  '+label(n)
-   if((n.scene||n.rail)&&n.kind==='beam')return '↓  '+label(n)
+   if((n.scene||n.rail||n.s>=4000)&&low(n))return '↑  '+label(n)
+   if((n.scene||n.rail||n.s>=4000)&&n.kind==='beam')return '↓  '+label(n)
    switch(n.kind){
      case 'gap':return doubleGap(n.s)?'↑ ↑  Double saut':'↑  Saut'
      case 'cart':case 'duct':return '↑  Saut'
@@ -1006,7 +1013,10 @@ export class Run{
            this.boardPending=clear
            this.boardMissed=!clear
          }
-         if(hit){this.contact(n,s);this.damage(label(n))}
+         if(hit){
+           this.contact(n,s);this.damage(label(n))
+           if(n.evening==='gate')this.lane=0
+         }
          const tail=n.kind==='group'?1.5:approach(n)
          if(hit||s>=n.s+tail)this.cursor++
        }

@@ -72,7 +72,7 @@ test('Shanghai · club traversant et public en retrait sur les 32 itinéraires',
      assert.ok(Math.abs(v.side)>lane+1)
      assert.ok(Number.isFinite(v.cycle+v.yaw))
    }
-   const extension=g.obstacles.filter(o=>o.s>=3450)
+   const extension=g.obstacles.filter(o=>o.s>=3450&&o.s<4000)
    assert.equal(extension.length,15)
    assert.ok(extension[0].s>=3472&&extension.at(-1)!.s<=finish-30)
    for(const s of [3450,3560,3630,3780,3910]){

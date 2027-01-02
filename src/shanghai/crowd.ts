@@ -283,7 +283,7 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
      const pushing=a.job==='handler'?unload(a.encounter!.hazard,g.distance,g.seed).push:0
      const cameraUser=a.activity==='photo'||a.job==='visitor'
      const stoop=taxi?.crouch??0
-     const lean=posture.lean+(tipsy?.139+.062*Math.cos(beat):0)+(a.activity==='embrace'?.115:0)+(a.job==='cleaner'?.064+.07*walk:0)+.143*pushing+.42*stoop-(.062+.089*a.focus)*action.startle+(move.serve?.reach??0)*.188
+     const lean=posture.lean+(a.activity==='roll'?.56*(1-smooth(g.distance-a.s,-25,-14)):a.activity==='repair'?.21+.092*Math.cos(t*3):a.activity==='mahjong'?.12:0)+(tipsy?.139+.062*Math.cos(beat):0)+(a.activity==='embrace'?.115:0)+(a.job==='cleaner'?.064+.07*walk:0)+.143*pushing+.42*stoop-(.062+.089*a.focus)*action.startle+(move.serve?.reach??0)*.188
      const bob=posture.bob-.047*Math.abs(groove)-.345*stoop+(seated?(a.seat+.094)/size-.957:0)
      const hip=.957-.029*walk+bob,shoulder=1.376+bob,head=1.608+bob-(a.older?.012:0)
      const coat=a.top,skin=a.skin,yaw=v.yaw
@@ -373,7 +373,7 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
        for(const k of [-1,1])segment(black,sway+k*.105,1.28+bob,torsoZ+.142,torsoX+k*.092,1.416+bob,torsoZ+.063,.027)
 
      }
-     if(seated&&!inTrain&&a.activity!=='diner'){
+     if(seated&&!inTrain&&a.activity!=='diner'&&a.activity!=='mahjong'){
        person(line,0xb88e54,0,(a.seat-.478)/size,.379,.052,.452,.052,0,0,Math.PI/2)
        segment(black,0,(a.seat-.478)/size,.379,0,a.seat/size,0,.033)
      }
@@ -598,7 +598,24 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
          const tug=smooth(u,-.58,-.16)*(1-smooth(u,.21,.56))
          target(tug,torsoX+.159,1.35+bob+.065*Math.sin(u*9),torsoZ+.143)
        }
-       if(dance){
+       if(a.activity==='mahjong'){
+         const reach=.5+.5*Math.sin(t*2+a.offset)
+         target(1,k*.147,(.84+.077*reach)/size,(.34+(k>0?.23*reach:0))/size)
+       }else if(a.activity==='roll'){
+         const release=smooth(g.distance-a.s,-28,-22)
+         const rise=smooth(g.distance-a.s,-25,-14)
+         target(1,k*(.108+.12*release),.631+.281*rise,.31+.281*release-.458*rise)
+       }else if(a.activity==='repair'){
+         target(1,k*.16,.98+.11*Math.cos(4*t+k),.43+.06*Math.sin(t*4))
+       }else if(a.activity==='porter'){
+         target(1,k*.347,1.09+bob,.344)
+         if(k>0){
+           for(const n of [0,1]){
+             person(cube,n?0x94613c:0xb88153,0,1.182+bob+n*.256,.356,.684,.249,.419)
+             person(cube,0xdec697,0,1.182+bob+n*.256,.356,.079,.253,.428)
+           }
+         }
+       }else if(dance){
          const lift=.5+.5*Math.sin(t*3.055+k)
          target(1,k*(.334+.09*groove),1.04+lift*(a.focus>.42?.82:.35),.218+.091*groove)
        }else if(tipsy){

@@ -45,6 +45,11 @@ export function trafficPattern(junction:number,side:number,seed:number){
 export function riding(o:Hazard,s:number){
  const delta=s-o.s,bike=o.kind==='bike',side=o.lane
  const x=obstacleX(o,s)
+ if(o.evening==='bikeLane'){
+   const travel=delta*.22
+   return {x,z:o.s-travel,yaw:Math.PI-Math.atan2(.01738*Math.cos(delta*.079),.22),
+     travel,pedal:travel*1.78,stopped:0,lean:.04*Math.sin(delta*.079),look:0}
+ }
  if(o.kind==='cycle'){
    const travel=cycleTravel(delta)
    const slope=.03672*Math.cos(delta*.102)

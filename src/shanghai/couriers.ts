@@ -19,9 +19,15 @@ const colors=[0xc6432d,0x307077,0xe4ddca,0x425160,0x8c4039]
 function tube(p:Parts,color:number,y:number,z:number,Y:number,Z:number,width:number,x=0){
  p.rod(color,x,(y+Y)/2,(z+Z)/2,width,Math.hypot(Y-y,Z-z),width,Math.atan2(z-Z,Y-y))
 }
-function frame(p:Parts,bike:boolean,travel:number,paint:number,lit:boolean,close:boolean){
+function frame(p:Parts,bike:boolean,travel:number,paint:number,lit:boolean,close:boolean,repair=false){
  const radius=bike?.33:.258
  for(const k of [-1,1]){
+   if(repair&&k===1){
+     for(const a of [-1,1])tube(p,chrome,.25,.55,.772,.454,.037,.067*a)
+     p.box(0xd24928,0,.117,.32,.346,.234,.37)
+     p.put(wheel,matte,tire,.43,.258,.33,1,1,1,0,.48,-.17)
+     continue
+   }
    const z=k*.55
    p.put(bike?rim:wheel,matte,tire,0,radius,z,1,1,1,0,Math.PI/2)
    p.rod(chrome,0,radius,z,bike?.084:.26,bike?.103:.123,bike?.084:.26,0,0,Math.PI/2)
@@ -51,7 +57,7 @@ function frame(p:Parts,bike:boolean,travel:number,paint:number,lit:boolean,close
    p.put(fairing,matte,paint,0,.499,-.303,.462,.442,.819)
    p.put(fairing,matte,tire,0,.284,.008,.525,.102,1.015)
    p.put(fairing,matte,tire,0,.746,-.277,.441,.149,.71)
-   p.put(fairing,matte,paint,0,.665,.498,.473,.68,.193,-.16)
+   if(!repair)p.put(fairing,matte,paint,0,.665,.498,.473,.68,.193,-.16)
    p.put(fairing,matte,paint,0,1.114,.497,.464,.247,.251)
    p.put(fairing,matte,tire,0,1.123,.615,.351,.185,.054)
    p.put(fairing,lit?glow:matte,lit?0xffefbf:0xb8c3c0,0,1.123,.635,.301,.132,.029)
@@ -73,9 +79,9 @@ function frame(p:Parts,bike:boolean,travel:number,paint:number,lit:boolean,close
    }
  }
 }
-export function parked(p:Parts,shade:T.Material,index:number){
+export function parked(p:Parts,shade:T.Material,index:number,repair=false){
  p.put(flat,shade,0xffffff,0,.021,0,1.54,2.44,1,-Math.PI/2)
- frame(p,false,0,colors[index],false,false)
+ frame(p,false,0,colors[index],false,false,repair)
  for(const k of [-1,1])tube(p,tire,.32,-.22,.02,-.31,.026,.13*k)
 }
 
@@ -98,7 +104,7 @@ export function couriers(p:Parts,shade:T.Material,g:Run,kit:RiderKit){
    const coat=bike?0x187577:filtering?0xc52c31:passing?0x227ab4:0xf0a11b,helmet=bike?0xeacea2:passing?0xf9f6ec:0xffb523
    const paint=bike?0xe6a022:colors[(g.seed*3)%colors.length]
    frame(p,bike,v.travel,paint,true,close)
-   if(o.kind==='cycle'&&d<22&&d>4)p.put(cube,glow,0xff2914,0,.785,-.943,.174,.075,.038)
+   if(o.kind==='cycle'&&!o.evening&&d<22&&d>4)p.put(cube,glow,0xff2914,0,.785,-.943,.174,.075,.038)
    const cargo=bike?-.638:-.761,base=bike?.774:.779
    p.box(tire,0,base-.023,cargo,.509,.043,.547)
    for(const k of [-1,1])tube(p,tire,bike?.33:.396,-.55,base,cargo-.104,.026,.119*k)

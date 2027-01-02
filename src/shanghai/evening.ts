@@ -3,6 +3,8 @@ import type {Hazard} from './course'
 // Keep the simulation independent of the renderer. All motion is a function
 // of station, so a replay and a slow frame see exactly the same openings.
 export const eveningLabels={
+ reverse:'Sortie de garage',tire:'Pneu en mouvement',van:'Fourgon',gate:'Passage étroit',
+ doorway:'Porte',bikeLane:'Cycliste',parcel:'Porteur',wash:'Linge',pot:'Casiers',hood:'Hotte',
  rail:'Barrière',shutter:'Rideau métallique',taxicab:'Portière du taxi',exit:'Groupe de fêtards',
  bins:'Bacs à déchets',cases:'Malles de scène',tipsy:'Passant éméché',tray:'Serveur',courier:'Scooter',scuffle:'Altercation'
 }
@@ -25,8 +27,8 @@ export function eveningEvents(seed:number){
  const side=seed&1?-1:1,flip=seed&2?-1:1
  const events:Hazard[]=[]
  function add(s:number,evening:Evening,lane=0){
-   const kind=evening==='rail'||evening==='cases'?'duct':evening==='shutter'?'beam':evening==='courier'?'scooter':'work'
-   const width=kind==='beam'||kind==='duct'?3.4:evening==='bins'?1.09:evening==='tray'?.84:.74
+   const kind=evening==='bikeLane'?'cycle':evening==='wash'||evening==='hood'?'beam':evening==='tire'||evening==='pot'?'duct':evening==='rail'||evening==='cases'?'duct':evening==='shutter'?'beam':evening==='courier'?'scooter':'work'
+   const width=kind==='beam'||kind==='duct'?3.4:evening==='parcel'?1.08:evening==='bins'?1.09:evening==='tray'?.84:.74
    events.push({s,evening,lane,width,kind})
  }
  const offset=((seed>>2)%4)*2
@@ -57,6 +59,21 @@ export function eveningEvents(seed:number){
  add(3898,'shutter')
  add(3932+offset,'bins',0)
  add(3968,'courier',flip)
+ // Reserve a sightline beyond each bend. A lane change is never
+ // required during the camera's two sharpest rotations.
+ add(4026,'reverse',side)
+ add(4060,'tire',-side)
+ add(4104,'shutter')
+ add(4155,'van',-flip)
+ add(4185,'tire',flip)
+ add(4221,'doorway',-side)
+ add(4254+offset,'bikeLane',0)
+ add(4295,'gate')
+ add(4327,'wash')
+ add(4366,'pot')
+ add(4399,'hood')
+ add(4435,'parcel',flip)
+ add(4469,'doorway',side)
  return events
 }
 
@@ -64,16 +81,34 @@ export function party(o:Hazard){
  switch(o.evening){
    case 'scuffle':return 2
    case 'exit':return 3
-   case 'tipsy':case 'tray':return 1
+   case 'tipsy':case 'tray':case 'parcel':return 1
    default:return 0
  }
 }
 export const openDoor=(d:number)=>1.15*ease(d,-41,-16)*(1-ease(d,4,18))
 export const shutterBottom=(d:number)=>1.24+2.42*(1-ease(d,-50,-15))
+// Geometry and contacts share these dimensions, including the leading
+// edge of the opening door and the position of the moving bicycle.
+export const reverseX=(d:number)=>7.1-5.73*ease(d,-43,-9)
+export const leafAngle=(d:number)=>1.44*ease(d,-36,-10)*(1-ease(d,6,20))
+export const tireX=(d:number)=>Math.max(-4.2,Math.min(4.2,d*.16))
+export const bikeX=(d:number)=>.22*Math.sin(d*.079)
+// The outer leaf folds clear of the cargo opening before it swings
+// into the centre lane. Only its final extent reaches the runner.
+export const vanSwing=(d:number)=>2.87*ease(d,-52,-12)
+export const vanX=2.05
+export const gateHalf=1.09
+export const tables=[[4237,-1],[4449,1]] as const
+export const kitchens=[[4357,1],[4377,-1],[4388,1],[4411,-1]] as const
+export const wheelRepairs=[[4011,1],[4076,-1],[4138,1],[4168,-1]] as const
 export function eveningX(o:Hazard,s:number,index=0){
  const d=s-o.s,phase=o.s*.37,side=o.lane||Math.sign(Math.cos(phase))||1
  const far=1-ease(d,-55,-16)
  switch(o.evening){
+   case 'parcel':return side*(1.94+.23*Math.sin(d*.063))
+   case 'bikeLane':return bikeX(d)
+   case 'reverse':return -side*reverseX(d)
+   case 'van':return -side*vanX
    case 'taxicab':return -side*2.39
    case 'exit':return -side*([0,1.94,2.77][index]+far*[4.6,3.55,3.59][index])
    case 'scuffle':return -side*(index*1.94+(.28+.23*Math.sin(phase+d*.13))*(index?-1:1))
@@ -86,7 +121,7 @@ export function partyPose(o:Hazard,s:number,index:number){
  const d=s-o.s,x=eveningX(o,s,index)
  const dx=eveningX(o,s+.05,index)-eveningX(o,s-.05,index)
  const exit=o.evening==='exit',dispute=o.evening==='scuffle',tray=o.evening==='tray'
- const travel=exit?(.57*index-.61):dispute?.24*Math.sin(d*.14+index*3):-.048*d
+ const travel=o.evening==='parcel'?-.043*d:exit?(.57*index-.61):dispute?.24*Math.sin(d*.14+index*3):-.048*d
  const yaw=dispute?(index?1:-1)*o.lane*Math.PI/2:
    exit?o.lane*(Math.PI-.46-1.11*(1-ease(d,-30,-12))):Math.PI-Math.atan2(dx,.0048)
  const walk=dispute?.14:exit?Math.min(1,Math.abs(dx)*104):tray?1:.76
@@ -102,6 +137,21 @@ export function struck(o:Hazard,s:number,x:number){
 }
 export function eveningContact(o:Hazard,s:number,x:number,y:number,slide:number){
  const d=s-o.s
+ if(o.evening==='reverse')return Math.abs(d)<1.2&&Math.abs(x+o.lane*reverseX(d))<2.56
+ if(o.evening==='van'){
+   const u=vanX+x*o.lane,a=vanSwing(d),dz=d+2.4
+   return Math.abs(d)<2.57&&Math.abs(u)<1.28||
+     Math.abs((u-1)*Math.sin(a)-dz*Math.cos(a))<.32&&Math.abs(-(u-1)*Math.cos(a)-dz*Math.sin(a)-.55)<.82
+ }
+ if(o.evening==='gate')return Math.abs(d)<1.3&&Math.abs(x)>gateHalf-.27
+ if(o.evening==='doorway'){
+   const a=leafAngle(d),u=3.14-x*o.lane
+   return Math.abs(u*Math.cos(a)+d*Math.sin(a))<.32&&Math.abs(u*Math.sin(a)-d*Math.cos(a)-.81)<1.09
+ }
+ if(o.evening==='bikeLane')return Math.abs(d*1.22)<1.03&&Math.abs(x-bikeX(d))<.74
+ if(o.evening==='tire')return Math.abs(d)<.48&&Math.abs(x-o.lane*tireX(d))<.62&&y<.65
+ if(o.evening==='pot')return Math.abs(d)<.43&&y<.59
+ if(o.evening==='wash'||o.evening==='hood')return Math.abs(d)<.43&&(!slide||y>.1)
  if(o.evening==='taxicab'){
    const side=-o.lane
    const door=openDoor(d)

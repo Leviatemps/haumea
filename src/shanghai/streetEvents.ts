@@ -40,7 +40,7 @@ export function passengerDoor(p:Parts,o:Hazard,s:number,flash:boolean){
  p.put(cube,glow,flash?0xff5421:0xe32d16,0,.5,-.602,.106,.096,.018)
 }
 
-export function deliveryTruck(p:Parts,brake:boolean,flash:boolean,unloading=false){
+export function deliveryTruck(p:Parts,brake:boolean,flash:boolean,unloading=false,swing?:number){
  p.box(dark,0,.52,0,1.92,.34,4.44)
  p.put(panel,matte,0x087576,0,1.39,1.52,2.01,1.85,1.61)
  p.put(panel,glazing,0x1e363e,0,1.829,1.62,2.03,.82,1.394)
@@ -50,7 +50,16 @@ export function deliveryTruck(p:Parts,brake:boolean,flash:boolean,unloading=fals
      p.rod(0x191d21,k*.973,.388,z,.773,.268,.773,0,0,Math.PI/2)
      p.rod(silver,k*1.11,.388,z,.434,.049,.434,0,0,Math.PI/2)
    }
-   if(unloading){
+   if(swing!==undefined){
+     p.box(dark,k*.522,1.72,-2.354,1.05,2.04,.034)
+     for(let j=0;j<(k===1?2:3);j++)p.box(0xa1754d,k*.46,.953+.469*j,-2.38,.88,.455,.027)
+     const a=k*swing>0?swing:k*Math.min(Math.abs(swing),1.54)
+     const x=k*(1-.55*Math.cos(a)),z=-2.4-.55*Math.abs(Math.sin(a))
+     p.box(silver,x,1.735,z,1.1,2.06,.08,0,a)
+     p.box(white,x,1.735,z,.965,1.94,.09,0,a)
+     p.rod(dark,x,1.73,z,.131,1.84,.131)
+     p.put(cube,glow,yellow,x,.887,z,1.1,.09,.13,0,a)
+   }else if(unloading){
      p.box(dark,k*.524,1.72,-2.354,1.05,2.04,.034)
      p.box(silver,k*1.03,1.735,-2.89,.064,2.065,1.069)
      for(let j=0;j<(k===1?2:3);j++){
@@ -69,7 +78,7 @@ export function deliveryTruck(p:Parts,brake:boolean,flash:boolean,unloading=fals
    p.box(dark,k*1.134,1.81,2.109,.147,.36,.15)
  }
  if(unloading)p.box(silver,0,.663,-2.77,2.182,.096,.982)
- else p.put(flat,freight,0xffffff,0,1.8,-2.467,1.68,.42,1)
+ else if(swing===undefined)p.put(flat,freight,0xffffff,0,1.8,-2.467,1.68,.42,1)
  p.box(dark,0,.366,-2.29,2.16,.119,.184)
  for(let i=-5;i<=5;i++)p.box(i%2?white:0xb03424,i*.19,.369,-2.39,.181,.074,.025)
 }

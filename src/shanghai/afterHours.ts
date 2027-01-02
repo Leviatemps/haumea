@@ -2,6 +2,7 @@ import * as T from 'three'
 import {Parts,cube,glow,flat,quad} from './geometry'
 import {paint,random} from './materials'
 import {finish} from './course'
+import {lilong} from './lilong'
 import {nightStalls} from './evening'
 
 // One packed texture for the whole neighbourhood. R is ground-in dirt,
@@ -218,7 +219,7 @@ export function afterHours(site:Site,light:Pool,sign:Sign,halo:T.Material,shadow
      }
    }
  }
- for(let s=3910;s<4040;s+=10){
+ for(let s=3910;s<4000;s+=10){
    const p=site(s+5)
    p.box(steel,0,8.52,0,26,1.56,14)
    for(const k of [-1,1]){
@@ -230,6 +231,7 @@ export function afterHours(site:Site,light:Pool,sign:Sign,halo:T.Material,shadow
      light(p,k>0?pink:amber,k*6.06,.78,0,.088,.098,12.8)
    }
  }
+ lilong(site,sign,halo,brick,shadow)
  const end=site(finish)
  for(const k of [-1,1])end.box(black,k*4.33,3,0,.36,6,.47)
  end.box(black,0,5.71,0,9,.93,.49)

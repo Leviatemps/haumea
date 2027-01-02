@@ -66,6 +66,17 @@ export class ShanghaiSounds{
        const src=ctx.createBufferSource(),g=ctx.createGain()
        src.buffer=buffer;g.gain.value=0;src.loop=true
        if(name==='avenue'){
+         // A second, low-passed copy of the street recording overhead.
+         // Its two short reflections die away at the lilong entrance.
+         const low=ctx.createBiquadFilter(),deck=ctx.createGain()
+         low.type='lowpass';low.frequency.value=185;low.Q.value=.74
+         deck.gain.value=0;src.connect(low).connect(deck).connect(this.out!)
+         this.beds.set('deck',deck)
+         for(const delay of [.087,.173]){
+           const echo=ctx.createDelay(),send=ctx.createGain()
+           echo.delayTime.value=delay;send.gain.value=delay<.1?.39:.18
+           deck.connect(echo).connect(send).connect(this.out!)
+         }
          this.roadPan=ctx.createStereoPanner()
          src.connect(g).connect(this.roadPan).connect(this.out!)
        }else if(name==='rotor'){
@@ -133,6 +144,7 @@ export class ShanghaiSounds{
    this.rotorPan?.pan.setTargetAtTime(sound.pan,now,.14)
    const mix=acoustics(g),{tunnel}=mix
    this.beds.get('avenue')?.gain.setTargetAtTime(mix.ambient,now,.14)
+   this.beds.get('deck')?.gain.setTargetAtTime(mix.overhead*.58,now,.079)
    this.roadPan?.pan.setTargetAtTime(mix.pan,now,.089)
    this.beds.get('gear')?.gain.setTargetAtTime(mix.mechanism+mix.motor,now,.12)
    this.gearPan?.pan.setTargetAtTime(mix.motor&&g.next?.scene!=='robot'?.52:mix.direction,now,.073)

@@ -103,7 +103,9 @@ export async function view(canvas:HTMLCanvasElement){
    const span=g.span
    const swing=span?smooth(g.window,-.38,.22)*(1-smooth(g.window,.66,1)):0
    const aimZ=z+9
-   const follow=portrait?.76:.39
+   // Keep the lens inside the narrow arch, including after a missed dodge.
+   const arch=smooth(s,4286,4294)*(1-smooth(s,4301,4309))
+   const follow=(portrait?.76:.39)*(1-.69*arch)
    const glide=settings.motion?r.camera:0
    const dist=(portrait?4.18:4.73)+swing*2.35+glide*(.16+.24*r.air)
    const offset=swing*(span?.side??0)*(portrait?1.84:3.88)*(settings.motion?1:0)
@@ -156,6 +158,10 @@ export async function view(canvas:HTMLCanvasElement){
    const ty=eye+(s>3000?8.2:5.7)*incline+g.y*(g.flying?.85:.18)+.93-2.7*swing+.08*lift
    camera.lookAt(tx,ty+.088*lift+.498*close-.066*under,-aim.z+lift*9)
    if(settings.motion){
+     if(s>3995&&s<4200){
+       const shake=.009*smooth(s,3995,4015)*(1-smooth(s,4170,4200))
+       camera.position.y+=shake*Math.sin(g.time*39)*Math.sin(s*.085)
+     }
      const load=g.recovery
      camera.position.y-=.036*g.impact*smooth(load,0,.19)*(1-smooth(load,.19,.32))
    }

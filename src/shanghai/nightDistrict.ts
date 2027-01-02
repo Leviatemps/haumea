@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {localObstacle} from './lilong'
 import {grime,afterHours} from './afterHours'
 import {at} from './avenue'
 import {along,floor,finish,type Hazard} from './course'
@@ -16,7 +17,8 @@ const shops=[
  ['小笼包','DUMPLINGS','#ffac53'],['茶  室','TEA HOUSE','#51ffcb'],
  ['红  灯','RED LANTERN','#ff383d'],['花样年华','COCKTAILS','#f86dce'],
  ['烧烤','STREET GRILL','#ff8a36'],['唱片行','VINYL  •  RECORDS','#7cdcff'],
- ['巨鹿路','JULU RD.','#69d9ff'],['富民路','FUMIN RD.','#69d9ff'],['终点','FINISH   /   4 KM','#67ffdc']
+ ['巨鹿路','JULU RD.','#69d9ff'],['富民路','FUMIN RD.','#69d9ff'],['终点','FINISH   /   4.5 KM','#67ffdc'],
+ ['汽车维修','AUTO SERVICE','#ff9e47'],['石库门','SHIKUMEN','#ffd588'],['面馆','NOODLES','#ff7640']
 ]
 const signs=shops.map((_,i)=>quad((i+.005)/shops.length,(i+.995)/shops.length))
 const porcelain=shops.map(row=>Number('0x'+row[2].slice(1)))
@@ -141,6 +143,21 @@ function streetSurface(){
        float scuff=clamp(stain.r*.78+stain.g*.6+stain.b*.48,0.,.9);
        colour*=1.-scuff*dirtMask;
        colour+=vec3(.133,.078,.032)*stain.b*dirtMask+neon*.074*stain.g*dirtMask;
+       if(s>=3990.){
+         float garage=smoothstep(3990.,4020.,s)*(1.-smoothstep(4178.,4200.,s));
+         float lane=smoothstep(4185.,4202.,s);
+         float kitchen=smoothstep(4348.,4351.,s)*(1.-smoothstep(4418.,4422.,s));
+         float spill=smoothstep(.22,.62,stain.r+stain.g*.65+grain*.33);
+         vec3 wetRoad=stone*vec3(.11,.134,.15)+wet*vec3(.066,.077,.098);
+         wetRoad+=mix(vec3(.048,.179,.27),vec3(.49,.23,.073),strip)*(.08+.52*streak+.26*poolMask)*spill;
+         colour=mix(colour,wetRoad*(1.-scuff*.6),garage);
+         vec3 pavers=stone*vec3(.32,.23,.155)*(.74+.32*cos(.63*s+x*.26))*(1.-scuff*.62);
+         pavers+=vec3(.49,.095,.023)*poolMask*wet*(.21+.53*spill);
+         colour=mix(colour,pavers,lane);
+         vec2 joint=abs(fract(vec2(x,s)*1.61)-.5);
+         float grout=smoothstep(.447,.496,max(joint.x,joint.y));
+         colour=mix(colour,vec3(.196,.159,.112)*(.62+pool)*(1.-.44*grout-.34*scuff),kitchen);
+       }
        if(indoor>0.){
          vec2 cell=fract(vec2(x*.84,s*.81));
          float tile=smoothstep(.0,.034,min(min(cell.x,cell.y),min(1.-cell.x,1.-cell.y)));
@@ -235,7 +252,7 @@ export function nightDistrict(block:(z:number)=>Parts,heritage:T.Texture,fronts:
    const q=at(along(s)),p=cell(s)
    p.box(ink,0,-3.27,q.z,730,6.46,32)
    for(const k of [-1,1]){
-     const h=21+r()*52,x=q.x+k*(33+33*r())
+     const h=21+r()*52,x=q.x+k*((s>=3990?69:33)+33*r())
      highrise(p,glass,x,q.z,18,18,h,0x9286a5,s%4,false)
      for(let j=2;j<h;j+=3.8)light(p,r()>.52?0xffb665:0x6097cb,x,j,q.z-9.18,7+r()*5,.135,.09)
    }
@@ -363,6 +380,7 @@ export function nightDistrict(block:(z:number)=>Parts,heritage:T.Texture,fronts:
 
 export function nightObstacle(p:Parts,shade:T.Material,o:Hazard,s:number,t:number){
  const d=s-o.s
+ if(o.s>=4000&&o.evening!=='shutter')return localObstacle(p,shade,o,s,t)
  if(o.evening==='taxicab'){
    const k=-o.lane
    atStreet(p,o.s,2.39*k)

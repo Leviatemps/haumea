@@ -1,3 +1,4 @@
+import {neighbourhood} from './lilong'
 import {nightObstacle} from './nightDistrict'
 import {freight} from './pudong'
 import {arcades} from './arcades'
@@ -37,6 +38,7 @@ export function street(scene:T.Scene,body:Anatomy,atlas:Cast,walkCycle:WalkCycle
    if(g.airborne&&g.transfer<touchdown-2){p.flush();return}
    shops(p,g)
    people(p,shade,g,camera)
+   neighbourhood(p,s,t)
    traffic(p,shade,g)
    if(s<entry)for(let i=0;i<5;i++){
      const z=[21,102,181,238,350][i]

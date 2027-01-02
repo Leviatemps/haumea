@@ -49,7 +49,7 @@ test('Shanghai · 32 parcours complets avec gestes séparés, sans perdre de cœ
    const g=new Run(seed)
    layouts.add(JSON.stringify(g.obstacles.map(o=>[o.s,o.kind,o.lane])))
    let signal='',delay=0,acted=false
-   for(let i=0;i<7200&&!g.done;i++){
+   for(let i=0;i<8300&&!g.done;i++){
      const dt=[1/30,.05,.024,1/15,1/55][i%5]
      const text=g.guidance
      if(text!==signal){acted=false;signal=text;delay=0}
@@ -64,7 +64,7 @@ test('Shanghai · 32 parcours complets avec gestes séparés, sans perdre de cœ
      delay+=dt;g.update(dt)
      assert.equal(g.hearts,3,seed+' · '+g.hit+' à '+g.distance)
    }
-   assert.equal(g.distance,bund+2300)
+   assert.equal(g.distance,bund+2800)
  }
  assert.equal(layouts.size,32)
 })
@@ -114,7 +114,7 @@ test('Shanghai · le pont du Dragon rejoint les toits sans décaler les voies',(
    }
  }
  assert.ok(Math.abs(at(along(2480)).x-at(bowStart).x-26)<.001)
- assert.equal(new Run(0,finish).speed*3.6,94)
+ assert.equal(new Run(0,finish).speed*3.6,96)
 })
 
 test('Shanghai · robots arrêtés à temps et pièces accessibles sur chaque toit de Pudong',()=>{

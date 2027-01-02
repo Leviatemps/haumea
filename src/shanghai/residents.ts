@@ -6,13 +6,13 @@ import {office,garage,inShop,servesCoffee,meal,serving,visits,units,passage,fron
 import {doors,metroX} from './metroPath'
 import {cruise as routePace,entry,at,streets,crossings,corners,pedestrianGreen,walkSignal} from './avenue'
 import {random} from './materials'
-import {party,partyPose,nightStalls} from './evening'
+import {party,partyPose,nightStalls,tables,kitchens,wheelRepairs} from './evening'
 import {along,branchX,cleaning,lane,unload,traveler,alight,ladder,smooth,walker,partySize,type Hazard} from './course'
 import {wardrobe} from './wardrobe'
 
 const skin=[0xc9916c,0xe0b28a,0xd19a73,0x9e664e,0xe7be9e,0xba8363]
 type Role='porter'|'jogger'|'phone'|'chat'|'stroll'|'pair'|'cross'|'coffee'|'shop'
-export type Activity='reveler'|'dance'|'tray'|'doorman'|'smoke'|'embrace'|'couple'|'map'|'walk'|'child'|'parent'|'elder'|'escort'|'commuter'|'photo'|'taxi'|'glasses'|'hair'|'diner'|'waiter'|'cook'|'salon'|'counter'
+export type Activity='mahjong'|'roll'|'repair'|'porter'|'reveler'|'dance'|'tray'|'doorman'|'smoke'|'embrace'|'couple'|'map'|'walk'|'child'|'parent'|'elder'|'escort'|'commuter'|'photo'|'taxi'|'glasses'|'hair'|'diner'|'waiter'|'cook'|'salon'|'counter'
 type Encounter={hazard:Hazard,index:number}
 export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false){
  const r=random(seed*985+9453)
@@ -93,6 +93,7 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
        const actor=person(hazard.s,q.x,n>1?'chat':'stroll',q.yaw,1,phase,i===2||n===1?0:i?-1:1)
        actor.encounter={hazard,index:i};actor.hat=false
        if(hazard.evening==='tipsy'){actor.activity='reveler';actor.style=.29}
+       if(hazard.evening==='parcel'){actor.activity='porter';actor.style=.31}
        if(hazard.evening==='tray'){
          actor.activity='tray';actor.cut=4;actor.top=0xfff3d9;actor.base=0x20232b
          actor.shorts=actor.skirt=false;actor.style=.42
@@ -180,6 +181,38 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
      const a=person(s+2*r(),k*(s<3450?4.26:3.72),'stroll',Math.PI,.28+r()*.45,r()*6.28,0)
      a.meeting=a.s;a.activity='reveler';a.hat=false;a.style=.31
      people.push(a)
+   }
+   for(const [s,k] of tables){
+     for(let j=0;j<4;j++){
+       const a=Math.PI*j/2
+       const player=person(s-.82*Math.cos(a),4.34*k-.82*Math.sin(a),'chat',a,0,s*.138,j%2?-1:1)
+       player.seat=.45;player.activity='mahjong';player.meeting=s;player.style=.35
+       people.push(player)
+     }
+   }
+   for(const [s,k] of kitchens){
+     const chef=person(s,k*4.32,'shop',-k*Math.PI/2,0,r()*6.28,0)
+     chef.meeting=s;chef.activity='cook';chef.hat=true;chef.top=0xe6dbca;chef.style=.37
+     people.push(chef)
+   }
+   for(const [s,k] of wheelRepairs){
+     const mechanic=person(s,k*4.11,'shop',k*Math.PI/2,0,r()*6.28,0)
+     mechanic.meeting=s;mechanic.activity='repair';mechanic.cut=4;mechanic.top=0x46525b
+     mechanic.skirt=mechanic.shorts=false;mechanic.base=0x233541;mechanic.style=.37
+     people.push(mechanic)
+   }
+   for(const o of events)if(o.evening==='tire'){
+     const a=person(o.s,-o.lane*4.46,'shop',o.lane*Math.PI/2,0,r()*6.28,0)
+     a.meeting=o.s;a.activity='roll';a.style=.27;a.top=0x485560;people.push(a)
+   }
+   for(const [s,k] of [[4209,-1],[4246,1],[4274,-1],[4316,1],[4339,-1],[4430,1],[4481,-1]]){
+     const phase=r()*6.28
+     for(const j of [-1,1]){
+       const a=person(s+j*.65,k*(3.25+r()*.24),'chat',j<0?.12*k:Math.PI-.13*k,0,phase,j)
+       a.meeting=s
+       if(j>0&&r()<.48)a.activity='smoke'
+       people.push(a)
+     }
    }
    return markPairs(people)
  }
