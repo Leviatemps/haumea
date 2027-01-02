@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {Sim} from '../src/sim'
 import {pace as jungle} from '../src/sim/course'
 import {Dispatch} from '../src/firenze/course'
-import {Run} from '../src/shanghai/course'
+import {Run,approach,lane} from '../src/shanghai/course'
 import {pace as shanghai} from '../src/shanghai/avenue'
 import {pickup,dropoff,trafficContact,trafficPose,motorEvent,scooterMotion} from '../src/shanghai/scooter'
 
@@ -61,7 +61,10 @@ test('Shanghai · rétroviseurs séparés, voie annoncée libre pendant toute la
      const occupied=[-1,0,1].filter(k=>k!==o.lane)
      for(let d=-48;d<=16;d+=.5){
        const s=o.s+d
-       assert.equal(trafficContact(o,s,1.94*o.lane),false)
+       assert.equal(trafficContact(o,s,lane*o.lane),false)
+       if(Math.abs(d)>=approach(o)){
+         for(const k of occupied)assert.equal(trafficContact(o,s,lane*k),false)
+       }
        const [a,b]=occupied.map(k=>trafficPose(o,s,k))
        if(!a.cones&&!b.cones){
          assert.ok(Math.abs(a.x-b.x)>2.28)

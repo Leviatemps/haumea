@@ -351,7 +351,8 @@ export function walker(o:Hazard,s:number,i:number){
  return {x:o.lane*lane+offset+edge,z:o.s+stagger-step,step,side:0,speed:strolling?1.12:0}
 }
 export function approach(o:Hazard){
- if(motorEvent(o))return 5.2
+ // Include the stagger between cars and their forward motion at contact.
+ if(motorEvent(o))return o.evening==='convoy'?6.6:o.evening==='merge'?5.7:5.2
  if(o.evening==='reverse'||o.evening==='van'||o.evening==='gate'||o.evening==='doorway')return 3.6
  if(o.evening==='bikeLane'||o.evening==='parcel')return 1.3
  if(o.evening)return o.evening==='taxicab'?2.6:o.kind==='scooter'?.8:o.evening==='bins'?.74:party(o)?1.45:.43
