@@ -3,8 +3,8 @@ import type {Hazard} from './course'
 // Keep the simulation independent of the renderer. All motion is a function
 // of station, so a replay and a slow frame see exactly the same openings.
 export const eveningLabels={
- rail:'Barrière',shutter:'Rideau métallique',taxicab:'Portière du taxi',exit:'Sortie du club',
- tipsy:'Passant hésitant',tray:'Serveur',courier:'Scooter',scuffle:'Altercation'
+ rail:'Barrière',shutter:'Rideau métallique',taxicab:'Portière du taxi',exit:'Groupe de fêtards',
+ bins:'Bacs à déchets',cases:'Malles de scène',tipsy:'Passant éméché',tray:'Serveur',courier:'Scooter',scuffle:'Altercation'
 }
 export type Evening=keyof typeof eveningLabels
 function ease(t:number,a:number,b:number){
@@ -15,12 +15,18 @@ export const nightFloor=(s:number)=>64*(1-ease(s,3000,3160))
 export const nightSlope=(s:number)=>nightFloor(s+.5)-nightFloor(s-.5)
 export const dusk=(s:number)=>ease(s,2990,3170)
 export const dark=(s:number)=>ease(s,3090,3210)
+// The same bays are reserved by vendors and their stall models.
+export const nightStalls=[
+ [3780,-1],[3785,1],[3790,-1],[3795,1],[3800,1],[3810,-1],[3815,1],[3820,-1],
+ [3830,1],[3835,-1],[3840,-1],[3845,1],[3850,-1],[3860,1],[3865,-1],[3870,1],
+ [3875,-1],[3885,1],[3890,-1],[3900,1],[3905,-1]
+] as const
 export function eveningEvents(seed:number){
  const side=seed&1?-1:1,flip=seed&2?-1:1
  const events:Hazard[]=[]
  function add(s:number,evening:Evening,lane=0){
-   const kind=evening==='rail'?'duct':evening==='shutter'?'beam':evening==='courier'?'scooter':'work'
-   const width=kind==='beam'||kind==='duct'?3.4:evening==='tray'?.84:.74
+   const kind=evening==='rail'||evening==='cases'?'duct':evening==='shutter'?'beam':evening==='courier'?'scooter':'work'
+   const width=kind==='beam'||kind==='duct'?3.4:evening==='bins'?1.09:evening==='tray'?.84:.74
    events.push({s,evening,lane,width,kind})
  }
  const offset=((seed>>2)%4)*2
@@ -35,6 +41,22 @@ export function eveningEvents(seed:number){
  add(3373,'shutter')
  add(3403+(seed>>3),'scuffle',-side)
  add(3431,seed&8?'tray':'tipsy',-side)
+ // Keep a clear threshold for each lighting change.
+ add(3472+offset,'tray',0)
+ add(3509,'exit',-flip)
+ add(3542,'cases')
+ add(3576+(seed%4),'shutter')
+ add(3608,'cases')
+ add(3650,'bins',side)
+ add(3681+offset,'tipsy',0)
+ add(3718,'courier',-side)
+ add(3752+(seed%4),seed&16?'scuffle':'exit',flip)
+ add(3794,'tray',-flip)
+ add(3827+offset,'rail')
+ add(3867,'taxicab',-side)
+ add(3898,'shutter')
+ add(3932+offset,'bins',0)
+ add(3968,'courier',flip)
  return events
 }
 
@@ -56,7 +78,7 @@ export function eveningX(o:Hazard,s:number,index=0){
    case 'exit':return -side*([0,1.94,2.77][index]+far*[4.6,3.55,3.59][index])
    case 'scuffle':return -side*(index*1.94+(.28+.23*Math.sin(phase+d*.13))*(index?-1:1))
    case 'tray':return o.lane*1.94+side*(4.15-Math.abs(o.lane)*1.94)*far
-   case 'tipsy':return o.lane*1.94+.34*Math.sin(phase+.088*d)+.49*side*far
+   case 'tipsy':return o.lane*1.94+.41*Math.sin(phase+.083*d)+.14*Math.sin(.163*d-phase)+.49*side*far
    default:return o.lane*1.94
  }
 }
@@ -90,7 +112,8 @@ export function eveningContact(o:Hazard,s:number,x:number,y:number,slide:number)
      Math.abs(dx*Math.sin(door)-dz*Math.cos(door)-.68)<.87
  }
  if(o.evening==='courier')return Math.abs(d)<.8&&Math.abs(x)<.74
- if(o.evening==='rail')return Math.abs(d)<.43&&y<.65
+ if(o.evening==='bins')return Math.abs(d)<.74&&Math.abs(x-o.lane*1.94)<o.width
+ if(o.evening==='rail'||o.evening==='cases')return Math.abs(d)<.43&&y<.65
  if(o.evening==='shutter')return Math.abs(d)<.43&&(!slide||y>.1)
  return struck(o,s,x)>=0
 }

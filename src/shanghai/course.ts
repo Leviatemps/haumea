@@ -6,7 +6,7 @@ import {garageStation,entry,liftHeight,bridgeY,cruise,pace,bends,crossings,cross
 // s measures travelled metres, including the vertical part inside the lift.
 // z is horizontal distance down the avenue, independent of lift progress.
 export {entry}
-export const height=liftHeight,exit=entry+height,finish=3450,lane=1.94
+export const height=liftHeight,exit=entry+height,finish=4000,lane=1.94
 export const clamp=(n:number,a=0,b=1)=>Math.min(b,Math.max(a,n))
 export const smooth=(t:number,a:number,b:number)=>{
  const f=clamp((t-a)/(b-a))
@@ -350,7 +350,7 @@ export function walker(o:Hazard,s:number,i:number){
  return {x:o.lane*lane+offset+edge,z:o.s+stagger-step,step,side:0,speed:strolling?1.12:0}
 }
 export function approach(o:Hazard){
- if(o.evening)return o.evening==='taxicab'?2.6:o.kind==='scooter'?.8:party(o)?1.45:.43
+ if(o.evening)return o.evening==='taxicab'?2.6:o.kind==='scooter'?.8:o.evening==='bins'?.74:party(o)?1.45:.43
  switch(o.kind){
    case 'platform':return .72
    case 'solar':return .64
@@ -488,6 +488,11 @@ export function district(s:number){
  if(s<spans[1].start)return 'Passerelle panoramique'
  if(s<spans[1].end)return 'Grue du port'
  if(s<=bund)return 'Héliport du Bund'
+ if(s>=3910)return 'Sous le viaduc'
+ if(s>=3780)return 'Marché de nuit'
+ if(s>=3630)return 'Ruelle de service'
+ if(s>=3560)return 'Coulisses du club'
+ if(s>=3450)return 'Club Lune · Piste'
  if(s>=3408)return 'Club Lune'
  if(s>=3288)return 'Fumin · Terrasses'
  if(s>=3198)return 'Julu · Rue des bars'

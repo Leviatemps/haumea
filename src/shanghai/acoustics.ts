@@ -16,11 +16,12 @@ export function acoustics(g:Run){
    }
  }
  const nightlife=smooth(s,3100,3190)
+ const inside=smooth(s,3435,3465)*(1-smooth(s,3618,3642))
  const outside=(1-tunnel)*(1-smooth(s,entry-20,entry+8))
  const roof=smooth(s,exit-14,exit+5)
  // Leave space for the station announcements and the helicopter.
- const ambient=(.185+.23*road)*outside+.064*roof*(g.airborne?0:1)+.14*nightlife
- const square=.36*nightlife+(.4-.14*tunnel-.16*car)*(1-smooth(s,entry-20,entry+16))
+ const ambient=(.185+.23*road)*outside+.064*roof*(g.airborne?0:1)+.14*nightlife*(1-inside)
+ const square=(.36+.13*inside)*nightlife+(.4-.14*tunnel-.16*car)*(1-smooth(s,entry-20,entry+16))
  const n=g.next,d=n?n.s-s:Infinity
  const machine=n?.kind==='platform'||n?.kind==='hoist'
  const motion=machine?smooth(d,16,24)*(1-smooth(d,45,54)):0

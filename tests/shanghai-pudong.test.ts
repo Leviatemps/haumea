@@ -64,7 +64,7 @@ test('Shanghai · 32 parcours complets avec gestes séparés, sans perdre de cœ
      delay+=dt;g.update(dt)
      assert.equal(g.hearts,3,seed+' · '+g.hit+' à '+g.distance)
    }
-   assert.equal(g.distance,bund+1750)
+   assert.equal(g.distance,bund+2300)
  }
  assert.equal(layouts.size,32)
 })
@@ -114,7 +114,7 @@ test('Shanghai · le pont du Dragon rejoint les toits sans décaler les voies',(
    }
  }
  assert.ok(Math.abs(at(along(2480)).x-at(bowStart).x-26)<.001)
- assert.equal(new Run(0,finish).speed*3.6,92)
+ assert.equal(new Run(0,finish).speed*3.6,94)
 })
 
 test('Shanghai · robots arrêtés à temps et pièces accessibles sur chaque toit de Pudong',()=>{

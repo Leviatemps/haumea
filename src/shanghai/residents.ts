@@ -6,13 +6,13 @@ import {office,garage,inShop,servesCoffee,meal,serving,visits,units,passage,fron
 import {doors,metroX} from './metroPath'
 import {cruise as routePace,entry,at,streets,crossings,corners,pedestrianGreen,walkSignal} from './avenue'
 import {random} from './materials'
-import {party,partyPose} from './evening'
+import {party,partyPose,nightStalls} from './evening'
 import {along,branchX,cleaning,lane,unload,traveler,alight,ladder,smooth,walker,partySize,type Hazard} from './course'
 import {wardrobe} from './wardrobe'
 
 const skin=[0xc9916c,0xe0b28a,0xd19a73,0x9e664e,0xe7be9e,0xba8363]
 type Role='porter'|'jogger'|'phone'|'chat'|'stroll'|'pair'|'cross'|'coffee'|'shop'
-export type Activity='tray'|'doorman'|'smoke'|'embrace'|'couple'|'map'|'walk'|'child'|'parent'|'elder'|'escort'|'commuter'|'photo'|'taxi'|'glasses'|'hair'|'diner'|'waiter'|'cook'|'salon'|'counter'
+export type Activity='reveler'|'dance'|'tray'|'doorman'|'smoke'|'embrace'|'couple'|'map'|'walk'|'child'|'parent'|'elder'|'escort'|'commuter'|'photo'|'taxi'|'glasses'|'hair'|'diner'|'waiter'|'cook'|'salon'|'counter'
 type Encounter={hazard:Hazard,index:number}
 export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false){
  const r=random(seed*985+9453)
@@ -92,6 +92,7 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
        const q=partyPose(hazard,hazard.s,i)
        const actor=person(hazard.s,q.x,n>1?'chat':'stroll',q.yaw,1,phase,i===2||n===1?0:i?-1:1)
        actor.encounter={hazard,index:i};actor.hat=false
+       if(hazard.evening==='tipsy'){actor.activity='reveler';actor.style=.29}
        if(hazard.evening==='tray'){
          actor.activity='tray';actor.cut=4;actor.top=0xfff3d9;actor.base=0x20232b
          actor.shorts=actor.skirt=false;actor.style=.42
@@ -145,6 +146,40 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
        const a=guest(-.44,4.37,pair?'pair':'stroll',dir,pair?1:0,v)
        if(pair)a.activity=guest(-.44,5.16,'pair',dir,-1,v).activity='couple'
      }else if(kind<.96)guest(-.69,5.87,'phone',-k*2.7)
+   }
+   // Locals stay on the fringes. Only scheduled encounters can block a lane.
+   for(const k of [-1,1]){
+     for(let i=0;i<13;i++){
+       const s=3458+i*7.9+2.7*r()
+       for(let j=0;j<(r()<.48?1:2);j++){
+         const a=person(s+j*1.17,k*(3.74+r()*1.14),'stroll',-k*(1.4+r()*1.04),0,r()*6.28,0)
+         a.activity='dance';a.hat=false;a.style=.41
+         people.push(a)
+       }
+     }
+     for(const s of [3572,3603,3638,3703,3731,3785,3816,3846,3886,3904,3923,3986]){
+       if(r()<.23)continue
+       const market=s>=3780&&s<3910
+       const x=market?3.81:4.08,phase=r()*6.28
+       const a=person(s,k*x,market?'shop':'chat',market?k*1.34:.23*k,0,phase,1)
+       a.meeting=s;people.push(a)
+       if(!market&&r()<.53){
+         const b=person(s+1.25,k*(x+.13),'chat',Math.PI-.28*k,0,phase,-1)
+         b.meeting=s;people.push(b)
+       }
+     }
+   }
+   for(const [s,k] of nightStalls){
+     if(r()<.27)continue
+     const vendor=person(s+2.5,k*6.19,'shop',-k*Math.PI/2,0,r()*6.28,0)
+     vendor.meeting=s+2.5;vendor.activity='cook';vendor.hat=r()<.44
+     vendor.top=pick([0xede2c2,0x354158,0x8e3333,0x4c715f])
+     vendor.style=.33;people.push(vendor)
+   }
+   for(const [s,k] of [[3224,-1],[3413,1],[3662,-1],[3764,1],[3947,-1]]){
+     const a=person(s+2*r(),k*(s<3450?4.26:3.72),'stroll',Math.PI,.28+r()*.45,r()*6.28,0)
+     a.meeting=a.s;a.activity='reveler';a.hat=false;a.style=.31
+     people.push(a)
    }
    return markPairs(people)
  }
@@ -508,11 +543,14 @@ export function location(p:Resident,s:number,seed=0){
  let z=p.s,walk=p.speed>0?1:0,metres=0
  if(p.s>=3160){
    const o=p.encounter,pose=o?partyPose(o.hazard,s,o.index):undefined
-   const time=(s-p.meeting)/pace,travel=3*Math.tanh(time*p.speed/3)
-   const station=pose?.z??p.s+dir*travel,side=pose?.x??p.x
+   const time=(s-p.meeting)/pace
+   const unsteady=p.activity==='reveler'&&!o
+   const beat=time*(1.9+p.focus)+p.phase
+   const travel=3*Math.tanh(time*p.speed/3)*(unsteady?.8:1)+(unsteady?.071*Math.sin(beat):0)
+   const station=pose?.z??p.s+dir*travel,side=pose?.x??p.x+(unsteady?.24*Math.sin(beat)+.096*Math.cos(beat*1.61):0)
    const q=at(along(station),side),gaze=dialogue(time,p.phase)
    const metres=pose?.metres??travel
-   return {x:q.x,z:q.z,yaw:q.a+(pose?.yaw??p.heading),walk:pose?.walk??walk*(1-(travel/3)**2),
+   return {x:q.x,z:q.z,yaw:q.a+(pose?.yaw??p.heading+(unsteady?.35*Math.sin(beat-.6):0)),walk:pose?.walk??walk*(1-(travel/3)**2),
      metres,cycle:metres/p.length+p.offset,talking:p.activity!=='embrace'&&p.partner*gaze>.13,
      gaze,elapsed,side,station}
  }

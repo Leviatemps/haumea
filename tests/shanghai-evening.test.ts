@@ -59,3 +59,24 @@ test('Shanghai · les acteurs et les contacts partagent les mêmes positions dan
    }
  }
 })
+
+test('Shanghai · club traversant et public en retrait sur les 32 itinéraires',()=>{
+ for(let seed=0;seed<routeCount;seed++){
+   const g=new Run(seed,3420)
+   const guests=residents(seed,g.obstacles,true).filter(a=>a.s>=3160)
+   const extras=guests.filter(a=>!a.encounter)
+   assert.ok(extras.filter(a=>a.activity==='dance').length>=26)
+   assert.equal(extras.filter(a=>a.activity==='reveler').length,5)
+   for(const a of extras)for(let d=-56;d<=4;d+=2){
+     const v=location(a,a.s+d,seed)
+     assert.ok(Math.abs(v.side)>lane+1)
+     assert.ok(Number.isFinite(v.cycle+v.yaw))
+   }
+   const extension=g.obstacles.filter(o=>o.s>=3450)
+   assert.equal(extension.length,15)
+   assert.ok(extension[0].s>=3472&&extension.at(-1)!.s<=finish-30)
+   for(const s of [3450,3560,3630,3780,3910]){
+     assert.ok(extension.every(o=>Math.abs(o.s-s)>=10))
+   }
+ }
+})

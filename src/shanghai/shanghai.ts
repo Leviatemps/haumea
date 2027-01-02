@@ -35,7 +35,8 @@ export async function start(play=false,context?:AudioContext){
  let extension=params.get('essai')==='rues'
  let sky=params.get('essai')==='virage'
  let fork=params.get('essai')==='fourche'
- let night=params.get('essai')==='nuit'
+ let club=params.get('essai')==='club'
+ let night=club||params.get('essai')==='nuit'
  let high=params.get('essai')==='hauteurs'
  let sprint=params.get('essai')==='pudong'
  let roofs=params.get('essai')==='toits'
@@ -47,7 +48,7 @@ export async function start(play=false,context?:AudioContext){
  prepareSkate()
  const world=await loadingWorld
  let index=practice||qa?0:Math.floor(Math.random()*routeCount)
- let g=new Run(index,night?3226:0),mode:Screen='menu',last=0,best=storage.read('shanghai_best',0)
+ let g=new Run(index,club?3496:night?3226:0),mode:Screen='menu',last=0,best=storage.read('shanghai_best',0)
  let previous:Screen='menu'
  loading(.83)
  world.draw(g,0)
@@ -65,16 +66,16 @@ export async function start(play=false,context?:AudioContext){
    if(mode==='end')audio.finish(g)
    else audio.enable(false)
    const start=mode==='menu',pause=mode==='pause',help=mode==='help',won=g.distance>=finish
-   const label=start?'上海　/　2026':help?'Shanghai　/　2026':pause?'Shanghai　/　'+num(g.distance)+' m':won?'Puxi · Club Lune':g.hit
-   const title=start?(night?'Puxi':'Shanghai'):help?'Commandes':pause?'Pause':won?'Arrivée':'Fin de course'
+   const label=start?'上海　/　2026':help?'Shanghai　/　2026':pause?'Shanghai　/　'+num(g.distance)+' m':won?'Puxi · Viaduc':g.hit
+   const title=start?(club?'Club Lune':night?'Puxi':'Shanghai'):help?'Commandes':pause?'Pause':won?'Arrivée':'Fin de course'
    let actions=''
-   if(start)actions=button('restart',night?'Courir de nuit':fork?'Choisir ma voie':high?'Les hauteurs':sprint?'Courir à Pudong':sky?'Essayer le double saut':metro?'Entrer dans le métro':bridge?'Sur la passerelle':moving?'Traverser le carrefour':traffic?'Déjouer le trafic':slalom?'Traverser la foule':skate?'Essayer le skate':extension?'Explorer les rues':roofs?'Sur les toits':portrait?'Prendre l’ascenseur':helicopter?'Vers l’héliport':practice?'Essayer le filin':'Courir',true)+(!practice?button('night','Les nuits de Shanghai')+button('skate','Essayer le skate')+button('metro','Métro'):button('all','Parcours complet'))+button('help','Commandes')
+   if(start)actions=button('restart',club?'Entrer au club':night?'Courir de nuit':fork?'Choisir ma voie':high?'Les hauteurs':sprint?'Courir à Pudong':sky?'Essayer le double saut':metro?'Entrer dans le métro':bridge?'Sur la passerelle':moving?'Traverser le carrefour':traffic?'Déjouer le trafic':slalom?'Traverser la foule':skate?'Essayer le skate':extension?'Explorer les rues':roofs?'Sur les toits':portrait?'Prendre l’ascenseur':helicopter?'Vers l’héliport':practice?'Essayer le filin':'Courir',true)+(!practice?button('night','Les nuits de Shanghai')+button('skate','Essayer le skate')+button('metro','Métro'):button('all','Parcours complet'))+button('help','Commandes')
    if(pause)actions=button('resume','Reprendre',true)+button('restart','Recommencer')+button('help','Commandes')
    if(help)actions=button('back','Retour',true)
    if(mode==='end')actions=button('restart','Rejouer',true)+(practice?button('all','Parcours complet'):button('training','Essayer le filin'))
    ui.innerHTML=`<section class="sh-page ${start&&!night?'sh-main':''}">${header()}
     <article><div class="sh-tag">${label}</div><h1>${title}</h1>
-    ${start?`<p>${night?'Des tours de Pudong aux rues de Puxi · 450 m':fork?'À la fourche, '+(touch?'balaie':'appuie sur une flèche')+' à gauche ou à droite. Passe sans choc pour le bonus.':high?'Traverse le marché, la serre et le pont du Dragon. '+(touch?'Garde le doigt posé':'Maintiens S')+' pour saisir le filin puis relâche au signal.':sprint?'Suis les flèches vertes entre les panneaux et les nacelles. Deux flèches indiquent deux changements de voie.':sky?'Deux sauts successifs, puis suis la courbe et glisse sous la poutre.':metro?'Ligne 2　·　À gauche, reste sur le quai. À droite, slalome dans la rame.':bridge?'Monte les marches et franchis la barrière au sommet.':moving?'Glisse sous le canapé, évite le taxi en virage puis slalome entre les touristes.':traffic?'Évite le scooter et surveille les véhicules. Suis les pièces pour traverser le marché.':slalom?'Suis les pièces. Deux flèches indiquent deux changements de voie.':skate?'Saute le chantier. Sur le skate, maintiens '+(touch?'le doigt après le balayage':'↑')+' pour sauter plus haut, ou saute deux fois pour un kickflip.':extension?'Rue des enseignes　·　Entraînement':roofs?'Évite la nacelle puis enchaîne les sauts et les traversées au filin.':portrait?'Ascenseur panoramique　·　Entraînement':helicopter?'Du Bund à Pudong　·　Entraînement':practice?'Les grues du Bund　·　Filin':'Nanjing Road → Puxi　·　'+num(finish)+' m'}</p>`:
+    ${start?`<p>${club?'De l’entrée du club au viaduc · 580 m':night?'Des tours de Pudong au viaduc · 1 000 m':fork?'À la fourche, '+(touch?'balaie':'appuie sur une flèche')+' à gauche ou à droite. Passe sans choc pour le bonus.':high?'Traverse le marché, la serre et le pont du Dragon. '+(touch?'Garde le doigt posé':'Maintiens S')+' pour saisir le filin puis relâche au signal.':sprint?'Suis les flèches vertes entre les panneaux et les nacelles. Deux flèches indiquent deux changements de voie.':sky?'Deux sauts successifs, puis suis la courbe et glisse sous la poutre.':metro?'Ligne 2　·　À gauche, reste sur le quai. À droite, slalome dans la rame.':bridge?'Monte les marches et franchis la barrière au sommet.':moving?'Glisse sous le canapé, évite le taxi en virage puis slalome entre les touristes.':traffic?'Évite le scooter et surveille les véhicules. Suis les pièces pour traverser le marché.':slalom?'Suis les pièces. Deux flèches indiquent deux changements de voie.':skate?'Saute le chantier. Sur le skate, maintiens '+(touch?'le doigt après le balayage':'↑')+' pour sauter plus haut, ou saute deux fois pour un kickflip.':extension?'Rue des enseignes　·　Entraînement':roofs?'Évite la nacelle puis enchaîne les sauts et les traversées au filin.':portrait?'Ascenseur panoramique　·　Entraînement':helicopter?'Du Bund à Pudong　·　Entraînement':practice?'Les grues du Bund　·　Filin':'Nanjing Road → Puxi　·　'+num(finish)+' m'}</p>`:
     help?`<div class="sh-guide"><p><b>${touch?'Balaye à gauche ou à droite':'←　→'}</b>Une voie par geste. À une fourche, choisis ton itinéraire.</p><p><b>${touch?'Balaye vers le haut':'↑　/　Espace'}</b>Saute une ou deux fois</p><p><b>${touch?'Balaye vers le bas':'↓'}</b>Glisse sous les auvents et les poutres</p><p><b>Skate</b>Maintiens le saut pour monter plus haut, saute deux fois pour un kickflip</p><p><b>Mur orange</b>Saute dans la voie qui longe le mur</p><p><b>${hold} · Filin</b>Relâche au signal vert</p></div>`:
     pause?'':`<p>${num(g.distance)} m · ${num(g.score)} pts · ${g.coins} pièces</p><p>${practice?'Entraînement':('Record　'+num(best)+' pts')}</p>`}
     <div class="sh-actions">${actions}</div></article>
@@ -97,6 +98,7 @@ export async function start(play=false,context?:AudioContext){
        break
      case 'night':case 'metro':case 'all':case 'training':case 'skate':{
        high=fork=sprint=sky=bridge=moving=traffic=slalom=skate=extension=roofs=portrait=helicopter=false
+       club=false
        night=id==='night'
        metro=id==='metro'
        skate=id==='skate'
@@ -128,7 +130,7 @@ export async function start(play=false,context?:AudioContext){
      case 'restart':
        // Keep both mirrored moving-day starts on the sofa layout.
        g=new Run(moving?index%2:index,bridge?66:moving?325:traffic?134:slalom?199:skate?skateJump-20:
-         night?3000:fork?339:high?2000:sprint?bund:sky?exit+286:metro?station-6:extension?371:roofs?exit:portrait?entry-17:helicopter?bund-15:practice?spans[0].start-33:0)
+         club?3420:night?3000:fork?339:high?2000:sprint?bund:sky?exit+286:metro?station-6:extension?371:roofs?exit:portrait?entry-17:helicopter?bund-15:practice?spans[0].start-33:0)
        if(sprint)g.skipFlight()
        // Vary both the street and rooftop layouts on the next attempt.
        index=(index+9)%routeCount

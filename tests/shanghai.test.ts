@@ -92,7 +92,7 @@ test('Shanghai · la course s’arrête au troisième choc, jamais après',()=>{
  assert.equal(g.holding,false)
 })
 
-test('Shanghai · 3,45 km et trois cœurs en suivant les signaux sur les deux tracés à 15, 30, 60 et 120 Hz',()=>{
+test('Shanghai · 4 km et trois cœurs en suivant les signaux sur les deux tracés à 15, 30, 60 et 120 Hz',()=>{
  for(const seed of [0,1])for(const fps of [15,30,60,120]){
    const g=new Run(seed)
    let cue='',delay=0
@@ -119,8 +119,8 @@ test('Shanghai · 3,45 km et trois cœurs en suivant les signaux sur les deux tr
  }
 })
 
-test('Shanghai · allure progressive de 48 à 92 km/h, freinage dans les quatre virages',()=>{
- for(const [s,kmh] of [[0,48],[250,54],[500,61],[700,68],[entry,68],[exit,68],[1500,74],[2000,82],[3000,90],[3200,91],[finish,92]]){
+test('Shanghai · allure progressive de 48 à 94 km/h, freinage dans les quatre virages',()=>{
+ for(const [s,kmh] of [[0,48],[250,54],[500,61],[700,68],[entry,68],[exit,68],[1500,74],[2000,82],[3000,90],[3200,91],[3450,92],[finish,94]]){
    assert.ok(Math.abs(pace(s)*3.6-kmh)<1e-8)
  }
  for(let s=1;s<=finish;s++){

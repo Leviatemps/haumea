@@ -244,13 +244,13 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
        (!g.conversation||a.meeting<g.conversation.meeting)&&(!a.encounter||!g.isAlternate(a.s))){
        g.conversation={meeting:a.meeting,x:v.side-runnerX,s:g.distance}
      }
-     const y=a.s>=3160?(Math.abs(v.side)>3.8?.102:0):a.patio?.y??metroY(a.s)
+     const y=a.s>=3160?(a.s<3450&&Math.abs(v.side)>3.8?.102:0):a.patio?.y??metroY(a.s)
      bounds.center.set(v.x,y+.92,-v.z)
      if(!clip.intersectsSphere(bounds))continue
-     const near=distance<(a.journey?(touch&&a.seat?5.4:touch?7:10):upstairs?11:touch?12:15)
+     const near=distance<(a.journey?(touch&&a.seat?5.4:touch?7:10):a.s>=3450&&touch?7:upstairs?11:touch?12:15)
      const seated=!!a.seat,inTrain=seated&&y<0
      const detailed=a.job||a.visit||a.staff||a.service||a.activity!=='walk'
-     const mid=a.journey?distance<(touch?15:21):seated||!!a.visit?.delivery||distance<(upstairs?33:a.job==='visitor'?44:detailed?34:touch?19:24)
+     const mid=a.journey?distance<(touch?15:21):seated||!!a.visit?.delivery||distance<(a.s>=3450&&!a.encounter?(touch?18:25):upstairs?33:a.job==='visitor'?44:detailed?34:touch?19:24)
      const size=a.scale,phase=v.cycle*tau,walk=v.walk,sw=Math.sin(phase),t=g.time+a.phase
      // A cheap seated silhouette beyond the detailed area keeps knees bent
      // at the tier boundary. The near rig retains the animated portrait.
@@ -274,15 +274,17 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
      const posture=carriage(a,v,g.time,sample)
      const move=gesture(a,v.elapsed,g.time)
      const parcel=a.visit?.delivery?collection((g.distance-a.visit.at)/pace(a.visit.shop.s),a.visit.pace):undefined
-     const tipsy=a.encounter?.hazard.evening==='tipsy'
-     const sway=posture.sway+(tipsy?.063*Math.sin(g.time*3+a.phase):0)
-     const roll=posture.roll+(tipsy?.16*Math.sin(g.time*3+a.phase+.4):0)
+     const tipsy=a.activity==='reveler',dance=a.activity==='dance'
+     const beat=t*(1.9+a.focus),groove=dance?Math.sin(6.11*g.time+a.phase):0
+     const wobble=tipsy?Math.sin(beat)+.33*Math.sin(beat*1.68):0
+     const sway=posture.sway+.056*wobble+.04*groove
+     const roll=posture.roll+.147*wobble+.098*groove
      const action=acting(a,v,distance,g.time,a.encounter&&a.s>=380&&a.s<450?(g.isAlternate(a.s)?9:g.x):runnerX)
      const pushing=a.job==='handler'?unload(a.encounter!.hazard,g.distance,g.seed).push:0
      const cameraUser=a.activity==='photo'||a.job==='visitor'
      const stoop=taxi?.crouch??0
-     const lean=posture.lean+(a.activity==='embrace'?.115:0)+(a.job==='cleaner'?.064+.07*walk:0)+.143*pushing+.42*stoop-(.062+.089*a.focus)*action.startle+(move.serve?.reach??0)*.188
-     const bob=posture.bob-.345*stoop+(seated?(a.seat+.094)/size-.957:0)
+     const lean=posture.lean+(tipsy?.139+.062*Math.cos(beat):0)+(a.activity==='embrace'?.115:0)+(a.job==='cleaner'?.064+.07*walk:0)+.143*pushing+.42*stoop-(.062+.089*a.focus)*action.startle+(move.serve?.reach??0)*.188
+     const bob=posture.bob-.047*Math.abs(groove)-.345*stoop+(seated?(a.seat+.094)/size-.957:0)
      const hip=.957-.029*walk+bob,shoulder=1.376+bob,head=1.608+bob-(a.older?.012:0)
      const coat=a.top,skin=a.skin,yaw=v.yaw
      const courier=a.encounter?.hazard.scene==='crossing'&&a.encounter.index===0
@@ -596,7 +598,19 @@ export function crowd(body:Anatomy,atlas:Cast,walkCycle:WalkCycle){
          const tug=smooth(u,-.58,-.16)*(1-smooth(u,.21,.56))
          target(tug,torsoX+.159,1.35+bob+.065*Math.sin(u*9),torsoZ+.143)
        }
-       if(a.activity==='tray'){
+       if(dance){
+         const lift=.5+.5*Math.sin(t*3.055+k)
+         target(1,k*(.334+.09*groove),1.04+lift*(a.focus>.42?.82:.35),.218+.091*groove)
+       }else if(tipsy){
+         if(k===(a.focus>.45?1:-1)){
+           target(1,k*.282+torsoX,1.067+bob+.139*Math.cos(beat*.8),.264+.053*wobble)
+           const x=hx+k*.031
+           person(line,0x195039,x,hy+.014,hz,.088,.207,.088)
+           person(line,0xe9ba6c,x,hy+.021,hz,.09,.078,.09)
+           person(line,0x256442,x,hy+.164,hz,.04,.102,.04)
+           person(line,0xf2bc68,x,hy+.207,hz,.046,.023,.046)
+         }else target(.86,k*(.32+.14*Math.abs(wobble)),1.076+.124*wobble,.148)
+       }else if(a.activity==='tray'){
          const h=1.13+bob
          target(1,.17*k,h,.326)
          if(k===1){

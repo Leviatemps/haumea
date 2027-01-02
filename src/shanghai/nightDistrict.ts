@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {grime,afterHours} from './afterHours'
 import {at} from './avenue'
 import {along,floor,finish,type Hazard} from './course'
 import {openDoor,shutterBottom} from './evening'
@@ -15,12 +16,12 @@ const shops=[
  ['小笼包','DUMPLINGS','#ffac53'],['茶  室','TEA HOUSE','#51ffcb'],
  ['红  灯','RED LANTERN','#ff383d'],['花样年华','COCKTAILS','#f86dce'],
  ['烧烤','STREET GRILL','#ff8a36'],['唱片行','VINYL  •  RECORDS','#7cdcff'],
- ['巨鹿路','JULU RD.','#69d9ff'],['富民路','FUMIN RD.','#69d9ff']
+ ['巨鹿路','JULU RD.','#69d9ff'],['富民路','FUMIN RD.','#69d9ff'],['终点','FINISH   /   4 KM','#67ffdc']
 ]
 const signs=shops.map((_,i)=>quad((i+.005)/shops.length,(i+.995)/shops.length))
 const porcelain=shops.map(row=>Number('0x'+row[2].slice(1)))
 function lettering(){
- return new T.MeshBasicMaterial({side:T.DoubleSide,map:paint(3072,112,c=>{
+ return new T.MeshBasicMaterial({side:T.DoubleSide,map:paint(256*shops.length,112,c=>{
    for(const [i,[name,en,col]] of shops.entries()){
      c.save();c.translate(i*256,0)
      c.fillStyle=i>9?'#103c68':'#150d22';c.fillRect(0,0,256,112)
@@ -100,7 +101,7 @@ function light(p:Parts,c:number,x:number,y:number,z:number,w:number,h:number,d:n
 // A strip in route UVs keeps the wet joints continuous around bends. The
 // mirrored signs slide with the eye, broken up by the same rough pavers.
 function streetSurface(){
- const pavementMap=pavement()
+ const pavementMap=pavement(),dirt=grime()
  const mat=new T.MeshBasicMaterial({map:pavementMap})
  mat.onBeforeCompile=shader=>{
    shader.vertexShader='varying vec3 streetV;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
@@ -108,7 +109,8 @@ function streetSurface(){
      streetV=vec3(uv, length(cameraPosition-position));
      vMapUv=uv*vec2(.115,.144);
    `)
-   shader.fragmentShader='varying vec3 streetV;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+   shader.uniforms.dirt={value:dirt}
+   shader.fragmentShader='uniform sampler2D dirt; varying vec3 streetV;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
      #include <map_fragment>
      float x=streetV.x, s=streetV.y;
      float dusk=smoothstep(3090.,3180.,s);
@@ -128,6 +130,24 @@ function streetSurface(){
      colour+=neon*wet*dusk*(.09+.38*poolMask+.63*streak)*smoothstep(.2,4.6,edge);
      colour+=vec3(.13,.092,.146)*wet*(.21+.53*dusk);
      colour*=1.-.46*smoothstep(4.,6.,edge);
+     if(s>3150.){
+       vec3 stain=texture2D(dirt,vec2(x*.102+s*.012,s*.043)).rgb;
+       float dirtMask=smoothstep(3150.,3170.,s)*(.34+.66*smoothstep(.86,3.54,edge));
+       float indoor=smoothstep(3449.,3453.,s)*(1.-smoothstep(3558.,3562.,s));
+       float alley=smoothstep(3558.,3562.,s)*(1.-smoothstep(3779.,3782.,s));
+       float bazaar=smoothstep(3778.,3784.,s)*(1.-smoothstep(3908.,3913.,s));
+       colour=mix(colour,stone*vec3(.09,.085,.118)+vec3(.036,.024,.021)*pool,alley*.91);
+       colour*=vec3(1.+.64*bazaar,1.,1.-.41*bazaar);
+       float scuff=clamp(stain.r*.78+stain.g*.6+stain.b*.48,0.,.9);
+       colour*=1.-scuff*dirtMask;
+       colour+=vec3(.133,.078,.032)*stain.b*dirtMask+neon*.074*stain.g*dirtMask;
+       if(indoor>0.){
+         vec2 cell=fract(vec2(x*.84,s*.81));
+         float tile=smoothstep(.0,.034,min(min(cell.x,cell.y),min(1.-cell.x,1.-cell.y)));
+         vec3 beam=mix(vec3(.015,.39,.66),vec3(.83,.015,.32),smoothstep(-2.,2.,x));
+         colour=mix(colour,(.4+.6*tile)*(vec3(.015,.012,.038)+beam*(.083+streak*.32+poolMask*.28)*wet+stone*.046),indoor);
+       }
+     }
      diffuseColor.rgb=colour;
    `)
  }
@@ -179,7 +199,7 @@ export function nightDistrict(block:(z:number)=>Parts,heritage:T.Texture,fronts:
    p.put(flat,lightPool,porcelain[i],x+.11*Math.sin(angle),y,z-.11*Math.cos(angle),w*1.72,w*.96,1,0,angle)
  }
  // Huangpu descent. Truss ribs and cables descend with the road to the quay.
- for(let s=3000;s<3500;s+=40)surface(cell(s+20),s,s+40,road)
+ for(let s=3000;s<finish+40;s+=40)surface(cell(s+20),s,s+40,road)
  for(let s=3000;s<3160;s+=2){
    const p=cell(s)
    for(const k of [-1,1]){
@@ -211,9 +231,9 @@ export function nightDistrict(block:(z:number)=>Parts,heritage:T.Texture,fronts:
  const bank=at(along(3160))
  cell(3105).put(flat,water,0xffffff,bank.x,-5.7,bank.z-145,890,380,1,-Math.PI/2)
  cell(3140).box(0x645468,bank.x,-3.15,bank.z-22,730,6.17,6)
- for(let s=3150;s<3500;s+=30){
+ for(let s=3150;s<finish+65;s+=30){
    const q=at(along(s)),p=cell(s)
-   p.box(ink,0,-3.27,q.z,730,6.46,31)
+   p.box(ink,0,-3.27,q.z,730,6.46,32)
    for(const k of [-1,1]){
      const h=21+r()*52,x=q.x+k*(33+33*r())
      highrise(p,glass,x,q.z,18,18,h,0x9286a5,s%4,false)
@@ -221,13 +241,13 @@ export function nightDistrict(block:(z:number)=>Parts,heritage:T.Texture,fronts:
    }
  }
  // Different silhouettes on the street and on the recessed upper floors.
- for(let s=3160;s<3490;s+=2)for(const k of [-1,1]){
+ for(let s=3160;s<3450;s+=2)for(const k of [-1,1]){
    const p=cell(s)
    rail(p,s,k*5.68,.042,0x514050,3.8,.11)
    rail(p,s,k*3.76,.08,0xb79e92,.126,.168)
    if(s%6<4)rail(p,s,k*3.46,.01,0xd1ad79,.071,.016)
  }
- for(const k of [-1,1])for(let i=0;i<34;i++){
+ for(const k of [-1,1])for(let i=0;i<29;i++){
    const s=3165+10*i,q=at(along(s)),p=cell(s).frame(q.x,q.z,q.a)
    const kind=i===8?0:i%7===5?8:Math.floor(r()*10)
    const col=porcelain[kind],vintage=r()<.66
@@ -269,7 +289,11 @@ export function nightDistrict(block:(z:number)=>Parts,heritage:T.Texture,fronts:
    }
    p.box(i%2?red:ink,k*6.7,3.36,0,1.95,.175,9.68,0,0,k*.19)
    light(p,col,k*5.73,3.17,0,.073,.098,9.52)
-   if(i%5!==3)sign(p,kind,k*6.1,4.46+(kind%4)*.303,-3.3,2.22+(kind%3)*.31)
+   if(i%5!==3){
+     const y=4.46+(kind%4)*.303
+     p.box(ink,k*6.68,y,-3.22,2.43,.134,.12)
+     sign(p,kind,k*6.1,y,-3.3,2.22+(kind%3)*.31)
+   }
    if(i%3!==0||i%5===3)sign(p,kind,k*7.02,4.31,.84,3.42,angle)
    if(i%4===0){
      p.rod(ink,k*4.29,2.8,2.74,.092,5.6,.092)
@@ -325,16 +349,15 @@ export function nightDistrict(block:(z:number)=>Parts,heritage:T.Texture,fronts:
  const stop=at(along(3175),5.47)
  const cab=cell(3175).frame(stop.x,stop.z,stop.a+Math.PI,.1)
  automobile(cab,0x328c84,true,0)
- const club=site(finish+2)
- club.box(ink,0,5.63,0,15,11.26,1)
+ const club=site(3450)
+ club.box(ink,0,8.52,0,15,5.04,1)
+ for(const k of [-1,1])club.box(ink,5.37*k,3,0,4.26,6,1)
  for(let i=0;i<4;i++){
-   for(const k of [-1,1])light(club,i%2?0x8e5aff:0xff2787,k*(2.45+i*.67),2.21+i*.25,-.61,.12,4.42+i*.5,.08)
-   light(club,i%2?0x8e5aff:0xff2787,0,4.42+i*.5,-.61,4.98+i*1.34,.116,.08)
+   for(const k of [-1,1])light(club,i%2?0x8e5aff:0xff2787,k*(3.28+i*.61),2.21+i*.25,-.61,.12,4.42+i*.5,.08)
+   light(club,i%2?0x8e5aff:0xff2787,0,4.42+i*.5,-.61,6.68+i*1.22,.116,.08)
  }
  sign(club,0,0,7.56,-.56,6.62)
- club.box(0x130819,0,1.97,-.55,4.21,3.94,.13)
- for(const k of [-1,1])light(club,0xc31578,1.74*k,2,-.68,.11,4,.09)
- for(let i=-6;i<=6;i++)light(club,i%2?0xff568d:0x8770ff,.54*i,.016,-2,.536,.027,.221)
+ afterHours(site,light,sign,lightPool,shadow)
  return (t:number)=>{tick.value=t}
 }
 
@@ -350,6 +373,35 @@ export function nightObstacle(p:Parts,shade:T.Material,o:Hazard,s:number,t:numbe
      p.box(color,-k*(.96+.68*Math.sin(a)),y,.47-.68*Math.cos(a),.103,h,1.36,0,-k*a)
    }
    light(p,0xff884d,-k*(.96+1.36*Math.sin(a)),.63,.47-1.36*Math.cos(a),.081,.56,.11)
+   return
+ }
+ if(o.evening==='bins'){
+   atStreet(p,o.s,1.94*o.lane)
+   p.put(flat,shade,0xffffff,0,.017,0,2.15,1.85,1,-Math.PI/2)
+   for(const k of [-1,1]){
+     const x=.36*k
+     p.box(k<0?0x194446:0x33465a,x,.59,0,.679,1.02,.86)
+     p.box(ink,x,1.14,0,.712,.11,.93,-.083*k)
+     p.box(0xd9d3ba,x,.68,-.439,.36,.25,.02)
+     for(const a of [-1,1]){
+       p.rod(ink,x+.22*a,.109,0,.184,.128,.184,0,0,Math.PI/2)
+       light(p,0xff842a,x+.216*a,.976,-.441,.165,.074,.025)
+     }
+   }
+   return
+ }
+ if(o.evening==='cases'){
+   atStreet(p,o.s)
+   for(let j=-2;j<=2;j++){
+     const x=j*1.34
+     p.box(ink,x,.329,0,1.31,.602,.74)
+     for(const y of [.072,.432,.59])p.box(0xa19ea1,x,y,0,1.339,.042,.767)
+     for(const k of [-1,1]){
+       p.box(0xb7bac4,x+.629*k,.32,-.369,.053,.62,.059)
+       p.box(0xc3b7ae,x+.36*k,.424,-.39,.092,.182,.067)
+       light(p,gold,x+k*.13,.288,-.398,.326,.065,.028)
+     }
+   }
    return
  }
  if(o.evening!=='rail'&&o.evening!=='shutter')return
