@@ -130,7 +130,7 @@ export async function view(canvas:HTMLCanvasElement,sounds?:StreetSounds){
    const bank=motion?chase.bank:0
    const impact=motion?chase.impact:0
    dust?.(chase.age,hero.root)
-   const pace=ease(g.speed*3.6,38,72)
+   const pace=ease(g.speed*3.6,48,96)
    const wind=menu?.14:motion?.82+.52*pace+.18*chase.lift-.29*impact:1
    flutter(t,wind+(1.32+.25*chase.crouch-wind)*seat,bank,motion?Math.sin(g.yaw*.5):0)
    shadow(g)

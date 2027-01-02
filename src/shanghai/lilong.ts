@@ -130,7 +130,7 @@ export function lilong(site:Site,sign:Sign,halo:T.Material,brick:T.Material,shad
    p.ellipse(0x293941,.128,.213,-.76,.286,.316,.67)
    p.box(0x825c43,k*.68,.312,.712,.61,.62,.77)
  }
- for(let s=4200;s<4540;s+=5){
+ for(let s=4200;s<4510;s+=5){
    const kitchen=s>=4350&&s<4420
    for(const k of [-1,1]){
      const p=site(s+2.5),h=kitchen?6:9.66+r()*3.34

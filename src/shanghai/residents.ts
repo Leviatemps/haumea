@@ -214,6 +214,13 @@ export function residents(seed:number,events:readonly Hazard[]=[],upstairs=false
        people.push(a)
      }
    }
+   for(const [a,b] of [[4518,4640],[4768,4890],[4920,5000]]){
+     for(let s=a;s<b;s+=8+16*r()){
+       const k=r()<.5?1:-1
+       const walker=person(s,k*(4.68+.46*r()),r()<.32?'phone':'stroll',r()<.5?Math.PI:0,.83+r()*.43,r()*6.28,0)
+       walker.meeting=s;people.push(walker)
+     }
+   }
    return markPairs(people)
  }
  for(const [from,to] of streets)for(const side of [-1,1]){

@@ -1,3 +1,4 @@
+import {pickup,dropoff,approachBike,driving,motorEvent,throttle} from './scooter'
 import {eveningEvents,eveningContact,eveningX,eveningLabels,nightFloor,party,struck,type Evening} from './evening'
 import {station,stationEnd,stationName,railLabels,metroX,onboard,doors,type Rail} from './metroPath'
 import {surface} from './skateSurface'
@@ -6,7 +7,7 @@ import {garageStation,entry,liftHeight,bridgeY,cruise,pace,bends,crossings,cross
 // s measures travelled metres, including the vertical part inside the lift.
 // z is horizontal distance down the avenue, independent of lift progress.
 export {entry}
-export const height=liftHeight,exit=entry+height,finish=4500,lane=1.94
+export const height=liftHeight,exit=entry+height,finish=5000,lane=1.94
 export const clamp=(n:number,a=0,b=1)=>Math.min(b,Math.max(a,n))
 export const smooth=(t:number,a:number,b:number)=>{
  const f=clamp((t-a)/(b-a))
@@ -350,6 +351,7 @@ export function walker(o:Hazard,s:number,i:number){
  return {x:o.lane*lane+offset+edge,z:o.s+stagger-step,step,side:0,speed:strolling?1.12:0}
 }
 export function approach(o:Hazard){
+ if(motorEvent(o))return 5.2
  if(o.evening==='reverse'||o.evening==='van'||o.evening==='gate'||o.evening==='doorway')return 3.6
  if(o.evening==='bikeLane'||o.evening==='parcel')return 1.3
  if(o.evening)return o.evening==='taxicab'?2.6:o.kind==='scooter'?.8:o.evening==='bins'?.74:party(o)?1.45:.43
@@ -460,7 +462,7 @@ export function touches(o:Hazard,s:number,x:number,seed:number,y=0,slide=0){
 const low=(o:Hazard)=>o.kind==='trench'||o.kind==='cart'||o.kind==='duct'
 const dodge=(o:Hazard)=>o.kind==='platform'||o.kind==='solar'||o.kind==='gantry'||o.kind==='cycle'||o.kind==='planter'||o.kind==='hoist'||o.kind==='cargo'||o.kind==='group'||o.kind==='crowd'||o.kind==='car'||o.kind==='taxi'||o.kind==='bike'||
  o.kind==='scooter'||o.kind==='work'||o.kind==='fan'
-export const channel=(o:Hazard)=>o.evening==='gate'||o.evening==='reverse'||o.evening==='van'||o.evening==='exit'||o.evening==='scuffle'||o.evening==='taxicab'||!!o.turn||o.kind==='platform'||o.kind==='solar'||o.kind==='gantry'||o.kind==='crowd'||o.scene==='terrace'||o.rail==='traveler'
+export const channel=(o:Hazard)=>motorEvent(o)||o.evening==='gate'||o.evening==='reverse'||o.evening==='van'||o.evening==='exit'||o.evening==='scuffle'||o.evening==='taxicab'||!!o.turn||o.kind==='platform'||o.kind==='solar'||o.kind==='gantry'||o.kind==='crowd'||o.scene==='terrace'||o.rail==='traveler'
 export function safeLane(o:Hazard,seed:number){
  if(o.turn)return -o.lane
  if(channel(o))return o.lane
@@ -490,6 +492,8 @@ export function district(s:number){
  if(s<spans[1].start)return 'Passerelle panoramique'
  if(s<spans[1].end)return 'Grue du port'
  if(s<=bund)return 'Héliport du Bund'
+ if(s>=dropoff)return 'Quai du Huangpu'
+ if(s>=pickup)return 'Scooter · Puxi'
  if(s>=4422)return 'Lilong · Cour des lanternes'
  if(s>=4348)return 'Cuisine de quartier'
  if(s>=4200)return 'Lilong · Shikumen'
@@ -617,6 +621,10 @@ export class Run{
  }
 
  distance=0;time=0;lane=0;x=0;y=0;vy=0;slide=0;jumps=0;air=0
+ braking=0
+ private brakeTime=0
+ private steerVelocity=0
+ get motoring(){return driving(this.distance)}
  sideLoad=0;impact=0;recovery=0
  hearts=3;coins=0;bonus=0;invulnerable=0;hit='';wall=0;lift=0
  attached=false;holding=false;released=false;missed=false;feedback='';notice=0
@@ -747,6 +755,7 @@ export class Run{
      const t=clamp((this.lift-.95)/(liftDuration-1.9))
      return height*6*t*(1-t)/(liftDuration-1.9)
    }
+   if(this.distance>=pickup-20)return cruise(this.distance)*throttle(this.distance,this.braking)
    const ramp=this.distance>=bund?.19+.81*smooth(this.distance,bund,bund+14):1-.81*smooth(this.distance,bund-10,bund)
    const coast=this.skating?1+(this.boardPace-1)*(1-smooth(this.boardMetres,skateLength-6,skateLength)):1
    return coast*ramp*cruise(this.distance)*turnSpeed(this.distance)*(1-.66*smooth(this.distance,entry-9,entry)*(this.distance<entry?1:0))*
@@ -782,6 +791,8 @@ export class Run{
      return this.window>=.55?'Relâche':'Maintiens'
    }
    if(this.notice>0)return this.feedback
+   if(this.distance>=pickup-24&&this.distance<pickup+6)return 'Montée en scooter'
+   if(this.distance>=dropoff-14&&this.distance<dropoff+10)return 'Retour à pied'
    if(this.elevator)return this.door>.4?'Sortie sur les toits':'↑  '+Math.round(floor(this.distance))+' m'
    if(this.distance>entry-22&&this.distance<entry)return 'Ascenseur'
    const n=this.next
@@ -830,6 +841,11 @@ export class Run{
  }
  move(key:Move,held=false){
    if(this.done||this.airborne||this.distance>=bund-17&&this.distance<bund||this.elevator||this.flying||insideGate(this.distance))return
+   if(approachBike(this.distance))return
+   if(this.motoring){
+     if(key==='down'){this.brakeTime=.54;return}
+     if(key==='up'){this.brakeTime=0;return}
+   }
    const f=this.deciding
    if(f&&(key==='left'||key==='right')){
      this.choices[forks.indexOf(f)]=key==='left'?-1:1
@@ -883,6 +899,8 @@ export class Run{
  }
  private tick(dt:number){
    this.time+=dt
+   this.brakeTime=Math.max(0,this.brakeTime-dt)
+   this.braking+=((this.brakeTime>0&&this.motoring?1:0)-this.braking)*(1-Math.exp(-dt*9))
    const target=this.skating||this.flying||this.elevator||this.airborne?0:clamp((this.lane*lane-this.x)*.82,-1,1)
    this.sideLoad+=(target-this.sideLoad)*(1-Math.exp(-dt*12))
    this.recovery=Math.max(0,this.recovery-dt)
@@ -916,11 +934,17 @@ export class Run{
        this.routeBonus+=f.reward[choice<0?0:1]
      }
    }
-   if(insideGate(s)||s>=bund-17&&s<bund)this.lane=0
+   if(approachBike(s)||insideGate(s)||s>=bund-17&&s<bund)this.lane=0
    if(s>=entry&&s<exit){
      this.distance=entry;this.x=this.y=this.vy=this.slide=this.jumps=this.wall=0;return
    }
    if(this.skating)this.steerBoard(dt)
+   else if(this.motoring){
+     // Critically damped steering keeps a reversal continuous at low frame rates.
+     const delta=this.x-this.lane*lane,k=Math.exp(-14*dt),v=this.steerVelocity+14*delta
+     this.x=this.lane*lane+(delta+v*dt)*k
+     this.steerVelocity=(this.steerVelocity-14*v*dt)*k
+   }
    else this.x+=(lane*this.lane-this.x)*(1-Math.exp(-dt*13))
    const wall=ramps.find(a=>a.side===this.lane&&s>=a.start&&s<a.end-2)
    if(this.y>0&&wall&&Math.abs(this.x)>1.65)this.wall=wall.side

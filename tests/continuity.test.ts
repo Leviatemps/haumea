@@ -54,7 +54,7 @@ test('a magnetic coin and its glow follow the same flight until contact, even as
     frames++
     game.update(RULES.step)
   }
-  assert.ok(frames>40&&lastX<.01&&lastZ<.08)
+  assert.ok(frames>=Math.floor(coin.s/RULES.startSpeed/RULES.step)-1&&lastX<.01&&lastZ<.08)
   assert.equal(game.buffs.magnet,0)
   assert.ok(game.s>=coin.s)
   assert.equal(game.coins,1)

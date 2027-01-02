@@ -18,7 +18,7 @@ test('a second jump preserves altitude and requires landing before another jump'
 test('double jump clears a rock without passing through a pillar',()=>{
  for(const kind of ['rock','pillar'] as const){
   const g=new Sim()
-  g.items.splice(0,g.items.length,{id:5,kind,s:7,x:0,y:0,taken:false})
+  g.items.splice(0,g.items.length,{id:5,kind,s:g.speed*.775,x:0,y:0,taken:false})
   g.input('up');g.update(.4);g.input('up');g.update(1)
   assert.equal(g.hearts,kind==='rock'?3:2)
  }

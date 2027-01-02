@@ -28,7 +28,7 @@ for(const branch of [-1,1] as const)for(const fps of [30,60]){
 }
 test('After two hard hits and one sheet the last half heart is lost at the gap',()=>{
  const g=new Dispatch()
- g.update(8)
+ while(g.s<80&&!g.ended)g.update(1/60)
  assert.equal(g.hearts,.5)
  assert.ok(!g.ended&&g.s>70&&g.s<90)
  g.update(60)
@@ -52,6 +52,8 @@ test('Firenze permits one airborne jump and a spin, and never collects missed fl
  assert.equal(g.jumpTime,t)
  g.update(.81)
  assert.equal(g.y,0)
+ g.items=g.items.filter(o=>o.s<g.s-1)
+ assert.ok(g.items.length>0&&g.coins===0)
  g.input('left')
  g.update(.07)
  assert.equal(g.coins,0)
@@ -79,8 +81,8 @@ for(const fps of [20,60])test('Two full 5 km deliveries, all forks and speed cap
    }
    const distance=g.distance
    g.update(1/fps)
-   assert.ok(g.distance>distance&&g.distance-distance<=20/fps+1e-8)
-   assert.ok(g.speed>=38/3.6&&g.speed<=72/3.6)
+   assert.ok(g.distance>distance&&g.distance-distance<=(96/3.6)/fps+1e-8)
+   assert.ok(g.speed>=48/3.6&&g.speed<=96/3.6)
    assert.ok(!previous||Math.abs(g.speed-previous)<.18)
    previous=g.speed
    assert.ok(g.score>=score)
@@ -102,7 +104,7 @@ for(const fps of [20,60])test('Two full 5 km deliveries, all forks and speed cap
 
 test('New pace targets and all six junctions reconnect at grade',()=>{
  assert.equal(finish,5000)
- assert.deepEqual([0,500,1000,2000,3000,4000,5000,10000].map(kmh),[38,43,48,55,61,66,72,72])
+ assert.deepEqual([0,500,1000,2000,3000,4000,5000,10000].map(kmh),[48,61,68,82,90,94,96,96])
  assert.equal(forks.length,6)
  for(const f of forks)for(const at of [f.at,f.at+f.length]){
    assert.equal(center(at,-1),center(at,1))

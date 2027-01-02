@@ -1,3 +1,4 @@
+import {cruiseKmh as kmh,pace} from '../pace'
 import {bridleway,clears,equestrian,relay,type Jump} from './ride'
 import {clearHazard,isHazard,streetHazards,type Hazard} from './hazards'
 import {arrange,festival,type Festival} from './festivals'
@@ -59,20 +60,7 @@ export function district(s:number,b:Branch){
  if(f&&s>=f.at&&s<f.at+f.length-28)return b===1?f.right:f.left
  return districts[sector(s)]
 }
-// Target pace by kilometre. Each rise or descent adds a bounded, smooth
-// correction. Sample once per metre so the 120 Hz physics stays cheap.
-const pace=[38,48,55,61,66,72]
-const gradient=Float32Array.from({length:finish+1},(_,s)=>
- Math.max(-2.2,Math.min(3.2,(level(s-7)-level(s+7))*.55)))
-export function kmh(distance:number){
- const km=Math.min(4,Math.floor(distance/1000))
- return distance>=finish?72:pace[km]+(pace[km+1]-pace[km])*(distance/1000-km)
-}
-export function roadSpeed(distance:number){
- const cruising=kmh(distance)
- const s=distance%finish,i=Math.floor(s)
- return Math.min(72,cruising+gradient[i]+(gradient[i+1]-gradient[i])*(s-i))
-}
+export {kmh,kmh as roadSpeed}
 // Shared by the rig, camera, input windows and simulation. The downhill
 // cable has a shallow sag and a clear run-out before the fork.
 export const wire={start:158,offer:150.5,launch:159,close:160.8,catch:164,trick:181,release:193,land:202,end:207}
@@ -247,7 +235,7 @@ export function makeRoute(lap=0,variant=0){
  for(const f of forks.slice(1)){
    for(let j=0;j<5;j++)put(f.at+15.5+j*3,'florin',0,f.gapSide as Branch)
  }
- const speedAt=(s:number)=>roadSpeed(lap*finish+s)/3.6
+ const speedAt=(s:number)=>pace(lap*finish+s)
  const route=arrange(items,variant^Math.imul(lap,0x45d9f3b),speedAt)
  // Adapt the final layout, preserving the seeded draws for the rest of town.
  const streets=streetHazards(route,()=>draw()/65536,speedAt)
@@ -354,9 +342,7 @@ export class Dispatch {
  get firstVisible(){return this.cursor}
  get speed(){
    if(this.promenade)return this.promenade==='locals'?2.4:3.5
-   const pace=roadSpeed(this.distance)/3.6
-   if(!this.riding)return pace
-   return pace+(20-pace)*ease(this.s,2600,2650)*(1-ease(this.s,2850,2900))
+   return pace(this.distance)
  }
  get choice(){const f=junction(this.s);return f&&this.s<f.at&&this.s>=f.at-forkLead(f)?f:undefined}
  get choosing(){return !!this.choice}
@@ -502,6 +488,9 @@ export class Dispatch {
    }else if(this.mountAt&&before<relay.land&&this.s>=relay.land){
      this.x=0
    }else if(this.flying){
+     // Even a grab on the last frame must align the wrists with the trolley.
+     if(this.s<=wire.catch)this.x*=1-ease(this.s,wire.catch-1,wire.catch)
+     else if(before<wire.catch)this.x=0
      this.jumpTime=(this.s-this.takeoff)/this.speed
      if(this.s<wire.catch){
        const u=(this.s-this.takeoff)/(wire.catch-this.takeoff)
@@ -515,7 +504,10 @@ export class Dispatch {
      this.jumpTime=this.y=0
    }else if(this.jumpTime){
      if(this.diving&&!this.second)this.jumpTime=Math.max(this.jumpTime,.86-this.jumpTime)
-     this.jumpTime+=dt*(this.diving?2.45:1)
+     // Keep the landing between closely spaced rooftop jumps at 96 km/h.
+     // The vertical arc and its animation use the same normalized clock.
+     const cadence=1+.105*ease(this.speed,20,96/3.6)
+     this.jumpTime+=dt*cadence*(this.diving?2.45:1)
      this.spin+=dt
      const t=Math.min(1,this.jumpTime/.86)
      this.y=(this.from+7.5*t)*(1-t)

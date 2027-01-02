@@ -25,7 +25,7 @@ test('three distinct tidal refuges stay playable at mobile frame rates and on re
     }
     while(g.s<start+455&&!g.dead){g.autoplay();g.update(1/15)}
     assert.equal(g.hearts,3)
-    assert.ok(g.time>35&&g.time<40)
+    assert.ok(Math.abs(g.time-467/g.speed)<1)
     g.reset()
     assert.equal(g.s,start-12)
     assert.deepEqual(route().map(i=>i.passage),lanes)

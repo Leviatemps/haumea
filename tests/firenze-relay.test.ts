@@ -20,7 +20,7 @@ test('The horse is on the road from the first practice frame and meets either si
    while(g.s<relay.mount){
      g.update(1/120)
      const horse=horseTrack(g)!,pose=transfer(g)
-     assert.ok(horse.at>=prev.at&&horse.at-prev.at<.2)
+     assert.ok(horse.at>=prev.at&&horse.at-prev.at<=g.speed/120+.0001)
      assert.ok(Math.abs(g.x-previousX)<.14)
      assert.ok(pose.hands>=pose.legs&&pose.arc>=0)
      prev=horse;previousX=g.x
@@ -45,7 +45,7 @@ test('Horse turns into the stable court on a missed mount and on dismount',()=>{
      g.update(1/60)
      const horse=horseTrack(g)
      if(!horse)break
-     assert.ok(horse.travel>previous.travel&&horse.travel-previous.travel<.4)
+     assert.ok(horse.travel>previous.travel&&horse.travel-previous.travel<=g.speed/60+.0001)
      if(horse.x>3.5&&previous.x<=3.5){
        crossed=true
        assert.ok(Math.abs(horse.at-(accepted?2907:2599))<4)

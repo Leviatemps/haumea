@@ -73,9 +73,14 @@ export function arrange(items:Item[],seed:number,speedAt:(s:number)=>number){
    if(code==='-')continue
    const kind=kinds[code as keyof typeof kinds]
    const speed=speedAt(start)
+   // Shorten the distance between guards on fast laps. Keep enough
+   // time for a separate swipe and keep the guild door inside its bay.
    const beat=speed*(.91+.18*draw())
-   const three=kind==='parade'&&start>1000&&hi-lo>=2*beat&&draw()<.62
-   const span=kind==='parade'?beat*(three?2:1):kind==='winch'?speed*(.73+.052*draw()):kind==='lily'?.62*speed:0
+   const closeBeat=Math.min(beat,(hi-lo)/2)
+   const three=kind==='parade'&&start>1000&&closeBeat>=.57*speed&&draw()<.62
+   const span=kind==='parade'?three?2*closeBeat:Math.min(beat,.98*(hi-lo)):
+     kind==='winch'?speed*(.73+.052*draw()):kind==='lily'?Math.min(.62*speed,16):0
+   if(kind==='parade'&&span<.57*speed)continue
    if(lo+span>hi)continue
    const at=branch?start:Math.min(Math.floor(hi-span),Math.round(lo+position*(hi-span-lo)))
    const put=(s:number,kind:Item['kind'],lane:number,second=false)=>{
@@ -86,7 +91,7 @@ export function arrange(items:Item[],seed:number,speedAt:(s:number)=>number){
    if(kind==='parade'){
      if(three){
        put(at,kind,side)
-       put(at+beat,kind,0,true)
+       put(at+closeBeat,kind,0,true)
        put(at+span,kind,flip?-side:side,true)
      }else{
        put(at,kind,flip?side:0)

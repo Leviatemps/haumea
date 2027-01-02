@@ -6,14 +6,14 @@ import {isHazard,hazards,hazardCue} from '../src/firenze/hazards'
 import {worksites} from '../src/firenze/worksites'
 import {steer} from './firenze-pilot'
 
-test('Firenze V24 – pace follows grades smoothly and wraps at the speed limit',()=>{
- assert.ok(roadSpeed(180)>kmh(180))
- assert.ok(roadSpeed(420)<kmh(420))
+test('Firenze V24 – pace follows the shared distance curve and wraps at the speed limit',()=>{
+ assert.ok(roadSpeed(180)===kmh(180))
+ assert.ok(roadSpeed(420)===kmh(420))
  for(let i=0;i<finish*2;i++){
-   assert.ok(roadSpeed(i)>=38&&roadSpeed(i)<=72)
+   assert.ok(roadSpeed(i)>=48&&roadSpeed(i)<=96)
    assert.ok(Math.abs(roadSpeed(i+1)-roadSpeed(i))<.32)
  }
- assert.equal(roadSpeed(finish),72)
+ assert.equal(roadSpeed(finish),96)
 })
 
 test('All eight street hazards keep a clear approach and consistent guidance',()=>{

@@ -9,9 +9,9 @@ import {leafAngle,reverseX,vanSwing} from '../src/shanghai/evening'
 test('Shanghai · deux quarts de tour puis trois, deux et une voie dans les lilong',()=>{
  for(const [a,b,k] of [[4061,4097,1],[4097,4133,-1]])
    assert.ok(Math.abs(at(along(b)).a-at(along(a)).a-k*Math.PI/2)<1e-8)
- assert.equal(finish,4500)
+ assert.equal(finish,5000)
  for(let seed=0;seed<routeCount;seed++){
-   const extension=route(seed).filter(o=>o.s>=4000)
+   const extension=route(seed).filter(o=>o.s>=4000&&o.s<4500)
    assert.equal(extension.length,13)
    const viable=(s:number)=>{
      const o=extension.find(o=>o.s===s)

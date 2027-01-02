@@ -72,7 +72,7 @@ test('Shanghai · positions des mains, dépassement du joggeur et réaction aux 
  }
 })
 
-test('Shanghai · 4 500 m sans choc, une seule action par geste, cadence mobile irrégulière',()=>{
+test('Shanghai · 5 000 m sans choc, une seule action par geste, cadence mobile irrégulière',()=>{
  for(let seed=0;seed<8;seed++){
    const g=new Run(seed)
    let signal='',delay=0,acted=false,mounted=false

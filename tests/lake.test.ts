@@ -13,12 +13,12 @@ function drive(s:Sim,to:number) {
 }
 
 test('pace increases continuously, with a limit for human reaction time',()=>{
-  assert.equal(pace(0),9)
-  for(let m=1;m<=2400;m++){
+  assert.equal(pace(0),48/3.6)
+  for(let m=1;m<=4500;m++){
     const change=pace(m)-pace(m-1)
-    assert.ok(change>0&&change<.015)
+    assert.ok(change>=0&&change<.015)
   }
-  assert.equal(pace(2400),RULES.maxSpeed)
+  assert.equal(pace(4500),RULES.maxSpeed)
   assert.equal(pace(50000),RULES.maxSpeed)
 })
 

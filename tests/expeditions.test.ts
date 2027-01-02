@@ -1,4 +1,3 @@
-import {tideSpeed} from '../src/sim/tides'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Sim, hazard, RULES} from '../src/sim'
@@ -117,7 +116,7 @@ test('pursuit at each half-kilometre marker accelerates and pays a single standa
       assert.ok(game.chase)
       assert.equal(game.drain().filter(o=>o.type==='roar').length,1)
       advance(game,start+29)
-      const base=game.s>=game.tideStart&&game.s<game.tideStart+450?tideSpeed:pace(game.s)
+      const base=pace(game.metres)
       assert.ok(game.speed>=base*1.07)
       advance(game,start+57)
       game.drain()

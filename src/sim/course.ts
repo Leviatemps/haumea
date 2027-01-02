@@ -1,3 +1,4 @@
+import {pace,startKmh,limitKmh} from '../pace'
 import {tidalIndex,tidalRise,refuges,tideExtra} from './tides'
 import {descent as spiralDrop} from './spiral'
 import {breaks,breakWidth,downhillEnd,jumpArc,pathHeight,plunge,splitEnd,type Path} from './divide'
@@ -9,8 +10,8 @@ import {bridgeBreak,rideHeight,type Crossing} from './crossing'
 export const RULES = {
   step: 1 / 120,
   lane: 1.95,
-  startSpeed: 9,
-  maxSpeed: 21,
+  startSpeed: startKmh/3.6,
+  maxSpeed: limitKmh/3.6,
   jumpHeight: 1.68,
   jumpTime: .86,
   slideTime: .88,
@@ -54,13 +55,7 @@ export function hazard(kind: Kind): kind is Hazard {
     || kind === 'branch' || kind === 'gate' || kind === 'gap' || kind === 'grate' || kind === 'pendulum' || kind === 'roller' || kind === 'breach'
 }
 
-export function pace(s: number) {
-  // Keep the first corner approachable, then leave room for later gains.
-  if (s < 160) return RULES.startSpeed + 2.3 * s / 160
-  if (s < 600) return 11.3 + 4.2 * (s - 160) / 440
-  if (s < 1400) return 15.5 + 3.5 * (s - 600) / 800
-  return Math.min(RULES.maxSpeed, 19 + 2 * (s - 1400) / 1000)
-}
+export {pace}
 
 // Independent random streams for each straight. Generating terrain on demand for the
 // camera must never perturb the sequence of hazards, pickups, or turn directions.

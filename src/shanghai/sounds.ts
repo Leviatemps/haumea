@@ -1,3 +1,4 @@
+import {pickup,dropoff,saddle} from './scooter'
 import {StreetVoices} from './voices'
 import {platformCueIndex,platformCues} from './lineTwo'
 import {acoustics} from './acoustics'
@@ -23,6 +24,7 @@ export class ShanghaiSounds{
    return ()=>{gain.gain.setTargetAtTime(0,ctx.currentTime,.015);player.stop(ctx.currentTime+.06)}
  })
  private roadPan?:StereoPannerNode
+ private drive?:{source:AudioBufferSourceNode,filter:BiquadFilterNode,level:GainNode,echo:GainNode}
  private gearPan?:StereoPannerNode
  private rotor?:AudioBufferSourceNode
  private rotorPan?:StereoPannerNode
@@ -120,6 +122,39 @@ export class ShanghaiSounds{
    source.onended=()=>this.railSources.delete(source)
    source.start(0,c.offset,c.duration)
  }
+ // Resample the low end of the road recording. The rolling pitch follows
+ // actual wheel speed, with a single short reflection inside the tunnel.
+ private motor(g:Run,now:number){
+   const ctx=this.ctx!,s=g.distance,buffer=this.sounds.get('avenue')
+   if(!buffer||s<pickup-9||s>dropoff+21){
+     if(this.drive){
+       this.drive.level.gain.setTargetAtTime(0,now,.024)
+       this.drive.source.stop(now+.16)
+       this.drive=undefined
+     }
+     return
+   }
+   if(!this.drive){
+     const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter()
+     const level=ctx.createGain(),echo=ctx.createGain(),delay=ctx.createDelay()
+     filter.type='bandpass';filter.Q.value=1.62
+     level.gain.value=echo.gain.value=0
+     source.loop=true;source.buffer=buffer
+     source.connect(filter).connect(level).connect(this.out!)
+     delay.delayTime.value=.093
+     level.connect(delay).connect(echo).connect(this.out!)
+     source.start()
+     this.drive={source,filter,level,echo}
+   }
+   const {source,filter,level,echo}=this.drive
+   const power=Math.min(1,g.speed/33.33)*(1-.27*g.braking)
+   const tunnel=smooth(s,4645,4656)*(1-smooth(s,4754,4765))
+   const fade=smooth(s,pickup-7,pickup)*(1-smooth(s,dropoff,dropoff+16))
+   source.playbackRate.setTargetAtTime(.57+power*.77,now,.096)
+   filter.frequency.setTargetAtTime(89+power*148,now,.079)
+   level.gain.setTargetAtTime(fade*(.26+power*.51),now,.07)
+   echo.gain.setTargetAtTime(.39*tunnel,now,.1)
+ }
  private tone(start:number,end:number,duration:number,level:number){
    const ctx=this.ctx!,t=ctx.currentTime
    const osc=ctx.createOscillator(),gain=ctx.createGain()
@@ -136,6 +171,7 @@ export class ShanghaiSounds{
    const now=this.ctx.currentTime
    if(!this.skate&&(g.skating||g.distance>=skateJump-22&&g.distance<skateJump))this.skate=new SkateAudio(this.ctx,this.out)
    this.skate?.update(g)
+   this.motor(g,now)
    const sound=flightMix(g.distance,g.transfer)
    if(!this.flight&&g.distance>bund-86&&g.distance<=bund)this.flight=new FlightAudio(this.ctx,this.out)
    this.flight?.update(g,sound)
@@ -154,6 +190,6 @@ export class ShanghaiSounds{
    if(!this.tether&&g.attached)this.tone(460,84,.18,.12)
    if(g.hearts<this.hearts)this.tone(145,38,.3,.28)
    this.lift=g.elevator;this.tether=g.attached;this.hearts=g.hearts
-   this.foot.update({jumpTime:g.jumps,doubleJump:g.jumps>1,slide:g.slide,y:g.y,flying:g.flying,speed:g.speed},phase,g.elevator||g.airborne||g.skating?undefined:garden(g.distance)?'wood':tunnel>.5?'tile':'stone',now)
+   this.foot.update({jumpTime:g.jumps,doubleJump:g.jumps>1,slide:g.slide,y:g.y,flying:g.flying,speed:g.speed},phase,g.elevator||g.airborne||g.skating||saddle(g.distance)>.38?undefined:garden(g.distance)?'wood':tunnel>.5?'tile':'stone',now)
  }
 }

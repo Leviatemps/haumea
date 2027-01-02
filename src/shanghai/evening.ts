@@ -1,8 +1,10 @@
+import {motorEvent,trafficContact} from './scooter'
 import type {Hazard} from './course'
 
 // Keep the simulation independent of the renderer. All motion is a function
 // of station, so a replay and a slow frame see exactly the same openings.
 export const eveningLabels={
+ merge:'Insertion',chicane:'Chicane',works:'Travaux',convoy:'Taxis',
  reverse:'Sortie de garage',tire:'Pneu en mouvement',van:'Fourgon',gate:'Passage étroit',
  doorway:'Porte',bikeLane:'Cycliste',parcel:'Porteur',wash:'Linge',pot:'Casiers',hood:'Hotte',
  rail:'Barrière',shutter:'Rideau métallique',taxicab:'Portière du taxi',exit:'Groupe de fêtards',
@@ -74,6 +76,17 @@ export function eveningEvents(seed:number){
  add(4399,'hood')
  add(4435,'parcel',flip)
  add(4469,'doorway',side)
+ // Median gaps alternate with side exits, always reachable in one gesture.
+ add(4553,'merge',side)
+ add(4604,'convoy',0)
+ add(4647+offset,'chicane',-flip)
+ add(4695,'works',0)
+ add(4736,'merge',-side)
+ add(4778,'convoy',0)
+ add(4818,'works',flip)
+ add(4857,'chicane',0)
+ add(4942,'rail')
+ add(4973,'courier',side)
  return events
 }
 
@@ -137,6 +150,7 @@ export function struck(o:Hazard,s:number,x:number){
 }
 export function eveningContact(o:Hazard,s:number,x:number,y:number,slide:number){
  const d=s-o.s
+ if(motorEvent(o))return trafficContact(o,s,x)
  if(o.evening==='reverse')return Math.abs(d)<1.2&&Math.abs(x+o.lane*reverseX(d))<2.56
  if(o.evening==='van'){
    const u=vanX+x*o.lane,a=vanSwing(d),dz=d+2.4

@@ -1,4 +1,3 @@
-import {immersion,tideSpeed} from './sim/tides'
 import {neckLength,neckStart,squeeze,loopSqueeze} from './sim/narrow'
 import {breakWidth,decisionEnd,downhillEnd,jumpArc,sideOffset,splitEnd} from './sim/divide'
 import {PracticeDuel,duelSpeed,dodgeDuration,actionCue} from './sim/duels'
@@ -267,7 +266,7 @@ export class Sim {
       this.s=this.spiralPractice==='marees'?this.tideStart-12:this.spiralPractice==='cascades'?this.course.frontier+2*288+48+36:this.spiralStart-36
       this.course.extend(this.s)
       this.course.extend(this.s)
-      this.speed=this.spiralPractice==='marees'?tideSpeed:pace(this.s)
+      this.speed=pace(this.metres)
       this.grace=this.spiralPractice==='marees'?.45:2
     }
     this.lastTurn = undefined
@@ -435,18 +434,11 @@ export class Sim {
     const arena=this.arena
     const wet = this.gliding
     const current = wet ? 1 + .14 * Math.sin(Math.PI * (this.s % district) / district) : 1
-    // Alternate steep runs with a short recovery in each clear hall.
     const sector=this.biome(this.s)
-    const phase=this.s%48
-    const down=sector==='hill'||sector==='falls'||sector==='cliff'
-    const wave=down?Math.max(0,Math.sin(phase*Math.PI/(sector==='hill'?48:24))):
-      this.s>190&&(sector==='jungle'||sector==='vault')?-.68*Math.sin(phase*Math.PI/48)**2:0
     const rush=this.chase ? 1+.08*Math.sin(Math.PI*this.chaseDistance/58):1
-    const grade=this.coaster?(this.height(this.s+3)-this.height(this.s-3))/6:0
-    const momentum=1-Math.max(-.105,Math.min(.06,grade*.16))
-    this.speed = momentum * pace(Math.max(0,this.s)) * current * (this.chase?1:1+.105*wave) * rush * (this.buffs.boost > 0 ? 1.18 : 1)
+    // Distance on the HUD includes the optional approach to the cart or raft.
+    this.speed = pace(this.metres) * current * rush * (this.buffs.boost > 0 ? 1.18 : 1)
     if (this.buffs.boost > 0 || this.buffs.star > 0) this.grace = invulnerability
-    if(this.practice<0)this.speed+=(tideSpeed*rush-this.speed)*immersion(this.s-this.tideStart)
     if(arena)this.speed=duelSpeed(arena.boss)
     this.s += this.speed * step
     this.victory=Math.max(0,this.victory-step)
@@ -625,7 +617,7 @@ export class Sim {
   }
 
   /** Swept longitudinal interval against each obstacle. At the maximum boosted
-   * speed a substep is <26 cm, including through a dropped rendering frame.
+   * speed a substep is <33 cm, including through a dropped rendering frame.
    */
   private collide(from: number) {
     let unsupported = false

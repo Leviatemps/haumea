@@ -92,7 +92,7 @@ test('Shanghai · la course s’arrête au troisième choc, jamais après',()=>{
  assert.equal(g.holding,false)
 })
 
-test('Shanghai · 4,5 km et trois cœurs en suivant les signaux sur les deux tracés à 15, 30, 60 et 120 Hz',()=>{
+test('Shanghai · 5 km et trois cœurs en suivant les signaux sur les deux tracés à 15, 30, 60 et 120 Hz',()=>{
  for(const seed of [0,1])for(const fps of [15,30,60,120]){
    const g=new Run(seed)
    let cue='',delay=0

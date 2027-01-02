@@ -3,7 +3,6 @@ export const tidalLength=450
 // A 30 m exit keeps the next junction on the 48 m district grid.
 export const tideExtra=240
 export const refuges=[66,216,366] as const
-export const tideSpeed=12.5
 export function immersion(d:number){
   const u=Math.max(0,Math.min(1,(d+42)/42,(480-d)/30))
   return u*u*(3-2*u)

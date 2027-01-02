@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {motorEvent,trafficPose} from './scooter'
 import {localObstacle} from './lilong'
 import {grime,afterHours} from './afterHours'
 import {at} from './avenue'
@@ -17,7 +18,7 @@ const shops=[
  ['小笼包','DUMPLINGS','#ffac53'],['茶  室','TEA HOUSE','#51ffcb'],
  ['红  灯','RED LANTERN','#ff383d'],['花样年华','COCKTAILS','#f86dce'],
  ['烧烤','STREET GRILL','#ff8a36'],['唱片行','VINYL  •  RECORDS','#7cdcff'],
- ['巨鹿路','JULU RD.','#69d9ff'],['富民路','FUMIN RD.','#69d9ff'],['终点','FINISH   /   4.5 KM','#67ffdc'],
+ ['巨鹿路','JULU RD.','#69d9ff'],['富民路','FUMIN RD.','#69d9ff'],['终点','FINISH   /   5 KM','#67ffdc'],
  ['汽车维修','AUTO SERVICE','#ff9e47'],['石库门','SHIKUMEN','#ffd588'],['面馆','NOODLES','#ff7640']
 ]
 const signs=shops.map((_,i)=>quad((i+.005)/shops.length,(i+.995)/shops.length))
@@ -145,7 +146,7 @@ function streetSurface(){
        colour+=vec3(.133,.078,.032)*stain.b*dirtMask+neon*.074*stain.g*dirtMask;
        if(s>=3990.){
          float garage=smoothstep(3990.,4020.,s)*(1.-smoothstep(4178.,4200.,s));
-         float lane=smoothstep(4185.,4202.,s);
+         float lane=smoothstep(4185.,4202.,s)*(1.-smoothstep(4503.,4515.,s));
          float kitchen=smoothstep(4348.,4351.,s)*(1.-smoothstep(4418.,4422.,s));
          float spill=smoothstep(.22,.62,stain.r+stain.g*.65+grain*.33);
          vec3 wetRoad=stone*vec3(.11,.134,.15)+wet*vec3(.066,.077,.098);
@@ -374,13 +375,116 @@ export function nightDistrict(block:(z:number)=>Parts,heritage:T.Texture,fronts:
    light(club,i%2?0x8e5aff:0xff2787,0,4.42+i*.5,-.61,6.68+i*1.22,.116,.08)
  }
  sign(club,0,0,7.56,-.56,6.62)
+ // A wet boulevard opens out from the last courtyard. Short strips follow
+ // the curve at the same stations as the route and the vehicle wheels.
+ const avenue=random(632)
+ for(let s=4510;s<finish+40;s+=2){
+   const p=cell(s)
+   const tunnel=s>=4650&&s<4760
+   for(const k of [-1,1]){
+     const quay=k>0&&s>=4890
+     rail(p,s,k*5.87,.046,0x51485a,3.98,.11)
+     rail(p,s,k*3.93,.105,0xcac1b1,.18,.21)
+     if(s<4890){
+       rail(p,s,k*3.48,.018,0xf5bd46,.09,.022)
+       if(s%6===0)rail(p,s,k*.97,.013,0xffefcd,.091,.018)
+     }
+     if(s%10===0){
+       const end=site(s,k*4.12)
+       if(tunnel){
+         end.box(ink,0,3.11,0,.49,6.22,.84)
+         light(end,0xffba57,0,1.22,-.43,.39,.118,.043)
+       }else{
+         end.rod(ink,0,2.88,0,.108,5.75,.108)
+         end.box(ink,-k*.68,5.72,0,1.47,.115,.141)
+         light(end,peach,-k*1.17,5.61,0,.78,.1,.26)
+         end.put(flat,lightPool,gold,-k*1.17,5.6,-.16,3.12,2.72,1)
+         end.put(flat,lightPool,gold,-k*1.35,.043,0,3.9,6.32,1,-Math.PI/2)
+       }
+     }
+     if(quay){
+       rail(p,s,6,.51,ink,.1,.98)
+       rail(p,s,6,1.15,0xc4bdd2,.131,.105)
+       rail(p,s,6,.81,0xffb875,.051,.056,true)
+       site(s,6).rod(ink,0,.62,0,.122,1.23,.122)
+       continue
+     }
+     if(tunnel){
+       rail(p,s,k*5.07,3.2,0x313044,.48,6.4)
+       for(const y of [.64,1.32,3.12,4.16])rail(p,s,k*4.79,y,0x767585,.12,.064)
+       rail(p,s,k*4.68,1.46,k>0?0xff4924:0x48ccf8,.061,.071,true)
+       rail(p,s,k*2.99,5.786,0xc0eaff,.27,.12,true)
+     }else if(s%10===0){
+       const b=site(s+5),height=12+avenue()*21,a=-k*Math.PI/2
+       const i=Math.floor(avenue()*8)
+       b.box(ink,k*12,height/2,0,8.94,height,12.9)
+       b.put(wall[i%5],newer,0xabbad5,k*7.5,height/2,0,11.4,height,1,0,a)
+       for(const j of [-1,1]){
+         b.put(bays[(i+(j>0?1:0))%8],shop,0xffffff,k*7.24,1.86,j*2.46,4.74,3.57,1,0,a)
+         b.box(coal,k*7.13,1.89,j*4.87,.29,3.76,.18)
+       }
+       const tint=[0x72e7ec,0xff6435,0xf6b568,0xff5282][i%4]
+       b.box(ink,k*6.66,3.71,0,1.83,.21,10.32)
+       light(b,tint,k*5.71,3.66,0,.075,.081,9.97)
+       if(i!==3){
+         b.box(ink,k*6.46,5.296,1.23,2.34,.092,.11)
+         sign(b,i,k*5.977,4.76,1.115,2.29)
+       }
+       if(i<4)for(const yaw of [0,1.44])b.put(flat,tree,0x869989,k*5.37,3.55,-2.77,4.26,7.1,1,0,yaw)
+       else if(i===7)parked(site(s+3,k*5.78),shadow,i%5)
+     }
+   }
+   if(tunnel)rail(p,s,0,6.13,0x202634,11.6,.53)
+ }
+ for(const s of [4522,4620,4794,4880,4958]){
+   const p=site(s)
+   for(let j=-5;j<=5;j++)p.box(0xbab9b1,j*.604,.024,0,.344,.024,2.59)
+   p.rod(ink,-4.37,3.09,0,.166,6.18,.166)
+   p.box(ink,-1.69,6.074,0,5.47,.12,.13)
+   p.box(ink,.39,5.63,0,1.49,.74,.23)
+   for(const j of [-1,0,1])p.rod(j===1?0x37fc96:0x353435,.39+.44*j,5.64,-.136,.334,.061,.334,Math.PI/2)
+   p.put(flat,lightPool,0x20ff82,.83,5.64,-.23,1.53,1.53,1)
+ }
+ // Violet ripples below the promenade and a lit skyline across the river.
+ for(let s=4890;s<finish+50;s+=10){
+   const p=site(s+5)
+   p.put(flat,water,0xffffff,34,-.026,0,54,23,1,-Math.PI/2)
+   if(s%20===0){
+     const x=42+avenue()*9,h=14+avenue()*48
+     p.box(ink,x,h/2,0,13,h,16)
+     for(let j=2;j<h;j+=3.8)light(p,j%3<1?peach:0x85eefa,x-6.57,j,0,.07,.217,14.4)
+   }
+ }
  afterHours(site,light,sign,lightPool,shadow)
  return (t:number)=>{tick.value=t}
 }
 
 export function nightObstacle(p:Parts,shade:T.Material,o:Hazard,s:number,t:number){
  const d=s-o.s
- if(o.s>=4000&&o.evening!=='shutter')return localObstacle(p,shade,o,s,t)
+ if(motorEvent(o)){
+   for(let k=-1;k<=1;k++){
+     if(k===o.lane)continue
+     const v=trafficPose(o,s,k),q=at(along(v.z),v.x)
+     p.frame(q.x,q.z,q.a+v.yaw)
+     if(v.cones){
+       p.box(ink,0,.074,0,1.66,.14,.62)
+       for(const a of [-1,1]){
+         p.rod(0xc64e22,a*.69,.51,0,.124,.94,.124)
+         light(p,Math.sin(t*7)>0?gold:0xff581b,a*.69,1.046,0,.17,.159,.17)
+       }
+       p.box(0xd14212,0,.591,0,1.71,.483,.14)
+       for(let j=-2;j<=2;j++)p.box(0xffefd9,j*.322,.591,-.081,.169,.48,.034,0,0,o.lane>k?-.38:.38)
+     }else{
+       p.put(flat,shade,0xffffff,0,.021,0,2.38,5.63,1,-Math.PI/2)
+       const taxi=o.evening==='convoy'
+       automobile(p,taxi?k>0?0x328c84:0xebb535:o.evening==='merge'?k?0x9b2b26:0xedece4:0x46525b,taxi,v.travel,
+         {braking:d> -19,indicator:v.yaw&&Math.sin(t*9)>0?-k:0,steering:v.yaw})
+       p.put(flat,lightPool,0xf63828,0,.033,-2.62,2.17,3.49,1,-Math.PI/2)
+     }
+   }
+   return
+ }
+ if(o.s>=4000&&o.s<4500&&o.evening!=='shutter')return localObstacle(p,shade,o,s,t)
  if(o.evening==='taxicab'){
    const k=-o.lane
    atStreet(p,o.s,2.39*k)

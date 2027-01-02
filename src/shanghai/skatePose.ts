@@ -185,5 +185,55 @@ export function skatePose(root:T.Group){
      node.position.lerp(p,1-weight);node.quaternion.slerp(q,1-weight)
    }
  }
- return {reset,apply,board}
+ // In the rig frame +Z is forward. Solve from the hip and shoulder
+ // sockets so the feet and wrists stay on their targets while banking.
+ function drive(weight:number,brake:number,lean:number,t:number,leaving:boolean){
+   if(weight<=0)return
+   for(const {node,p,q} of saved){p.copy(node.position);q.copy(node.quaternion)}
+   dirty=true
+   root.position.setScalar(0);root.quaternion.identity();model.quaternion.identity()
+   const rise=Math.sin(weight*Math.PI),bow=.27-.13*brake+.072*rise+.012*Math.sin(10*t)
+   pelvis.parent!.updateWorldMatrix(true,false)
+   inverse.copy(pelvis.parent!.matrixWorld).invert()
+   pelvis.position.set(0,.902+.068*rise,-.214+.035*brake).applyMatrix4(inverse)
+   orient(pelvis,0,bow*.38)
+   orient(spine,0,bow)
+   orient(back,0,bow)
+   orient(chest,0,bow)
+   orient(neck,-lean*.25,bow*.52,-lean*.34)
+   orient(head,-lean*.6,.046,-lean*.57)
+   for(let i=0;i<2;i++){
+     const side=i===0?1:-1
+     const {thigh,calf,foot,upper,lower}=legs[i]
+     hip.copy(thigh.position).applyMatrix4(thigh.parent!.matrixWorld)
+     const step=side===(leaving?1:-1)?rise:0
+     ankle.set(side*(.173+step*.23),.411-.217*step,.126-.22*step)
+     axis.subVectors(ankle,hip)
+     const d=axis.length(),along=(upper*upper-lower*lower+d*d)/(2*d)
+     axis.normalize()
+     knee.set(.29*side,0,1).projectOnPlane(axis).setLength(Math.sqrt(Math.max(0,upper*upper-along*along)))
+     knee.add(hip).addScaledVector(axis,along)
+     orient(thigh,.15*side,Math.PI);aim(thigh,calf,knee)
+     orient(calf,0,Math.PI);aim(calf,foot,ankle)
+     orient(foot,.135*side,2.03)
+     const [arm,elbow,hand]=arms[i]
+     arm.parent!.updateWorldMatrix(false,false);arm.updateWorldMatrix(false,false)
+     hip.setFromMatrixPosition(arm.matrixWorld)
+     tip.set(.267*side,1.139,.356)
+     axis.subVectors(tip,hip)
+     const a=elbow.position.length(),b=hand.position.length(),l=axis.length()
+     const reach=(a*a-b*b+l*l)/(2*l)
+     axis.normalize()
+     knee.set(side*.68,-1,-.28).projectOnPlane(axis).setLength(Math.sqrt(Math.max(0,a*a-reach*reach)))
+     knee.add(hip).addScaledVector(axis,reach)
+     aim(arm,elbow,knee);elbow.updateWorldMatrix(false,false)
+     aim(elbow,hand,tip)
+     hand.rotateX(.21*side)
+   }
+   model.rotation.set(0,Math.PI,0)
+   if(weight<1)for(const {node,p,q} of saved){
+     node.position.lerp(p,1-weight);node.quaternion.slerp(q,1-weight)
+   }
+ }
+ return {reset,apply,board,drive}
 }

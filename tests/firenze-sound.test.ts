@@ -74,9 +74,9 @@ test('Firenze plays local cues from actual movement, and stops the pulley on rel
    life(s,now,center(s),flock,1,g.speed,g.items)
    frame()
  }
- for(let s=985;s<1002;s+=.5)market(s)
+ for(let s=980;s<992;s+=.5)market(s)
  assert.equal(count('gallo'),0)
- for(let s=1002;s<1100;s+=.5)market(s)
+ for(let s=992;s<1100;s+=.5)market(s)
  assert.equal(count('gallo'),1)
  assert.ok(count('passi')>0)
  assert.ok(count('piazza')>0)

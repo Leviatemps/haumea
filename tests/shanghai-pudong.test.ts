@@ -64,7 +64,7 @@ test('Shanghai · 32 parcours complets avec gestes séparés, sans perdre de cœ
      delay+=dt;g.update(dt)
      assert.equal(g.hearts,3,seed+' · '+g.hit+' à '+g.distance)
    }
-   assert.equal(g.distance,bund+2800)
+   assert.equal(g.distance,bund+3300)
  }
  assert.equal(layouts.size,32)
 })

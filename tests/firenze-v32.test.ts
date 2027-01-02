@@ -89,7 +89,7 @@ test('Keep the landing clear of late gates, even on deliveries with a second win
    if(g.items.some(o=>o.kind!=='florin'&&o.s>relay.end&&o.s<relay.land))late++
    g.s=2586;g.input('up')
    assert.ok(!g.items.some(o=>o.s>=relay.end&&o.s<relay.land&&o.kind!=='florin'))
-   g.s=2898;g.update(.98)
+   g.s=2898;g.update((2914-g.s)/g.speed)
    assert.ok(g.rolling)
    assert.equal(g.rides,0)
    assert.equal(g.hearts,3)

@@ -65,9 +65,9 @@ test('lane locks, fast reversals, jump buffer and dive roll', () => {
 
 test('idle player collides, freezes distance, enters defeat, resets without any previous state', () => {
   const sim = new Sim()
-  sim.update(5)
+  go(sim,45,false)
   assert.equal(sim.hearts,2)
-  sim.update(1.5)
+  go(sim,65,false)
   assert.equal(sim.hearts,1)
   sim.update(3)
   assert.equal(sim.hearts,0)
@@ -125,7 +125,7 @@ test('bonus effects, score growth, shield consumption and off-lane attraction', 
     if (kind === 'boost') assert.ok(game.speed > 10)
     if (kind === 'double') assert.equal(game.multiplier, 2)
     if (kind === 'magnet') {
-      game.items.push({ id: -2, kind: 'coin', s: 5, x: -RULES.lane, y: 1.8, taken: false })
+      game.items.push({ id: -2, kind: 'coin', s: game.s+game.speed*.3, x: -RULES.lane, y: 1.8, taken: false })
       game.update(.25)
       assert.equal(game.coins, 0)
       game.update(.1)

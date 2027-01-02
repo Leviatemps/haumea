@@ -79,6 +79,22 @@ function frame(p:Parts,bike:boolean,travel:number,paint:number,lit:boolean,close
    }
  }
 }
+// The player rides a light electric step-through with a two-level saddle.
+export function playerScooter(p:Parts,travel:number,brake:number){
+ frame(p,false,travel,0xf14d22,true,true)
+ p.put(fairing,matte,0xf65a21,0,.517,-.544,.532,.287,.557)
+ p.put(fairing,matte,tire,0,.724,-.562,.473,.101,.509)
+ for(const side of [-1,1]){
+   tube(p,chrome,.687,-.787,.737,-.511,.031,.236*side)
+   p.put(fairing,matte,0x263542,.246*side,.462,-.413,.022,.086,.423)
+   p.put(cube,glow,0xffa236,.216*side,.603,-.805,.055,.049,.044)
+ }
+ p.put(fairing,matte,0x2b2630,0,.59,-.823,.41,.154,.059)
+ p.put(fairing,glow,brake>.08?0xff7762:0xff2217,0,.608,-.856,.347,.042+.065*brake,.029)
+ p.box(tire,0,.377,-.791,.263,.165,.053,.18)
+ p.box(0x66c0b9,0,.389,-.826,.227,.104,.019,.18)
+ for(let i=-2;i<=2;i++)p.box(0x163948,.036*i,.39,-.839,.022,.048,.01)
+}
 export function parked(p:Parts,shade:T.Material,index:number,repair=false){
  p.put(flat,shade,0xffffff,0,.021,0,1.54,2.44,1,-Math.PI/2)
  frame(p,false,0,colors[index],false,false,repair)

@@ -1,5 +1,8 @@
 import {dark,dusk,nightSlope} from './evening'
 import {underground,onboard} from './metroPath'
+import {scooterMotion,pickup,dropoff} from './scooter'
+import {playerScooter} from './couriers'
+import {Parts,flat} from './geometry'
 import {skateboard} from './skate'
 import {stride} from './stride'
 import {ride} from './skateMotion'
@@ -42,6 +45,9 @@ export async function view(canvas:HTMLCanvasElement){
  const leaves=foliage()
  const [city,{hero,wind,wrist,body,atlas,walkCycle,look,resetHead}]=await Promise.all([district(scene,leaves,settings.shadows),runner()])
  scene.add(hero.root)
+ const scooter=new T.Group(),bike=new Parts(scooter,true),tireShade=shadowMaterial(),lights=new Parts(scene,true)
+ const lamp=new T.MeshBasicMaterial({map:tireShade.map,transparent:true,opacity:.31,blending:T.AdditiveBlending,depthWrite:false})
+ scene.add(scooter)
  const board=skateboard(scene),stance=skatePose(hero.root)
  // Compile the hidden deck and instanced wheels with street lighting before play.
  if(render.extensions.has('KHR_parallel_shader_compile'))await render.compileAsync(board.axle,camera,scene)
@@ -74,6 +80,8 @@ export async function view(canvas:HTMLCanvasElement){
  function draw(g:Run,dt:number){
    const s=g.distance,z=g.trackZ+(g.airborne&&g.transfer>duration/2?river:0),u=g.x,y=floor(s),origin=at(z)
    const r=ride(g)
+   const motor=s>=pickup-70&&s<dropoff+42?scooterMotion(g,at(z+5).a-at(z-5).a):undefined
+   const seated=motor?.load??0
    const light=exposure(s)
    const tunnel=underground(s)
    // Broad cool light from the station strips and a softer cabin fill.
@@ -107,7 +115,7 @@ export async function view(canvas:HTMLCanvasElement){
    const arch=smooth(s,4286,4294)*(1-smooth(s,4301,4309))
    const follow=(portrait?.76:.39)*(1-.69*arch)
    const glide=settings.motion?r.camera:0
-   const dist=(portrait?4.18:4.73)+swing*2.35+glide*(.16+.24*r.air)
+   const dist=(portrait?4.18:4.73)+seated*.66+swing*2.35+glide*(.16+.24*r.air)
    const offset=swing*(span?.side??0)*(portrait?1.84:3.88)*(settings.motion?1:0)
    const camZ=z-dist
    const pan=panorama*(settings.motion?1:.42)
@@ -135,7 +143,7 @@ export async function view(canvas:HTMLCanvasElement){
    if(tunnel)cam.x=g.pathX(camZ,u*follow)
    // Orbit around the chest, with the entire camera path inside the closed car.
    const radius=T.MathUtils.lerp(portrait?2.36:2.68,portrait?.64:.655,close)
-   camera.position.set(cam.x+lift*radius*Math.sin(a),eye-(s>3000?dist:2.28)*incline+g.y*(g.flying?.62:.33)+2.45+1.55*swing-1.19*lift+.36*close,
+   camera.position.set(cam.x+lift*radius*Math.sin(a),eye+.233*seated-(s>3000?dist:2.28)*incline+g.y*(g.flying?.62:.33)+2.45+1.55*swing-1.19*lift+.36*close,
      -cam.z+lift*(radius*Math.cos(a)-dist))
    // Follow a slide below the awning until the camera itself clears
    // the rear supports. The canopy stays in place for the whole crossing.
@@ -179,6 +187,22 @@ export async function view(canvas:HTMLCanvasElement){
    look(g.time,pan*.45-turn*.55-preview*.22-change*.32-(g.lane*1.94-u)*.24,Math.min(1,.32+.43*smooth(s,0,350)+.17*smooth(g.speed,12,23)+motion.settle*.24+.05*Math.sin(g.time*3.1)),dt,motion)
    stance.apply(r,turn,g.time)
    if(boarding&&!boarding.hidden)stance.board(boarding)
+   lights.reset()
+   scooter.visible=!!motor
+   if(motor){
+     const m=motor,spot=at(along(m.station),m.x)
+     scooter.position.set(spot.x,0,-spot.z)
+     scooter.rotation.set(0,-spot.a-m.yaw,-m.lean,'YXZ')
+     bike.reset();bike.frame()
+     playerScooter(bike,m.travel,m.brake)
+     lights.frame(spot.x,spot.z,spot.a+m.yaw)
+     lights.put(flat,tireShade,0xffffff,0,.023,-.1,1.37,2.62,1,-Math.PI/2)
+     lights.put(flat,lamp,0xb6e5ff,0,.033,3.8,3.45,7.24,1,-Math.PI/2)
+     lights.put(flat,lamp,0xff2612,0,.042,-1.02,.92,1.08+1.14*m.brake,1,-Math.PI/2)
+     bike.flush()
+     stance.drive(m.load,m.brake,m.lean,g.time,s>dropoff-4)
+   }
+   lights.flush()
    board.draw(r)
    const runnerPos=at(z,g.pathX(s,u+wall*.46))
    const boardingYaw=approachYaw(s)
@@ -186,6 +210,10 @@ export async function view(canvas:HTMLCanvasElement){
    hero.root.position.set(runnerPos.x,y+rise+g.y+.016+.12*r.weight+r.deckLift,-runnerPos.z)
    hero.root.rotation.set(r.on?r.pitch-.46*r.pop:r.after>=0?r.pitch*r.weight:-.23*incline,-origin.a-.32*pan-angle-boardingYaw,
      .51*wall-(.22*turn+.13*change)*(1-r.weight)+bank+.38*slope,'YXZ')
+   if(motor&&seated){
+     const m=motor
+     hero.root.rotation.set(0,-origin.a-m.yaw,-m.lean,'YXZ')
+   }
    cable.visible=!!(span&&g.attached)
    if(span&&g.attached){
      hero.grip(1)
@@ -201,7 +229,7 @@ export async function view(canvas:HTMLCanvasElement){
      // Stay below the rotor disc until the chase camera clears the nose.
      camera.position.y-=.53*smooth(g.transfer,duration-1.1,duration-.11)*(1-smooth(s,bund,bund+7))
    }
-   contact.visible=r.support<.15&&!g.airborne&&g.y<.34&&!gaps.some(a=>s>=a.start&&s<a.end)
+   contact.visible=seated<.4&&r.support<.15&&!g.airborne&&g.y<.34&&!gaps.some(a=>s>=a.start&&s<a.end)
    if(contact.visible){
      hero.feet.forEach((foot,i)=>{
        foot.getWorldPosition(stamp.position)

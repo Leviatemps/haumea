@@ -6,6 +6,7 @@ import {festival,festivalCue} from './festivals'
 import {returnToMap} from '../ui/atlas'
 import {controls} from '../input'
 import {settings,storage,qa,touch,type Mode} from '../config'
+import {limitKmh} from '../pace'
 import {raceBar,updateRace,bindStats as write} from '../ui/race'
 import {loading,ready} from '../ui/interface'
 import {icon,circle} from '../ui/art'
@@ -181,7 +182,7 @@ export async function start(play=false,context?:AudioContext){
  }
  function counters(){
    if(g.promenade)write('meters',g.promenade==='locals'?'Sous les arcades':'Les artistes')
-   else updateRace(g,20)
+   else updateRace(g,limitKmh/3.6)
    write('district',g.riding?'À cheval · '+Math.floor(g.s-relay.mount)+' m':g.promenade==='locals'?(g.s<gathering+2?'Les retrouvailles':g.s<visit.stops[0]+2?'Le voyageur':g.s<visit.stops[1]+2?'Le bouquet':'La partie d’échecs'):g.promenade?'Place de la Seigneurie':g.onWire?'Tyrolienne de l’Arno':rehearsal?'Entraînement':(g.deliveries+1)+' · '+district(g.s,g.branch))
    const progress=rehearsal?(g.s-practiceStart())/(practiceEnd()-practiceStart()):g.s/finish
    el('distanceBar').style.transform='scaleX('+Math.min(1,progress)+')'

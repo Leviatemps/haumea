@@ -1,21 +1,11 @@
 // Plan coordinates use positive z for progress, converted to -Z at render time.
 // Each bend totals exactly a quarter turn, with short easements at either end.
+import {pace} from '../pace'
 import {metroY,underground,station,stationEnd} from './metroPath'
 // Centre of plot 319, the garage facing the avenue.
 export const garageStation=204+(311-204)*9.5/11
 export const entry=stationEnd+16,liftHeight=64
-// Cruise speed in km/h. The vertical trip adds no acceleration. Curves,
-// rolling resistance and station approaches still slow the actual runner.
-const speeds=[[0,48],[250,54],[500,61],[station,68],[entry+liftHeight,68],[1500,74],[2000,82],[2500,86],[3000,90],[3200,91],[3450,92],[3750,93],[4000,94],[4250,95],[4500,96]]
-export function pace(s:number){
- for(let i=1;i<speeds.length;i++){
-   const [end,high]=speeds[i]
-   if(s>end)continue
-   const [start,low]=speeds[i-1]
-   return (low+(high-low)*Math.max(0,s-start)/(end-start))/3.6
- }
- return 96/3.6
-}
+export {pace}
 export function cruise(s:number){
  const road=pace(s)
  if(s<=station||s>=stationEnd)return road
@@ -115,7 +105,9 @@ const headings=[
  [3652,0],[3694,37],[3742,-34],[3780,0],[3802,0],[3842,-20],
  [3880,0],[3910,0],[3950,30],[3985,0],[4000,0],[4036,0],[4061,-45],[4097,45],[4133,-45],[4162,0],
  [4200,0],[4232,26],[4265,-14],[4297,0],[4328,0],[4362,-19],[4392,0],
- [4424,0],[4452,29],[4480,0],[4500,0]
+ [4424,0],[4452,29],[4480,0],[4500,0],
+ [4542,0],[4598,28],[4663,-17],[4715,-17],[4783,25],[4848,-8],[4892,0],
+ [4922,0],[4962,13],[5000,0]
 ]
 const count=(headings[headings.length-1][0]-1700)*step
 const eastX=new Float64Array(count+1),eastZ=new Float64Array(count+1),eastAngle=new Float64Array(count+1)
