@@ -188,7 +188,7 @@ export async function district(scene:T.Scene,leaves:T.Material,liveShadows:boole
  pudong(block,tower,canopy,leaves,roof)
  const waterfront=riverside(scene,tower,skyline,canopy)
  if(!liveShadows)bakeDaylight(scene)
- const night=nightDistrict(block,heritage,fronts,canopy,tower)
+ const night=nightDistrict(scene,block,heritage,fronts,canopy,tower)
  const subway=metro(scene)
  const lift=elevator(scene)
  const shadow=new T.Mesh(flat,shade)
@@ -197,7 +197,7 @@ export async function district(scene:T.Scene,leaves:T.Material,liveShadows:boole
    const s=g.distance,z=g.trackZ+(g.airborne?aircraft(g.transfer).progress*river:0)
    breeze.value=settings.motion&&settings.fx?g.time*.84:0
    sunset.value.set(dusk(s),dark(s))
-   night(g.time)
+   night(s,g.time,settings.motion)
    wear.update(s,g.time)
    waterfront(g)
    riverMist.value=T.MathUtils.smoothstep(z,along(bund)-112,along(bund)-28)*(1-T.MathUtils.smoothstep(z,along(bund)+river,along(bund)+river+84))

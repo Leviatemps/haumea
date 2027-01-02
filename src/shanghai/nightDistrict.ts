@@ -1,3 +1,4 @@
+import {bundFronts} from './bundFronts'
 import {embankment} from './embankment'
 import {boulevard} from './boulevard'
 import * as T from 'three'
@@ -7,7 +8,7 @@ import {grime,afterHours} from './afterHours'
 import {at} from './avenue'
 import {along,floor,finish,type Hazard} from './course'
 import {openDoor,shutterBottom} from './evening'
-import {Parts,cube,flat,quad,glow,shadowMaterial} from './geometry'
+import {Parts,cube,ball,flat,quad,glow,shadowMaterial} from './geometry'
 import {paint,random,pavement} from './materials'
 import {automobile} from './vehicles'
 import {highrise} from './architecture'
@@ -170,6 +171,8 @@ function streetSurface(){
            float glint=pow(.5+.5*cos(ripple*.6283),5.);
            vec3 city=mix(vec3(.067,.27,.32),vec3(.64,.21,.066),strip);
            vec3 lamps=mix(city,vec3(.14,.28,.37),tube);
+           float bund=smoothstep(4816.,4840.,s);
+           lamps=mix(lamps,mix(vec3(.64,.289,.076),vec3(.118,.235,.36),step(0.,x)*smoothstep(4881.,4901.,s)),bund*.71);
            tar+=lamps*(.1+spill+.52*wet)*(.11+glint*.76+streak*.32)*smoothstep(.1,3.3,edge);
            tar+=vec3(.17,.18,.2)*spill*.25;
            colour=mix(colour,tar,smoothstep(4504.,4514.,s));
@@ -207,7 +210,7 @@ function rail(p:Parts,s:number,x:number,offset:number,color:number,width:number,
  else p.box(color,0,offset,0,width,depth,l,pitch)
 }
 
-export function nightDistrict(block:(z:number)=>Parts,heritage:T.Texture,fronts:T.Texture,tree:T.Material,glass:T.Material){
+export function nightDistrict(scene:T.Scene,block:(z:number)=>Parts,heritage:T.Texture,fronts:T.Texture,tree:T.Material,glass:T.Material){
  const shadow=shadowMaterial(),r=random(80121),road=streetSurface(),boards=lettering()
  const shop=shopLights(),bays=Array.from({length:8},(_,i)=>quad((i+.005)/8,(i+.995)/8))
  const old=new T.MeshLambertMaterial({map:heritage}),newer=new T.MeshLambertMaterial({map:fronts})
@@ -393,6 +396,7 @@ export function nightDistrict(block:(z:number)=>Parts,heritage:T.Texture,fronts:
  sign(club,0,0,7.56,-.56,6.62)
  // A wet boulevard opens out from the last courtyard. Short strips follow
  // the curve at the same stations as the route and the vehicle wheels.
+ const riverside=bundFronts(heritage,lightPool)
  const avenue=random(632),district=boulevard(site,lightPool,shadow,tree)
  for(let s=4510;s<finish+40;s+=2){
    const p=cell(s)
@@ -417,6 +421,23 @@ export function nightDistrict(block:(z:number)=>Parts,heritage:T.Texture,fronts:
        const end=site(s,k*4.12)
        if(tunnel){
          district.tunnel(site(s+5),s+5,k)
+       }else if(s>=4890){
+         // Cast iron standards leave open sight lines over the right bank.
+         const post=site(s,k*(k===1?5.84:4.19))
+         post.rod(ink,0,2.18,0,.128,4.37,.128)
+         post.rod(ink,0,.66,0,.26,1.15,.26)
+         for(const y of [.18,1.18,3.77,4.12])post.rod(0x967243,0,y,0,.31,.095,.31)
+         const count=k>0?1:2
+         if(count===2)post.box(ink,0,4.28,0,1.49,.104,.116)
+         for(let j=0;j<count;j++){
+           const x=count===1?0:j*1.28-.64
+           post.rod(ink,x,4.33,0,.43,.148,.43)
+           post.put(ball,glow,peach,x,4.69,0,.55,.72,.55)
+           post.rod(ink,x,5.01,0,.44,.114,.44)
+           post.rod(0xd0a367,x,5.12,0,.088,.19,.088)
+           post.put(flat,lightPool,gold,x,4.71,-.32,2.98,3.46,1)
+         }
+         post.put(flat,lightPool,0xdfab68,-k*1.28,.134,0,5.17,7.44,1,-Math.PI/2)
        }else{
          end.rod(ink,0,2.88,0,.108,5.75,.108)
          end.box(ink,-k*.68,5.72,0,1.47,.115,.141)
@@ -445,6 +466,10 @@ export function nightDistrict(block:(z:number)=>Parts,heritage:T.Texture,fronts:
        rail(p,s,k*1.29,5.74,0x404c57,.21,.23)
        rail(p,s,k*4.12,.51,0xefb36c,.071,.06)
      }else if(s%10===0){
+       if(s>=4820){
+         riverside(site(s+5),s,k)
+         continue
+       }
        const b=site(s+5),height=12+avenue()*21,a=-k*Math.PI/2
        const i=district.nextShop()
        b.box(ink,k*12,height/2,0,8.94,height,12.9)
@@ -463,9 +488,9 @@ export function nightDistrict(block:(z:number)=>Parts,heritage:T.Texture,fronts:
    for(const j of [-1,0,1])p.rod(j===1?0x37fc96:0x353435,.39+.44*j,5.64,-.136,.334,.061,.334,Math.PI/2)
    p.put(flat,lightPool,0x20ff82,.83,5.64,-.23,1.53,1.53,1)
  }
- embankment(site,lightPool,tick)
+ const boats=embankment(scene,site,lightPool,tree,tick)
  afterHours(site,light,sign,lightPool,shadow)
- return (t:number)=>{tick.value=t}
+ return (s:number,t:number,motion:boolean)=>{tick.value=t;boats(s,motion?t:0)}
 }
 
 export function nightObstacle(p:Parts,shade:T.Material,o:Hazard,s:number,t:number){
